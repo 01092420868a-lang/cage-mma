@@ -62,7 +62,7 @@ const GS_DMG = {
   GUARD: { top: { punch: 2.4, elbow: 3.6 }, bot: { punch: 2.5, elbow: 4 } },
   HALF: { top: { punch: 5, elbow: 7 }, bot: { punch: 2, elbow: 0 } },
   SIDE: { top: { punch: 6, elbow: 8, knee: 7 }, bot: { punch: 1.5, elbow: 0 } },
-  MOUNT: { top: { punch: 8, elbow: 10 }, bot: { punch: 1.5, elbow: 0 } },
+  MOUNT: { top: { punch: 6.5, elbow: 8 }, bot: { punch: 1.5, elbow: 0 } },
   BACK: { top: { punch: 6, elbow: 0 }, bot: { punch: 0, elbow: 0 } },
 };
 

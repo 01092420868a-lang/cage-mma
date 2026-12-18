@@ -100,11 +100,13 @@ class AI {
     if (this.flickT > 0) { this.flickT -= dt; this.stick('R', this.fx, this.fy); return; }
     if (f.lockT > 0 || gr.tr || gr.subE || f.gs) return;
     this.gT -= dt; if (this.gT > 0) return;
-    this.gT = rnd(.25, .7) / p.aggr;
+    this.gT = rnd(.45, 1.0) / p.aggr;
     const trs = (GT[pos] && GT[pos][role]) || {}, subs = (SUBS[pos] && SUBS[pos][role]) || {}, dmg = (GS_DMG[pos] || {})[role] || {};
     const r = Math.random();
     const subKeys = Object.keys(subs);
-    const subChance = (subKeys.length ? .1 : 0) * (1.6 - o.stamF) * (this.style === 'grappler' ? 1.6 : 1);
+    // 상대가 멀쩡하면 서브미션은 아껴 두고, 지치거나 맞아서 흔들릴 때 노린다
+    const hurt = 1 + (o.hp.head < 60 ? .8 : 0) + (o.rockT > 0 ? 1 : 0);
+    const subChance = (subKeys.length ? .05 : 0) * (1.6 - o.stamF) * hurt * (this.style === 'grappler' ? 1.6 : 1);
     if (r < subChance && f.stam > 25) {
       // 쉬운 기술일수록 자주 노린다 (lv1 가중치 5, lv5 가중치 1)
       let tot = 0; for (const k of subKeys) tot += 6 - (subs[k].lv || 3);
@@ -113,7 +115,9 @@ class AI {
       if (chance(.35 + .13 * (6 - (subs[key].lv || 3)))) { this.press('LT', key); return; }
     }
     const pref = this.transPref(pos, role, f, o);
-    if (r < subChance + .42 && pref && trs[pref] && f.stam > trs[pref].c) { this.flick(pref); return; }
+    // 포지션 전진은 서두르지 않는다(위에서는 상대가 지칠수록 자주), 나쁜 자세 밑에 깔리면 탈출을 자주 시도
+    const trC = role === 'top' ? .14 + .2 * (1 - o.stamF) : ({ SIDE: .32, MOUNT: .36, BACK: .36 }[pos] || .2);
+    if (r < subChance + trC && pref && trs[pref] && f.stam > trs[pref].c) { this.flick(pref); return; }
     if (dmg.punch || dmg.knee) {
       if (pos === 'CLINCH' && chance(.5)) this.press(chance(.3) ? 'LB' : 'RB', pick(['A', 'B']));
       else this.press(dmg.elbow && chance(.3) ? 'LB' : 'RB', pick(['X', 'Y']));
@@ -127,7 +131,8 @@ class AI {
     }
     if (pos === 'CLINCH') return chance(.6) ? 'down' : 'up';
     if (this.style === 'striker' && chance(.5)) return 'up';
-    return { GUARD: pick(['right', 'left', 'up']), HALF: pick(['right', 'left']), SIDE: pick(['right', 'left']), MOUNT: pick(['right', 'left']), BACK: 'right' }[pos];
+    // 아래에서는 스윕·회복만큼 '일어나기'(케이지 벽 타고 일어서기)도 자주 노린다
+    return { GUARD: pick(['right', 'left', 'up', 'up']), HALF: pick(['right', 'left', 'up']), SIDE: pick(['right', 'left', 'up']), MOUNT: pick(['right', 'left']), BACK: chance(.4) ? 'up' : 'right' }[pos];
   }
   flick(dir) { const v = { up: [0, 1], down: [0, -1], left: [-1, 0], right: [1, 0] }[dir]; this.fx = v[0]; this.fy = v[1]; this.flickT = .12; this.stick('R', v[0], v[1]); }
 }
