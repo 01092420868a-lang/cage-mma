@@ -83,6 +83,57 @@ function buildPos(pos, T, B, A, tp, bp) {
       break;
   }
 }
+// 기술별 몸·다리 자세. 손 위치는 buildPoses에서 따로 잡고, 여기서는 기술마다 달라 보이는 부분(다리로 감기, 눕기, 머리 끌어내리기)만 덧붙인다.
+// k: 0~1 진입 정도. 좌표는 포지션 앵커 기준(아래 선수 머리가 -z).
+function subPose(gr, se, k) {
+  if (k <= 0) return;
+  const A = gr.A, pos = gr.pos, n = se.d.n, at = se.atk, df = se.def, ap = at.tp, dp = df.tp, role = gr.role(at);
+  const P = (x, y, z) => fl(A.x, A.z, A.yaw, x, y, z, _g3);
+  const D = (x, y, z) => flDir(A.yaw, x, y, z, _g3);
+  const mv = (v, x, y, z) => v.lerp(P(x, y, z), k);
+  const tilt = (pq, yawOff, t) => pq.slerp(_gq.copy(qYaw(A.yaw + yawOff)).multiply(QX(t)), k);
+  const lieAlong = (pq, dx, dz, roll) => pq.slerp(_gq.copy(qYaw(Math.atan2(dx, dz))).multiply(QX(-PI / 2)).multiply(QY(roll || 0)), k);
+  if (pos === 'GUARD' && role === 'bot') {
+    if (n === '트라이앵글 초크') {
+      // 위 선수 머리를 끌어내리고 두 다리로 목과 한쪽 팔을 삼각형으로 감는다
+      mv(dp.pel, 0, .4, .52); tilt(dp.pq, PI, 1.0);
+      mv(ap.pel, 0, .2, .1);
+      mv(ap.f[0], .3, .62, -.02); mv(ap.f[1], -.24, .7, .12);
+      ap.kp[0].lerp(D(1, .7, 0), k); ap.kp[1].lerp(D(-1, .7, 0), k);
+    } else if (n === '암바') {
+      // 엉덩이를 틀어 한 다리는 얼굴 위로, 다른 다리는 옆구리에 걸고 팔을 편다
+      mv(dp.pel, 0, .44, .5); tilt(dp.pq, PI, .7);
+      mv(ap.pel, .12, .2, .18); ap.pq.multiply(QY(.5 * k));
+      mv(ap.f[0], -.34, .74, .02); mv(ap.f[1], .38, .55, .5);
+      ap.kp[0].lerp(D(0, 1, -.3), k); ap.kp[1].lerp(D(1, .5, 0), k);
+    } else if (n === '키무라') {
+      // 한쪽으로 상체를 세워 앉으며 팔을 등 뒤로 꺾는다
+      mv(ap.pel, -.08, .16, .08); ap.sp.slerp(_gq2.copy(qEul(.9, 0, .35)), k);
+      mv(ap.f[0], .2, .5, .6); mv(ap.f[1], -.25, .3, .55);
+    } else if (n === '길로틴 초크') {
+      // 상체를 세워 머리를 겨드랑이에 끼우고 위 선수를 앞으로 끌어 숙이게 한다
+      ap.sp.slerp(_gq2.copy(qEul(.85, 0, 0)), k); mv(dp.pel, 0, .44, .5); tilt(dp.pq, PI, .95);
+      mv(ap.f[0], .2, .5, .72); mv(ap.f[1], -.2, .5, .72);
+    }
+  } else if (pos === 'MOUNT' && n === '암바') {
+    // 마운트 암바: 상대 어깨 옆으로 앉아 뒤로 눕고, 두 다리는 가슴과 얼굴 위를 지난다
+    const ai = 1, sh = df.J[SH_IDX[ai]], so = df.J[SH_IDX[1 - ai]];
+    _g1.subVectors(sh, so).setY(0); if (_g1.lengthSq() < 1e-4) _g1.set(1, 0, 0); _g1.normalize();
+    _g2.copy(sh).addScaledVector(_g1, .14); _g2.y = .14; ap.pel.lerp(_g2, k);
+    lieAlong(ap.pq, -_g1.x, -_g1.z, 0);
+    _g2.copy(so).addScaledVector(_g1, -.18); _g2.y = .12; ap.f[0].lerp(_g2, k);
+    _g2.copy(df.J[J.HEAD]).addScaledVector(_g1, -.3); _g2.y = .14; ap.f[1].lerp(_g2, k);
+    ap.kp[0].lerp(_g3.set(0, 1, 0), k); ap.kp[1].lerp(_g3.set(0, 1, 0), k);
+    ap.h[0].lerp(df.J[HA_IDX[ai]], k); ap.h[1].lerp(df.J[HA_IDX[ai]], k);
+  } else if (pos === 'CLINCH' && n === '길로틴 초크') {
+    // 서서 거는 길로틴: 상대 머리를 겨드랑이 아래로 눌러 허리를 숙이게 한다
+    dp.sp.slerp(_gq2.copy(qEul(1.0, 0, 0)), k); dp.nk.slerp(_gq.copy(qEul(.5, 0, 0)), k);
+    ap.sp.slerp(_gq2.copy(qEul(-.15, 0, 0)), k);
+  } else if (pos === 'BACK' && n === '리어 네이키드 초크') {
+    // 뒤에서 몸을 젖혀 조르고, 다리는 허리를 감는다
+    ap.sp.slerp(_gq2.copy(qEul(-.1, 0, 0)), k); dp.nk.slerp(_gq.copy(qEul(-.35, 0, 0)), k);
+  }
+}
 // 클린치: 서서 맞잡은 자세. 발은 스텝 시스템 사용
 function clinchPose(f, o, root, yaw, P, role) {
   f.pos.set(root.x, 0, root.z); f.yaw = yaw;
@@ -376,6 +427,7 @@ class Grapple {
         D.tp.h[ai].lerp(_g2.copy(A.J[J.CHE]), prog * .5);
       }
       for (let i = 0; i < 2; i++) D.tp.h[i === 1 && se.d.lim !== 'neck' ? 0 : i].lerp(A.J[HA_IDX[i]], .6 * prog);
+      subPose(this, se, this.sub ? 1 : sstep(se.t / se.dur));
     }
   }
 }
