@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>CAGE MMA</title>
 <meta name="claude:search" content="게임패드로 하는 3D 종합격투기(MMA) 브라우저 게임. CPU와 1인 대전 또는 친구와 2인 로컬 대전을 하며, 타격·테이크다운·그라운드 포지션 전환·서브미션 미니게임을 패드로 조작한다. 사람 모형 마네킹과 래그돌 KO, 3인칭·1인칭·중계 시점 전환을 지원하는 격투 게임.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -92,6 +92,45 @@ kbd{font:600 12px "IBM Plex Sans KR",sans-serif;color:#111;background:#e9e6df;bo
 .stats th{font-weight:400;color:var(--dim);font-size:13px}
 .stats tr+tr{border-top:1px solid rgba(255,255,255,.08)}
 @media(max-width:700px){.ctx{transform:scale(.8);transform-origin:bottom}.pbar .nm{font-size:17px}}
+/* 터치 조작 */
+#touch{position:fixed;inset:0;display:none;pointer-events:none;z-index:5;-webkit-user-select:none;user-select:none}
+#touch.on{display:block}
+body.touch{touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.touch .ctx{display:none}
+#touch button{pointer-events:auto;font:inherit;color:var(--ink);border:0;-webkit-tap-highlight-color:transparent;touch-action:none}
+#touch .tz{position:absolute;pointer-events:auto;touch-action:none}
+#touch .tz.L{left:0;bottom:0;width:42vw;height:62vh}
+#touch .tz.R{right:calc(200px + env(safe-area-inset-right));bottom:18px;width:120px;height:120px}
+#touch .base{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.22)}
+#touch .tz.L .base{left:calc(96px + env(safe-area-inset-left));top:calc(100% - 96px);opacity:.55}
+#touch .tz.L.act .base{opacity:1}
+#touch .tz.R .base{left:50%;top:50%;width:92px;height:92px;margin:-46px 0 0 -46px}
+#touch .knob{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:rgba(255,255,255,.35);box-shadow:0 2px 8px rgba(0,0,0,.5)}
+#touch .tz.R .knob{width:42px;height:42px;margin:-21px 0 0 -21px}
+#touch .tz.R em{position:absolute;left:0;right:0;bottom:-2px;text-align:center;font:600 10px system-ui;color:rgba(255,255,255,.5);font-style:normal}
+#touch .tface{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:14px;width:186px;height:186px}
+#touch .fb{position:absolute;width:64px;height:64px;border-radius:50%;background:rgba(14,15,20,.62);border:2px solid var(--c);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;padding:0}
+#touch .fb i{font:700 13px system-ui;font-style:normal;color:#111;width:24px;height:24px;line-height:24px}
+#touch .fb span{font-size:10.5px;max-width:60px;margin-top:2px;word-break:keep-all;text-align:center}
+#touch .fb.Y{left:61px;top:0;--c:#f2c230}#touch .fb.X{left:0;top:61px;--c:#3f8cff}#touch .fb.B{right:0;top:61px;--c:#ff4d4d}#touch .fb.A{left:61px;bottom:0;--c:#33d17a}
+#touch .fb.dn{background:var(--c);transform:scale(.94)}#touch .fb.dn i,#touch .fb.dn span{color:#111}
+#touch .fb.off{opacity:.45}#touch .fb.none{opacity:.15}#touch .fb.none span{display:none}
+#touch .tmods{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:208px;display:flex;gap:6px}
+#touch .tmods button{min-width:50px;padding:6px 8px;border-radius:8px;background:rgba(14,15,20,.62);border:1px solid rgba(255,255,255,.25);font-weight:700;font-size:13px;display:flex;flex-direction:column;align-items:center;line-height:1.1}
+#touch .tmods span{font-weight:400;font-size:10px;color:rgba(255,255,255,.7)}
+#touch .tmods .lat{background:var(--gold);color:#111;border-color:var(--gold)}#touch .tmods .lat span{color:#111}
+#touch .tmods .none{opacity:.25}
+#touch .tmods .dn{background:rgba(255,255,255,.35)}
+#touch .ttop{position:absolute;top:calc(92px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));display:flex;gap:8px}
+#touch .ttop button{padding:5px 12px;border-radius:14px;background:rgba(14,15,20,.55);border:1px solid rgba(255,255,255,.2);font-size:12px}
+#touch .tinfo{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);text-align:center;pointer-events:none;white-space:nowrap}
+#touch .tinfo b{display:block;font-size:13px;text-shadow:0 1px 4px #000}
+#touch .tinfo i{display:inline-block;margin-top:4px;font-style:normal;color:#111;background:var(--gold);font-weight:700;padding:3px 10px;border-radius:4px;animation:blink .35s steps(2) infinite}
+#touch .trs{position:absolute;right:calc(200px + env(safe-area-inset-right));bottom:142px;width:150px;text-align:center;font-size:11px;line-height:1.35;pointer-events:none;text-shadow:0 1px 3px #000}
+#touch .trs span{display:block}#touch .trs .off{opacity:.45}
+@media(orientation:portrait){#touch .tz.R{right:12px;bottom:300px}#touch .trs{right:140px;bottom:300px;width:120px}#touch .tmods{bottom:206px;flex-wrap:wrap;width:190px;justify-content:flex-end}}
+@media(max-height:500px){#menu{padding:2vh 4vw}.panel{max-height:96vh}.panel h1{font-size:44px}.panel h2{font-size:28px}.panel .sub{margin:2px 0 8px;font-size:13px}.panel li{min-height:36px;font-size:15px;padding:3px 12px;margin:2px 0}.pads{margin-top:6px}}
+@media(max-height:420px){.pbar{top:6px}.pbar .nm{font-size:15px}#touch .ttop{top:84px}}
 @media(prefers-reduced-motion:reduce){#flash.show,.ev.show,#toast.show{animation-duration:.01s!important}}
 </style>
 </head>
@@ -111,6 +150,7 @@ kbd{font:600 12px "IBM Plex Sans KR",sans-serif;color:#111;background:#e9e6df;bo
 <div id="flash"></div>
 <div id="toast"></div>
 <div id="menu"></div>
+<div id="touch"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="src/util.js"></script>
 <script src="src/input.js"></script>
@@ -121,6 +161,7 @@ kbd{font:600 12px "IBM Plex Sans KR",sans-serif;color:#111;background:#e9e6df;bo
 <script src="src/grapple.js"></script>
 <script src="src/ai.js"></script>
 <script src="src/camera.js"></script>
+<script src="src/touch.js"></script>
 <script src="src/game.js"></script>
 </body>
 </html>

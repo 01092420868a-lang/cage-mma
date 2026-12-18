@@ -98,7 +98,7 @@ function clinchPose(f, o, root, yaw, P, role) {
 class Grapple {
   constructor(g, top, bot, pos, A) {
     this.g = g; this.top = top; this.bot = bot; this.pos = pos; this.A = { x: A.x, z: A.z, yaw: A.yaw };
-    this.tr = null; this.sub = null; this.subE = null; this.t = 0; this.blendK = 4.5;
+    this.tr = null; this.sub = null; this.subE = null; this.t = 0; this.blendK = 4.5; this.idle = 0;
     this.sT = new Pose(); this.sB = new Pose();
     for (const f of [top, bot]) {
       f.state = 'grapple'; f.gr = this; f.strike = null; f.buf = null; f.sh = null; f.gs = null; f.block = false; f.cover = false;
@@ -132,6 +132,11 @@ class Grapple {
       const c = _g1.set(this.A.x, 0, this.A.z); arenaClamp(c, .8); this.A.x = c.x; this.A.z = c.z;
       this.A.yaw += (tp.lx * .3) * dt * live;
       for (const f of [this.top, this.bot]) f.updateFeet(dt);
+    }
+    // 심판: 공방 없이 버티기만 하면 클린치는 떼어 놓고, 그라운드는 세운다
+    if (ctl && !this.tr && !this.sub && !this.subE && !this.top.gs && !this.bot.gs) {
+      this.idle += dt;
+      if (this.idle > (this.pos === 'CLINCH' ? 10 : 15)) { g.toast(this.pos === 'CLINCH' ? '심판: 브레이크' : '심판: 스탠드업'); return g.separate(this, this.pos === 'CLINCH' ? '브레이크' : '스탠드업'); }
     }
     this.buildPoses();
     if (this.pos !== 'CLINCH') for (const f of [this.top, this.bot]) { f.pos.set(f.J[0].x, 0, f.J[0].z); }
@@ -170,7 +175,7 @@ class Grapple {
   startGS(f, n, li, dm) {
     const d = GS[n]; if (f.stam < d.stam * .5) return;
     f.gs = { n, d, li, leg: !!d.leg, t: 0, dmg: dm, done: false, id: ++SID };
-    f.stam -= d.stam; f.stats.thr++; this.g.rs(f).thr++; f.unans = Math.max(0, f.unans - 1);
+    f.stam -= d.stam; f.stats.thr++; this.g.rs(f).thr++; f.unans = Math.max(0, f.unans - 1); this.idle = 0;
     SFX.whoosh(.3);
   }
   updateGS(f, dt) {
@@ -202,7 +207,7 @@ class Grapple {
   startTrans(f, dir, def) {
     const o = this.other(f);
     const dur = def.dur * (1.25 - .25 * f.stamF) * (f.rockT > 0 ? 1.3 : 1) * (.85 + .15 * o.stamF);
-    this.tr = { who: f, dir, def, t: 0, dur, id: ++SID };
+    this.tr = { who: f, dir, def, t: 0, dur, id: ++SID }; this.idle = 0;
     f.stam -= def.c; f.unans = Math.max(0, f.unans - 1);
     if (def.td) f.stats.tda++;
   }
@@ -235,7 +240,7 @@ class Grapple {
   }
   startSubEntry(f, d) {
     if (f.stam < 10) return;
-    this.subE = { atk: f, def: this.other(f), d, t: 0, dur: .5, id: ++SID };
+    this.subE = { atk: f, def: this.other(f), d, t: 0, dur: .5, id: ++SID }; this.idle = 0;
     f.stam -= 8; f.stats.sub++; this.g.rs(f).score += 3; this.g.event(f, d.n + ' 시도');
   }
   stuffSub(f) {

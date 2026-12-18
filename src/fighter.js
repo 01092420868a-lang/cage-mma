@@ -291,7 +291,8 @@ class Fighter {
     att.stats.kd++; this.g.rs(att).score += 15; this.stun = 18;
     this.rag.start(this.J, this.Jp, this.g.dt, imp);
     SFX.thud(); this.g.onKnockdown(this, att, why);
-    if (this.kdRound >= 3) this.g.finish(att, 'TKO', '3 넉다운');
+    // UFC엔 3넉다운 룰이 없다. 다만 같은 라운드에 거듭 쓰러지고 머리가 많이 상했으면 심판이 멈춘다
+    if (this.kdRound >= 3 && this.hp.head < 45) this.g.finish(att, 'TKO', '심판 스톱');
     return 'kd';
   }
   updateDown(dt) {

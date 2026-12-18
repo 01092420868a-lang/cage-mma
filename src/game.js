@@ -32,7 +32,7 @@ class Game {
     for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(fxg, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); m.visible = false; s.add(m); this.fx.push({ m, t: 1 }); }
     this.time = 0; this.dt = 1 / 60; this.shake = 0; this.hitstop = 0; this.slowmo = 0;
     this.gr = null; this.phase = 'none'; this.paused = false; this.rounds = []; this.round = 1;
-    this.opts = { diff: 'normal', rounds: 3, rtime: 120, tele: true, vibe: true };
+    this.opts = { diff: 'normal', rounds: 5, rtime: 300, tele: true, vibe: true };
     this.menu = new Menu(this);
     addEventListener('resize', () => r.setSize(innerWidth, innerHeight));
     this.startAttract();
@@ -133,17 +133,28 @@ class Game {
     }
     this.startRound();
   }
+  // UFC 방식: 부심 3명이 라운드마다 10점 필수제로 채점. 부심마다 보는 눈이 조금씩 다르다
   decide() {
-    const tot = [0, 0];
-    for (const r of this.rounds) {
-      const a = r.s[0].score, b = r.s[1].score;
-      if (Math.abs(a - b) < 3) { tot[0] += 10; tot[1] += 10; }
-      else if (a > b) { tot[0] += 10; tot[1] += a - b > 55 ? 8 : 9; }
-      else { tot[1] += 10; tot[0] += b - a > 55 ? 8 : 9; }
+    const cards = [0, 1, 2].map(() => {
+      const t = [0, 0];
+      for (const r of this.rounds) {
+        const a = r.s[0].score, b = r.s[1].score, d = a - b + rnd(-1, 1) * (4 + .06 * (a + b));
+        if (Math.abs(d) < .5) { t[0] += 10; t[1] += 10; continue; }
+        const w = d > 0 ? 0 : 1, big = Math.abs(d) > 55;
+        t[w] += 10; t[1 - w] += big ? 8 : 9;
+      }
+      return t;
+    });
+    this.cards = cards;
+    const v = [0, 0]; for (const t of cards) if (t[0] !== t[1]) v[t[0] > t[1] ? 0 : 1]++;
+    const txt = cards.map(t => `${t[0]}-${t[1]}`).join(', ');
+    if (v[0] === v[1] || Math.max(...v) < 2) {
+      const n = v[0] + v[1], kind = n === 0 ? '만장일치 무승부' : n === 1 ? '다수결 무승부' : '스플릿 무승부';
+      this.phase = 'over'; this.phaseT = 0; this.result = { w: null, method: 'DRAW', detail: `${kind} · ${txt}`, round: this.round, time: this.cfg.rtime }; this.flash('무승부', 2.5); SFX.bell(); return;
     }
-    this.cards = tot;
-    if (tot[0] === tot[1]) { this.phase = 'over'; this.phaseT = 0; this.result = { w: null, method: 'DRAW', round: this.round, time: this.cfg.rtime }; this.flash('무승부', 2.5); SFX.bell(); return; }
-    this.finish(this.F[tot[0] > tot[1] ? 0 : 1], 'DEC', `${Math.max(...tot)}-${Math.min(...tot)}`);
+    const w = v[0] > v[1] ? 0 : 1, kind = v[w] === 3 ? '만장일치' : v[1 - w] === 1 ? '스플릿' : '다수결';
+    const own = cards.map(t => `${t[w]}-${t[1 - w]}`).join(', ');
+    this.finish(this.F[w], 'DEC', `${kind} · ${own}`);
   }
   // ---- 이펙트 ----
   hitFx(f, ji, pw, blocked) {
@@ -231,7 +242,10 @@ class Game {
       r.setScissorTest(false);
     } else {
       const rig = this.rigs[0]; rig.update(rdt, m, m === 'broadcast' ? null : F[0], F[1], this);
-      rig.cam.aspect = W / H; rig.cam.updateProjectionMatrix();
+      // 세로 화면(휴대폰)에서는 가로 시야가 좁아지지 않게 세로 화각을 넓힌다
+      const asp = W / H; rig.f0 = rig.f0 || rig.cam.fov;
+      rig.cam.fov = asp < 1.4 ? Math.min(100, 2 * Math.atan(Math.tan(rig.f0 * Math.PI / 360) * 1.4 / asp) * 180 / Math.PI) : rig.f0;
+      rig.cam.aspect = asp; rig.cam.updateProjectionMatrix();
       r.setViewport(0, 0, W, H); r.render(this.scene, rig.cam);
     }
     $('split').style.display = m === 'split' || m === 'splitfp' ? 'block' : 'none';
@@ -261,10 +275,15 @@ class Game {
     $('tele').innerHTML = tele;
     this.drawSub();
     // 조작 힌트
+    let tf = null;
     for (const f of this.F) {
-      const h = f.ai ? '' : this.ctxHTML(f), el = $('ctx' + f.idx);
+      if (!f.ai && f.pad === Touch.pad) tf = f;
+      const h = f.ai || f.pad === Touch.pad ? '' : this.ctxHTML(f), el = $('ctx' + f.idx);
       if (el._h !== h) { el._h = h; el.innerHTML = h; }
     }
+    // 터치로 하는 선수가 있으면 화면 버튼에 지금 쓸 수 있는 기술을 붙인다
+    Touch.show(!!tf && !this.menu.open && this.phase !== 'over');
+    if (tf) Touch.label(this.ctxFor(tf));
   }
   // 지금 상황에서 쓸 수 있는 기술만 버튼으로 보여준다
   ctxFor(f) {
@@ -363,10 +382,10 @@ class Menu {
     return [];
   }
   startCPU() {
-    const o = this.g.opts, dev = this.lastDev || Input.kb;
+    const o = this.g.opts, dev = this.lastDev || (Touch.on ? Touch.pad : Input.kb);
     this.hide(); this.g.newMatch({ mode: 'cpu', ctrl: [dev, 'ai'], diff: o.diff, rounds: o.rounds, rtime: o.rtime, tele: o.tele });
   }
-  devices() { return [...Input.connectedPads(), Input.kb]; }
+  devices() { return [...Input.connectedPads(), ...(Touch.on ? [Touch.pad] : []), Input.kb]; }
   update() {
     if (!this.open) return;
     let nav = null, ok = false, back = false;
@@ -407,7 +426,7 @@ class Menu {
   renderPads() {
     const el = $('pads'); if (!el) return;
     const pads = Input.connectedPads();
-    const t = pads.length ? pads.map(p => `패드 ${p.index + 1}: ${p.id.replace(/\(.*?\)/g, '').trim().slice(0, 28)}`).join(' · ') : '패드가 안 보이면 아무 버튼이나 눌러 보세요. 키보드로도 할 수 있어요.';
+    const t = pads.length ? pads.map(p => `패드 ${p.index + 1}: ${p.id.replace(/\(.*?\)/g, '').trim().slice(0, 28)}`).join(' · ') : Touch.on ? '터치로 플레이합니다. 메뉴는 눌러서 고르세요. 패드를 연결하면 패드로도 할 수 있어요.' : '패드가 안 보이면 아무 버튼이나 눌러 보세요. 키보드로도 할 수 있어요.';
     if (el.textContent !== t) el.textContent = t;
   }
   render() {
@@ -419,13 +438,14 @@ class Menu {
     if (this.scr === 'help') h += HELP_HTML;
     if (this.scr === 'join') {
       h += `<h2>2P 로컬 대전</h2><p class="sub">각자 패드의 A 버튼을 누르세요 (키보드는 Enter).</p><div class="slots">` +
-        [0, 1].map(i => `<div class="slot p${i}"><b>P${i + 1}</b><span>${this.join[i] ? (this.join[i].kind === 'kb' ? '키보드' : '패드 ' + (this.join[i].index + 1)) : '대기 중…'}</span></div>`).join('') + '</div>';
+        [0, 1].map(i => `<div class="slot p${i}"><b>P${i + 1}</b><span>${this.join[i] ? (this.join[i].kind === 'kb' ? '키보드' : this.join[i].kind === 'touch' ? '터치' : '패드 ' + (this.join[i].index + 1)) : '대기 중…'}</span></div>`).join('') + '</div>';
     }
     h += '<ul>' + it.map((x, i) => `<li class="${i === this.sel ? 'sel' : ''}" data-i="${i}"><span>${x.t}</span>${x.v !== undefined ? `<em>‹ ${x.v} ›</em>` : ''}</li>`).join('') + '</ul>';
     if (this.scr === 'title') h += `<p id="pads" class="pads"></p>`;
     this.el.innerHTML = `<div class="panel ${this.scr}">${h}</div>`;
-    this.el.querySelectorAll('li').forEach(li => li.onclick = () => { this.sel = +li.dataset.i; const x = this.items()[this.sel]; this.lastDev = this.lastDev || Input.kb; if (x.a) x.a(); else if (x.l) x.l(1); if (this.open) this.render(); });
+    this.el.querySelectorAll('li').forEach(li => li.onclick = () => { this.sel = +li.dataset.i; const x = this.items()[this.sel]; this.lastDev = Touch.on ? Touch.pad : this.lastDev || Input.kb; if (x.a) x.a(); else if (x.l) x.l(1); if (this.open) this.render(); });
     if (this.scr === 'title') this.renderPads();
+    if (this.scr === 'join') this.el.querySelector('.slots').onclick = () => { if (Touch.on && !this.join.includes(Touch.pad)) { this.join[this.join[0] ? 1 : 0] = Touch.pad; this.render(); } };
   }
   resultHTML() {
     const g = this.g, r = g.result; if (!r) return '';
@@ -452,10 +472,12 @@ const HELP_HTML = `<h2>조작법</h2><div class="help">
 <p><kbd>X</kbd>/<kbd>Y</kbd> 펀치 · <kbd>LB</kbd>+X/Y 엘보 · <kbd>A</kbd>/<kbd>B</kbd> 니킥(클린치) · <kbd>RT</kbd> 커버</p>
 <p><kbd>LT</kbd>+버튼 = 서브미션. 상대가 걸어올 때 <kbd>LT</kbd>를 눌러 차단. 걸리면 RS로 원 위의 표식을 쫓거나 피한다</p>
 <h3>기타</h3><p><kbd>BACK</kbd> 시점 전환 · <kbd>START</kbd> 일시정지</p>
+<h3>터치 (휴대폰)</h3><p>왼쪽 아무 데나 대고 끌면 이동 스틱. 오른쪽 네 버튼에는 지금 쓸 수 있는 기술 이름이 뜬다. LB·RB·LT는 한 번 누르면 다음 기술까지 걸려 있다(다시 누르면 해제). 스프롤·서브 차단처럼 노란 경고가 뜨면 LT를 바로 누르면 된다. 작은 원은 RS, 위의 "시점"·"일시정지"는 BACK·START.</p>
+<h3>규칙 (UFC)</h3><p>5분 5라운드, 라운드 사이 1분 휴식. 부심 3명이 10점 필수제로 채점(만장일치·스플릿·다수결). 3넉다운 룰 없음, 대신 심판이 위험하다고 보면 멈춘다. 쓰러진 상대 머리에 니킥 금지. 공방 없이 버티면 심판이 클린치를 떼거나 스탠드업시킨다.</p>
 <p class="kb">키보드: WASD 이동 · 방향키 RS · J/I/K/L = X/Y/A/B · U/O = LB/RB · Shift = LT · Space = RT · Q/E = 스틱 클릭 · C = BACK · Esc = START</p></div>`;
 
 // ---------- 시작 ----------
-Input.init();
+Input.init(); Touch.init();
 const game = new Game();
 window.__mma = game;
 let _last = performance.now();
