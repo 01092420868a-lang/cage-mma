@@ -78,6 +78,10 @@ class Game {
     const pos = kind === 'single' ? 'HALF' : (o.rockT > 0 || o.stam < 20 ? 'SIDE' : 'GUARD');
     a.stats.td++; this.rs(a).score += 6; this.event(a, '테이크다운!'); SFX.thud(); this.shake = .5;
     this.startGrapple(a, o, pos, A);
+    // 당하는 쪽은 뒤로 넘어가고, 거는 쪽은 허리를 감은 채 앞으로 덮친다
+    const d = fwdV(a.yaw, new V3());
+    o.startFall(.85, d, kind === 'single' ? 1.2 : 1.4, .3, 1); a.startFall(.8, d, .7, .25);
+    a.lockT = Math.max(a.lockT, .6); o.lockT = Math.max(o.lockT, .7);
   }
   clinch(a, o) {
     const A = { x: (a.pos.x + o.pos.x) / 2, z: (a.pos.z + o.pos.z) / 2, yaw: a.yaw };

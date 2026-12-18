@@ -5,7 +5,7 @@ const REGEN = { head: [3.2, 2], body: [.7, 3], legs: [.35, 3] }; // [초당 회�
 const PERM = { head: .08, body: .25, legs: .25 }; // 맞은 양 중 영구 손상 비율
 let SID = 0;
 const _f1 = new V3(), _f2 = new V3(), _f3 = new V3(), _f4 = new V3(), _fc = new V3(), _fd = new V3();
-const _fq = new QT(), _fq2 = new QT(), _fq3 = new QT(), _fq4 = new QT();
+const _fq = new QT(), _fq2 = new QT(), _fq3 = new QT(), _fq4 = new QT(), _fv = new V3();
 const mkJ = () => Array.from({ length: NJ }, () => new V3());
 
 class Fighter {
@@ -432,14 +432,35 @@ class Fighter {
       this.pose.toward(this.tp, kb, kl);
       solvePose(this.pose, this.J);
       if (this.jb) {
-        this.jb.t += dt; const w = sstep(this.jb.t / this.jb.dur);
-        for (let i = 0; i < NJ; i++) this.J[i].lerpVectors(this.jb.from[i], this.J[i], w);
+        const jb = this.jb; jb.t += dt; const u = jb.t / jb.dur;
+        if (jb.fall) {
+          // 테이크다운: 선 자세 그대로 발목(축)을 중심으로 넘어지는 호를 그린 뒤, 후반에 누운 자세로 섞는다
+          const fa = jb.fall, a = sstep(Math.min(1, u / .62)), w = sstep(clamp((u - .38) / .62, 0, 1));
+          _fq.setFromAxisAngle(fa.axis, fa.ang * a);
+          for (let i = 0; i < NJ; i++) {
+            _fv.copy(jb.from[i]).sub(fa.piv).applyQuaternion(_fq).add(fa.piv).addScaledVector(fa.mv, a);
+            if (_fv.y < .04) _fv.y = .04;
+            this.J[i].lerpVectors(_fv, this.J[i], w);
+          }
+        } else {
+          const w = sstep(u);
+          for (let i = 0; i < NJ; i++) this.J[i].lerpVectors(jb.from[i], this.J[i], w);
+        }
         if (this.jb.t >= this.jb.dur) this.jb = null;
       }
     }
     this.mq.update(this.J); this.mq.setDamage(this.hp.head);
   }
-  startJB(dur) { this.jb = { from: this.J.map(v => v.clone()), t: 0, dur }; }
+  startJB(dur, fall) { this.jb = { from: this.J.map(v => v.clone()), t: 0, dur, fall }; }
+  // 넘어지는 방향 dir(수평 단위 벡터)으로 ang만큼 기울며 mv만큼 밀린다
+  // hip: 골반을 축으로 돌며 엉덩이가 바닥으로 떨어진다(다리가 들리는 더블렉). 아니면 발을 축으로 앞으로 덮친다
+  startFall(dur, dir, ang, mv, hip) {
+    const piv = hip ? this.J[J.PEL].clone() : new V3().addVectors(this.J[J.FTL], this.J[J.FTR]).multiplyScalar(.5);
+    if (!hip) piv.y = 0;
+    const axis = new V3().crossVectors(UPV, dir).normalize();
+    const m = dir.clone().multiplyScalar(mv); if (hip) m.y = -(piv.y - .2);
+    this.startJB(dur, { piv, axis, ang, mv: m });
+  }
   zones() {
     const Jn = this.J;
     return [
