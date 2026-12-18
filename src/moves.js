@@ -40,7 +40,7 @@ const GT = {
     bot: { right: { to: 'HALF', n: '하프가드 회복', dur: .85, c: 8 }, left: { to: 'GUARD', n: '가드 회복', dur: 1.1, c: 11 }, up: { to: 'STAND', n: '일어나기', dur: 1.2, c: 12 } }
   },
   MOUNT: {
-    top: { right: { to: 'BACK', n: '백 테이크', dur: .8, c: 8 }, left: { to: 'SIDE', n: '사이드로', dur: .5, c: 3 }, up: { to: 'STAND', n: '스탠드업', dur: .5, c: 4 } },
+    top: { right: { to: 'BACK', n: '백 테이크', dur: .8, c: 8, hw: -.03 }, left: { to: 'SIDE', n: '사이드로', dur: .5, c: 3 }, up: { to: 'STAND', n: '스탠드업', dur: .5, c: 4 } },
     bot: { right: { to: 'HALF', n: '엘보-니 탈출', dur: 1.0, c: 11 }, left: { to: 'GUARD', swap: 1, n: '브릿지 스윕', dur: 1.1, c: 12, sweep: 1 } }
   },
   BACK: {

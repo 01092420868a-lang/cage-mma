@@ -75,8 +75,10 @@ class AI {
       // 실제 경기처럼 거리 재기·페인트 시간을 둔다(예전엔 초당 1회 넘게 쳐서 라운드당 유효타가 너무 많았다)
       this.decT = rnd(.6, 1.9) / p.aggr * (1.25 - .25 * f.stamF);
       const shootW = this.style === 'grappler' ? 2.5 : this.style === 'striker' ? .5 : 1;
-      if (dist < 1.4 && f.stam > 35 && chance(p.shoot * shootW * 3)) { this.press('LT', chance(.6) ? 'A' : 'X'); return; }
-      if (dist < 1.1 && chance(.08 * shootW)) { this.press('LT', 'Y'); return; }
+      // 라운드 초반 10초는 거리를 재느라 태클을 거의 안 한다
+      const feel = (f.g.cfg.rtime - f.g.timer) < 10 ? .15 : 1;
+      if (dist < 1.4 && f.stam > 35 && chance(p.shoot * shootW * 3 * feel)) { this.press('LT', chance(.6) ? 'A' : 'X'); return; }
+      if (dist < 1.1 && chance(.08 * shootW * feel)) { this.press('LT', 'Y'); return; }
       let c = pick(COMBOS); if (!chance(p.combo)) c = c.slice(0, 1);
       this.plan = c.slice(); this.planT = .7;
     }
@@ -132,7 +134,7 @@ class AI {
     if (role === 'top') {
       if (pos === 'CLINCH') return f.stam < 30 ? 'down' : pick(['up', 'left', 'right']);
       if (this.style === 'striker' && chance(.25)) return 'up';
-      return { GUARD: chance(.7) ? 'right' : 'left', HALF: chance(.7) ? 'right' : 'left', SIDE: 'right', MOUNT: chance(.3) ? 'right' : null, BACK: null }[pos];
+      return { GUARD: chance(.7) ? 'right' : 'left', HALF: chance(.7) ? 'right' : 'left', SIDE: 'right', MOUNT: chance(.15) ? 'right' : null, BACK: null }[pos];
     }
     if (pos === 'CLINCH') return chance(.6) ? 'down' : 'up';
     if (this.style === 'striker' && chance(.5)) return 'up';
