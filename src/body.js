@@ -78,10 +78,12 @@ function frameZX(zv, xv, out) {
   _z.copy(zv).normalize(); _y.crossVectors(_z, xv).normalize(); _x.crossVectors(_y, _z);
   _m4.makeBasis(_x, _y, _z); return out.setFromRotationMatrix(_m4);
 }
+// 두 점 사이에 원통을 놓는다. a·b로 공용 임시 벡터(_a 등)를 넘겨도 깨지지 않게 전용 벡터 _d를 쓴다.
+const _d = new V3();
 function placeSeg(m, a, b, r) {
-  _a.subVectors(b, a); const L = _a.length();
   m.position.addVectors(a, b).multiplyScalar(.5);
-  if (L > 1e-5) m.quaternion.setFromUnitVectors(UPV, _a.multiplyScalar(1 / L));
+  _d.subVectors(b, a); const L = _d.length();
+  if (L > 1e-5) m.quaternion.setFromUnitVectors(UPV, _d.multiplyScalar(1 / L));
   m.scale.set(r, Math.max(L, .001), r);
 }
 
@@ -122,7 +124,7 @@ class Mannequin {
     S(this.abd, _a.lerpVectors(Jt[J.PEL], Jt[J.CHE], .45), qC, .148, .17, .11);
     S(this.chest, Jt[J.CHE], qC, .2, .155, .125);
     this.chest.position.add(_a.set(0, -.1, .01).applyQuaternion(qC));
-    placeSeg(this.neck, _a.copy(Jt[J.CHE]), Jt[J.HEAD], .052);
+    placeSeg(this.neck, Jt[J.CHE], Jt[J.HEAD], .052);
     S(this.head, Jt[J.HEAD], qH, .105, .125, .113);
     S(this.visor, Jt[J.HEAD], qH, .086, .042, .06);
     this.visor.position.add(_a.set(0, .015, .072).applyQuaternion(qH));
