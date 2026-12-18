@@ -1,0 +1,53 @@
+'use strict';
+// ---------- 카메라: 어깨 너머 3인칭 / 1인칭 / 중계 시점 ----------
+const _c1 = new V3(), _c2 = new V3(), _c3 = new V3(), _c4 = new V3();
+class CamRig {
+  constructor(fov) {
+    this.cam = new THREE.PerspectiveCamera(fov, 1, .04, 200);
+    this.pos = new V3(0, 2.2, 6); this.look = new V3(0, 1, 0); this.side = 1; this.init = false;
+  }
+  update(dt, mode, f, o, g) {
+    const tp = _c1, tl = _c2; let k = 6;
+    const gr = g.gr;
+    if (mode === 'fp' && f && (f.state === 'ko' || f.state === 'down' || f.state === 'tapped')) mode = 'shoulder';
+    if (mode === 'broadcast' || !f) {
+      const a = g.F[0].J[J.CHE], b = g.F[1].J[J.CHE];
+      const m = _c3.addVectors(a, b).multiplyScalar(.5);
+      let dx = b.x - a.x, dz = b.z - a.z; const sep = Math.hypot(dx, dz) || 1; dx /= sep; dz /= sep;
+      let nx = -dz, nz = dx;
+      if ((this.pos.x - m.x) * nx + (this.pos.z - m.z) * nz < 0) { nx = -nx; nz = -nz; }
+      const low = gr && gr.pos !== 'CLINCH';
+      const dist = 2.9 + sep * 1.0 + (low ? .4 : 0);
+      tp.set(m.x + nx * dist, low ? 2.1 : 1.65, m.z + nz * dist);
+      tl.set(m.x, low ? .45 : 1.05, m.z); k = 3.5;
+    } else if (mode === 'fp') {
+      const h = f.J[J.HEAD], n = f.J[J.NOSE];
+      const fwd = _c3.subVectors(n, h).normalize();
+      tp.copy(h).addScaledVector(fwd, .09); tp.y += .03;
+      tl.copy(h).addScaledVector(fwd, 2);
+      if (o) tl.lerp(o.J[J.HEAD], .45);
+      k = 22;
+    } else { // shoulder
+      const fc = f.J[J.CHE], oc = o.J[J.CHE];
+      let dx = oc.x - fc.x, dz = oc.z - fc.z; const sep = Math.hypot(dx, dz) || 1; dx /= sep; dz /= sep;
+      const rx = -dz, rz = dx; // 오른쪽
+      if (gr && gr.pos !== 'CLINCH') {
+        const ax = gr.A.x, az = gr.A.z;
+        tp.set(ax - dx * 2.2 + rx * 1.4, 2.0, az - dz * 2.2 + rz * 1.4);
+        tl.set(ax, .4, az); k = 3.5;
+      } else {
+        tp.set(fc.x - dx * 2.7 + rx * .95, 1.8, fc.z - dz * 2.7 + rz * .95);
+        tl.set(lerp(fc.x, oc.x, .75), 1.15, lerp(fc.z, oc.z, .75)); k = 5;
+      }
+    }
+    _c4.set(tp.x, 0, tp.z); arenaClamp(_c4, -1.2); tp.x = _c4.x; tp.z = _c4.z;
+    if (!this.init) { this.pos.copy(tp); this.look.copy(tl); this.init = true; }
+    const a = kexp(k, dt); this.pos.lerp(tp, a); this.look.lerp(tl, a);
+    const sh = g.shake;
+    this.cam.position.copy(this.pos);
+    if (sh > 0) this.cam.position.add(_c3.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(sh * .04));
+    this.cam.lookAt(this.look);
+    this.cam.layers.enableAll();
+    if (mode === 'fp' && f) this.cam.layers.disable(1 + f.idx);
+  }
+}

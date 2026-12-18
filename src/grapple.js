@@ -1,0 +1,325 @@
+'use strict';
+// ---------- 그래플링: 클린치/그라운드 포지션, 전환 경쟁, 그라운드 타격, 서브미션 ----------
+const _g1 = new V3(), _g2 = new V3(), _g3 = new V3(), _gq = new QT(), _gq2 = new QT();
+const QX = a => qAx(XV, a, new QT()), QY = a => qAx(UPV, a, new QT());
+
+// 포지션별 포즈. 앵커 프레임: 하위(bot)는 머리가 -z 쪽으로 눕는다. 인덱스 0 = 그 파이터의 왼쪽
+function buildPos(pos, T, B, A, tp, bp) {
+  const P = (x, y, z, o) => fl(A.x, A.z, A.yaw, x, y, z, o);
+  const D = (x, y, z, o) => flDir(A.yaw, x, y, z, o);
+  const tj = T.J, bj = B.J;
+  const supine = (o, roll) => o.copy(qYaw(A.yaw)).multiply(QX(-PI / 2)).multiply(QY(roll || 0));
+  const kneel = (o, yawOff, tilt) => o.copy(qYaw(A.yaw + yawOff)).multiply(QX(tilt));
+  const at = (o, v, x, y, z) => o.copy(v).add(D(x, y, z, _g3));
+  switch (pos) {
+    case 'GUARD':
+      P(0, .14, 0, bp.pel); supine(bp.pq, 0); qEul(.4, 0, 0, bp.sp); qEul(.45, 0, 0, bp.nk);
+      at(bp.h[0], tj[J.HEAD], .07, -.06, .05); at(bp.h[1], tj[J.HEAD], -.07, -.06, .05);
+      D(1, -.3, 0, bp.ep[0]); D(-1, -.3, 0, bp.ep[1]);
+      P(-.08, .48, .68, bp.f[0]); P(.08, .5, .66, bp.f[1]); D(1, .4, .2, bp.kp[0]); D(-1, .4, .2, bp.kp[1]);
+      D(0, .2, 1, bp.td[0]); D(0, .2, 1, bp.td[1]);
+      P(0, .5, .44, tp.pel); kneel(tp.pq, PI, .2); qEul(.35, 0, 0, tp.sp); qEul(-.25, 0, 0, tp.nk);
+      tp.h[0].lerpVectors(bj[J.SHR], bj[J.ELR], .5).y += .05; tp.h[1].lerpVectors(bj[J.SHL], bj[J.ELL], .5).y += .05;
+      D(-1, -.5, .3, tp.ep[0]); D(1, -.5, .3, tp.ep[1]);
+      P(-.17, .07, .98, tp.f[0]); P(.17, .07, .98, tp.f[1]); D(0, -1, -.7, tp.kp[0]); D(0, -1, -.7, tp.kp[1]);
+      D(0, -.6, 1, tp.td[0]); D(0, -.6, 1, tp.td[1]);
+      break;
+    case 'HALF':
+      P(.02, .14, 0, bp.pel); supine(bp.pq, -.35); qEul(.25, 0, 0, bp.sp); qEul(.3, 0, 0, bp.nk);
+      at(bp.h[0], tj[J.CHE], 0, .02, .14); at(bp.h[1], tj[J.HEAD], 0, -.12, 0);
+      D(1, -.2, 0, bp.ep[0]); D(-1, -.2, 0, bp.ep[1]);
+      at(bp.f[0], tj[J.KNR], -.02, .12, .1); at(bp.f[1], tj[J.KNR], .12, .02, .18); D(1, .5, 0, bp.kp[0]); D(-1, .5, 0, bp.kp[1]);
+      D(0, .2, 1, bp.td[0]); D(0, .2, 1, bp.td[1]);
+      P(-.1, .42, .34, tp.pel); kneel(tp.pq, PI, .55); qEul(.6, 0, 0, tp.sp); qEul(-.4, .3, 0, tp.nk);
+      at(tp.h[0], bj[J.HEAD], 0, -.07, -.06); P(.36, .06, -.2, tp.h[1]);
+      D(-1, -.3, 0, tp.ep[0]); D(1, -.3, 0, tp.ep[1]);
+      P(-.3, .07, .95, tp.f[0]); P(.12, .07, .78, tp.f[1]); D(0, -1, -.6, tp.kp[0]); D(0, -1, -.6, tp.kp[1]);
+      D(0, -.6, 1, tp.td[0]); D(0, -.6, 1, tp.td[1]);
+      break;
+    case 'SIDE':
+      P(0, .13, 0, bp.pel); supine(bp.pq, .3); qEul(.15, 0, 0, bp.sp); qEul(.2, -.4, 0, bp.nk);
+      at(bp.h[0], tj[J.PEL], 0, .12, 0); at(bp.h[1], tj[J.HEAD], 0, -.08, 0);
+      D(1, -.2, 0, bp.ep[0]); D(-1, -.2, 0, bp.ep[1]);
+      P(.2, .07, .5, bp.f[0]); P(-.05, .07, .55, bp.f[1]); D(.4, 1, .3, bp.kp[0]); D(-.4, 1, .3, bp.kp[1]);
+      D(0, .3, 1, bp.td[0]); D(0, .3, 1, bp.td[1]);
+      P(-.48, .42, .1, tp.pel); kneel(tp.pq, PI / 2, .45); qEul(.85, 0, 0, tp.sp); qEul(-.5, 0, 0, tp.nk);
+      at(tp.h[0], bj[J.HEAD], -.02, -.07, -.02); at(tp.h[1], bj[J.PEL], .2, .02, 0);
+      D(0, -.3, -1, tp.ep[0]); D(0, -.3, 1, tp.ep[1]);
+      P(-.95, .07, -.25, tp.f[0]); P(-1.0, .07, .35, tp.f[1]); D(.8, -1, 0, tp.kp[0]); D(.8, -1, 0, tp.kp[1]);
+      D(-1, -.6, 0, tp.td[0]); D(-1, -.6, 0, tp.td[1]);
+      break;
+    case 'MOUNT':
+      P(0, .12, 0, bp.pel); supine(bp.pq, 0); qEul(.05, 0, 0, bp.sp); qEul(.35, 0, 0, bp.nk);
+      at(bp.h[0], tj[J.HIPR], 0, .05, 0); at(bp.h[1], tj[J.HIPL], 0, .05, 0);
+      D(1, -.3, 0, bp.ep[0]); D(-1, -.3, 0, bp.ep[1]);
+      P(.18, .07, .55, bp.f[0]); P(-.18, .07, .55, bp.f[1]); D(.3, 1, .2, bp.kp[0]); D(-.3, 1, .2, bp.kp[1]);
+      D(0, .3, 1, bp.td[0]); D(0, .3, 1, bp.td[1]);
+      P(0, .36, -.18, tp.pel); kneel(tp.pq, PI, .1); qEul(.2, 0, 0, tp.sp); qEul(-.3, 0, 0, tp.nk);
+      at(tp.h[0], bj[J.CHE], -.12, .14, .05); at(tp.h[1], bj[J.CHE], .12, .14, .05);
+      D(-1, -.6, 0, tp.ep[0]); D(1, -.6, 0, tp.ep[1]);
+      P(-.3, .07, .2, tp.f[0]); P(.3, .07, .2, tp.f[1]); D(-1, -.8, -.4, tp.kp[0]); D(1, -.8, -.4, tp.kp[1]);
+      D(0, -.6, 1, tp.td[0]); D(0, -.6, 1, tp.td[1]);
+      break;
+    case 'BACK':
+      P(0, .15, -.25, tp.pel); tp.pq.copy(qYaw(A.yaw)).multiply(QX(-.45)); qEul(.35, 0, 0, tp.sp); qEul(.15, 0, 0, tp.nk);
+      at(tp.h[0], bj[J.CHE], -.06, -.05, .12); at(tp.h[1], bj[J.CHE], .06, .02, .12);
+      D(1, -.2, -.3, tp.ep[0]); D(-1, -.2, -.3, tp.ep[1]);
+      at(tp.f[0], bj[J.KNL], -.06, -.04, -.08); at(tp.f[1], bj[J.KNR], .06, -.04, -.08); D(1, .3, .5, tp.kp[0]); D(-1, .3, .5, tp.kp[1]);
+      D(0, 0, 1, tp.td[0]); D(0, 0, 1, tp.td[1]);
+      P(0, .14, .12, bp.pel); bp.pq.copy(qYaw(A.yaw)).multiply(QX(-.25)); qEul(.15, 0, 0, bp.sp); qEul(.05, 0, 0, bp.nk);
+      at(bp.h[0], tj[J.HAL], 0, .04, 0); at(bp.h[1], tj[J.HAR], 0, .04, 0);
+      D(1, -.5, 0, bp.ep[0]); D(-1, -.5, 0, bp.ep[1]);
+      P(.2, .07, .95, bp.f[0]); P(-.2, .07, .95, bp.f[1]); D(.3, 1, .4, bp.kp[0]); D(-.3, 1, .4, bp.kp[1]);
+      D(0, .5, 1, bp.td[0]); D(0, .5, 1, bp.td[1]);
+      break;
+    case 'CLINCH':
+      clinchPose(T, B, P(0, 0, -.27, _g1), A.yaw, tp, 'top');
+      clinchPose(B, T, P(0, 0, .27, _g1), A.yaw + PI, bp, 'bot');
+      break;
+  }
+}
+// 클린치: 서서 맞잡은 자세. 발은 스텝 시스템 사용
+function clinchPose(f, o, root, yaw, P, role) {
+  f.pos.set(root.x, 0, root.z); f.yaw = yaw;
+  const ls = f.stance;
+  fl(root.x, root.z, yaw, 0, .88, -.02, P.pel);
+  qYaw(yaw - ls * .3, P.pq); qEul(.38, ls * .2, 0, P.sp);
+  const cq = _gq.copy(P.pq).multiply(P.sp), hq = qYaw(yaw, _gq2).multiply(QX(-.05));
+  P.nk.copy(cq).invert().multiply(hq);
+  const ob = fwdV(o.yaw, _g2).multiplyScalar(-1);
+  for (let i = 0; i < 2; i++) {
+    const s = i === 0 ? 1 : -1;
+    if (role === 'top') { P.h[i].copy(o.J[J.HEAD]).addScaledVector(ob, .06); P.h[i].y -= .1; P.h[i].addScaledVector(leftV(o.yaw, _g3), -s * .06); flDir(yaw, s * .8, -.6, 0, P.ep[i]); }
+    else { P.h[i].lerpVectors(o.J[SH_IDX[1 - i]], o.J[EL_IDX[1 - i]], .6); flDir(yaw, s * .7, -1, 0, P.ep[i]); }
+    P.f[i].copy(f.ft[i].p); flDir(yaw, s * .35, 0, 1, P.kp[i]); fwdV(yaw, P.td[i]).y = -.15;
+  }
+}
+
+class Grapple {
+  constructor(g, top, bot, pos, A) {
+    this.g = g; this.top = top; this.bot = bot; this.pos = pos; this.A = { x: A.x, z: A.z, yaw: A.yaw };
+    this.tr = null; this.sub = null; this.subE = null; this.t = 0; this.blendK = 4.5;
+    this.sT = new Pose(); this.sB = new Pose();
+    for (const f of [top, bot]) {
+      f.state = 'grapple'; f.gr = this; f.strike = null; f.buf = null; f.sh = null; f.gs = null; f.block = false; f.cover = false;
+      f.lockT = Math.max(f.lockT, .3); f.lean.x = f.lean.y = 0;
+    }
+  }
+  role(f) { return f === this.top ? 'top' : 'bot'; }
+  other(f) { return f === this.top ? this.bot : this.top; }
+  update(dt) {
+    this.t += dt; this.blendK = Math.min(9, this.blendK + dt * 5);
+    const g = this.g, ctl = g.canAct();
+    for (const f of [this.top, this.bot]) { f.tick(dt); f.cover = ctl && f.pad.held(BTN.RT) && !f.gs; }
+    if (this.sub) this.updateSub(dt);
+    else {
+      if (ctl) for (const f of [this.top, this.bot]) this.input(f);
+      this.updateTrans(dt);
+      if (this.subE) { const e = this.subE; e.t += dt; if (e.t >= e.dur) { this.subE = null; this.startSub(e.atk, e.d); } }
+    }
+    if (g.gr !== this) return;
+    for (const f of [this.top, this.bot]) {
+      this.updateGS(f, dt); if (g.gr !== this) return;
+      if (!this.sub) f.stam = Math.min(f.stamMax, f.stam + (f.cover ? 2 : f === this.tr?.who ? 0 : 5) * (.5 + .5 * f.hp.body / 100) * dt);
+    }
+    if (this.pos !== 'CLINCH' && this.pos !== 'GUARD') { g.rs(this.top).score += dt * .6; g.rs(this.top).ctrl += dt; }
+    if (this.pos === 'CLINCH') {
+      const tp = this.top.pad, bp = this.bot.pad, live = ctl ? 1 : 0;
+      const fw = fwdV(this.A.yaw, _g1), lf = leftV(this.A.yaw, _g2);
+      const mx = (tp.lx * .7 + bp.lx * .4) * live, my = (tp.ly * .7 - bp.ly * .5) * live;
+      const v = _g3.set(0, 0, 0).addScaledVector(fw, my).addScaledVector(lf, -mx).multiplyScalar(.6 * dt);
+      this.A.x += v.x; this.A.z += v.z;
+      const c = _g1.set(this.A.x, 0, this.A.z); arenaClamp(c, .8); this.A.x = c.x; this.A.z = c.z;
+      this.A.yaw += (tp.lx * .3) * dt * live;
+      for (const f of [this.top, this.bot]) f.updateFeet(dt);
+    }
+    this.buildPoses();
+    if (this.pos !== 'CLINCH') for (const f of [this.top, this.bot]) { f.pos.set(f.J[0].x, 0, f.J[0].z); }
+  }
+  input(f) {
+    const p = f.pad, o = this.other(f), role = this.role(f), pos = this.pos, g = this.g;
+    if (p.pressed(BTN.LT)) {
+      if (this.subE && this.subE.atk === o && this.subE.t > .06 && f.subDefLock <= 0) return this.stuffSub(f);
+      f.subDefLock = .5;
+    }
+    if (f.lockT > 0) return;
+    if (p.held(BTN.LT)) {
+      const tbl = SUBS[pos] && SUBS[pos][role];
+      if (tbl && !this.subE && !this.tr && !f.gs) for (const k in tbl) if (p.pressed(SUB_BTN[k])) return this.startSubEntry(f, tbl[k]);
+      return;
+    }
+    const fd = p.rsFlick();
+    if (fd) {
+      if (this.tr && this.tr.who === o) {
+        if (this.tr.t > .03) { if (fd === this.tr.dir) return this.blockTrans(f); f.lockT = .5; g.event(f, '잘못 읽음', 1); }
+        return;
+      }
+      if (!this.tr && !this.subE) {
+        const def = GT[pos] && GT[pos][role] && GT[pos][role][fd];
+        if (def && f.stam > def.c * .5) return this.startTrans(f, fd, def);
+      }
+    }
+    if (f.gs || (this.tr && this.tr.who === f) || this.subE) return;
+    const lb = p.held(BTN.LB); let n = null, li = 0;
+    if (p.pressed(BTN.X)) { n = lb ? 'elbow' : 'punch'; li = 0; }
+    else if (p.pressed(BTN.Y)) { n = lb ? 'elbow' : 'punch'; li = 1; }
+    else if (p.pressed(BTN.A)) { n = lb ? 'hknee' : 'knee'; li = 0; }
+    else if (p.pressed(BTN.B)) { n = lb ? 'hknee' : 'knee'; li = 1; }
+    if (n) { const dm = (GS_DMG[pos][role] || {})[n]; if (dm) this.startGS(f, n, li, dm); }
+  }
+  startGS(f, n, li, dm) {
+    const d = GS[n]; if (f.stam < d.stam * .5) return;
+    f.gs = { n, d, li, leg: !!d.leg, t: 0, dmg: dm, done: false, id: ++SID };
+    f.stam -= d.stam; f.stats.thr++; this.g.rs(f).thr++; f.unans = Math.max(0, f.unans - 1);
+    SFX.whoosh(.3);
+  }
+  updateGS(f, dt) {
+    const gs = f.gs; if (!gs) return;
+    gs.t += dt; const st = gs.d.st / (.8 + .2 * f.stamF);
+    if (!gs.done && gs.t >= st) { gs.done = true; this.gsHit(f, gs); if (this.g.gr !== this) return; }
+    if (gs.t >= st + gs.d.rc) f.gs = null;
+  }
+  gsHit(f, gs) {
+    const o = this.other(f), g = this.g, zone = gs.d.zone;
+    let dmg = gs.dmg * .32 * (.6 + .4 * f.stamF);
+    if (o.cover) { dmg *= .25; o.stam -= 2; }
+    o.hp[zone] -= dmg;
+    if (zone === 'head') o.stun += dmg * .6;
+    else o.stam -= dmg * .8;
+    o.flk.vhp -= dmg * 1.2; o.flk.vhy += (gs.li ? 1 : -1) * dmg;
+    if (!o.cover) { f.stats.land++; g.rs(f).land++; }
+    f.stats.dmg += dmg; g.rs(f).score += dmg * (o.cover ? .3 : 1);
+    if (this.tr && this.tr.who === o) this.tr.t -= .12;
+    g.hitFx(o, zone === 'head' ? J.HEAD : J.CHE, dmg, o.cover);
+    if (o.cover) SFX.block(); else SFX.hit(clamp(dmg / 12, 0, 1));
+    o.pad.rumble(clamp(dmg / 12, .1, .8), .4, 80);
+    if (zone === 'head' && o.hp.head < 18) { o.unans += o.cover ? .5 : 1; o.unansT = 3; }
+    const imp = { pos: o.J[J.HEAD].clone(), vec: new V3(0, -1, 0) };
+    if (o.hp.head <= 0) return o.ko(f, imp, 'TKO');
+    if (o.unans >= 4) return o.ko(f, imp, 'TKO');
+    if (o.hp.body <= 0) { o.hp.body = 5; o.stam = 0; }
+  }
+  startTrans(f, dir, def) {
+    const o = this.other(f);
+    const dur = def.dur * (1.25 - .25 * f.stamF) * (f.rockT > 0 ? 1.3 : 1) * (.85 + .15 * o.stamF);
+    this.tr = { who: f, dir, def, t: 0, dur, id: ++SID };
+    f.stam -= def.c; f.unans = Math.max(0, f.unans - 1);
+    if (def.td) f.stats.tda++;
+  }
+  blockTrans(f) {
+    const tr = this.tr; tr.who.lockT = .6; tr.who.stam -= 4; this.tr = null;
+    this.g.event(f, '전환 방어!'); SFX.block(); this.g.rs(f).score += 1;
+  }
+  updateTrans(dt) {
+    const tr = this.tr; if (!tr) return;
+    tr.t += dt / tr.dur;
+    if (tr.t >= 1) { this.tr = null; this.complete(tr); }
+  }
+  complete(tr) {
+    const def = tr.def, f = tr.who, g = this.g;
+    if (def.to === 'STAND') return g.separate(this, def.n);
+    let top = this.top, bot = this.bot;
+    if (def.swap) [top, bot] = [bot, top];
+    if (this.pos === 'CLINCH' && def.to !== 'CLINCH') {
+      const P = (x, y, z) => fl(this.A.x, this.A.z, this.A.yaw, x, y, z, _g1);
+      if (def.to === 'BACK') { P(0, 0, .45); this.A.yaw = this.A.yaw; } else { P(0, 0, .55); this.A.yaw += PI; }
+      const c = _g1; arenaClamp(c, 1.0); this.A.x = c.x; this.A.z = c.z;
+      for (const x of [top, bot]) x.startJB(.55);
+      SFX.thud();
+    } else if (this.pos === 'CLINCH') this.A.yaw += PI;
+    this.top = top; this.bot = bot; this.pos = def.to; this.blendK = 4;
+    if (def.td) { f.stats.td++; g.rs(f).score += 6; g.event(f, '테이크다운!'); }
+    else if (def.sweep) { f.stats.sweep++; g.rs(f).score += 5; g.event(f, def.n + '!'); }
+    else { g.rs(f).score += 2; g.event(f, def.n); }
+    for (const x of [top, bot]) x.lockT = Math.max(x.lockT, .2);
+  }
+  startSubEntry(f, d) {
+    if (f.stam < 10) return;
+    this.subE = { atk: f, def: this.other(f), d, t: 0, dur: .5, id: ++SID };
+    f.stam -= 8; f.stats.sub++; this.g.rs(f).score += 3; this.g.event(f, d.n + ' 시도');
+  }
+  stuffSub(f) {
+    const e = this.subE; this.subE = null; e.atk.lockT = .8; e.atk.stam -= 6;
+    this.g.event(f, '서브미션 차단!'); SFX.block();
+  }
+  startSub(atk, d) {
+    const aD = rnd(-PI, PI);
+    this.sub = { atk, def: this.other(atk), d, aD, aA: wrapA(aD + PI), prog: 0, esc: 0, t: 0, caught: false, hw: .5 };
+    SFX.crowd(.6, 1.5);
+  }
+  subHW(s) {
+    const A = s.atk, D = s.def;
+    return clamp(.32 + .28 * A.stamF + .25 * (1 - D.stamF) + .15 * (1 - D.hp.head / 100) + (D.weak[s.d.lim] || 0) - (s.d.diff || 0), .25, 1.15);
+  }
+  updateSub(dt) {
+    const s = this.sub, A = s.atk, D = s.def, g = this.g; s.t += dt;
+    const live = g.canAct();
+    const mv = (f, cur, spd) => {
+      const p = f.pad; if (!live || Math.hypot(p.rx, p.ry) < .45) return cur;
+      const d = wrapA(Math.atan2(p.rx, p.ry) - cur); return wrapA(cur + clamp(d, -spd * dt, spd * dt));
+    };
+    s.hw = this.subHW(s);
+    s.caught = Math.abs(wrapA(s.aA - s.aD)) < s.hw;
+    s.aA = mv(A, s.aA, 2.9 * (.7 + .3 * A.stamF));
+    s.aD = mv(D, s.aD, (s.caught ? 1.6 : 3.0) * (.65 + .35 * D.stamF));
+    if (s.caught) s.prog += dt * .34; else s.esc += dt * .16 * (.7 + .6 * D.stamF);
+    A.stam = Math.max(0, A.stam - dt * 4); D.stam = Math.max(0, D.stam - dt * (s.caught ? 7 : 4));
+    if (s.caught) D.pad.rumble(.15, .3, 60);
+    if (s.prog >= 1) { this.sub = null; D.state = 'tapped'; g.finish(A, 'SUB', s.d.n); }
+    else if (s.esc >= 1) {
+      this.sub = null; A.lockT = 1.1; A.stam -= 8; D.weak[s.d.lim] = (D.weak[s.d.lim] || 0) + .08;
+      g.event(D, '탈출!'); SFX.block();
+    }
+  }
+  buildPoses() {
+    const T = this.top, B = this.bot;
+    buildPos(this.pos, T, B, this.A, T.tp, B.tp);
+    if (this.pos !== 'CLINCH') {
+      T.yaw = this.A.yaw + ({ SIDE: PI / 2, BACK: 0 }[this.pos] ?? PI);
+      B.yaw = this.A.yaw + (this.pos === 'BACK' ? 0 : PI);
+    }
+    const tr = this.tr;
+    if (tr && tr.def.to !== 'STAND' && this.pos !== 'CLINCH') {
+      const def = tr.def, nt = def.swap ? B : T, nb = def.swap ? T : B;
+      buildPos(def.to, nt, nb, this.A, this.sT, this.sB);
+      const w = .45 * sstep(tr.t);
+      nt.tp.toward(this.sT, w); nb.tp.toward(this.sB, w);
+    } else if (tr) {
+      const w = sstep(tr.t) * (tr.def.to === 'STAND' ? .12 : .08);
+      tr.who.tp.pel.y += w;
+    }
+    for (const f of [T, B]) {
+      const o = this.other(f), gs = f.gs, P = f.tp;
+      if (gs) {
+        const st = gs.d.st / (.8 + .2 * f.stamF);
+        const ext = gs.t < st ? sstep(gs.t / st) : 1 - sstep((gs.t - st) / gs.d.rc);
+        if (gs.leg) {
+          const fw = fwdV(f.yaw, _g1);
+          _g2.copy(P.pel).addScaledVector(fw, .3 * ext); _g2.y = lerp(P.f[gs.li].y, P.pel.y - .2 + (gs.n === 'hknee' ? .25 : 0), ext);
+          P.f[gs.li].lerp(_g2, ext); P.kp[gs.li].copy(fw).y = .8;
+        } else {
+          const tgt = gs.d.zone === 'head' ? o.J[J.HEAD] : o.J[J.CHE];
+          P.h[gs.li].lerp(tgt, ext * (gs.n === 'elbow' ? .8 : 1));
+          if (gs.n === 'elbow') P.ep[gs.li].subVectors(tgt, P.pel).normalize();
+        }
+      }
+      if (f.cover && !gs) { // 커버: 손을 얼굴 앞으로
+        _g1.copy(f.J[J.NOSE]).sub(f.J[J.HEAD]).normalize();
+        for (let i = 0; i < 2; i++) { const s = i ? -1 : 1; P.h[i].copy(f.J[J.HEAD]).addScaledVector(_g1, .14).addScaledVector(_g2.subVectors(f.J[J.SHL], f.J[J.SHR]).normalize(), s * .07); }
+      }
+    }
+    const se = this.subE || this.sub;
+    if (se) {
+      const A = se.atk, D = se.def, prog = this.sub ? .7 + .3 * Math.sin(this.g.time * 9) * (this.sub.caught ? 1 : .3) : sstep(se.t / se.dur);
+      if (se.d.lim === 'neck') {
+        _g1.lerpVectors(D.J[J.CHE], D.J[J.HEAD], .45);
+        for (let i = 0; i < 2; i++) A.tp.h[i].lerp(_g1, prog * .9);
+      } else {
+        const ai = 1; _g1.lerpVectors(D.J[EL_IDX[ai]], D.J[HA_IDX[ai]], .5);
+        for (let i = 0; i < 2; i++) A.tp.h[i].lerp(_g1, prog * .85);
+        D.tp.h[ai].lerp(_g2.copy(A.J[J.CHE]), prog * .5);
+      }
+      for (let i = 0; i < 2; i++) D.tp.h[i === 1 && se.d.lim !== 'neck' ? 0 : i].lerp(A.J[HA_IDX[i]], .6 * prog);
+    }
+  }
+}

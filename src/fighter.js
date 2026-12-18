@@ -1,0 +1,430 @@
+'use strict';
+// ---------- 파이터: 스탠딩 이동, 타격, 태클, 데미지, 다운/KO ----------
+const STAND_H = .95;
+let SID = 0;
+const _f1 = new V3(), _f2 = new V3(), _f3 = new V3(), _f4 = new V3(), _fc = new V3(), _fd = new V3();
+const _fq = new QT(), _fq2 = new QT(), _fq3 = new QT(), _fq4 = new QT();
+const mkJ = () => Array.from({ length: NJ }, () => new V3());
+
+class Fighter {
+  constructor(g, idx, o) {
+    this.g = g; this.idx = idx; this.name = o.name; this.col = o.col; this.css = o.css;
+    this.pad = Input.kb; this.ai = null;
+    this.mq = new Mannequin(g.scene, o.col, idx);
+    this.J = mkJ(); this.Jp = mkJ(); this.jb = null;
+    this.pose = new Pose(); this.tp = new Pose(); this.rag = new Ragdoll();
+    this.pos = new V3(); this.vel = new V3(); this.yaw = 0; this.stance = 1;
+    this.ft = [0, 1].map(() => ({ p: new V3(), a: new V3(), b: new V3(), t: 1, d: .16 }));
+    this.lean = { x: 0, y: 0 };
+    this.flk = { hp: 0, hy: 0, hr: 0, sp: 0, vhp: 0, vhy: 0, vhr: 0, vsp: 0 };
+    this.resetMatch();
+  }
+  get opp() { return this.g.F[1 - this.idx]; }
+  get stamF() { return clamp(this.stam / 100, 0, 1); }
+  resetMatch() {
+    this.hp = { head: 100, body: 100, legs: 100 }; this.stamMax = 100; this.stam = 100;
+    this.stats = { thr: 0, land: 0, dmg: 0, td: 0, tda: 0, kd: 0, sub: 0, sweep: 0 };
+    this.weak = { neck: 0, arm: 0 }; this.stance = 1;
+  }
+  place(x, z, yaw) {
+    this.pos.set(x, 0, z); this.vel.set(0, 0, 0); this.yaw = yaw;
+    this.state = 'stand'; this.strike = null; this.buf = null; this.sh = null; this.gr = null; this.gs = null;
+    this.stun = 0; this.rockT = 0; this.block = false; this.cover = false;
+    this.rtT = 9; this.ltT = 9; this.slipT = 9; this.prevLm = 0; this.dashCd = 0; this.lockT = 0; this.sprawlLock = 0;
+    this.downT = 0; this.kdRound = 0; this.counterT = 0; this.unans = 0; this.unansT = 0; this.subDefLock = 0; this.riseT = 0; this.jb = null;
+    this.lean.x = this.lean.y = 0; for (const k in this.flk) this.flk[k] = 0;
+    this.initFeet();
+    this.buildStand(); this.pose.copy(this.tp); solvePose(this.pose, this.J);
+    for (let i = 0; i < NJ; i++) this.Jp[i].copy(this.J[i]);
+  }
+  footLocal(i) { // 스탠스상 발 위치(로컬)
+    const s = i === 0 ? 1 : -1, lead = s === this.stance;
+    return lead ? [s * .12, .24] : [s * .14, -.22];
+  }
+  initFeet() {
+    for (let i = 0; i < 2; i++) { const [x, z] = this.footLocal(i); fl(this.pos.x, this.pos.z, this.yaw, x, .07, z, this.ft[i].p); this.ft[i].t = 1; }
+  }
+  tick(dt) {
+    this.rtT += dt; this.ltT += dt; this.slipT += dt; this.dashCd -= dt; this.lockT -= dt; this.sprawlLock -= dt; this.counterT -= dt;
+    this.rockT -= dt; this.riseT -= dt; this.unansT -= dt; this.subDefLock -= dt;
+    if (this.unansT <= 0) this.unans = 0;
+    const p = this.pad;
+    if (p.pressed(BTN.RT)) this.rtT = 0;
+    if (p.pressed(BTN.LT)) this.ltT = 0;
+    this.stun = Math.max(0, this.stun - (this.rockT > 0 ? 3.5 : 7) * dt);
+    const f = this.flk, K = 170, C = 17;
+    f.vhp += (-K * f.hp - C * f.vhp) * dt; f.hp += f.vhp * dt;
+    f.vhy += (-K * f.hy - C * f.vhy) * dt; f.hy += f.vhy * dt;
+    f.vhr += (-K * f.hr - C * f.vhr) * dt; f.hr += f.vhr * dt;
+    f.vsp += (-K * f.sp - C * f.vsp) * dt; f.sp += f.vsp * dt;
+    this.stam = clamp(this.stam, 0, this.stamMax);
+  }
+  update(dt) {
+    this.tick(dt);
+    const S = this.state;
+    if (S === 'down') return this.updateDown(dt);
+    if (S === 'ko' || S === 'tapped') { if (S === 'ko') this.rag.step(dt); return; }
+    if (S === 'grapple') return;
+    this.updateStand(dt);
+  }
+  canAct() { return this.g.canAct() && this.lockT <= 0 && this.state === 'stand'; }
+
+  updateStand(dt) {
+    const p = this.pad, o = this.opp, S = this.state;
+    const dx = o.pos.x - this.pos.x, dz = o.pos.z - this.pos.z, dist = Math.hypot(dx, dz); this.dist = dist;
+    const live = this.g.canAct() && S !== 'idle';
+    const act = this.canAct();
+    // 상대를 향해 회전 (회전 속도 제한 → 빠르게 돌면 각도를 뺏을 수 있음)
+    const want = Math.atan2(dx, dz);
+    let tr = this.strike ? 3 : 7.5; if (this.rockT > 0) tr *= .5; if (S !== 'stand' && S !== 'idle') tr = 1.2;
+    this.yaw += clamp(wrapA(want - this.yaw), -tr * dt, tr * dt);
+    // 오른스틱 = 머리 움직임 (슬립/덕/스웨이)
+    let rx = live && S === 'stand' ? p.rx : 0, ry = live && S === 'stand' ? p.ry : 0;
+    if (this.rockT > 0) { rx *= .5; ry *= .5; }
+    const lk = kexp(15 * (.55 + .45 * this.stamF), dt);
+    this.lean.x += (rx - this.lean.x) * lk; this.lean.y += (ry - this.lean.y) * lk;
+    const lm = Math.hypot(rx, ry);
+    if (lm > .6 && this.prevLm <= .6) { this.slipT = 0; this.stam -= 1.2; }
+    this.prevLm = lm;
+    this.block = live && S === 'stand' && !this.strike && p.held(BTN.RT);
+    // 이동 (스틱 위 = 상대 쪽)
+    let mx = live && S === 'stand' ? p.lx : 0, my = live && S === 'stand' ? p.ly : 0;
+    if (this.lockT > 0) { mx *= .3; my *= .3; }
+    const fw = fwdV(this.yaw, _f1), lf = leftV(this.yaw, _f2);
+    const base = my < -.3 ? 1.95 : 2.2;
+    const mul = (.55 + .45 * this.hp.legs / 100) * (.7 + .3 * this.stamF) * (this.strike ? .35 : 1) * (this.block ? .55 : 1) * (this.rockT > 0 ? .55 : 1);
+    if (S !== 'shoot') {
+      const tvx = (fw.x * my - lf.x * mx) * base * mul, tvz = (fw.z * my - lf.z * mx) * base * mul;
+      const ak = kexp(S === 'stand' || S === 'idle' ? 11 : 5, dt);
+      this.vel.x += (tvx - this.vel.x) * ak; this.vel.z += (tvz - this.vel.z) * ak;
+    }
+    if (act && p.pressed(BTN.LS) && this.dashCd <= 0 && this.stam > 8) {
+      let ddx = fw.x * my - lf.x * mx, ddz = fw.z * my - lf.z * mx; const m = Math.hypot(ddx, ddz);
+      if (m < .2) { ddx = -fw.x; ddz = -fw.z; } else { ddx /= m; ddz /= m; }
+      this.vel.x += ddx * 3.3; this.vel.z += ddz * 3.3; this.stam -= 6; this.dashCd = .5;
+    }
+    if (act) this.readActions(p, dist, o);
+    if (S === 'shoot') this.updateShoot(dt, dist, o);
+    else if (S === 'stuffed') { this.stuffT -= dt; if (this.stuffT <= 0) this.state = 'stand'; }
+    else if (S === 'sprawl') { this.sprT -= dt; if (this.sprT <= 0) this.state = 'stand'; }
+    else if (S === 'reach') this.updateReach(dt, dist, o);
+    if (this.strike) this.updateStrike(dt, o);
+    if (this.buf) { this.buf.t -= dt; if (this.buf.t <= 0) this.buf = null; else if (this.state === 'stand' && this.canChain()) { this.startStrike(this.buf.n); this.buf = null; } }
+    this.pos.addScaledVector(this.vel, dt); arenaClamp(this.pos, .35);
+    const moving = Math.hypot(this.vel.x, this.vel.z) > .4;
+    if (!this.strike && S === 'stand') {
+      let r = (moving ? 6 : 11) * (.5 + .5 * this.hp.body / 100); if (this.block) r = 3;
+      this.stam = Math.min(this.stamMax, this.stam + r * dt);
+    }
+    this.stam = Math.max(0, this.stam);
+    this.updateFeet(dt);
+    this.buildStand();
+  }
+  readActions(p, dist, o) {
+    if (p.held(BTN.LT)) {
+      if (p.pressed(BTN.A)) return this.startShoot('double');
+      if (p.pressed(BTN.X)) return this.startShoot('single');
+      if (p.pressed(BTN.Y)) return this.startReach();
+      if (p.pressed(BTN.LT)) {
+        if (o.state === 'down' && dist < 2) return this.g.pounce(this, o);
+        this.trySprawl(o);
+      }
+      return;
+    }
+    if (p.pressed(BTN.RS) && !this.strike) this.stance = -this.stance;
+    const n = this.readStrike(p);
+    if (n) { if (this.canChain()) this.startStrike(n); else this.buf = { n, t: .22 }; }
+  }
+  readStrike(p) {
+    const lb = p.held(BTN.LB), rb = p.held(BTN.RB);
+    if (p.pressed(BTN.X)) return lb ? 'lhook' : rb ? 'lupp' : 'jab';
+    if (p.pressed(BTN.Y)) return lb ? 'rhook' : rb ? 'rupp' : 'cross';
+    if (p.pressed(BTN.A)) return lb ? 'lhead' : rb ? 'teep' : 'lkick';
+    if (p.pressed(BTN.B)) return lb ? 'rhead' : rb ? 'rbody' : 'rkick';
+    return null;
+  }
+  canChain() { const s = this.strike; return !s || (s.ph === 2 && s.r > (s.d.limb === 'f' ? .6 : .35)); }
+  startStrike(n) {
+    const d = STR[n]; if (!d || this.stam < 2) return;
+    const sm = .75 + .25 * this.stamF, s = d.lead ? this.stance : -this.stance;
+    let tgt = d.tgt; if (d.limb === 'h' && this.lean.y < -.45) tgt = 'body';
+    const st = this.strike = { d, n, id: ++SID, t: 0, st: d.st / sm, ac: d.ac, rc: d.rc / sm, s, li: s > 0 ? 0 : 1, tgt, e: 0, ph: 0, r: 0, hit: false, aim: new V3(), dir: new V3(0, 0, 1), G: new V3(), bonus: 1 };
+    if (this.counterT > 0) { st.st *= .8; st.bonus = 1.3; this.counterT = 0; }
+    if (this.slipT < .5) st.bonus = Math.max(st.bonus, 1.25);
+    if (d.limb === 'f') { st.G.copy(this.ft[st.li].p); this.ft[st.li].t = 1; }
+    this.aimAt(st, this.opp);
+    this.stam -= d.stam; this.stats.thr++; this.g.rs(this).thr++;
+    SFX.whoosh(d.limb === 'f' ? 1 : .4);
+  }
+  aimAt(st, o) {
+    const oj = o.J;
+    if (st.tgt === 'head') st.aim.copy(oj[J.HEAD]);
+    else if (st.tgt === 'body') st.aim.lerpVectors(oj[J.PEL], oj[J.CHE], .6);
+    else { const li = o.stance > 0 ? 0 : 1; st.aim.lerpVectors(oj[HIP_IDX[li]], oj[KN_IDX[li]], .6); }
+  }
+  updateStrike(dt, o) {
+    const st = this.strike; st.t += dt;
+    if (st.t < st.st * .6) this.aimAt(st, o);
+    const T = st.t;
+    if (T < st.st) { st.ph = 0; st.e = .88 * easeIn(T / st.st); }
+    else if (T < st.st + st.ac) { st.ph = 1; st.e = .88 + .12 * ((T - st.st) / st.ac); }
+    else {
+      if (st.ph < 2) { st.ph = 2; if (!st.hit) { st.whiff = true; st.rc += .07; this.stam -= 1; } }
+      st.r = (T - st.st - st.ac) / st.rc; st.e = 1 - sstep(st.r);
+      if (st.r >= 1) { this.strike = null; if (st.d.limb === 'f') { this.ft[st.li].p.copy(this.J[FT_IDX[st.li]]); this.ft[st.li].p.y = .07; } }
+    }
+  }
+  // 타격 판정용 선분
+  strikeSeg() {
+    const st = this.strike, d = st.d, i = st.li, Jn = this.J;
+    if (d.limb === 'h') return [_f3.lerpVectors(Jn[EL_IDX[i]], Jn[HA_IDX[i]], .55), Jn[HA_IDX[i]], .065];
+    if (d.path === 'front') return [Jn[FT_IDX[i]], Jn[TOE_IDX[i]], .07];
+    return [_f3.copy(Jn[KN_IDX[i]]), Jn[TOE_IDX[i]], .075];
+  }
+  // ---- 태클 ----
+  startShoot(kind) {
+    if (this.stam < 10) return;
+    this.state = 'shoot'; this.strike = null; this.buf = null;
+    this.sh = { kind, t: 0, id: ++SID, done: false };
+    this.stam -= kind === 'double' ? 13 : 10; this.stats.tda++; SFX.whoosh(.8);
+  }
+  updateShoot(dt, dist, o) {
+    const s = this.sh; s.t += dt;
+    const fw = fwdV(this.yaw, _f1), spd = s.t < .1 ? 1.2 : s.t < .36 ? 4.3 : 0, k = kexp(12, dt);
+    this.vel.x += (fw.x * spd - this.vel.x) * k; this.vel.z += (fw.z * spd - this.vel.z) * k;
+    if (!s.done && s.t >= .28 && dist < 1.0 && o.takeable()) { s.done = true; this.g.takedown(this, o, s.kind); return; }
+    if (s.t >= .45 && !s.done) { s.done = true; this.state = 'stuffed'; this.stuffT = .5; this.vel.multiplyScalar(.3); }
+  }
+  trySprawl(o) {
+    if (this.sprawlLock > 0) return;
+    if (o.state === 'shoot' && o.sh && !o.sh.done && o.sh.t > .03 && o.sh.t < .34) o.sprawledBy(this);
+    else this.sprawlLock = .35;
+  }
+  sprawledBy(o) {
+    this.sh.done = true; this.state = 'stuffed'; this.stuffT = .9; this.stam -= 8; this.vel.multiplyScalar(.2);
+    o.state = 'sprawl'; o.sprT = .55; o.strike = null;
+    this.g.event(o, '스프롤!'); this.g.rs(o).score += 3; SFX.thud();
+  }
+  takeable() { return ['stand', 'stuffed', 'shoot', 'reach', 'sprawl'].includes(this.state); }
+  startReach() {
+    if (this.stam < 6) return;
+    this.state = 'reach'; this.rcT = 0; this.rcDone = false; this.stam -= 5; this.strike = null;
+  }
+  updateReach(dt, dist, o) {
+    this.rcT += dt;
+    if (!this.rcDone && this.rcT >= .2) {
+      this.rcDone = true;
+      if (dist < 1.05 && o.takeable() && o.state !== 'shoot') {
+        if (o.ltT < .25) { this.g.event(o, '클린치 방어'); this.vel.addScaledVector(fwdV(this.yaw, _f1), -1.5); }
+        else return this.g.clinch(this, o);
+      }
+    }
+    if (this.rcT >= .45) this.state = 'stand';
+  }
+  // ---- 피격 ----
+  takeHit(att, st, zone) {
+    const d = st.d, g = this.g;
+    let dmg = d.dmg * (.6 + .4 * att.stamF) * st.bonus;
+    const counter = (this.strike && this.strike.ph < 2) || this.state === 'shoot';
+    if (counter) dmg *= 1.35;
+    const ang = Math.abs(wrapA(Math.atan2(att.pos.x - this.pos.x, att.pos.z - this.pos.z) - this.yaw));
+    if (ang > .6) dmg *= 1.2;
+    const ready = this.state === 'stand' && !this.strike;
+    if (zone === 'legs' && this.rtT < .3 && ready) {
+      att.hp.legs -= d.dmg * .6; att.stam -= 4; st.rc += .15;
+      g.event(this, '체크!'); SFX.block(); this.pad.rumble(.2, .4, 80); return 'check';
+    }
+    if (zone !== 'legs' && d.limb === 'h' && this.rtT < .13 && ready) {
+      st.rc += .3; this.counterT = .6; g.event(this, '패리!'); SFX.block(); this.pad.rumble(.1, .5, 60); return 'parry';
+    }
+    let blocked = false;
+    if (zone !== 'legs' && this.block && ang < 1.1) { blocked = true; dmg *= zone === 'head' ? .15 : .3; this.stam -= d.dmg * .9; }
+    // 맞은 방향
+    const afw = fwdV(att.yaw, _f1), alf = leftV(att.yaw, _f2), dir = _fd.copy(afw);
+    if (d.path === 'hook' || d.path === 'kick') dir.multiplyScalar(.5).addScaledVector(alf, -st.s * .85);
+    if (d.path === 'upp') dir.multiplyScalar(.5).y = .8;
+    dir.normalize();
+    const mfw = fwdV(this.yaw, _f3), mlf = leftV(this.yaw, _f4), fk = this.flk, pw = dmg * (blocked ? .3 : 1);
+    dmg *= zone === 'head' ? .45 : .75; // 전체 데미지 스케일
+    if (zone === 'head') {
+      this.hp.head -= dmg;
+      this.stun += (d.stun || dmg) * (blocked ? .15 : 1) * (1 + (100 - this.hp.head) / 80) * (counter ? 1.4 : 1);
+      fk.vhp += dir.dot(mfw) * pw * 1.6 - (d.path === 'upp' ? pw : 0); fk.vhy += dir.dot(mlf) * pw * 1.8; fk.vhr += dir.dot(mlf) * pw * .8;
+    } else if (zone === 'body') {
+      this.hp.body -= dmg; this.stam -= dmg * (blocked ? .3 : .9); fk.vsp += pw * 1.4;
+    } else { this.hp.legs -= dmg; fk.vsp += pw * .4; }
+    const push = (d.push || .7) * (blocked ? .6 : 1);
+    this.vel.x += dir.x * push; this.vel.z += dir.z * push;
+    if (!blocked) { att.stats.land++; att.g.rs(att).land++; }
+    att.stats.dmg += dmg; g.rs(att).score += dmg * (blocked ? .25 : 1);
+    g.hitFx(this, zone === 'head' ? J.HEAD : J.CHE, pw, blocked);
+    if (blocked) SFX.block(); else SFX.hit(clamp(dmg / 15, 0, 1));
+    this.pad.rumble(clamp(pw / 15, .1, 1), .5, 90 + pw * 6); att.pad.rumble(.05, clamp(pw / 20, .1, .6), 50);
+    if (blocked) return 'block';
+    if (this.strike) this.strike = null;
+    if (this.state === 'shoot') { this.state = 'stuffed'; this.stuffT = .6; this.sh.done = true; }
+    const imp = { pos: this.J[zone === 'head' ? J.HEAD : J.CHE].clone(), vec: dir.clone().multiplyScalar(2 + dmg * .18) };
+    if (this.hp.head <= 0) return this.ko(att, imp, 'KO');
+    if (zone === 'head' && this.hp.head < 35 && (dmg >= 10 || counter) && chance((35 - this.hp.head) / 35 * (counter ? .7 : .35) * Math.min(1.4, dmg / 12))) return this.ko(att, imp, 'KO');
+    if (zone === 'head' && this.stun >= 34) return this.knockdown(att, imp, 'head');
+    if (zone === 'body' && this.hp.body <= 0) { this.hp.body = 14; return this.knockdown(att, imp, 'body'); }
+    if (zone === 'legs' && this.hp.legs <= 0) { this.hp.legs = 14; return this.knockdown(att, imp, 'legs'); }
+    if (zone === 'head' && this.stun >= 20 && this.rockT <= 0) { this.rockT = 2.4; g.event(this, '휘청!'); }
+    return 'hit';
+  }
+  knockdown(att, imp, why) {
+    this.state = 'down'; this.downT = 0; this.strike = null; this.sh = null; this.buf = null; this.kdRound++;
+    att.stats.kd++; this.g.rs(att).score += 15; this.stun = 18;
+    this.rag.start(this.J, this.Jp, this.g.dt, imp);
+    SFX.thud(); this.g.onKnockdown(this, att, why);
+    if (this.kdRound >= 3) this.g.finish(att, 'TKO', '3 넉다운');
+    return 'kd';
+  }
+  updateDown(dt) {
+    this.rag.step(dt); this.downT += dt;
+    this.pos.set(this.rag.p[0].x, 0, this.rag.p[0].z);
+    if (this.downT > 2.3 && this.g.phase === 'fight') this.getUp();
+  }
+  getUp() {
+    const from = this.rag.p.map(v => v.clone());
+    const o = this.opp; this.pos.set(this.rag.p[0].x, 0, this.rag.p[0].z); arenaClamp(this.pos, .5);
+    this.yaw = Math.atan2(o.pos.x - this.pos.x, o.pos.z - this.pos.z);
+    this.state = 'stand'; this.vel.set(0, 0, 0); this.initFeet(); this.buildStand(); this.pose.copy(this.tp);
+    this.jb = { from, t: 0, dur: 1.0 }; this.lockT = 1.0; this.rockT = 1.8;
+  }
+  ko(att, imp, how) {
+    if (this.state === 'ko') return 'ko';
+    if (this.gr) this.g.endGrapple(true);
+    this.state = 'ko'; this.strike = null; this.gs = null;
+    this.rag.start(this.J, this.Jp, this.g.dt, imp);
+    SFX.thud(); this.g.finish(att, how);
+    return 'ko';
+  }
+  // ---- 발 스텝 ----
+  updateFeet(dt) {
+    const yaw = this.yaw, vx = this.vel.x, vz = this.vel.z, spd = Math.hypot(vx, vz);
+    let worst = -1, we = 0;
+    for (let i = 0; i < 2; i++) {
+      const f = this.ft[i];
+      if (this.strike && this.strike.d.limb === 'f' && this.strike.li === i) continue;
+      if (f.t < 1) {
+        f.t = Math.min(1, f.t + dt / f.d); f.p.lerpVectors(f.a, f.b, sstep(f.t)); f.p.y = .07 + Math.sin(PI * f.t) * .07;
+        continue;
+      }
+      const [lx, lz] = this.footLocal(i);
+      fl(this.pos.x + vx * .12, this.pos.z + vz * .12, yaw, lx, .07, lz, _f3);
+      const err = _f3.distanceTo(f.p);
+      if (err > (spd > .3 ? .13 : .2) && err > we) { we = err; worst = i; }
+    }
+    if (worst >= 0 && this.ft[1 - worst].t >= 1 && !(this.state !== 'stand' && this.state !== 'idle' && this.state !== 'grapple')) {
+      const f = this.ft[worst], [lx, lz] = this.footLocal(worst);
+      f.a.copy(f.p); fl(this.pos.x + vx * .2, this.pos.z + vz * .2, yaw, lx, .07, lz, f.b);
+      f.t = 0; f.d = clamp(.2 - spd * .025, .11, .2);
+    }
+  }
+  // ---- 스탠딩 포즈 생성 ----
+  buildStand() {
+    const P = this.tp, ls = this.stance, yaw = this.yaw, st = this.strike, fk = this.flk, o = this.opp, S = this.state;
+    const duck = Math.max(0, -this.lean.y), sway = Math.max(0, this.lean.y), lat = this.lean.x;
+    let lunge = 0, twist = 0, leanF = 0, pivot = 0, roll = 0, drop = 0;
+    if (st) { const d = st.d, e = st.e; lunge = (d.lunge || 0) * e; twist = -st.s * (d.twist || 0) * e; leanF = (d.lean || 0) * e; pivot = -st.s * (d.pivot || 0) * e; roll = st.s * (d.roll || 0) * e; drop = (d.drop || 0) * e; }
+    const rk = this.rockT > 0 ? Math.sin(this.g.time * 3.1) * .1 * Math.min(1, this.rockT) : 0;
+    let ph = STAND_H - duck * .2 - drop - (this.stam < 15 ? .03 : 0);
+    let pitch = .12 + duck * .5 - sway * .35 + leanF + fk.sp, fwdOff = lunge - sway * .08, k = 0;
+    if (S === 'shoot') { k = sstep(this.sh.t / .26); ph = lerp(ph, .52, k); pitch = lerp(pitch, 1.0, k); fwdOff += k * .12; }
+    else if (S === 'stuffed') { ph = .45; pitch = 1.15; }
+    else if (S === 'sprawl') { ph = .55; pitch = .95; fwdOff = -.25; }
+    fl(this.pos.x, this.pos.z, yaw, -lat * .07 + rk * .3, ph, fwdOff, P.pel);
+    qYaw(yaw - ls * .4 + pivot, P.pq); if (roll) P.pq.multiply(qEul(0, 0, roll * .6, _fq));
+    qEul(pitch, ls * .22 + twist, lat * .38 + roll + rk, P.sp);
+    const cq = _fq2.copy(P.pq).multiply(P.sp);
+    const hq = qYaw(yaw + fk.hy, _fq3).multiply(qEul(.08 + duck * .15 + fk.hp, 0, lat * .2 + fk.hr + rk, _fq4));
+    P.nk.copy(cq).invert().multiply(hq);
+    const che = _f1.set(0, DIM.spine, 0).applyQuaternion(cq).add(P.pel);
+    for (let i = 0; i < 2; i++) {
+      const s = i === 0 ? 1 : -1, lead = s === ls;
+      let gx, gy, gz;
+      if (this.block) { gx = s * .085; gy = .17; gz = .2; } else if (lead) { gx = s * .1; gy = .04; gz = .31; } else { gx = s * .12; gy = .07; gz = .17; }
+      if (this.rockT > 0) gy -= .14; else if (this.stam < 20) gy -= .07;
+      P.h[i].set(gx, gy, gz).applyQuaternion(cq).add(che);
+      if (this.block) P.ep[i].set(s * .1, -1, .25).applyQuaternion(cq); else P.ep[i].set(s * .6, -1, -.2).applyQuaternion(cq);
+      P.f[i].copy(this.ft[i].p);
+      flDir(yaw, s * .35, 0, 1, P.kp[i]);
+      fwdV(yaw - ls * (lead ? .25 : .85), P.td[i]).y = -.15;
+      // 상태별 덮어쓰기
+      if (S === 'shoot') {
+        _f2.copy(o.J[KN_IDX[1 - i]]); _f2.y += .1; P.h[i].lerp(_f2, k);
+        if (lead) fl(this.pos.x, this.pos.z, yaw, s * .15, .07, .32, P.f[i]);
+        else { fl(this.pos.x, this.pos.z, yaw, s * .15, .07, -.5, P.f[i]); flDir(yaw, 0, -1, .6, P.kp[i]); }
+      } else if (S === 'stuffed') {
+        fl(this.pos.x, this.pos.z, yaw, s * .22, .06, .42, P.h[i]);
+        fl(this.pos.x, this.pos.z, yaw, s * .15, .07, -.45, P.f[i]); flDir(yaw, 0, -1, .6, P.kp[i]);
+      } else if (S === 'sprawl') {
+        P.h[i].copy(o.J[J.CHE]).addScaledVector(leftV(o.yaw, _f2), -s * .15);
+        fl(this.pos.x, this.pos.z, yaw, s * .3, .07, -.85, P.f[i]); flDir(yaw, 0, -1, .4, P.kp[i]);
+      } else if (S === 'reach') {
+        _f2.copy(o.J[J.HEAD]); _f2.y -= .12; _f2.addScaledVector(leftV(o.yaw, _f3), -s * .07);
+        P.h[i].lerp(_f2, sstep(this.rcT / .2));
+      }
+    }
+    if (st) this.strikePose(P, duck);
+  }
+  strikePose(P, duck) {
+    const st = this.strike, d = st.d, i = st.li, yaw = this.yaw, px = this.pos.x, pz = this.pos.z;
+    if (d.limb === 'h') {
+      const G = _f3.copy(P.h[i]);
+      st.dir.subVectors(st.aim, G).normalize();
+      const A = _f4.copy(st.aim).addScaledVector(st.dir, d.over || .08);
+      if (st.ph < 2) {
+        let C;
+        if (d.path === 'hook') C = fl(px, pz, yaw, st.s * .5, 1.36 - duck * .2, .36, _fc);
+        else if (d.path === 'upp') C = fl(px, pz, yaw, st.s * .1, 1.0 - duck * .2, .3, _fc);
+        else C = _fc.lerpVectors(G, A, .5);
+        bez(G, C, A, st.e, P.h[i]);
+      } else P.h[i].lerpVectors(G, A, st.e);
+      if (d.path === 'hook') flDir(yaw, st.s, .35, -.2, P.ep[i]);
+      else if (d.path === 'upp') flDir(yaw, st.s * .4, -1, -.3, P.ep[i]);
+      else flDir(yaw, st.s * .5, -1, -.1, P.ep[i]);
+    } else {
+      const front = d.path === 'front';
+      const A = _f4.copy(st.aim).addScaledVector(leftV(yaw, _f3), front ? 0 : -st.s * .28);
+      if (front) A.addScaledVector(fwdV(yaw, _f3), .12);
+      st.dir.subVectors(A, st.G).normalize();
+      const h = st.tgt === 'head' ? 1.05 : st.tgt === 'body' ? .8 : .55;
+      const C = front ? fl(px, pz, yaw, st.s * .1, .8, .3, _fc) : fl(px, pz, yaw, st.s * .5, h, .3, _fc);
+      bez(st.G, C, A, st.e, P.f[i]);
+      if (front) flDir(yaw, 0, 1, 1, P.kp[i]); else flDir(yaw, -st.s * .2, .6, 1, P.kp[i]);
+      fwdV(yaw, P.td[i]).y = .3;
+    }
+  }
+  // ---- 최종 포즈 → 관절 → 메쉬 ----
+  finalize(dt) {
+    for (let i = 0; i < NJ; i++) this.Jp[i].copy(this.J[i]);
+    if (this.state === 'down' || this.state === 'ko') {
+      for (let i = 0; i < NJ; i++) this.J[i].copy(this.rag.p[i]);
+    } else {
+      const kb = kexp(this.gr ? this.gr.blendK : (this.riseT > 0 ? 7 : 24), dt), kl = [kb, kb, kb, kb];
+      if (this.strike) kl[this.strike.d.limb === 'h' ? this.strike.li : 2 + this.strike.li] = 1;
+      if (this.gs) kl[this.gs.li + (this.gs.leg ? 2 : 0)] = kexp(32, dt);
+      this.pose.toward(this.tp, kb, kl);
+      solvePose(this.pose, this.J);
+      if (this.jb) {
+        this.jb.t += dt; const w = sstep(this.jb.t / this.jb.dur);
+        for (let i = 0; i < NJ; i++) this.J[i].lerpVectors(this.jb.from[i], this.J[i], w);
+        if (this.jb.t >= this.jb.dur) this.jb = null;
+      }
+    }
+    this.mq.update(this.J); this.mq.setDamage(this.hp.head);
+  }
+  startJB(dur) { this.jb = { from: this.J.map(v => v.clone()), t: 0, dur }; }
+  zones() {
+    const Jn = this.J;
+    return [
+      ['head', _z1.copy(Jn[J.HEAD]).setY(Jn[J.HEAD].y - .05), _z2.copy(Jn[J.HEAD]).setY(Jn[J.HEAD].y + .05), .12],
+      ['body', _z3.lerpVectors(Jn[J.PEL], Jn[J.CHE], .1), _z4.lerpVectors(Jn[J.PEL], Jn[J.CHE], .95), .16],
+      ['legs', Jn[J.HIPL], Jn[J.KNL], .085], ['legs', Jn[J.HIPR], Jn[J.KNR], .085],
+      ['legs', Jn[J.KNL], Jn[J.FTL], .06], ['legs', Jn[J.KNR], Jn[J.FTR], .06]
+    ];
+  }
+}
+const _z1 = new V3(), _z2 = new V3(), _z3 = new V3(), _z4 = new V3();

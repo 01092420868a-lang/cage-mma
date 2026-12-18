@@ -1,0 +1,78 @@
+'use strict';
+// ---------- 기술 데이터 ----------
+// 스탠딩 타격. limb h=손 f=발, lead=리드쪽 팔다리, path: str 직선 / hook / upp / kick 라운드 / front 앞차기
+// st 시동, ac 유효, rc 회수(초). twist=그 쪽 어깨를 앞으로 돌리는 양, pivot=골반 회전, roll=반대로 기울기
+const STR = {
+  jab:   { n: '잽', limb: 'h', lead: 1, path: 'str', tgt: 'head', st: .12, ac: .07, rc: .17, dmg: 4, stam: 2.5, stun: 3, lunge: 0.27, twist: .15, lean: .1, over: .09 },
+  cross: { n: '크로스', limb: 'h', lead: 0, path: 'str', tgt: 'head', st: .17, ac: .08, rc: .24, dmg: 8, stam: 4.5, stun: 8, lunge: 0.22, twist: .6, lean: .15, over: .09 },
+  lhook: { n: '리드 훅', limb: 'h', lead: 1, path: 'hook', tgt: 'head', st: .19, ac: .08, rc: .27, dmg: 9, stam: 5.5, stun: 10, lunge: 0.1, twist: .5, lean: .05, over: .06 },
+  rhook: { n: '리어 훅', limb: 'h', lead: 0, path: 'hook', tgt: 'head', st: .23, ac: .08, rc: .3, dmg: 11, stam: 6.5, stun: 12, lunge: 0.12, twist: .7, lean: .05, over: .06 },
+  lupp:  { n: '리드 어퍼', limb: 'h', lead: 1, path: 'upp', tgt: 'head', st: .19, ac: .08, rc: .27, dmg: 8, stam: 5, stun: 10, lunge: 0.1, twist: .3, lean: -.05, drop: .06, over: .07 },
+  rupp:  { n: '리어 어퍼', limb: 'h', lead: 0, path: 'upp', tgt: 'head', st: .22, ac: .08, rc: .3, dmg: 10, stam: 6, stun: 12, lunge: 0.12, twist: .5, lean: -.05, drop: .08, over: .07 },
+  lkick: { n: '리드 로킥', limb: 'f', lead: 1, path: 'kick', tgt: 'leg', st: .24, ac: .09, rc: .3, dmg: 5, stam: 5, pivot: .4, roll: .1, lunge: 0.03 },
+  rkick: { n: '리어 로킥', limb: 'f', lead: 0, path: 'kick', tgt: 'leg', st: .3, ac: .1, rc: .34, dmg: 9, stam: 7.5, pivot: .8, roll: .15, lunge: 0.18 },
+  teep:  { n: '팁 킥', limb: 'f', lead: 1, path: 'front', tgt: 'body', st: .25, ac: .1, rc: .3, dmg: 4, stam: 5, push: 2.4, lunge: 0.06, lean: -.15 },
+  rbody: { n: '미들킥', limb: 'f', lead: 0, path: 'kick', tgt: 'body', st: .34, ac: .1, rc: .36, dmg: 11, stam: 9, pivot: .9, roll: .3, lunge: 0.17 },
+  lhead: { n: '리드 하이킥', limb: 'f', lead: 1, path: 'kick', tgt: 'head', st: .36, ac: .1, rc: .38, dmg: 11, stam: 9, stun: 18, pivot: .6, roll: .45, lunge: 0.18 },
+  rhead: { n: '헤드킥', limb: 'f', lead: 0, path: 'kick', tgt: 'head', st: .42, ac: .1, rc: .42, dmg: 17, stam: 12, stun: 30, pivot: 1.0, roll: .5, lunge: 0.22 },
+};
+for (const k in STR) STR[k].key = k;
+
+const POS_NAME = { CLINCH: '클린치', GUARD: '풀 가드', HALF: '하프 가드', SIDE: '사이드 컨트롤', MOUNT: '마운트', BACK: '백 컨트롤' };
+const ARROW = { up: '↑', down: '↓', left: '←', right: '→' };
+
+// 포지션 전환: 오른스틱 플릭으로 시작, 상대가 같은 방향을 플릭하면 막힘
+const GT = {
+  CLINCH: {
+    top: { up: { to: 'HALF', n: '트립 테이크다운', dur: .8, c: 10, td: 1 }, left: { to: 'GUARD', n: '바디락 테이크다운', dur: .65, c: 9, td: 1 }, right: { to: 'BACK', n: '백 테이크', dur: .95, c: 10 }, down: { to: 'STAND', n: '클린치 풀기', dur: .25, c: 2 } },
+    bot: { down: { to: 'STAND', n: '클린치 탈출', dur: .55, c: 6 }, up: { to: 'CLINCH', swap: 1, n: '클린치 역전', dur: .7, c: 7 } }
+  },
+  GUARD: {
+    top: { right: { to: 'HALF', n: '가드 패스', dur: .85, c: 8 }, left: { to: 'SIDE', n: '토레안도 패스', dur: 1.1, c: 11 }, up: { to: 'STAND', n: '스탠드업', dur: .7, c: 6 } },
+    bot: { right: { to: 'MOUNT', swap: 1, n: '시저 스윕', dur: .95, c: 10, sweep: 1 }, left: { to: 'BACK', swap: 1, n: '백 테이크', dur: 1.1, c: 11, sweep: 1 }, up: { to: 'STAND', n: '일어나기', dur: 1.0, c: 9 } }
+  },
+  HALF: {
+    top: { right: { to: 'SIDE', n: '하프 패스', dur: .8, c: 8 }, left: { to: 'MOUNT', n: '마운트 진입', dur: 1.0, c: 10 }, up: { to: 'STAND', n: '스탠드업', dur: .6, c: 5 } },
+    bot: { right: { to: 'GUARD', n: '가드 회복', dur: .8, c: 8 }, left: { to: 'HALF', swap: 1, n: '하프가드 스윕', dur: 1.0, c: 10, sweep: 1 }, up: { to: 'STAND', n: '일어나기', dur: 1.1, c: 10 } }
+  },
+  SIDE: {
+    top: { right: { to: 'MOUNT', n: '마운트 진입', dur: .85, c: 9 }, left: { to: 'BACK', n: '백 테이크', dur: 1.0, c: 10 }, down: { to: 'HALF', n: '하프로 후퇴', dur: .5, c: 3 }, up: { to: 'STAND', n: '스탠드업', dur: .5, c: 4 } },
+    bot: { right: { to: 'HALF', n: '하프가드 회복', dur: .85, c: 8 }, left: { to: 'GUARD', n: '가드 회복', dur: 1.1, c: 11 }, up: { to: 'STAND', n: '일어나기', dur: 1.2, c: 12 } }
+  },
+  MOUNT: {
+    top: { right: { to: 'BACK', n: '백 테이크', dur: .8, c: 8 }, left: { to: 'SIDE', n: '사이드로', dur: .5, c: 3 }, up: { to: 'STAND', n: '스탠드업', dur: .5, c: 4 } },
+    bot: { right: { to: 'HALF', n: '엘보-니 탈출', dur: 1.0, c: 11 }, left: { to: 'GUARD', swap: 1, n: '브릿지 스윕', dur: 1.1, c: 12, sweep: 1 } }
+  },
+  BACK: {
+    top: { right: { to: 'MOUNT', n: '마운트로', dur: .8, c: 8 }, up: { to: 'STAND', n: '스탠드업', dur: .6, c: 5 } },
+    bot: { right: { to: 'GUARD', swap: 1, n: '백 탈출', dur: 1.15, c: 12 }, up: { to: 'STAND', n: '일어나기', dur: 1.3, c: 13 } }
+  }
+};
+
+// 그라운드/클린치 타격 (판정은 추상: 시동이 끝나면 적중, 커버로 감쇄)
+const GS = {
+  punch: { n: '파운딩', st: .16, rc: .3, stam: 4, zone: 'head' },
+  elbow: { n: '엘보', st: .22, rc: .38, stam: 6, zone: 'head' },
+  knee:  { n: '니킥', st: .24, rc: .32, stam: 5, zone: 'body', leg: 1 },
+  hknee: { n: '머리 니킥', st: .3, rc: .36, stam: 7, zone: 'head', leg: 1 },
+};
+// 포지션·역할별 데미지 (0이면 사용 불가)
+const GS_DMG = {
+  CLINCH: { top: { punch: 4, elbow: 7, knee: 8, hknee: 13 }, bot: { punch: 3, elbow: 5, knee: 6, hknee: 0 } },
+  GUARD: { top: { punch: 4, elbow: 6 }, bot: { punch: 2.5, elbow: 4 } },
+  HALF: { top: { punch: 5, elbow: 7 }, bot: { punch: 2, elbow: 0 } },
+  SIDE: { top: { punch: 6, elbow: 8, knee: 7 }, bot: { punch: 1.5, elbow: 0 } },
+  MOUNT: { top: { punch: 8, elbow: 10 }, bot: { punch: 1.5, elbow: 0 } },
+  BACK: { top: { punch: 6, elbow: 0 }, bot: { punch: 0, elbow: 0 } },
+};
+
+// 서브미션: LT + 버튼. lim = neck(초크) | arm(관절)
+const SUBS = {
+  CLINCH: { top: { Y: { n: '길로틴 초크', lim: 'neck' } }, bot: { Y: { n: '길로틴 초크', lim: 'neck', diff: .15 } } },
+  GUARD: { bot: { X: { n: '암바', lim: 'arm' }, Y: { n: '트라이앵글 초크', lim: 'neck' }, A: { n: '키무라', lim: 'arm' }, B: { n: '길로틴 초크', lim: 'neck' } } },
+  HALF: { top: { Y: { n: '다스 초크', lim: 'neck' }, A: { n: '키무라', lim: 'arm' } }, bot: { A: { n: '키무라', lim: 'arm', diff: .15 } } },
+  SIDE: { top: { X: { n: '키무라', lim: 'arm' }, Y: { n: '암 트라이앵글', lim: 'neck' }, A: { n: '아메리카나', lim: 'arm' } } },
+  MOUNT: { top: { X: { n: '암바', lim: 'arm' }, Y: { n: '암 트라이앵글', lim: 'neck' }, A: { n: '아메리카나', lim: 'arm' } } },
+  BACK: { top: { Y: { n: '리어 네이키드 초크', lim: 'neck', diff: -.15 }, X: { n: '바디 트라이앵글 암바', lim: 'arm' } } },
+};
+const SUB_BTN = { X: BTN.X, Y: BTN.Y, A: BTN.A, B: BTN.B };

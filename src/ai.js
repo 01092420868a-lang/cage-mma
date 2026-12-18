@@ -1,0 +1,134 @@
+'use strict';
+// ---------- CPU: 가상 패드에 입력을 넣는 방식 (사람과 같은 규칙) ----------
+const AIP = {
+  easy:   { react: .38, block: .22, slip: .08, back: .12, sprawl: .3, trBlock: .25, subDef: .25, aggr: .55, shoot: .04, subLag: .35, cover: .3, combo: .3 },
+  normal: { react: .26, block: .38, slip: .15, back: .12, sprawl: .55, trBlock: .45, subDef: .45, aggr: .85, shoot: .07, subLag: .22, cover: .5, combo: .55 },
+  hard:   { react: .17, block: .48, slip: .25, back: .1, sprawl: .8, trBlock: .65, subDef: .65, aggr: 1.1, shoot: .09, subLag: .12, cover: .7, combo: .8 },
+};
+const COMBOS = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'lhook'], ['cross', 'lhook'], ['jab', 'rkick'], ['lkick'], ['rkick'], ['jab', 'cross', 'rbody'], ['rhead'], ['teep'], ['lhook', 'cross'], ['jab', 'rupp', 'lhook'], ['bjab', 'lhook']];
+const REACH = { jab: 1.18, cross: 1.18, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp: 1.0, lkick: 1.38, rkick: 1.28, teep: 1.28, rbody: 1.28, lhead: 1.28, rhead: 1.18, bjab: 1.08 };
+const STRIKE_KEYS = { jab: ['X'], cross: ['Y'], lhook: ['LB', 'X'], rhook: ['LB', 'Y'], lupp: ['RB', 'X'], rupp: ['RB', 'Y'], lkick: ['A'], rkick: ['B'], lhead: ['LB', 'A'], rhead: ['LB', 'B'], teep: ['RB', 'A'], rbody: ['RB', 'B'], bjab: ['X'] };
+
+class AI {
+  constructor(f, diff) {
+    this.f = f; this.p = AIP[diff] || AIP.normal; this.pad = new Pad('ai', -1); f.pad = this.pad;
+    this.hist = []; this.t = 0; this.plan = []; this.decT = 1; this.circ = 1; this.circT = 0;
+    this.holdRT = 0; this.slip = { x: 0, y: 0, t: 0 }; this.seen = new Set(); this.gT = 0; this.stickA = 0; this.subT = 0;
+    this.style = pick(['striker', 'grappler', 'balanced']);
+  }
+  snap(o, gr) {
+    return {
+      t: this.t, st: o.state, sid: o.strike ? o.strike.id : 0, sph: o.strike ? o.strike.ph : -1, spath: o.strike ? o.strike.d.path : '', stgt: o.strike ? o.strike.tgt : '', sr: o.strike ? o.strike.r : 0,
+      shid: o.sh ? o.sh.id : 0, sht: o.sh ? o.sh.t : 0,
+      tr: gr && gr.tr && gr.tr.who === o ? { id: gr.tr.id, dir: gr.tr.dir } : null,
+      se: gr && gr.subE && gr.subE.atk === o ? gr.subE.id : 0, gs: !!o.gs,
+      aD: gr && gr.sub ? (gr.sub.atk === o ? gr.sub.aA : gr.sub.aD) : 0
+    };
+  }
+  seen1(id) { if (!id || this.seen.has(id)) return false; this.seen.add(id); if (this.seen.size > 200) this.seen.clear(); return true; }
+  press(...names) { for (const n of names) this.pad.b[BTN[n]] = 1; }
+  stick(side, x, y) { const i = side === 'L' ? 0 : 2; this.pad.ax[i] = x; this.pad.ax[i + 1] = -y; }
+  update(dt) {
+    const f = this.f, o = f.opp, g = f.g, pad = this.pad; this.t += dt;
+    pad.latch(); pad.clear();
+    this.hist.push(this.snap(o, g.gr)); while (this.hist.length > 2 && this.t - this.hist[1].t > this.p.react) this.hist.shift();
+    const s = this.hist[0];
+    if (!g.canAct()) return;
+    if (f.state === 'grapple' && g.gr) return this.grapple(dt, s, g.gr);
+    if (f.state === 'stand' || f.state === 'reach' || f.state === 'shoot' || f.state === 'stuffed' || f.state === 'sprawl') this.stand(dt, s, o);
+  }
+  stand(dt, s, o) {
+    const f = this.f, p = this.p, dist = f.dist || 3;
+    // 방어 반응
+    if (s.st === 'shoot' && this.seen1(s.shid) && s.sht < .3 && chance(p.sprawl)) this.press('LT');
+    if (s.sid && s.sph >= 0 && s.sph < 2 && dist < 1.8 && this.seen1(s.sid)) {
+      const r = Math.random();
+      if (s.stgt === 'leg') { if (r < p.block) this.press('RT'); }
+      else if (r < p.block) this.holdRT = rnd(.3, .5);
+      else if (r < p.block + p.slip) { this.slip.t = .28; if (s.spath === 'hook') { this.slip.x = 0; this.slip.y = -1; } else { this.slip.x = pick([-1, 1]); this.slip.y = -.3; } }
+      else if (r < p.block + p.slip + p.back) this.backT = .35;
+    }
+    if (this.holdRT > 0) { this.holdRT -= dt; this.press('RT'); }
+    if (this.slip.t > 0) { this.slip.t -= dt; this.stick('R', this.slip.x, this.slip.y); }
+    // 거리 관리
+    const want = this.style === 'grappler' ? 1.05 : this.style === 'striker' ? 1.22 : 1.12;
+    let my = dist > want + .06 ? 1 : dist < want - .22 ? -1 : 0;
+    if (this.plan.length && this.planT > 0) { this.planT -= dt; if (dist > REACH[this.plan[0]] - .02) my = 1; if (this.planT <= 0) this.plan = []; }
+    this.circT -= dt; if (this.circT <= 0) { this.circ = pick([-1, -.5, 0, .5, 1]); this.circT = rnd(.6, 1.8); }
+    if (this.backT > 0) { this.backT -= dt; my = -1; }
+    if (f.stam < 25 && dist < 1.6) my = -.8;
+    this.stick('L', this.circ * .7, my);
+    if (o.state === 'down' && dist < 1.9 && chance(dt * 2)) { this.press('LT'); return; }
+    if (f.state !== 'stand') return;
+    // 공격
+    this.decT -= dt;
+    if (this.plan.length) {
+      if (f.canChain() && dist <= REACH[this.plan[0]] + .02) {
+        const n = this.plan.shift(); this.press(...STRIKE_KEYS[n]);
+        if (n === 'bjab') this.stick('R', 0, -1);
+      }
+      return;
+    }
+    if (o.strike && o.strike.ph === 2 && dist < 1.45 && this.seen1('p' + o.strike.id) && chance(p.aggr * .5)) { this.plan = [pick(['cross', 'lhook', 'rkick'])]; this.planT = .4; return; }
+    if (dist < 1.3 && !this.holdRT && chance(dt * p.block * 1.2)) this.holdRT = rnd(.3, .6);
+    if (this.decT <= 0 && dist < 1.7 && f.stam > 18) {
+      this.decT = rnd(.35, 1.3) / p.aggr;
+      const shootW = this.style === 'grappler' ? 2.5 : this.style === 'striker' ? .5 : 1;
+      if (dist < 1.4 && f.stam > 35 && chance(p.shoot * shootW * 3)) { this.press('LT', chance(.6) ? 'A' : 'X'); return; }
+      if (dist < 1.1 && chance(.08 * shootW)) { this.press('LT', 'Y'); return; }
+      let c = pick(COMBOS); if (!chance(p.combo)) c = c.slice(0, 1);
+      this.plan = c.slice(); this.planT = .7;
+    }
+  }
+  grapple(dt, s, gr) {
+    const f = this.f, p = this.p, role = gr.role(f), pos = gr.pos, o = gr.other(f);
+    // 서브미션 미니게임
+    if (gr.sub) {
+      const sb = gr.sub; this.subT -= dt;
+      if (this.subT <= 0) {
+        this.subT = p.subLag * rnd(.6, 1.2);
+        if (sb.atk === f) this.stickA = sb.aD + rnd(-.25, .25) * (1.2 - p.aggr * .5);
+        else {
+          const d = wrapA(sb.aD - sb.aA), away = Math.sign(d) || 1;
+          if (Math.abs(d) < sb.hw + .5 && chance(.25)) this.stickA = sb.aD - away * 1.5;
+          else this.stickA = sb.aD + away * 1.2;
+        }
+      }
+      this.stick('R', Math.sin(this.stickA), Math.cos(this.stickA));
+      return;
+    }
+    // 반응: 전환 막기 / 서브 차단 / 커버
+    if (s.tr && this.seen1('t' + s.tr.id) && chance(p.trBlock)) { this.blockDir = s.tr.dir; this.blockT = .05; }
+    if (this.blockT > 0) { this.blockT -= dt; if (this.blockT <= 0) { this.flick(this.blockDir); return; } }
+    if (s.se && this.seen1('s' + s.se) && chance(p.subDef)) { this.press('LT'); return; }
+    if (s.gs && chance(p.cover)) this.coverT = .35;
+    if (role === 'bot' && pos !== 'CLINCH' && !this.coverT && chance(dt * 3 * p.cover)) this.coverT = rnd(.4, 1.2);
+    if (this.coverT > 0) { this.coverT -= dt; this.press('RT'); }
+    if (this.flickT > 0) { this.flickT -= dt; this.stick('R', this.fx, this.fy); return; }
+    if (f.lockT > 0 || gr.tr || gr.subE || f.gs) return;
+    this.gT -= dt; if (this.gT > 0) return;
+    this.gT = rnd(.25, .7) / p.aggr;
+    const trs = (GT[pos] && GT[pos][role]) || {}, subs = (SUBS[pos] && SUBS[pos][role]) || {}, dmg = (GS_DMG[pos] || {})[role] || {};
+    const r = Math.random();
+    const subKeys = Object.keys(subs);
+    const subChance = (subKeys.length ? .1 : 0) * (1.6 - o.stamF) * (this.style === 'grappler' ? 1.6 : 1);
+    if (r < subChance && f.stam > 25) { this.press('LT', pick(subKeys)); return; }
+    const pref = this.transPref(pos, role, f, o);
+    if (r < subChance + .3 && pref && trs[pref] && f.stam > trs[pref].c) { this.flick(pref); return; }
+    if (dmg.punch || dmg.knee) {
+      if (pos === 'CLINCH' && chance(.5)) this.press(chance(.3) ? 'LB' : 'RB', pick(['A', 'B']));
+      else this.press(dmg.elbow && chance(.3) ? 'LB' : 'RB', pick(['X', 'Y']));
+    }
+  }
+  transPref(pos, role, f, o) {
+    if (role === 'top') {
+      if (pos === 'CLINCH') return f.stam < 30 ? 'down' : pick(['up', 'left', 'right']);
+      if (this.style === 'striker' && chance(.25)) return 'up';
+      return { GUARD: chance(.7) ? 'right' : 'left', HALF: chance(.7) ? 'right' : 'left', SIDE: 'right', MOUNT: chance(.3) ? 'right' : null, BACK: null }[pos];
+    }
+    if (pos === 'CLINCH') return chance(.6) ? 'down' : 'up';
+    if (this.style === 'striker' && chance(.5)) return 'up';
+    return { GUARD: pick(['right', 'left', 'up']), HALF: pick(['right', 'left']), SIDE: pick(['right', 'left']), MOUNT: pick(['right', 'left']), BACK: 'right' }[pos];
+  }
+  flick(dir) { const v = { up: [0, 1], down: [0, -1], left: [-1, 0], right: [1, 0] }[dir]; this.fx = v[0]; this.fy = v[1]; this.flickT = .12; this.stick('R', v[0], v[1]); }
+}
