@@ -389,7 +389,7 @@ class Game {
       c.t = POS_NAME[pos] + (pos === 'CLINCH' ? (role === 'top' ? ' (주도)' : ' (수비)') : role === 'top' ? (pos === 'BACK' ? ' (백 잡음)' : ' (위)') : ' (아래)');
       const tr = GT[pos][role] || {}, sb = (SUBS[pos] || {})[role] || {}, dm = GS_DMG[pos][role] || {};
       if (gr.subE && gr.subE.atk === o) c.alert = 'LT 서브미션 차단!';
-      if (lt) { for (const k in sb) c.face[k] = [sb[k].n, sOK(10)]; c.t += ' · 서브미션'; return c; }
+      if (lt) { for (const k in sb) c.face[k] = [sb[k].n + ' (' + subLv(sb[k]).t + ')', sOK(10)]; c.t += ' · 서브미션'; return c; }
       for (const d in tr) c.rs[d] = [tr[d].n, sOK(tr[d].c * .5)];
       const n = lb ? 'elbow' : 'punch';
       if (dm[n]) { c.face.X = [lb ? '왼 엘보' : '왼 펀치', sOK(2)]; c.face.Y = [lb ? '오른 엘보' : '오른 펀치', sOK(2)]; }
@@ -451,7 +451,7 @@ class Game {
       if (sg) { const at = sg.atk === f; L.id += 'sg' + sg.kind + at; L.rs = 'sub'; L.t = sg.d.n + (sg.kind === 'sub' ? (at ? ' 잠그는 중' : ' 방어 중') : (at ? ' 시도 중' : ' 막는 중')); L.alert = at ? '원호로 표식을 덮어라' : '표식을 원호 밖으로 빼라'; return L; }
       if (gr.subE && gr.subE.atk === o) { L.id += 'stuff'; L.alert = gr.subE.d.n + '!'; L.al = B('차단!', 'LT', 'a'); }
       const tr = GT[pos][role] || {}, sb = (SUBS[pos] || {})[role] || {}, dm = GS_DMG[pos][role] || {};
-      const subs = Object.keys(sb).map(k => B(sb[k].n, 'LT+' + k, 's', ok(10)));
+      const subs = Object.keys(sb).map(k => B(sb[k].n, 'LT+' + k, 's', ok(10), { s: subLv(sb[k]).t }));
       if (subs.length) L.rows.push(subs);
       const trs = Object.keys(tr).map(d => B(tr[d].n, 'RS:' + d, 't', ok(tr[d].c * .5), { s: ARROW[d] }));
       if (trs.length) L.rows.push(trs);
@@ -530,16 +530,21 @@ class Menu {
   dev() { return this.lastDev || (Touch.on ? Touch.pad : Input.kb); }
   async hostRoom() {
     if (!Net.usable()) { this.g.toast('온라인 기능을 쓸 수 없어요 (아래 설명 참고)'); return; }
-    Net.dev = this.dev(); this.code = String(1000 + Math.floor(Math.random() * 9000)); this.show('onhost');
-    const err = await Net.open('host', this.code);
-    if (err) { this.g.toast('방을 못 만들었어요: ' + err); this.show('online'); }
+    Net.dev = this.dev(); let err;
+    // P2P는 공개 신호 서버를 같이 쓰므로 번호가 이미 쓰이고 있으면 다른 번호로 다시
+    for (let i = 0; i < 4; i++) {
+      this.code = String(1000 + Math.floor(Math.random() * 9000)); this.show('onhost');
+      err = await Net.open('host', this.code); if (err !== 'taken') break;
+    }
+    if (err) { this.g.toast(Net.why(err)); this.show('online'); }
   }
+  invite() { return location.origin + location.pathname + location.search + '#r' + this.code; }
   async joinRoom() {
     if (!/^\d{4}$/.test(this.codeIn || '')) { this.g.toast('방 번호 4자리를 넣어 주세요'); return; }
     if (!Net.usable()) { this.g.toast('온라인 기능을 쓸 수 없어요'); return; }
     Net.dev = this.dev(); this.code = this.codeIn; this.show('onwait');
     const err = await Net.open('guest', this.code);
-    if (err) { this.g.toast('들어가지 못했어요: ' + err); this.show('online'); return; }
+    if (err) { this.g.toast(Net.why(err)); this.show('online'); return; }
     clearTimeout(this._jt); this._jt = setTimeout(() => { if (this.open && this.scr === 'onwait') { this.g.toast('그 번호의 방을 찾지 못했어요'); Net.leave(); this.show('online'); } }, 12000);
   }
   startCPU() {
@@ -569,6 +574,13 @@ class Menu {
     if (back) { if (this.scr === 'pause') this.hide(); else if (this.scr === 'help') this.show(this.back || 'title'); else if (this.scr === 'online') this.show('title'); else if (/^on/.test(this.scr)) { Net.leave(); this.show('online'); } }
     if (nav || ok || back) this.render();
     if (this.scr === 'title') this.renderPads();
+    const cp = this.el.querySelector('.copy');
+    if (cp) cp.onclick = e => {
+      e.stopPropagation(); const u = this.invite();
+      const ok = () => { cp.textContent = '복사됨'; }, no = () => { cp.textContent = '복사 실패: 위 주소를 길게 눌러 복사'; };
+      try { navigator.clipboard.writeText(u).then(ok, no); } catch (er) { no(); }
+      if (navigator.share) navigator.share({ title: 'CAGE MMA 같이 하자', url: u }).catch(() => { });
+    };
   }
   updateJoin(back) {
     if (back && !this.join[0]) { this.show('title'); return; }
@@ -598,12 +610,16 @@ class Menu {
     if (this.scr === 'result') h += this.resultHTML();
     if (this.scr === 'help') h += HELP_HTML;
     if (this.scr === 'online') {
-      const st = Net.status === 'ok' ? '<p class="sub">각자 자기 기기에서 이 페이지를 열고, 한 명이 방을 만들면 다른 한 명이 방 번호로 들어옵니다. 방을 만든 쪽 기기가 경기를 계산하고, 들어온 쪽은 조작만 보냅니다.</p>'
+      const st = Net.status === 'ok' && Net.mode === 'p2p' ? '<p class="sub">계정 없이 됩니다. 방을 만들고 초대 링크를 친구에게 보내면, 친구가 링크를 여는 순간 바로 붙습니다. 방 번호를 직접 넣어도 돼요. 방을 만든 쪽 기기가 경기를 계산하고, 들어온 쪽은 조작만 보냅니다.</p>'
+        : Net.status === 'ok' ? '<p class="sub">각자 자기 기기에서 이 페이지를 열고, 한 명이 방을 만들면 다른 한 명이 방 번호로 들어옵니다. 방을 만든 쪽 기기가 경기를 계산하고, 들어온 쪽은 조작만 보냅니다.</p><p class="sub">친구가 claude.ai 계정이 없으면 GitHub Pages 주소로 둘 다 열어야 합니다(개발 일지 맨 위 참고).</p>'
         : Net.status === 'wait' ? '<p class="sub">온라인 연결을 확인하는 중…</p>'
         : '<p class="sub warn">지금 이 화면에서는 온라인을 쓸 수 없어요. claude.ai에 로그인한 상태로 이 아티팩트 링크를 열어야 하고, 상대도 이 아티팩트에 초대(공유)돼 있어야 합니다.</p>';
       h += `<h2>온라인 대전</h2>${st}`;
     }
-    if (this.scr === 'onhost') h += `<h2>방 번호 <span class="code">${esc(this.code)}</span></h2><p class="sub">상대에게 이 번호를 알려 주세요. 상대가 들어오면 바로 시작합니다.</p>`;
+    if (this.scr === 'onhost') {
+      h += `<h2>방 번호 <span class="code">${esc(this.code)}</span></h2><p class="sub">상대에게 이 번호를 알려 주세요. 상대가 들어오면 바로 시작합니다.</p>`;
+      if (Net.mode === 'p2p') h += `<p class="sub invl">${esc(this.invite())}</p><p><button class="copy">초대 링크 복사</button></p>`;
+    }
     if (this.scr === 'onwait') h += `<h2>방 ${esc(this.code)}</h2><p class="sub">호스트를 찾는 중…</p>`;
     if (this.scr === 'onjoin') {
       h += `<h2>방 번호 입력</h2><div class="codein">${esc((this.codeIn || '').padEnd(4, '·'))}</div><div class="kp">` +
@@ -618,6 +634,13 @@ class Menu {
     this.el.innerHTML = `<div class="panel ${this.scr}">${h}</div>`;
     this.el.querySelectorAll('li').forEach(li => li.onclick = () => { this.sel = +li.dataset.i; const x = this.items()[this.sel]; this.lastDev = Touch.on ? Touch.pad : this.lastDev || Input.kb; if (x.a) x.a(); else if (x.l) x.l(1); if (this.open) this.render(); });
     if (this.scr === 'title') this.renderPads();
+    const cp = this.el.querySelector('.copy');
+    if (cp) cp.onclick = e => {
+      e.stopPropagation(); const u = this.invite();
+      const ok = () => { cp.textContent = '복사됨'; }, no = () => { cp.textContent = '복사 실패: 위 주소를 길게 눌러 복사'; };
+      try { navigator.clipboard.writeText(u).then(ok, no); } catch (er) { no(); }
+      if (navigator.share) navigator.share({ title: 'CAGE MMA 같이 하자', url: u }).catch(() => { });
+    };
     if (this.scr === 'onjoin') this.el.querySelectorAll('.kp button').forEach(b => b.onclick = e => {
       e.stopPropagation(); const d = b.dataset.d; this.codeIn = this.codeIn || '';
       if (d === '⌫') this.codeIn = this.codeIn.slice(0, -1); else if (d === 'OK') return this.joinRoom(); else if (this.codeIn.length < 4) this.codeIn += d;
@@ -665,3 +688,8 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+// 초대 링크(#r1234)로 열면 바로 그 방에 들어간다
+{
+  const m = /^#r(\d{4})$/.exec(location.hash);
+  if (m && Net.mode === 'p2p') { history.replaceState(null, '', location.pathname + location.search); game.menu.codeIn = m[1]; game.menu.joinRoom(); }
+}

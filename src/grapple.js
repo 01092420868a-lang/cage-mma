@@ -242,7 +242,7 @@ class Grapple {
   struggleHW(s) {
     const A = s.atk, D = s.def, k = s.k;
     let hw = k.hw + .22 * A.stamF - .18 * D.stamF + .12 * (1 - D.hp.head / 100) + (D.rockT > 0 ? .15 : 0);
-    if (s.kind === 'sub') hw += (D.weak[k.lim] || 0) - (k.diff || 0);
+    if (s.kind === 'sub') hw += (D.weak[k.lim] || 0) + subLv(k).hw;
     if (!A.ai) hw += SUBD[this.g.opts.subDiff || 'normal'][s.kind === 'sub' ? 'hw' : 'thw'];
     return clamp(hw, .3, 1.15);
   }
@@ -295,7 +295,8 @@ class Grapple {
   }
   startSub(atk, d) {
     const k = STR_K.sub;
-    this.sub = this.mkStruggle(atk, 'sub', d.n, { pr: k.pr, er: k.er, hw: k.hw, lim: d.lim, diff: d.diff || 0 });
+    const L = subLv(d);
+    this.sub = this.mkStruggle(atk, 'sub', d.n, { pr: k.pr * L.pr, er: k.er * L.er, hw: k.hw, lim: d.lim, lv: d.lv || 3 });
     this.sub.d = d;
     SFX.crowd(.6, 1.5);
   }

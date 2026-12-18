@@ -100,7 +100,7 @@ class AI {
       return;
     }
     // 반응: 전환 막기 / 서브 차단 / 커버
-    if (s.se && this.seen1('s' + s.se) && chance(p.subDef * (gr.subE && !gr.subE.atk.ai ? SUBD[f.g.opts.subDiff || 'normal'].stuff : 1))) { this.press('LT'); return; }
+    if (s.se && this.seen1('s' + s.se) && chance(Math.min(.95, p.subDef * subLv(gr.subE && gr.subE.d).stuff * (gr.subE && !gr.subE.atk.ai ? SUBD[f.g.opts.subDiff || 'normal'].stuff : 1)))) { this.press('LT'); return; }
     if (s.gs && chance(p.cover)) this.coverT = .35;
     if (role === 'bot' && pos !== 'CLINCH' && !this.coverT && chance(dt * 3 * p.cover)) this.coverT = rnd(.4, 1.2);
     if (this.coverT > 0) { this.coverT -= dt; this.press('RT'); }
@@ -112,7 +112,13 @@ class AI {
     const r = Math.random();
     const subKeys = Object.keys(subs);
     const subChance = (subKeys.length ? .1 : 0) * (1.6 - o.stamF) * (this.style === 'grappler' ? 1.6 : 1);
-    if (r < subChance && f.stam > 25) { this.press('LT', pick(subKeys)); return; }
+    if (r < subChance && f.stam > 25) {
+      // 쉬운 기술일수록 자주 노린다 (lv1 가중치 5, lv5 가중치 1)
+      let tot = 0; for (const k of subKeys) tot += 6 - (subs[k].lv || 3);
+      let x = Math.random() * tot, key = subKeys[0];
+      for (const k of subKeys) { x -= 6 - (subs[k].lv || 3); if (x <= 0) { key = k; break; } }
+      if (chance(.35 + .13 * (6 - (subs[key].lv || 3)))) { this.press('LT', key); return; }
+    }
     const pref = this.transPref(pos, role, f, o);
     if (r < subChance + .42 && pref && trs[pref] && f.stam > trs[pref].c) { this.flick(pref); return; }
     if (dmg.punch || dmg.knee) {

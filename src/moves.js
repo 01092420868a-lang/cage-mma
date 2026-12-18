@@ -59,7 +59,7 @@ const GS = {
 // 포지션·역할별 데미지 (0이면 사용 불가)
 const GS_DMG = {
   CLINCH: { top: { punch: 4, elbow: 7, knee: 8, hknee: 13 }, bot: { punch: 3, elbow: 5, knee: 6, hknee: 0 } },
-  GUARD: { top: { punch: 3, elbow: 4.5 }, bot: { punch: 2.5, elbow: 4 } },
+  GUARD: { top: { punch: 2.4, elbow: 3.6 }, bot: { punch: 2.5, elbow: 4 } },
   HALF: { top: { punch: 5, elbow: 7 }, bot: { punch: 2, elbow: 0 } },
   SIDE: { top: { punch: 6, elbow: 8, knee: 7 }, bot: { punch: 1.5, elbow: 0 } },
   MOUNT: { top: { punch: 8, elbow: 10 }, bot: { punch: 1.5, elbow: 0 } },
@@ -67,12 +67,22 @@ const GS_DMG = {
 };
 
 // 서브미션: LT + 버튼. lim = neck(초크) | arm(관절)
+// 서브미션별 실제 난이도 lv 1(쉬움)~5(어려움). 같은 기술이라도 포지션에 따라 다르다.
+// 예) 백에서 RNC는 가장 확률 높은 마무리, 하프가드 아래 키무라는 상대 체중을 이고 걸어야 해서 어렵다.
 const SUBS = {
-  CLINCH: { top: { Y: { n: '길로틴 초크', lim: 'neck' } }, bot: { Y: { n: '길로틴 초크', lim: 'neck', diff: .15 } } },
-  GUARD: { bot: { X: { n: '암바', lim: 'arm' }, Y: { n: '트라이앵글 초크', lim: 'neck' }, A: { n: '키무라', lim: 'arm' }, B: { n: '길로틴 초크', lim: 'neck' } } },
-  HALF: { top: { Y: { n: '다스 초크', lim: 'neck' }, A: { n: '키무라', lim: 'arm' } }, bot: { A: { n: '키무라', lim: 'arm', diff: .15 } } },
-  SIDE: { top: { X: { n: '키무라', lim: 'arm' }, Y: { n: '암 트라이앵글', lim: 'neck' }, A: { n: '아메리카나', lim: 'arm' } } },
-  MOUNT: { top: { X: { n: '암바', lim: 'arm' }, Y: { n: '암 트라이앵글', lim: 'neck' }, A: { n: '아메리카나', lim: 'arm' } } },
-  BACK: { top: { Y: { n: '리어 네이키드 초크', lim: 'neck', diff: -.15 }, X: { n: '바디 트라이앵글 암바', lim: 'arm' } } },
+  CLINCH: { top: { Y: { n: '길로틴 초크', lim: 'neck', lv: 4 } }, bot: { Y: { n: '길로틴 초크', lim: 'neck', lv: 5 } } },
+  GUARD: { bot: { X: { n: '암바', lim: 'arm', lv: 3 }, Y: { n: '트라이앵글 초크', lim: 'neck', lv: 3 }, A: { n: '키무라', lim: 'arm', lv: 3 }, B: { n: '길로틴 초크', lim: 'neck', lv: 4 } } },
+  HALF: { top: { Y: { n: '다스 초크', lim: 'neck', lv: 3 }, A: { n: '키무라', lim: 'arm', lv: 3 } }, bot: { A: { n: '키무라', lim: 'arm', lv: 5 } } },
+  SIDE: { top: { X: { n: '키무라', lim: 'arm', lv: 2 }, Y: { n: '암 트라이앵글', lim: 'neck', lv: 3 }, A: { n: '아메리카나', lim: 'arm', lv: 2 } } },
+  MOUNT: { top: { X: { n: '암바', lim: 'arm', lv: 3 }, Y: { n: '암 트라이앵글', lim: 'neck', lv: 2 }, A: { n: '아메리카나', lim: 'arm', lv: 2 } } },
+  BACK: { top: { Y: { n: '리어 네이키드 초크', lim: 'neck', lv: 1 }, X: { n: '바디 트라이앵글 암바', lim: 'arm', lv: 3 } } },
 };
+// lv별 보정: hw 원호 폭(+넓을수록 잡기 쉬움), pr 잠그는 속도, er 상대 탈출 속도, stuff 진입 차단 확률 배율
+const SUB_LV = [null,
+  { hw: .1, pr: 1.22, er: .84, stuff: .5, t: '쉬움' },
+  { hw: .05, pr: 1.1, er: .92, stuff: .75, t: '쉬운 편' },
+  { hw: 0, pr: 1, er: 1, stuff: 1, t: '보통' },
+  { hw: -.04, pr: .92, er: 1.07, stuff: 1.25, t: '어려움' },
+  { hw: -.08, pr: .85, er: 1.14, stuff: 1.5, t: '매우 어려움' }];
+const subLv = d => SUB_LV[d && d.lv || 3];
 const SUB_BTN = { X: BTN.X, Y: BTN.Y, A: BTN.A, B: BTN.B };

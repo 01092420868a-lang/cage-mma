@@ -3,7 +3,67 @@
 // 방 번호(4자리)로 같은 named room에 들어간다. 호스트가 경기를 계산하고(권위), 참가자는 입력만 보낸다.
 // 둘 다 presence(약 30회/초로 합쳐 보내짐, 4KB 이하)만 쓴다. presence는 뷰어 권한으로도 보낼 수 있다.
 // 받은 데이터는 상대가 보낸 것이라 믿지 않는다: 글자는 textContent로만 넣고, 숫자는 범위를 자른다.
+// claude.ai 밖(GitHub Pages 등)에서 열면 room 대신 P2P(WebRTC, PeerJS)로 붙는다. 계정이 필요 없다.
 const NET_V = 1;
+// ---- P2P 전송: room 핸들과 같은 모양(presence / onPeers / leave)으로 감싼다 ----
+// 신호 교환은 PeerJS 공개 서버(0.peerjs.com), 연결 후 데이터는 두 기기 사이로 직접 오간다.
+// 주소 뒤 ?peer=host:port 로 신호 서버를 바꿀 수 있다(시험용 로컬 서버).
+const P2P = {
+  ok() { return typeof RTCPeerConnection === 'function'; },
+  lib() {
+    if (window.Peer) return Promise.resolve();
+    return this._lp || (this._lp = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'src/vendor/peerjs.min.js'; sc.onload = res; sc.onerror = () => { this._lp = null; rej({ code: 'lib' }); }; document.head.appendChild(sc); }));
+  },
+  opts() {
+    const o = { debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] } };
+    const m = /[?&]peer=([\w.-]+):(\d+)/.exec(location.search);
+    if (m) Object.assign(o, { host: m[1], port: +m[2], path: '/', secure: location.protocol === 'https:' });
+    return o;
+  },
+  async join(code, role) {
+    await this.lib();
+    const id = 'cage-mma-' + NET_V + '-' + code;
+    const peer = role === 'host' ? new window.Peer(id, this.opts()) : new window.Peer(this.opts());
+    let conn = null, mine = {}, theirs = null, cb = null, ecb = null, dead = false, lastRx = 0;
+    const emit = () => cb && cb({ peers: conn && conn.open && theirs ? [{ peer: conn.peer, sameTab: false, presence: theirs }] : [] });
+    const send = m => { if (conn && conn.open) try { conn.send(m); } catch (e) { } };
+    const wire = c => {
+      conn = c;
+      c.on('open', () => { lastRx = performance.now(); send({ full: 1, p: mine }); emit(); });
+      c.on('data', d => {
+        lastRx = performance.now();
+        if (!d || typeof d !== 'object' || !d.p || typeof d.p !== 'object' || Array.isArray(d.p)) return;
+        theirs = d.full ? Object.assign({}, d.p) : Object.assign(theirs || {}, d.p); emit();
+      });
+      c.on('close', () => { if (conn === c) { conn = null; theirs = null; emit(); } });
+      c.on('error', () => { });
+    };
+    await new Promise((res, rej) => {
+      setTimeout(() => { if (!peer.open) { try { peer.destroy(); } catch (e) { } rej({ code: 'network' }); } }, 10000);
+      peer.on('open', () => { if (role === 'guest') wire(peer.connect(id, { reliable: true, serialization: 'json' })); res(); });
+      peer.on('error', e => {
+        const t = e && e.type;
+        const code = t === 'unavailable-id' ? 'taken' : t === 'peer-unavailable' ? 'notfound' : t === 'browser-incompatible' ? 'browser' : t === 'network' || t === 'server-error' || t === 'socket-error' ? 'network' : t || 'error';
+        if (ecb) ecb({ code }); else rej({ code });
+      });
+    });
+    peer.on('connection', c => { if (role !== 'host' || (conn && conn.open)) { c.on('open', () => c.close()); return; } wire(c); });
+    peer.on('disconnected', () => { if (!dead) try { peer.reconnect(); } catch (e) { } });
+    // 상대가 탭을 닫으면 WebRTC는 한참 뒤에야 끊김을 알린다: 1초마다 신호, 6초 조용하면 끊긴 것으로
+    const hb = setInterval(() => {
+      if (dead) return clearInterval(hb);
+      if (!conn || !conn.open) return;
+      send({ k: 1 });
+      if (performance.now() - lastRx > 6000) { const c = conn; conn = null; theirs = null; try { c.close(); } catch (e) { } emit(); }
+    }, 1000);
+    return {
+      p2p: true,
+      presence(o) { Object.assign(mine, o); send({ p: o }); return Promise.resolve(); },
+      onPeers(f, ef) { cb = f; ecb = ef; emit(); return () => { cb = ecb = null; }; },
+      async leave() { dead = true; try { conn && conn.close(); } catch (e) { } try { peer.destroy(); } catch (e) { } },
+    };
+  },
+};
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const Net = {
   room: null, ready: false, r: null, role: null, code: '', status: '', other: null,
@@ -13,15 +73,16 @@ const Net = {
     // 호스트에서 난 소리를 참가자에게도 들려주려고 기록한다
     for (const n of ['hit', 'block', 'whoosh', 'thud', 'bell', 'crowd']) if (typeof SFX[n] === 'function') { const o = SFX[n].bind(SFX); SFX[n] = (...a) => { const r = o(...a); this.rec('sfx', n, ...a.filter(v => typeof v === 'number')); return r; }; }
     const c = window.claude;
-    if (!c || typeof c.use !== 'function') { this.status = 'none'; return; }
-    this.status = 'wait';
+    // claude.ai 아티팩트 안에서는 room, 그 밖(직접 연 페이지)에서는 P2P
+    if (!c || typeof c.use !== 'function') { this.mode = P2P.ok() ? 'p2p' : null; this.status = this.mode ? 'ok' : 'none'; return; }
+    this.mode = 'room'; this.status = 'wait';
     c.use('room').then(r => { this.room = r; this.status = r ? 'ok' : 'none'; }).catch(() => { this.status = 'none'; });
   },
-  usable() { return !!this.room; },
+  usable() { return this.mode === 'p2p' || !!this.room; },
   async open(role, code) {
     await this.leave();
     this.role = role; this.code = code; this.other = null; this.snap = null; this.inp = null; this.inC = null; this.flC = 0; this.lastEv = 0; this.evq = []; this.evId = 0;
-    try { this.r = await this.room.join('mma-' + code); }
+    try { this.r = this.mode === 'p2p' ? await P2P.join(code, role) : await this.room.join('mma-' + code); }
     catch (e) { this.role = null; return e && e.code || 'error'; }
     this.r.presence({ role, v: NET_V });
     this.offP = this.r.onPeers(ch => this.onPeers(ch), e => this.lost(e && e.code));
@@ -46,7 +107,13 @@ const Net = {
     if (!this.role) return;
     const was = !!this.other; this.other = null;
     if (game.netMode) { game.toast(why === 'left' ? '상대가 나갔어요' : '연결이 끊겼어요'); game.netEnd(); }
-    else if (!was && why && why !== 'left') game.toast('연결 실패: ' + why);
+    else if (!was && why && why !== 'left') {
+      game.toast(Net.why(why));
+      if (game.menu.open && /^on(wait|host)$/.test(game.menu.scr)) { this.leave(); game.menu.show('online'); }
+    }
+  },
+  why(c) {
+    return ({ notfound: '그 번호의 방이 없어요. 번호를 다시 확인하세요', taken: '방 번호가 겹쳤어요. 다시 만들어 주세요', network: '연결 서버에 닿지 못했어요. 인터넷 연결을 확인하세요', browser: '이 브라우저는 P2P 연결을 지원하지 않아요', lib: '온라인 모듈을 불러오지 못했어요' })[c] || '연결 실패: ' + c;
   },
   // --- 호스트: 원격 입력을 가상 패드로 ---
   pollRemote() {
