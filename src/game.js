@@ -32,7 +32,7 @@ class Game {
     for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(fxg, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); m.visible = false; s.add(m); this.fx.push({ m, t: 1 }); }
     this.time = 0; this.dt = 1 / 60; this.shake = 0; this.hitstop = 0; this.slowmo = 0;
     this.gr = null; this.phase = 'none'; this.paused = false; this.rounds = []; this.round = 1;
-    this.opts = { diff: 'normal', rounds: 5, rtime: 300, tele: true, vibe: true };
+    this.opts = { diff: 'normal', subDiff: 'normal', rounds: 5, rtime: 300, tele: true, vibe: true };
     this.menu = new Menu(this);
     addEventListener('resize', () => r.setSize(innerWidth, innerHeight));
     this.startAttract();
@@ -257,7 +257,7 @@ class Game {
       this.gr = { pos: g.p, top, bot, A: { x: num(g.A && g.A[0], -2e4, 2e4) / 1000, z: num(g.A && g.A[1], -2e4, 2e4) / 1000, yaw: 0 },
         tr: g.tr && RSDIR[g.tr.d] ? { who: P(g.tr.w), dir: g.tr.d, def: { n: String(g.tr.n) }, t: num(g.tr.t, 0, 9) } : null,
         subE: g.se ? { atk: P(g.se.a), d: { n: String(g.se.n) } } : null,
-        sub: g.sb ? { atk: P(g.sb.a), def: P(g.sb.a).opp, d: { n: String(g.sb.n) }, aA: num(g.sb.aA, -99, 99), aD: num(g.sb.aD, -99, 99), hw: num(g.sb.hw, 0, 4), prog: num(g.sb.pr, 0, 1), esc: num(g.sb.es, 0, 1), caught: !!g.sb.c } : null };
+        sub: g.sb ? { kind: g.sb.k === 'tr' ? 'tr' : 'sub', atk: P(g.sb.a), def: P(g.sb.a).opp, d: { n: String(g.sb.n) }, aA: num(g.sb.aA, -99, 99), aD: num(g.sb.aD, -99, 99), hw: num(g.sb.hw, 0, 4), prog: num(g.sb.pr, 0, 1), esc: num(g.sb.es, 0, 1), caught: !!g.sb.c } : null };
     } else this.gr = null;
     // 소리·글자·타격 이펙트 재생
     for (const e of Array.isArray(s.e) ? s.e : []) {
@@ -384,11 +384,11 @@ class Game {
     const sOK = n => f.stam >= n;
     if (gr) {
       const role = gr.role(f), pos = gr.pos;
-      if (gr.sub) { c.t = gr.sub.atk === f ? gr.sub.d.n + ' 잠그는 중' : gr.sub.d.n + ' 방어 중'; c.rs.any = gr.sub.atk === f ? '표식 쫓기' : '범위 밖으로'; return c; }
+      const sg = gr.struggle();
+      if (sg) { const at = sg.atk === f; c.t = sg.d.n + (sg.kind === 'sub' ? (at ? ' 잠그는 중' : ' 방어 중') : (at ? ' 시도 중' : ' 막는 중')); c.rs.any = at ? '표식을 원호로 덮기' : '표식을 원호 밖으로'; return c; }
       c.t = POS_NAME[pos] + (pos === 'CLINCH' ? (role === 'top' ? ' (주도)' : ' (수비)') : role === 'top' ? (pos === 'BACK' ? ' (백 잡음)' : ' (위)') : ' (아래)');
       const tr = GT[pos][role] || {}, sb = (SUBS[pos] || {})[role] || {}, dm = GS_DMG[pos][role] || {};
       if (gr.subE && gr.subE.atk === o) c.alert = 'LT 서브미션 차단!';
-      else if (gr.tr && gr.tr.who === o && this.cfg.tele && gr.tr.t > .3) c.alert = 'RS' + ARROW[gr.tr.dir] + ' 막기!';
       if (lt) { for (const k in sb) c.face[k] = [sb[k].n, sOK(10)]; c.t += ' · 서브미션'; return c; }
       for (const d in tr) c.rs[d] = [tr[d].n, sOK(tr[d].c * .5)];
       const n = lb ? 'elbow' : 'punch';
@@ -446,16 +446,10 @@ class Game {
       const role = gr.role(f), pos = gr.pos;
       L.id = pos + role;
       L.t = POS_NAME[pos] + (pos === 'CLINCH' ? (role === 'top' ? ' (주도)' : ' (수비)') : role === 'top' ? (pos === 'BACK' ? ' (백 잡음)' : ' (위)') : ' (아래)');
-      if (gr.sub) { L.id += 'sub'; L.rs = 'sub'; L.t = gr.sub.atk === f ? gr.sub.d.n + ' 잠그는 중 · 표식을 쫓아라' : gr.sub.d.n + ' 방어 중 · 범위 밖으로'; return L; }
+      // 힘겨루기 중(서브미션·패스·가드 회복 등): 버튼을 치우고 큰 스틱 하나만
+      const sg = gr.struggle();
+      if (sg) { const at = sg.atk === f; L.id += 'sg' + sg.kind + at; L.rs = 'sub'; L.t = sg.d.n + (sg.kind === 'sub' ? (at ? ' 잠그는 중' : ' 방어 중') : (at ? ' 시도 중' : ' 막는 중')); L.alert = at ? '원호로 표식을 덮어라' : '표식을 원호 밖으로 빼라'; return L; }
       if (gr.subE && gr.subE.atk === o) { L.id += 'stuff'; L.alert = gr.subE.d.n + '!'; L.al = B('차단!', 'LT', 'a'); }
-      // 상대가 전환 중이면 상대가 쓸 수 있는 전환마다 '막기' 버튼 (방향을 맞히면 막는다)
-      if (gr.tr && gr.tr.who === o) {
-        const otr = GT[pos][gr.role(o)] || {}, hot = this.cfg.tele && gr.tr.t > .3 ? gr.tr.dir : null;
-        L.id += 'blk'; L.alert = hot ? '막기: ' + otr[hot].n : '상대 전환! 읽고 막기';
-        L.rows.push(Object.keys(otr).map(d => B('막기 ' + ARROW[d], 'RS:' + d, 'b', true, { s: otr[d].n, hot: d === hot })));
-        L.side.push(B('커버', 'RT', 'd', true, { h: 1 }));
-        return L;
-      }
       const tr = GT[pos][role] || {}, sb = (SUBS[pos] || {})[role] || {}, dm = GS_DMG[pos][role] || {};
       const subs = Object.keys(sb).map(k => B(sb[k].n, 'LT+' + k, 's', ok(10)));
       if (subs.length) L.rows.push(subs);
@@ -484,22 +478,22 @@ class Game {
     return L;
   }
   drawSub() {
-    const cv = $('subui'), gr = this.gr, s = gr && gr.sub;
+    const cv = $('subui'), gr = this.gr, s = gr && (gr.struggle ? gr.struggle() : gr.sub);
     cv.style.display = s ? 'block' : 'none'; if (!s) return;
-    const c = cv.getContext('2d'), W = cv.width, cx = W / 2, cy = W / 2, R = W * .36;
+    const c = cv.getContext('2d'), W = cv.width, cx = W / 2, cy = W / 2, R = W * .36, u = W / 300;
     c.clearRect(0, 0, W, W);
     const ang = a => a - PI / 2;
     c.lineCap = 'round';
-    c.lineWidth = 16; c.strokeStyle = 'rgba(255,255,255,.12)'; c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.stroke();
-    c.lineWidth = 18; c.strokeStyle = s.atk.css; c.globalAlpha = s.caught ? .95 : .6;
+    c.lineWidth = 16 * u; c.strokeStyle = 'rgba(255,255,255,.12)'; c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.stroke();
+    c.lineWidth = 20 * u; c.strokeStyle = s.atk.css; c.globalAlpha = s.caught ? .95 : .6;
     c.beginPath(); c.arc(cx, cy, R, ang(s.aA - s.hw), ang(s.aA + s.hw)); c.stroke(); c.globalAlpha = 1;
-    c.lineWidth = 10; c.strokeStyle = '#fff'; c.beginPath(); c.arc(cx, cy, R, ang(s.aD - .1), ang(s.aD + .1)); c.stroke();
-    c.lineWidth = 4; c.strokeStyle = s.def.css; c.beginPath(); c.arc(cx, cy, R, ang(s.aD - .1), ang(s.aD + .1)); c.stroke();
-    c.lineWidth = 8; c.strokeStyle = s.atk.css; c.beginPath(); c.arc(cx, cy, R * .62, -PI / 2, -PI / 2 + TAU * clamp(s.prog, 0, 1)); c.stroke();
+    c.lineWidth = 14 * u; c.strokeStyle = '#fff'; c.beginPath(); c.arc(cx, cy, R, ang(s.aD - .13), ang(s.aD + .13)); c.stroke();
+    c.lineWidth = 6 * u; c.strokeStyle = s.def.css; c.beginPath(); c.arc(cx, cy, R, ang(s.aD - .1), ang(s.aD + .1)); c.stroke();
+    c.lineWidth = 8 * u; c.strokeStyle = s.atk.css; c.beginPath(); c.arc(cx, cy, R * .62, -PI / 2, -PI / 2 + TAU * clamp(s.prog, 0, 1)); c.stroke();
     c.strokeStyle = s.def.css; c.beginPath(); c.arc(cx, cy, R * .48, -PI / 2, -PI / 2 + TAU * clamp(s.esc, 0, 1)); c.stroke();
-    c.fillStyle = '#fff'; c.font = '600 15px system-ui, sans-serif'; c.textAlign = 'center';
-    c.fillText(s.d.n, cx, cy - 4); c.font = '13px system-ui, sans-serif'; c.fillStyle = 'rgba(255,255,255,.75)';
-    c.fillText(s.caught ? '잠기는 중' : '빠져나가는 중', cx, cy + 16);
+    c.fillStyle = '#fff'; c.font = `600 ${15 * u}px system-ui, sans-serif`; c.textAlign = 'center';
+    c.fillText(s.d.n, cx, cy - 4 * u); c.font = `${13 * u}px system-ui, sans-serif`; c.fillStyle = 'rgba(255,255,255,.75)';
+    c.fillText(s.kind === 'tr' ? (s.caught ? '밀리는 중' : '버티는 중') : (s.caught ? '잠기는 중' : '빠져나가는 중'), cx, cy + 16 * u);
   }
 }
 
@@ -514,6 +508,7 @@ class Menu {
       case 'title': return [
         { t: 'CPU와 대전', a: () => this.startCPU() }, { t: '온라인 대전', a: () => this.show('online') }, { t: '2P 같은 기기', a: () => this.show('join') },
         { t: '난이도', v: DIFF_N[o.diff], l: d => o.diff = ['easy', 'normal', 'hard'][(['easy', 'normal', 'hard'].indexOf(o.diff) + d + 3) % 3] },
+        { t: '서브미션 걸기', v: DIFF_N[o.subDiff], l: d => o.subDiff = ['easy', 'normal', 'hard'][(['easy', 'normal', 'hard'].indexOf(o.subDiff) + d + 3) % 3] },
         { t: '라운드', v: o.rounds + '라운드', l: d => o.rounds = [1, 3, 5][([1, 3, 5].indexOf(o.rounds) + d + 3) % 3] },
         { t: '라운드 시간', v: `${o.rtime / 60 | 0}:${String(o.rtime % 60).padStart(2, '0')}`, l: d => o.rtime = [90, 120, 180, 300][([90, 120, 180, 300].indexOf(o.rtime) + d + 4) % 4] },
         { t: '전환 방향 표시', v: o.tele ? '켜기' : '끄기', l: () => o.tele = !o.tele },
@@ -653,7 +648,7 @@ const HELP_HTML = `<h2>조작법</h2><div class="help">
 <p><kbd>LT</kbd>+<kbd>A</kbd> 더블렉 · <kbd>LT</kbd>+<kbd>X</kbd> 싱글렉 · <kbd>LT</kbd>+<kbd>Y</kbd> 클린치 · 상대 태클 순간 <kbd>LT</kbd> = 스프롤 · 다운된 상대에게 <kbd>LT</kbd> = 추격</p>
 <h3>클린치·그라운드</h3><p><kbd>RS</kbd> 튕기기 = 포지션 전환. 상대가 전환할 때 같은 방향으로 튕기면 막는다 (틀리면 잠깐 묶임)</p>
 <p><kbd>X</kbd>/<kbd>Y</kbd> 펀치 · <kbd>LB</kbd>+X/Y 엘보 · <kbd>A</kbd>/<kbd>B</kbd> 니킥(클린치) · <kbd>RT</kbd> 커버</p>
-<p><kbd>LT</kbd>+버튼 = 서브미션. 상대가 걸어올 때 <kbd>LT</kbd>를 눌러 차단. 걸리면 RS로 원 위의 표식을 쫓거나 피한다</p>
+<p><kbd>LT</kbd>+버튼 = 서브미션. 상대가 걸어올 때 <kbd>LT</kbd>를 눌러 차단.</p><p>힘겨루기: 서브미션과 패스·가드 회복·스윕·탈출·테이크다운은 원 위에서 겨룬다. 거는 쪽은 RS로 원호를 움직여 상대 표식을 덮고(원호는 빠르지만 관성이 있다), 막는 쪽은 RS로 표식을 원호 밖으로 뺀다(느리지만 즉시 꺾을 수 있다). 덮여 있으면 진행, 벗어나 있으면 탈출 게이지가 찬다. 메뉴의 '서브미션 걸기'로 거는 난이도를 바꾼다.</p>
 <h3>기타</h3><p><kbd>BACK</kbd> 시점 전환 · <kbd>START</kbd> 일시정지</p>
 <h3>터치 (휴대폰)</h3><p>왼쪽 아무 데나 대고 끌면 이동 스틱. 오른쪽 네 버튼에는 지금 쓸 수 있는 기술 이름이 뜬다. LB·RB·LT는 한 번 누르면 다음 기술까지 걸려 있다(다시 누르면 해제). 스프롤·서브 차단처럼 노란 경고가 뜨면 LT를 바로 누르면 된다. 작은 원은 RS, 위의 "시점"·"일시정지"는 BACK·START.</p>
 <h3>규칙 (UFC)</h3><p>5분 5라운드, 라운드 사이 1분 휴식. 부심 3명이 10점 필수제로 채점(만장일치·스플릿·다수결). 3넉다운 룰 없음, 대신 심판이 위험하다고 보면 멈춘다. 쓰러진 상대 머리에 니킥 금지. 공방 없이 버티면 심판이 클린치를 떼거나 스탠드업시킨다.</p>

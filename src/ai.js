@@ -1,9 +1,9 @@
 'use strict';
 // ---------- CPU: 가상 패드에 입력을 넣는 방식 (사람과 같은 규칙) ----------
 const AIP = {
-  easy:   { react: .38, block: .22, slip: .08, back: .12, sprawl: .3, trBlock: .25, subDef: .25, aggr: .55, shoot: .04, subLag: .35, cover: .3, combo: .3 },
-  normal: { react: .26, block: .38, slip: .15, back: .12, sprawl: .55, trBlock: .45, subDef: .45, aggr: .85, shoot: .07, subLag: .22, cover: .5, combo: .55 },
-  hard:   { react: .17, block: .48, slip: .25, back: .1, sprawl: .8, trBlock: .65, subDef: .65, aggr: 1.1, shoot: .09, subLag: .12, cover: .7, combo: .8 },
+  easy:   { react: .38, block: .22, slip: .08, back: .12, sprawl: .3, trBlock: .25, subDef: .25, aggr: .55, shoot: .04, subLag: .35, juke: .35, cover: .3, combo: .3 },
+  normal: { react: .26, block: .38, slip: .15, back: .12, sprawl: .55, trBlock: .45, subDef: .45, aggr: .85, shoot: .07, subLag: .22, juke: .55, cover: .5, combo: .55 },
+  hard:   { react: .17, block: .48, slip: .25, back: .1, sprawl: .8, trBlock: .65, subDef: .65, aggr: 1.1, shoot: .09, subLag: .12, juke: .75, cover: .7, combo: .8 },
 };
 const COMBOS = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'lhook'], ['cross', 'lhook'], ['jab', 'rkick'], ['lkick'], ['rkick'], ['jab', 'cross', 'rbody'], ['rhead'], ['teep'], ['lhook', 'cross'], ['jab', 'rupp', 'lhook'], ['bjab', 'lhook']];
 const REACH = { jab: 1.18, cross: 1.18, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp: 1.0, lkick: 1.38, rkick: 1.28, teep: 1.28, rbody: 1.28, lhead: 1.28, rhead: 1.18, bjab: 1.08 };
@@ -83,14 +83,16 @@ class AI {
   grapple(dt, s, gr) {
     const f = this.f, p = this.p, role = gr.role(f), pos = gr.pos, o = gr.other(f);
     // 서브미션 미니게임
-    if (gr.sub) {
-      const sb = gr.sub; this.subT -= dt;
+    const sb = gr.struggle();
+    if (sb && (sb.atk === f || sb.def === f)) {
+      this.subT -= dt;
       if (this.subT <= 0) {
         this.subT = p.subLag * rnd(.6, 1.2);
         if (sb.atk === f) this.stickA = sb.aD + rnd(-.25, .25) * (1.2 - p.aggr * .5);
         else {
-          const d = wrapA(sb.aD - sb.aA), away = Math.sign(d) || 1;
-          if (Math.abs(d) < sb.hw + .5 && chance(.25)) this.stickA = sb.aD - away * 1.5;
+          // 수비: 원호가 다가오면 그 진행 방향 반대로 꺾는다(관성을 역이용), 아니면 멀어지는 쪽으로
+          const d = wrapA(sb.aD - sb.aA), away = Math.sign(d) || 1, closing = Math.sign(sb.vA || 0) === away;
+          if (Math.abs(d) < sb.hw + .45 && closing && chance(p.juke)) this.stickA = sb.aD - away * 1.5;
           else this.stickA = sb.aD + away * 1.2;
         }
       }
@@ -98,9 +100,7 @@ class AI {
       return;
     }
     // 반응: 전환 막기 / 서브 차단 / 커버
-    if (s.tr && this.seen1('t' + s.tr.id) && chance(p.trBlock)) { this.blockDir = s.tr.dir; this.blockT = .05; }
-    if (this.blockT > 0) { this.blockT -= dt; if (this.blockT <= 0) { this.flick(this.blockDir); return; } }
-    if (s.se && this.seen1('s' + s.se) && chance(p.subDef)) { this.press('LT'); return; }
+    if (s.se && this.seen1('s' + s.se) && chance(p.subDef * (gr.subE && !gr.subE.atk.ai ? SUBD[f.g.opts.subDiff || 'normal'].stuff : 1))) { this.press('LT'); return; }
     if (s.gs && chance(p.cover)) this.coverT = .35;
     if (role === 'bot' && pos !== 'CLINCH' && !this.coverT && chance(dt * 3 * p.cover)) this.coverT = rnd(.4, 1.2);
     if (this.coverT > 0) { this.coverT -= dt; this.press('RT'); }
@@ -114,7 +114,7 @@ class AI {
     const subChance = (subKeys.length ? .1 : 0) * (1.6 - o.stamF) * (this.style === 'grappler' ? 1.6 : 1);
     if (r < subChance && f.stam > 25) { this.press('LT', pick(subKeys)); return; }
     const pref = this.transPref(pos, role, f, o);
-    if (r < subChance + .3 && pref && trs[pref] && f.stam > trs[pref].c) { this.flick(pref); return; }
+    if (r < subChance + .42 && pref && trs[pref] && f.stam > trs[pref].c) { this.flick(pref); return; }
     if (dmg.punch || dmg.knee) {
       if (pos === 'CLINCH' && chance(.5)) this.press(chance(.3) ? 'LB' : 'RB', pick(['A', 'B']));
       else this.press(dmg.elbow && chance(.3) ? 'LB' : 'RB', pick(['X', 'Y']));

@@ -59,7 +59,7 @@ const GS = {
 // 포지션·역할별 데미지 (0이면 사용 불가)
 const GS_DMG = {
   CLINCH: { top: { punch: 4, elbow: 7, knee: 8, hknee: 13 }, bot: { punch: 3, elbow: 5, knee: 6, hknee: 0 } },
-  GUARD: { top: { punch: 4, elbow: 6 }, bot: { punch: 2.5, elbow: 4 } },
+  GUARD: { top: { punch: 3, elbow: 4.5 }, bot: { punch: 2.5, elbow: 4 } },
   HALF: { top: { punch: 5, elbow: 7 }, bot: { punch: 2, elbow: 0 } },
   SIDE: { top: { punch: 6, elbow: 8, knee: 7 }, bot: { punch: 1.5, elbow: 0 } },
   MOUNT: { top: { punch: 8, elbow: 10 }, bot: { punch: 1.5, elbow: 0 } },

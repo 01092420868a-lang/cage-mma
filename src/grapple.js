@@ -1,5 +1,9 @@
 'use strict';
 // ---------- 그래플링: 클린치/그라운드 포지션, 전환 경쟁, 그라운드 타격, 서브미션 ----------
+// 힘겨루기 밸런스: pr 진행 속도(전환은 dur로 나눔), er 탈출 속도, hw 공격 원호 반폭(rad)
+const STR_K = { sub: { pr: .5, er: .25, hw: .42 }, tr: { pr: 1.9, er: .55, hw: .5 } };
+// 서브미션 난이도(사람이 거는 쪽에만 적용): hw 원호 넓이 보너스, pr 진행 배율, stuff CPU가 진입을 차단할 확률 배율. thw/tpr은 전환 힘겨루기
+const SUBD = { easy: { hw: .25, pr: 1.4, stuff: .35, thw: .12, tpr: 1.15 }, normal: { hw: .12, pr: 1.15, stuff: .65, thw: .05, tpr: 1.05 }, hard: { hw: 0, pr: 1, stuff: 1, thw: 0, tpr: 1 } };
 const _g1 = new V3(), _g2 = new V3(), _g3 = new V3(), _gq = new QT(), _gq2 = new QT();
 const QX = a => qAx(XV, a, new QT()), QY = a => qAx(UPV, a, new QT());
 
@@ -155,10 +159,6 @@ class Grapple {
     }
     const fd = p.rsFlick();
     if (fd) {
-      if (this.tr && this.tr.who === o) {
-        if (this.tr.t > .03) { if (fd === this.tr.dir) return this.blockTrans(f); f.lockT = .5; g.event(f, '잘못 읽음', 1); }
-        return;
-      }
       if (!this.tr && !this.subE) {
         const def = GT[pos] && GT[pos][role] && GT[pos][role][fd];
         if (def && f.stam > def.c * .5) return this.startTrans(f, fd, def);
@@ -186,7 +186,7 @@ class Grapple {
   }
   gsHit(f, gs) {
     const o = this.other(f), g = this.g, zone = gs.d.zone;
-    let dmg = gs.dmg * .32 * (.6 + .4 * f.stamF);
+    let dmg = gs.dmg * .24 * (.6 + .4 * f.stamF);
     if (o.cover) { dmg *= .25; o.stam -= 2; }
     o.applyDmg(zone, dmg);
     if (zone === 'head') o.stun += dmg * .6;
@@ -194,7 +194,7 @@ class Grapple {
     o.flk.vhp -= dmg * 1.2; o.flk.vhy += (gs.li ? 1 : -1) * dmg;
     if (!o.cover) { f.stats.land++; g.rs(f).land++; }
     f.stats.dmg += dmg; g.rs(f).score += dmg * (o.cover ? .3 : 1);
-    if (this.tr && this.tr.who === o) this.tr.t -= .12;
+    if (this.tr && this.tr.who === o) { if (this.tr.st) this.tr.st.prog = Math.max(0, this.tr.st.prog - .12); else this.tr.t -= .12; }
     g.hitFx(o, zone === 'head' ? J.HEAD : J.CHE, dmg, o.cover);
     if (o.cover) SFX.block(); else SFX.hit(clamp(dmg / 12, 0, 1));
     o.pad.rumble(clamp(dmg / 12, .1, .8), .4, 80);
@@ -208,17 +208,63 @@ class Grapple {
     const o = this.other(f);
     const dur = def.dur * (1.25 - .25 * f.stamF) * (f.rockT > 0 ? 1.3 : 1) * (.85 + .15 * o.stamF);
     this.tr = { who: f, dir, def, t: 0, dur, id: ++SID }; this.idle = 0;
+    // 짧고 싼 전환(사이드로, 스탠드업, 후퇴)은 바로 되고, 나머지(패스·가드 회복·스윕·탈출·테이크다운)는 힘겨루기로 겨룬다
+    if (!(def.dur <= .55 || (def.to === 'STAND' && this.role(f) === 'top' && this.pos !== 'CLINCH'))) {
+      const k = STR_K.tr;
+      this.tr.st = this.mkStruggle(f, 'tr', def.n, { pr: k.pr / def.dur, er: k.er / def.dur, hw: k.hw });
+      this.g.event(o, def.n + ' 막아라!', 1);
+    }
     f.stam -= def.c; f.unans = Math.max(0, f.unans - 1);
     if (def.td) f.stats.tda++;
   }
   blockTrans(f) {
-    const tr = this.tr; tr.who.lockT = .6; tr.who.stam -= 4; this.tr = null;
-    this.g.event(f, '전환 방어!'); SFX.block(); this.g.rs(f).score += 1;
+    const tr = this.tr; tr.who.lockT = .7; tr.who.stam -= 5; this.tr = null;
+    this.g.event(f, '막아냄!'); SFX.block(); this.g.rs(f).score += 2;
   }
   updateTrans(dt) {
     const tr = this.tr; if (!tr) return;
+    if (tr.st) {
+      const r = this.stepStruggle(tr.st, dt); tr.t = .85 * tr.st.prog;
+      if (r === 'atk') { this.tr = null; this.complete(tr); } else if (r === 'def') this.blockTrans(tr.st.def);
+      return;
+    }
     tr.t += dt / tr.dur;
     if (tr.t >= 1) { this.tr = null; this.complete(tr); }
+  }
+  // ---- 힘겨루기 미니게임 (서브미션·포지션 전환 공용) ----
+  // 원 위에서 공격 원호가 수비 표식을 덮고 있으면 진행 게이지, 벗어나 있으면 탈출 게이지가 찬다.
+  // 공격 원호는 수비보다 빠르지만 관성이 있어 방향을 바꾸는 데 시간이 걸린다. 수비 표식은 느리지만 즉시 꺾는다.
+  struggle() { return this.sub || (this.tr && this.tr.st) || null; }
+  mkStruggle(atk, kind, n, k) {
+    const aD = rnd(-PI, PI), side = chance(.5) ? 1 : -1;
+    return { kind, atk, def: this.other(atk), d: { n }, aD, aA: wrapA(aD + side * rnd(.85, 1.25)), vA: 0, prog: 0, esc: 0, t: 0, caught: false, hw: k.hw, k };
+  }
+  struggleHW(s) {
+    const A = s.atk, D = s.def, k = s.k;
+    let hw = k.hw + .22 * A.stamF - .18 * D.stamF + .12 * (1 - D.hp.head / 100) + (D.rockT > 0 ? .15 : 0);
+    if (s.kind === 'sub') hw += (D.weak[k.lim] || 0) - (k.diff || 0);
+    if (!A.ai) hw += SUBD[this.g.opts.subDiff || 'normal'][s.kind === 'sub' ? 'hw' : 'thw'];
+    return clamp(hw, .3, 1.15);
+  }
+  stepStruggle(s, dt) {
+    const A = s.atk, D = s.def, g = this.g, live = g.canAct(); s.t += dt;
+    const ang = f => { const p = f.pad; return live && Math.hypot(p.rx, p.ry) >= .45 ? Math.atan2(p.rx, p.ry) : null; };
+    s.hw = this.struggleHW(s);
+    s.caught = Math.abs(wrapA(s.aA - s.aD)) < s.hw;
+    // 공격: 목표 각속도로 가속(관성)
+    const ta = ang(A), vmax = 3.4 * (.7 + .3 * A.stamF);
+    const want = ta === null ? 0 : clamp(wrapA(ta - s.aA) * 14, -vmax, vmax);
+    s.vA += clamp(want - s.vA, -10 * dt, 10 * dt); s.aA = wrapA(s.aA + s.vA * dt);
+    // 수비: 즉시 방향 전환, 잡혀 있으면 느려진다
+    const td = ang(D);
+    if (td !== null) { const vd = (s.caught ? 1.3 : 1.9) * (.65 + .35 * D.stamF); s.aD = wrapA(s.aD + clamp(wrapA(td - s.aD), -vd * dt, vd * dt)); }
+    // 사람이 걸면 난이도 설정만큼 쉬워지고, CPU끼리는 서브미션이 너무 자주 끝나지 않게 조금 느리게
+    const bonus = !A.ai ? SUBD[g.opts.subDiff || 'normal'][s.kind === 'sub' ? 'pr' : 'tpr'] : s.kind === 'sub' ? .75 : 1;
+    s.ct = (s.ct || 0) + (s.caught ? dt : 0);
+    if (s.caught) s.prog += dt * s.k.pr * bonus * (.75 + .25 * A.stamF); else s.esc += dt * s.k.er * (.7 + .6 * D.stamF);
+    A.stam = Math.max(0, A.stam - dt * 4); D.stam = Math.max(0, D.stam - dt * (s.caught ? 6 : 3.5));
+    if (s.caught) D.pad.rumble(.15, .3, 60);
+    return s.prog >= 1 ? 'atk' : s.esc >= 1 ? 'def' : null;
   }
   complete(tr) {
     const def = tr.def, f = tr.who, g = this.g;
@@ -248,30 +294,16 @@ class Grapple {
     this.g.event(f, '서브미션 차단!'); SFX.block();
   }
   startSub(atk, d) {
-    const aD = rnd(-PI, PI);
-    this.sub = { atk, def: this.other(atk), d, aD, aA: wrapA(aD + PI), prog: 0, esc: 0, t: 0, caught: false, hw: .5 };
+    const k = STR_K.sub;
+    this.sub = this.mkStruggle(atk, 'sub', d.n, { pr: k.pr, er: k.er, hw: k.hw, lim: d.lim, diff: d.diff || 0 });
+    this.sub.d = d;
     SFX.crowd(.6, 1.5);
   }
-  subHW(s) {
-    const A = s.atk, D = s.def;
-    return clamp(.32 + .28 * A.stamF + .25 * (1 - D.stamF) + .15 * (1 - D.hp.head / 100) + (D.weak[s.d.lim] || 0) - (s.d.diff || 0), .25, 1.15);
-  }
   updateSub(dt) {
-    const s = this.sub, A = s.atk, D = s.def, g = this.g; s.t += dt;
-    const live = g.canAct();
-    const mv = (f, cur, spd) => {
-      const p = f.pad; if (!live || Math.hypot(p.rx, p.ry) < .45) return cur;
-      const d = wrapA(Math.atan2(p.rx, p.ry) - cur); return wrapA(cur + clamp(d, -spd * dt, spd * dt));
-    };
-    s.hw = this.subHW(s);
-    s.caught = Math.abs(wrapA(s.aA - s.aD)) < s.hw;
-    s.aA = mv(A, s.aA, 2.9 * (.7 + .3 * A.stamF));
-    s.aD = mv(D, s.aD, (s.caught ? 1.6 : 3.0) * (.65 + .35 * D.stamF));
-    if (s.caught) s.prog += dt * .34; else s.esc += dt * .16 * (.7 + .6 * D.stamF);
-    A.stam = Math.max(0, A.stam - dt * 4); D.stam = Math.max(0, D.stam - dt * (s.caught ? 7 : 4));
-    if (s.caught) D.pad.rumble(.15, .3, 60);
-    if (s.prog >= 1) { this.sub = null; D.state = 'tapped'; g.finish(A, 'SUB', s.d.n); }
-    else if (s.esc >= 1) {
+    const s = this.sub, A = s.atk, D = s.def, g = this.g;
+    const r = this.stepStruggle(s, dt);
+    if (r === 'atk') { this.sub = null; D.state = 'tapped'; g.finish(A, 'SUB', s.d.n); }
+    else if (r === 'def') {
       this.sub = null; A.lockT = 1.1; A.stam -= 8; D.weak[s.d.lim] = (D.weak[s.d.lim] || 0) + .08;
       g.event(D, '탈출!'); SFX.block();
     }
