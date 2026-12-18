@@ -435,8 +435,10 @@ class Game {
   touchLayout(f) {
     if (this.netMode === 'guest') {
       const L = Net.snap && Net.snap.L; if (f !== this.F[1] || !L || typeof L !== 'object') return null;
-      const okB = b => b && typeof b === 'object' ? { l: String(b.l), k: String(b.k), c: String(b.c).replace(/\W/g, ''), ok: !!b.ok, s: b.s ? String(b.s) : '', h: b.h ? 1 : 0, big: b.big ? 1 : 0, hot: !!b.hot } : null;
-      const arr = a => Array.isArray(a) ? a.map(okB).filter(Boolean) : [];
+      const K = v => Array.isArray(v) ? v.slice(0, 4).map(String).filter(x => /^[A-Za-z+:]{1,12}$/.test(x)) : typeof v === 'string' && /^[A-Za-z+:]{1,12}$/.test(v) ? v : undefined;
+      const okG = g => { if (!g || typeof g !== 'object') return undefined; const o = { n: {} }; for (const k of ['tap', 'up', 'down', 'left', 'right', 'side', 'hold']) { const v = K(g[k]); if (v !== undefined) o[k] = v; if (g.n && typeof g.n[k] === 'string') o.n[k] = String(g.n[k]).slice(0, 20); } if (g.drag) o.drag = 1; return o; };
+      const okB = (b, d = 0) => b && typeof b === 'object' ? { l: String(b.l), k: String(b.k), c: String(b.c).replace(/\W/g, ''), ok: !!b.ok, s: b.s ? String(b.s) : '', h: b.h ? 1 : 0, big: b.big ? 1 : 0, hot: !!b.hot, g: okG(b.g), menu: !d && Array.isArray(b.menu) ? b.menu.slice(0, 6).map(x => okB(x, 1)).filter(Boolean) : undefined } : null;
+      const arr = a => Array.isArray(a) ? a.map(x => okB(x)).filter(Boolean) : [];
       return { t: String(L.t || ''), alert: String(L.alert || ''), rs: L.rs === 'head' || L.rs === 'sub' ? L.rs : null, mash: L.mash ? 1 : 0, id: String(L.id || ''), al: okB(L.al), side: arr(L.side), rows: Array.isArray(L.rows) ? L.rows.map(arr) : [] };
     }
     if (this.phase !== 'fight' && this.phase !== 'intro') return null;
@@ -451,30 +453,39 @@ class Game {
       if (sg) { const at = sg.atk === f; L.id += 'sg' + sg.kind + at; L.t = sg.d.n + (sg.kind === 'sub' ? (at ? ' 잠그는 중' : ' 방어 중') : (at ? ' 시도 중' : ' 막는 중')); L.alert = '화면 아무 곳이나 빠르게 연타!'; L.mash = 1; return L; }
       if (gr.subE && gr.subE.atk === o) { L.id += 'stuff'; L.alert = gr.subE.d.n + '!'; L.al = B('차단!', 'LT', 'a'); }
       const tr = GT[pos][role] || {}, sb = (SUBS[pos] || {})[role] || {}, dm = GS_DMG[pos][role] || {};
-      const subs = Object.keys(sb).map(k => B(sb[k].n, 'LT+' + k, 's', ok(10), { s: subLv(sb[k]).t }));
-      if (subs.length) L.rows.push(subs);
+      // 버튼 넷: 포지션(펼침), 서브미션(펼침), 타격(탭·밀기), 커버(누르고 있기)
       const trs = Object.keys(tr).map(d => B(tr[d].n, 'RS:' + d, 't', ok(tr[d].c * .5), { s: ARROW[d] }));
-      if (trs.length) L.rows.push(trs);
-      const st = [];
-      if (dm.elbow) st.push(B('왼 엘보', 'LB+X', 'p', ok(2)), B('오른 엘보', 'LB+Y', 'p', ok(2)));
-      if (dm.hknee) st.push(B('머리 니킥', 'LB+A', 'k', ok(3)));
-      if (st.length) L.rows.push(st);
-      const mn = [];
-      if (dm.punch) mn.push(B('왼 펀치', 'X', 'p', ok(2), { big: 1 }), B('오른 펀치', 'Y', 'p', ok(2), { big: 1 }));
-      if (dm.knee) mn.push(B('왼 니킥', 'A', 'k', ok(3), { big: 1 }), B('오른 니킥', 'B', 'k', ok(3), { big: 1 }));
-      if (mn.length) L.rows.push(mn);
-      L.side.push(B('커버', 'RT', 'd', true, { h: 1 }));
+      const subs = Object.keys(sb).map(k => B(sb[k].n, 'LT+' + k, 's', ok(10), { s: subLv(sb[k]).t }));
+      const top = [];
+      if (trs.length) top.push(B('포지션', 'M', 't', true, { g: {}, menu: trs, s: trs.length + '개' }));
+      if (subs.length) top.push(B('서브미션', 'M', 's', ok(10), { g: {}, menu: subs, s: subs.length + '개' }));
+      if (top.length) L.rows.push(top);
+      const g = { n: {} }, hint = [];
+      if (dm.punch) { g.tap = ['X', 'Y']; g.n.tap = '펀치'; hint.push('탭 펀치'); }
+      if (dm.elbow) { g.up = ['LB+X', 'LB+Y']; g.n.up = '엘보'; hint.push('↑ 엘보'); }
+      if (dm.knee) { g.down = ['A', 'B']; g.n.down = '니킥'; hint.push('↓ 니킥'); }
+      if (dm.hknee) { g.side = 'LB+A'; g.n.side = '머리 니킥'; hint.push('↔ 머리 니'); }
+      const bot = [];
+      if (hint.length) bot.push(B('타격', 'G', 'p', ok(2), { big: 1, g, s: hint.join(' · ') }));
+      bot.push(B('커버', 'G', 'd', true, { big: 1, g: { hold: 'RT' }, s: '누르고 있기' }));
+      L.rows.push(bot);
       return L;
     }
     if (f.state === 'down' || f.state === 'ko' || f.state === 'tapped') { L.t = '다운'; L.id = 'down'; return L; }
     if (o.state === 'down') { L.t = '상대 다운'; L.id = 'odown'; L.al = B('파운딩 추격', 'LT', 'a'); L.side.push(B('가드', 'RT', 'd', true, { h: 1 })); return L; }
-    L.t = '스탠딩'; L.id = 'stand'; L.rs = 'head';
+    L.t = '스탠딩'; L.id = 'stand';
     if (o.state === 'shoot') { L.alert = '태클!'; L.al = B('스프롤!', 'LT', 'a'); L.id += 'spr'; }
-    L.rows.push([B('클린치', 'LT+Y', 'w', ok(6)), B('싱글렉', 'LT+X', 'w', ok(10)), B('더블렉', 'LT+A', 'w', ok(10))]);
-    L.rows.push([B('리드 훅', 'LB+X', 'p', ok(2)), B('리어 훅', 'LB+Y', 'p', ok(2)), B('리드 하이킥', 'LB+A', 'k', ok(5)), B('헤드킥', 'LB+B', 'k', ok(6))]);
-    L.rows.push([B('리드 어퍼', 'RB+X', 'p', ok(2)), B('리어 어퍼', 'RB+Y', 'p', ok(2)), B('팁킥', 'RB+A', 'k', ok(3)), B('미들킥', 'RB+B', 'k', ok(5))]);
-    L.rows.push([B('잽', 'X', 'p', true, { big: 1 }), B('크로스', 'Y', 'p', ok(2), { big: 1 }), B('카프킥', 'A', 'k', ok(3), { big: 1 }), B('로킥', 'B', 'k', ok(4), { big: 1 })]);
-    L.side.push(B('가드', 'RT', 'd', true, { h: 1, big: 1 }), B('대시', 'LS', 'd', f.hp.legs > 30), B('스탠스', 'RS', 'd'));
+    // 오른손 엄지: 손 둘·발 둘. 탭은 기본기, 밀면 다른 기술. 왼손 엄지: 이동(두 번 톡 = 대시), 가드·잡기
+    const G = (tap, n, ex) => Object.assign({ tap, n: Object.assign({ tap: n }, ex.n) }, ex.k);
+    L.rows.push([
+      B('왼손', 'G', 'p', true, { big: 1, s: '탭 잽 · ↔ 훅 · ↑ 어퍼', g: G('X', '잽', { k: { side: 'LB+X', up: 'RB+X' }, n: { side: '리드 훅', up: '리드 어퍼' } }) }),
+      B('오른손', 'G', 'p', ok(2), { big: 1, s: '탭 크로스 · ↔ 훅 · ↑ 어퍼', g: G('Y', '크로스', { k: { side: 'LB+Y', up: 'RB+Y' }, n: { side: '리어 훅', up: '리어 어퍼' } }) })]);
+    L.rows.push([
+      B('왼발', 'G', 'k', ok(3), { big: 1, s: '탭 카프 · ↑ 하이킥 · ↔ 팁킥', g: G('A', '카프킥', { k: { up: 'LB+A', side: 'RB+A' }, n: { up: '리드 하이킥', side: '팁킥' } }) }),
+      B('오른발', 'G', 'k', ok(4), { big: 1, s: '탭 로킥 · ↔ 미들 · ↑ 헤드킥', g: G('B', '로킥', { k: { side: 'RB+B', up: 'LB+B' }, n: { side: '미들킥', up: '헤드킥' } }) })]);
+    L.side.push(
+      B('잡기', 'G', 'w', ok(6), { s: '탭 클린치 · ↓ 더블렉 · ↔ 싱글렉', g: G('LT+Y', '클린치', { k: { down: 'LT+A', side: 'LT+X' }, n: { down: '더블렉', side: '싱글렉' } }) }),
+      B('가드', 'G', 'd', true, { big: 1, s: '누른 채 밀면 피하기', g: { hold: 'RT', drag: 1 } }));
     return L;
   }
   drawSub() {
@@ -676,9 +687,9 @@ const HELP_HTML = `<h2>조작법</h2><div class="help">
 <p><kbd>LT</kbd>+<kbd>A</kbd> 더블렉 · <kbd>LT</kbd>+<kbd>X</kbd> 싱글렉 · <kbd>LT</kbd>+<kbd>Y</kbd> 클린치 · 상대 태클 순간 <kbd>LT</kbd> = 스프롤 · 다운된 상대에게 <kbd>LT</kbd> = 추격</p>
 <h3>클린치·그라운드</h3><p><kbd>RS</kbd> 튕기기 = 포지션 전환. 상대가 전환할 때 같은 방향으로 튕기면 막는다 (틀리면 잠깐 묶임)</p>
 <p><kbd>X</kbd>/<kbd>Y</kbd> 펀치 · <kbd>LB</kbd>+X/Y 엘보 · <kbd>A</kbd>/<kbd>B</kbd> 니킥(클린치) · <kbd>RT</kbd> 커버</p>
-<p><kbd>LT</kbd>+버튼 = 서브미션. 상대가 걸어올 때 <kbd>LT</kbd>를 눌러 차단.</p><p>힘겨루기: 서브미션과 패스·가드 회복·스윕·탈출·테이크다운은 연타 줄다리기다. 양쪽이 X/Y/A/B 아무거나(터치는 화면 아무 곳이나, 손가락 여러 개를 번갈아 써도 된다)를 빠르게 눌러 막대를 자기 쪽으로 민다. 끝까지 밀면 이긴다. 한 번 누르는 힘은 기술 난이도, 포지션, 스태미나, 쌓인 대미지에 따라 다르고, 초당 약 12회보다 빠른 탭은 세지 않는다. 오래 끌면 막는 쪽으로 조금씩 기운다. 메뉴의 '서브미션 걸기'로 거는 난이도를 바꾼다.</p>
+<p><kbd>LT</kbd>+버튼 = 서브미션. 상대가 걸어올 때 <kbd>LT</kbd>를 눌러 차단.</p><p>힘겨루기: 서브미션과 패스·가드 회복·스윕·탈출·테이크다운은 연타 줄다리기다. 양쪽이 X/Y/A/B 아무거나(터치는 화면 아무 곳이나, 손가락 여러 개를 번갈아 써도 된다)를 빠르게 눌러 막대를 자기 쪽으로 민다. 끝까지 밀면 이긴다. 한 번 누르는 힘은 기술 난이도, 포지션, 스태미나, 쌓인 대미지에 따라 다르고, 초당 약 12회보다 빠른 탭은 세지 않는다. 오래 끌면 막는 쪽으로 조금씩 기울고, 가끔 자세가 흔들려 한쪽으로 확 쏠린다. 서브미션은 진입 동작이 끝나도 그립·각도가 안 나오면 그대로 실패한다(쉬운 기술일수록, 상대가 지치거나 흔들렸을수록 잘 잠긴다). 메뉴의 '서브미션 걸기'로 거는 난이도를 바꾼다.</p>
 <h3>기타</h3><p><kbd>BACK</kbd> 시점 전환 · <kbd>START</kbd> 일시정지</p>
-<h3>터치 (휴대폰)</h3><p>왼쪽 아무 데나 대고 끌면 이동 스틱. 오른쪽 네 버튼에는 지금 쓸 수 있는 기술 이름이 뜬다. LB·RB·LT는 한 번 누르면 다음 기술까지 걸려 있다(다시 누르면 해제). 스프롤·서브 차단처럼 노란 경고가 뜨면 LT를 바로 누르면 된다. 작은 원은 RS, 위의 "시점"·"일시정지"는 BACK·START.</p>
+<h3>터치 (태블릿)</h3><p>왼손 엄지: 왼쪽 아무 데나 대고 끌면 이동, 두 번 톡 치면 대시.</p><p>스탠딩, 오른손 엄지: 왼손·오른손·왼발·오른발 네 버튼. 톡 치면 기본기(잽, 크로스, 카프킥, 로킥), 옆으로 밀면 훅·팁킥·미들킥, 위로 밀면 어퍼·하이킥·헤드킥. 가드는 누르고 있는 동안 막고, 누른 채 밀면 머리를 빼서 피한다. 잡기는 톡 = 클린치, 아래로 = 더블렉, 옆으로 = 싱글렉. 기술이 나가면 버튼 위에 이름이 잠깐 뜬다.</p><p>그라운드·클린치: 포지션, 서브미션, 타격, 커버 네 버튼. 포지션과 서브미션은 누르면 지금 쓸 수 있는 것만 펼쳐지고(서브미션에는 난이도가 적힌다), 고르거나 3초가 지나면 닫힌다. 타격은 톡 = 펀치(좌우 번갈아), 위로 = 엘보, 아래로 = 니킥. 스프롤·서브미션 차단처럼 노란 버튼이 뜨면 바로 누른다. 힘겨루기 중에는 화면 아무 곳이나 연타. 위의 "시점"·"일시정지"는 길게 누른다.</p>
 <h3>규칙 (UFC)</h3><p>5분 5라운드, 라운드 사이 1분 휴식. 부심 3명이 10점 필수제로 채점(만장일치·스플릿·다수결). 3넉다운 룰 없음, 대신 심판이 위험하다고 보면 멈춘다. 쓰러진 상대 머리에 니킥 금지. 공방 없이 버티면 심판이 클린치를 떼거나 스탠드업시킨다.</p>
 <p class="kb">키보드: WASD 이동 · 방향키 RS · J/I/K/L = X/Y/A/B · U/O = LB/RB · Shift = LT · Space = RT · Q/E = 스틱 클릭 · C = BACK · Esc = START</p></div>`;
 

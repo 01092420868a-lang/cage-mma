@@ -37,7 +37,7 @@ const Touch = {
     z.addEventListener('pointerdown', e => {
       if (s.id !== null) return; s.id = e.pointerId; z.setPointerCapture(e.pointerId);
       const r = z.getBoundingClientRect();
-      if (side === 'L') { s.ox = e.clientX; s.oy = e.clientY; base.style.left = (e.clientX - r.left) + 'px'; base.style.top = (e.clientY - r.top) + 'px'; }
+      if (side === 'L') { const now = performance.now(); if (now - (s.lastT || 0) < 320) this.press('LS'); s.lastT = now; s.ox = e.clientX; s.oy = e.clientY; base.style.left = (e.clientX - r.left) + 'px'; base.style.top = (e.clientY - r.top) + 'px'; }
       else { const br = base.getBoundingClientRect(); s.ox = br.left + br.width / 2; s.oy = br.top + br.height / 2; }
       z.classList.add('act'); this.move(s, e, knob); e.preventDefault();
     });
@@ -52,6 +52,63 @@ const Touch = {
   },
   // 오조작 방지: 누르는 순간에만 발동하고, 손가락이 미끄러져 다른 버튼에 닿아도 발동하지 않는다.
   // 일시정지·시점은 길게(0.4초) 눌러야 한다.
+  // 제스처 버튼: 탭 / 위·아래·옆 밀기로 기술이 갈린다. 밀기는 26px를 넘는 순간 바로 나가고, 탭은 손을 뗄 때 나간다.
+  // hold: 누르는 동안 유지(가드), drag: 누른 채 움직이면 오른쪽 스틱(머리 움직임)
+  bindG(b) {
+    const G = b._g; let pid = null, sx = 0, sy = 0, fired = false, moved = false, tn = 0;
+    const flash = t => { if (!t) return; const f = b.querySelector('.fx'); if (f) { f.textContent = t; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); } };
+    const fire = (k, nm) => { if (!k) return; if (Array.isArray(k)) k = k[(tn++) % k.length]; this.press(k); this.vib(12); flash(nm); };
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation(); if (pid !== null) return;
+      pid = e.pointerId; b.setPointerCapture && b.setPointerCapture(pid); sx = e.clientX; sy = e.clientY; fired = moved = false;
+      b.classList.add('dn'); this.vib(8);
+      if (G.hold) this.held.set(pid, G.hold.split('+').map(c => TCODE[c]));
+      if (b._menu) { this.openMenu(b._menu, b.dataset.l); }
+    });
+    b.addEventListener('pointermove', e => {
+      if (e.pointerId !== pid) return;
+      const dx = e.clientX - sx, dy = e.clientY - sy, m = Math.hypot(dx, dy);
+      if (G.drag) { const r = 50, k = Math.min(1, m / r) / (m || 1); this.st.R.x = dx * k; this.st.R.y = dy * k; moved = moved || m > 10; return; }
+      if (fired || m < 26) return;
+      const dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+      const k = G[dir] || ((dir === 'left' || dir === 'right') ? G.side : null);
+      fired = true; if (k) fire(k, (G.n || {})[dir] || (G.n || {})[dir === 'left' || dir === 'right' ? 'side' : dir]);
+    });
+    const up = e => {
+      if (e.pointerId !== pid) return; pid = null; b.classList.remove('dn'); this.held.delete(e.pointerId);
+      if (G.drag) { this.st.R.x = this.st.R.y = 0; }
+      if (!fired && G.tap && Math.hypot(e.clientX - sx, e.clientY - sy) < 26) fire(G.tap, (G.n || {}).tap);
+    };
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', e => { if (e.pointerId === pid) { pid = null; b.classList.remove('dn'); this.held.delete(e.pointerId); if (G.drag) this.st.R.x = this.st.R.y = 0; } });
+    b.addEventListener('contextmenu', e => e.preventDefault());
+  },
+  // 서브미션·포지션 버튼: 누르면 그 자리에 선택지가 펼쳐진다. 고르거나 3초가 지나면 닫힌다.
+  openMenu(items, title) {
+    const grid = this.el.querySelector('.tgrid'); this.menu = true; clearTimeout(this._mt);
+    const row = document.createElement('div'); row.className = 'trow tmenu';
+    const close = () => { clearTimeout(this._mt); this.menu = false; this.sig = ''; };
+    for (const it of items) {
+      const el = this.mkBtn(Object.assign({}, it, { big: 1 }));
+      el.addEventListener('pointerdown', () => setTimeout(close, 0));
+      row.appendChild(el);
+    }
+    const x = document.createElement('button'); x.className = 'tb d'; x.textContent = '닫기';
+    x.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); close(); });
+    row.appendChild(x);
+    const hd = document.createElement('div'); hd.className = 'tmhd'; hd.textContent = title || '';
+    grid.replaceChildren(hd, row);
+    this.el.querySelector('.tside').style.visibility = 'hidden';
+    this._mt = setTimeout(close, 3000);
+  },
+  mkBtn(b) {
+    const el = document.createElement('button'); el.className = `tb ${b.c}${b.big ? ' big' : ''}${b.g ? ' g' : ''}`; el.dataset.k = b.k; el.dataset.l = b.l;
+    if (b.h) el.dataset.h = 1;
+    const t = document.createElement('span'); t.className = 'lb'; t.textContent = b.l; el.appendChild(t);
+    if (b.s) { const sm = document.createElement('small'); sm.textContent = b.s; el.appendChild(sm); }
+    if (b.g) { const f = document.createElement('i'); f.className = 'fx'; el.appendChild(f); el._g = b.g; if (b.menu) el._menu = b.menu; this.bindG(el); }
+    else this.bind(el);
+    return el;
+  },
   bind(b) {
     const down = e => {
       e.preventDefault(); e.stopPropagation(); b.setPointerCapture && b.setPointerCapture(e.pointerId);
@@ -88,12 +145,8 @@ const Touch = {
     const sig = L ? L.id + '|' + all.map(b => b.l + b.k + (b.s || '')).join(',') : '';
     if (sig !== this.sig) {
       this.sig = sig; this.held.clear();
-      const mk = b => {
-        const el = document.createElement('button'); el.className = `tb ${b.c}${b.big ? ' big' : ''}`; el.dataset.k = b.k;
-        if (b.h) el.dataset.h = 1;
-        el.textContent = b.l; if (b.s) { const sm = document.createElement('small'); sm.textContent = b.s; el.appendChild(sm); }
-        this.bind(el); return el;
-      };
+      const mk = b => this.mkBtn(b);
+      this.menu = false; clearTimeout(this._mt); E.querySelector('.tside').style.visibility = '';
       E.querySelector('.tal').replaceChildren(...(L && L.al ? [mk(L.al)] : []));
       E.querySelector('.tside').replaceChildren(...(L ? L.side.map(mk) : []));
       E.querySelector('.tgrid').replaceChildren(...(L ? L.rows.map(r => { const row = document.createElement('div'); row.className = 'trow'; row.append(...r.map(mk)); return row; }) : []));
@@ -103,7 +156,7 @@ const Touch = {
       E.classList.toggle('rs-head', !!L && L.rs === 'head'); E.classList.toggle('rs-sub', !!L && L.rs === 'sub');
       E.classList.add('pop'); clearTimeout(this._pop); this._pop = setTimeout(() => E.classList.remove('pop'), 200);
     }
-    if (!L) return;
+    if (!L || this.menu) return;
     const els = [...E.querySelectorAll('.tal .tb, .tside .tb, .tgrid .tb')];
     all.forEach((b, i) => { const el = els[i]; if (!el) return; el.classList.toggle('off', !b.ok); el.classList.toggle('hot', !!b.hot); });
     const inf = L.t + '|' + L.alert;

@@ -77,12 +77,12 @@ const SUBS = {
   MOUNT: { top: { X: { n: '암바', lim: 'arm', lv: 3 }, Y: { n: '암 트라이앵글', lim: 'neck', lv: 2 }, A: { n: '아메리카나', lim: 'arm', lv: 2 } } },
   BACK: { top: { Y: { n: '리어 네이키드 초크', lim: 'neck', lv: 1 }, X: { n: '바디 트라이앵글 암바', lim: 'arm', lv: 3 } } },
 };
-// lv별 보정: hw 거는 쪽 우세도(+클수록 탭 힘이 셈), pr 거는 쪽 탭 힘, er 막는 쪽 탭 힘, stuff 진입 차단 확률 배율
+// lv별 보정: hw 거는 쪽 우세도(+클수록 탭 힘이 셈), pr 거는 쪽 탭 힘, er 막는 쪽 탭 힘, stuff 진입 차단 확률 배율, lock 진입 뒤 실제로 잠길 기본 확률
 const SUB_LV = [null,
-  { hw: .03, pr: 1.15, er: .92, stuff: .5, t: '쉬움' },
-  { hw: .015, pr: 1.07, er: .96, stuff: .75, t: '쉬운 편' },
-  { hw: 0, pr: 1, er: 1, stuff: 1, t: '보통' },
-  { hw: -.015, pr: .93, er: 1.04, stuff: 1.25, t: '어려움' },
-  { hw: -.03, pr: .86, er: 1.08, stuff: 1.5, t: '매우 어려움' }];
+  { hw: .02, pr: 1.08, er: .96, stuff: .5, lock: .6, t: '쉬움' },
+  { hw: .01, pr: 1.04, er: .98, stuff: .75, lock: .48, t: '쉬운 편' },
+  { hw: 0, pr: 1, er: 1, stuff: 1, lock: .38, t: '보통' },
+  { hw: -.01, pr: .96, er: 1.02, stuff: 1.25, lock: .28, t: '어려움' },
+  { hw: -.02, pr: .92, er: 1.04, stuff: 1.5, lock: .18, t: '매우 어려움' }];
 const subLv = d => SUB_LV[d && d.lv || 3];
 const SUB_BTN = { X: BTN.X, Y: BTN.Y, A: BTN.A, B: BTN.B };

@@ -4,7 +4,7 @@
 const STR_K = { sub: { pr: 1, er: 1, hw: .42 }, tr: { pr: 1, er: 1, hw: .56 } };
 const STR_TAP = .18;
 // 서브미션 난이도(사람이 거는 쪽에만 적용): hw 우세도 보너스, pr 진행 배율, stuff CPU가 진입을 차단할 확률 배율. thw/tpr은 전환 힘겨루기
-const SUBD = { easy: { hw: .08, pr: 1.15, stuff: .35, thw: .05, tpr: 1.08 }, normal: { hw: .02, pr: 1.03, stuff: .65, thw: .01, tpr: 1.01 }, hard: { hw: -.03, pr: .95, stuff: 1, thw: -.02, tpr: .97 } };
+const SUBD = { easy: { hw: .05, pr: 1.1, stuff: .5, lock: 1.3, thw: .04, tpr: 1.06 }, normal: { hw: 0, pr: 1, stuff: .85, lock: 1, thw: .01, tpr: 1.01 }, hard: { hw: -.04, pr: .92, stuff: 1.1, lock: .85, thw: -.02, tpr: .97 } };
 const _g1 = new V3(), _g2 = new V3(), _g3 = new V3(), _gq = new QT(), _gq2 = new QT();
 const QX = a => qAx(XV, a, new QT()), QY = a => qAx(UPV, a, new QT());
 
@@ -120,7 +120,7 @@ class Grapple {
     else {
       if (ctl) for (const f of [this.top, this.bot]) this.input(f);
       this.updateTrans(dt);
-      if (this.subE) { const e = this.subE; e.t += dt; if (e.t >= e.dur) { this.subE = null; this.startSub(e.atk, e.d); } }
+      if (this.subE) { const e = this.subE; e.t += dt; if (e.t >= e.dur) { this.subE = null; if (this.lockRoll(e.atk, e.d)) this.startSub(e.atk, e.d); } }
     }
     if (g.gr !== this) return;
     for (const f of [this.top, this.bot]) {
@@ -258,11 +258,13 @@ class Grapple {
       if (s.t - s[key] < .085) return 0; s[key] = s.t; return 1;
     };
     const ta = tap(A, 'la'), td = tap(D, 'ld');
-    const bonus = !A.ai ? SUBD[g.opts.subDiff || 'normal'][s.kind === 'sub' ? 'pr' : 'tpr'] : s.kind === 'sub' ? .88 : 1;
+    const bonus = !A.ai ? SUBD[g.opts.subDiff || 'normal'][s.kind === 'sub' ? 'pr' : 'tpr'] : 1;
     const T = STR_TAP * (s.kind === 'tr' ? 1.35 : 1);
     if (ta) { s.x += T * s.k.pr * (s.hw / .46) * bonus * (.6 + .4 * A.stamF); s.na++; A.stam = Math.max(0, A.stam - .35); }
     if (td) { s.x -= T * s.k.er * (.6 + .4 * D.stamF); s.nd++; D.stam = Math.max(0, D.stam - .3); }
     s.x -= dt * (s.t > 5 ? .08 : .02);
+    // 운 요소 2: 가끔 자세가 흔들려 한쪽으로 확 쏠린다(막는 쪽에 조금 유리)
+    if ((s.sc = (s.sc ?? rnd(.8, 1.6)) - dt) <= 0) { s.sc = rnd(1, 2.2); s.x += rnd(-.22, .14); }
     s.x = Math.min(1, Math.max(-1, s.x));
     s.prog = Math.max(0, s.x); s.esc = Math.max(0, -s.x); s.caught = s.x > 0;
     A.stam = Math.max(0, A.stam - dt * 2.5); D.stam = Math.max(0, D.stam - dt * (s.caught ? 4 : 2.5));
@@ -295,6 +297,19 @@ class Grapple {
   stuffSub(f) {
     const e = this.subE; this.subE = null; e.atk.lockT = .8; e.atk.stam -= 6;
     this.g.event(f, '서브미션 차단!'); SFX.block();
+  }
+  // 운 요소 1: 진입이 끝나도 실제로 잠기는지는 확률이다(그립이 빠지거나 각도가 안 나온다).
+  lockP(atk, d) {
+    const D = this.other(atk), L = subLv(d);
+    let p = L.lock + .2 * (1 - D.stamF) + .15 * (1 - D.hp.head / 100) + (D.rockT > 0 ? .2 : 0) + (D.weak[d.lim] || 0);
+    if (!atk.ai) p *= SUBD[this.g.opts.subDiff || 'normal'].lock;
+    return clamp(p, .05, .95);
+  }
+  lockRoll(atk, d) {
+    if (Math.random() < this.lockP(atk, d)) return true;
+    atk.lockT = .6; atk.stam = Math.max(0, atk.stam - 5);
+    this.g.event(atk, d.n + ' 각이 안 나옴'); SFX.block();
+    return false;
   }
   startSub(atk, d) {
     const k = STR_K.sub;
