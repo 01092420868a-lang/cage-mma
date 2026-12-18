@@ -1,9 +1,9 @@
 'use strict';
 // ---------- CPU: 가상 패드에 입력을 넣는 방식 (사람과 같은 규칙) ----------
 const AIP = {
-  easy:   { react: .38, block: .22, slip: .08, back: .12, sprawl: .3, trBlock: .25, subDef: .25, aggr: .55, shoot: .04, subLag: .35, juke: .35, cover: .3, combo: .3 },
-  normal: { react: .26, block: .38, slip: .15, back: .12, sprawl: .55, trBlock: .45, subDef: .45, aggr: .85, shoot: .07, subLag: .22, juke: .55, cover: .5, combo: .55 },
-  hard:   { react: .17, block: .48, slip: .25, back: .1, sprawl: .8, trBlock: .65, subDef: .65, aggr: 1.1, shoot: .09, subLag: .12, juke: .75, cover: .7, combo: .8 },
+  easy:   { tap: 5, react: .38, block: .22, slip: .08, back: .12, sprawl: .3, trBlock: .25, subDef: .25, aggr: .55, shoot: .04, subLag: .35, juke: .35, cover: .3, combo: .3 },
+  normal: { tap: 7, react: .26, block: .38, slip: .15, back: .12, sprawl: .55, trBlock: .45, subDef: .45, aggr: .85, shoot: .07, subLag: .22, juke: .55, cover: .5, combo: .55 },
+  hard:   { tap: 9, react: .17, block: .48, slip: .25, back: .1, sprawl: .8, trBlock: .65, subDef: .65, aggr: 1.1, shoot: .09, subLag: .12, juke: .75, cover: .7, combo: .8 },
 };
 const COMBOS = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'lhook'], ['cross', 'lhook'], ['jab', 'rkick'], ['lkick'], ['rkick'], ['jab', 'cross', 'rbody'], ['rhead'], ['teep'], ['lhook', 'cross'], ['jab', 'rupp', 'lhook'], ['bjab', 'lhook']];
 const REACH = { jab: 1.18, cross: 1.18, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp: 1.0, lkick: 1.38, rkick: 1.28, teep: 1.28, rbody: 1.28, lhead: 1.28, rhead: 1.18, bjab: 1.08 };
@@ -82,21 +82,14 @@ class AI {
   }
   grapple(dt, s, gr) {
     const f = this.f, p = this.p, role = gr.role(f), pos = gr.pos, o = gr.other(f);
-    // 서브미션 미니게임
+    // 힘겨루기: 난이도별 속도로 연타, 지치면 느려진다
     const sb = gr.struggle();
     if (sb && (sb.atk === f || sb.def === f)) {
-      this.subT -= dt;
-      if (this.subT <= 0) {
-        this.subT = p.subLag * rnd(.6, 1.2);
-        if (sb.atk === f) this.stickA = sb.aD + rnd(-.25, .25) * (1.2 - p.aggr * .5);
-        else {
-          // 수비: 원호가 다가오면 그 진행 방향 반대로 꺾는다(관성을 역이용), 아니면 멀어지는 쪽으로
-          const d = wrapA(sb.aD - sb.aA), away = Math.sign(d) || 1, closing = Math.sign(sb.vA || 0) === away;
-          if (Math.abs(d) < sb.hw + .45 && closing && chance(p.juke)) this.stickA = sb.aD - away * 1.5;
-          else this.stickA = sb.aD + away * 1.2;
-        }
-      }
-      this.stick('R', Math.sin(this.stickA), Math.cos(this.stickA));
+      // 겨루기마다 컨디션이 다르고(±25%), 중간중간 힘을 몰아 쓰거나 늦춘다
+      if (this.sbId !== sb) { this.sbId = sb; this.sbM = rnd(.75, 1.25); this.surT = 0; }
+      if ((this.surT -= dt) <= 0) { this.surT = rnd(.5, 1.2); this.sur = rnd(.8, 1.2); }
+      this.tapT = (this.tapT || 0) - dt;
+      if (this.tapT <= 0) { this.press('A'); this.tapT = rnd(.85, 1.15) / (p.tap * this.sbM * this.sur * (.7 + .3 * f.stamF)); }
       return;
     }
     // 반응: 전환 막기 / 서브 차단 / 커버

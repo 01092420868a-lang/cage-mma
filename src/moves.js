@@ -77,12 +77,12 @@ const SUBS = {
   MOUNT: { top: { X: { n: '암바', lim: 'arm', lv: 3 }, Y: { n: '암 트라이앵글', lim: 'neck', lv: 2 }, A: { n: '아메리카나', lim: 'arm', lv: 2 } } },
   BACK: { top: { Y: { n: '리어 네이키드 초크', lim: 'neck', lv: 1 }, X: { n: '바디 트라이앵글 암바', lim: 'arm', lv: 3 } } },
 };
-// lv별 보정: hw 원호 폭(+넓을수록 잡기 쉬움), pr 잠그는 속도, er 상대 탈출 속도, stuff 진입 차단 확률 배율
+// lv별 보정: hw 거는 쪽 우세도(+클수록 탭 힘이 셈), pr 거는 쪽 탭 힘, er 막는 쪽 탭 힘, stuff 진입 차단 확률 배율
 const SUB_LV = [null,
-  { hw: .1, pr: 1.22, er: .84, stuff: .5, t: '쉬움' },
-  { hw: .05, pr: 1.1, er: .92, stuff: .75, t: '쉬운 편' },
+  { hw: .03, pr: 1.15, er: .92, stuff: .5, t: '쉬움' },
+  { hw: .015, pr: 1.07, er: .96, stuff: .75, t: '쉬운 편' },
   { hw: 0, pr: 1, er: 1, stuff: 1, t: '보통' },
-  { hw: -.04, pr: .92, er: 1.07, stuff: 1.25, t: '어려움' },
-  { hw: -.08, pr: .85, er: 1.14, stuff: 1.5, t: '매우 어려움' }];
+  { hw: -.015, pr: .93, er: 1.04, stuff: 1.25, t: '어려움' },
+  { hw: -.03, pr: .86, er: 1.08, stuff: 1.5, t: '매우 어려움' }];
 const subLv = d => SUB_LV[d && d.lv || 3];
 const SUB_BTN = { X: BTN.X, Y: BTN.Y, A: BTN.A, B: BTN.B };

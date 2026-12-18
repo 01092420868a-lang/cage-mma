@@ -257,7 +257,7 @@ class Game {
       this.gr = { pos: g.p, top, bot, A: { x: num(g.A && g.A[0], -2e4, 2e4) / 1000, z: num(g.A && g.A[1], -2e4, 2e4) / 1000, yaw: 0 },
         tr: g.tr && RSDIR[g.tr.d] ? { who: P(g.tr.w), dir: g.tr.d, def: { n: String(g.tr.n) }, t: num(g.tr.t, 0, 9) } : null,
         subE: g.se ? { atk: P(g.se.a), d: { n: String(g.se.n) } } : null,
-        sub: g.sb ? { kind: g.sb.k === 'tr' ? 'tr' : 'sub', atk: P(g.sb.a), def: P(g.sb.a).opp, d: { n: String(g.sb.n) }, aA: num(g.sb.aA, -99, 99), aD: num(g.sb.aD, -99, 99), hw: num(g.sb.hw, 0, 4), prog: num(g.sb.pr, 0, 1), esc: num(g.sb.es, 0, 1), caught: !!g.sb.c } : null };
+        sub: g.sb ? { kind: g.sb.k === 'tr' ? 'tr' : 'sub', atk: P(g.sb.a), def: P(g.sb.a).opp, d: { n: String(g.sb.n) }, x: num(g.sb.x, -1, 1), prog: Math.max(0, num(g.sb.x, -1, 1)), esc: Math.max(0, -num(g.sb.x, -1, 1)), caught: num(g.sb.x, -1, 1) > 0, na: num(g.sb.na, 0, 1e6) | 0, nd: num(g.sb.nd, 0, 1e6) | 0 } : null };
     } else this.gr = null;
     // 소리·글자·타격 이펙트 재생
     for (const e of Array.isArray(s.e) ? s.e : []) {
@@ -385,7 +385,7 @@ class Game {
     if (gr) {
       const role = gr.role(f), pos = gr.pos;
       const sg = gr.struggle();
-      if (sg) { const at = sg.atk === f; c.t = sg.d.n + (sg.kind === 'sub' ? (at ? ' 잠그는 중' : ' 방어 중') : (at ? ' 시도 중' : ' 막는 중')); c.rs.any = at ? '표식을 원호로 덮기' : '표식을 원호 밖으로'; return c; }
+      if (sg) { const at = sg.atk === f; c.t = sg.d.n + (sg.kind === 'sub' ? (at ? ' 잠그는 중' : ' 방어 중') : (at ? ' 시도 중' : ' 막는 중')); c.face.A = ['연타 (X/Y/A/B 아무거나)', true]; return c; }
       c.t = POS_NAME[pos] + (pos === 'CLINCH' ? (role === 'top' ? ' (주도)' : ' (수비)') : role === 'top' ? (pos === 'BACK' ? ' (백 잡음)' : ' (위)') : ' (아래)');
       const tr = GT[pos][role] || {}, sb = (SUBS[pos] || {})[role] || {}, dm = GS_DMG[pos][role] || {};
       if (gr.subE && gr.subE.atk === o) c.alert = 'LT 서브미션 차단!';
@@ -448,7 +448,7 @@ class Game {
       L.t = POS_NAME[pos] + (pos === 'CLINCH' ? (role === 'top' ? ' (주도)' : ' (수비)') : role === 'top' ? (pos === 'BACK' ? ' (백 잡음)' : ' (위)') : ' (아래)');
       // 힘겨루기 중(서브미션·패스·가드 회복 등): 버튼을 치우고 큰 스틱 하나만
       const sg = gr.struggle();
-      if (sg) { const at = sg.atk === f; L.id += 'sg' + sg.kind + at; L.rs = 'sub'; L.t = sg.d.n + (sg.kind === 'sub' ? (at ? ' 잠그는 중' : ' 방어 중') : (at ? ' 시도 중' : ' 막는 중')); L.alert = at ? '원호로 표식을 덮어라' : '표식을 원호 밖으로 빼라'; return L; }
+      if (sg) { const at = sg.atk === f; L.id += 'sg' + sg.kind + at; L.t = sg.d.n + (sg.kind === 'sub' ? (at ? ' 잠그는 중' : ' 방어 중') : (at ? ' 시도 중' : ' 막는 중')); L.alert = '빠르게 연타! 두 손가락을 번갈아 써도 된다'; L.rows.push([B('연타!', 'A', 'a', true, { big: 1 }), B('연타!', 'B', 'a', true, { big: 1 })]); return L; }
       if (gr.subE && gr.subE.atk === o) { L.id += 'stuff'; L.alert = gr.subE.d.n + '!'; L.al = B('차단!', 'LT', 'a'); }
       const tr = GT[pos][role] || {}, sb = (SUBS[pos] || {})[role] || {}, dm = GS_DMG[pos][role] || {};
       const subs = Object.keys(sb).map(k => B(sb[k].n, 'LT+' + k, 's', ok(10), { s: subLv(sb[k]).t }));
@@ -479,21 +479,26 @@ class Game {
   }
   drawSub() {
     const cv = $('subui'), gr = this.gr, s = gr && (gr.struggle ? gr.struggle() : gr.sub);
-    cv.style.display = s ? 'block' : 'none'; if (!s) return;
-    const c = cv.getContext('2d'), W = cv.width, cx = W / 2, cy = W / 2, R = W * .36, u = W / 300;
-    c.clearRect(0, 0, W, W);
-    const ang = a => a - PI / 2;
-    c.lineCap = 'round';
-    c.lineWidth = 16 * u; c.strokeStyle = 'rgba(255,255,255,.12)'; c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.stroke();
-    c.lineWidth = 20 * u; c.strokeStyle = s.atk.css; c.globalAlpha = s.caught ? .95 : .6;
-    c.beginPath(); c.arc(cx, cy, R, ang(s.aA - s.hw), ang(s.aA + s.hw)); c.stroke(); c.globalAlpha = 1;
-    c.lineWidth = 14 * u; c.strokeStyle = '#fff'; c.beginPath(); c.arc(cx, cy, R, ang(s.aD - .13), ang(s.aD + .13)); c.stroke();
-    c.lineWidth = 6 * u; c.strokeStyle = s.def.css; c.beginPath(); c.arc(cx, cy, R, ang(s.aD - .1), ang(s.aD + .1)); c.stroke();
-    c.lineWidth = 8 * u; c.strokeStyle = s.atk.css; c.beginPath(); c.arc(cx, cy, R * .62, -PI / 2, -PI / 2 + TAU * clamp(s.prog, 0, 1)); c.stroke();
-    c.strokeStyle = s.def.css; c.beginPath(); c.arc(cx, cy, R * .48, -PI / 2, -PI / 2 + TAU * clamp(s.esc, 0, 1)); c.stroke();
-    c.fillStyle = '#fff'; c.font = `600 ${15 * u}px system-ui, sans-serif`; c.textAlign = 'center';
-    c.fillText(s.d.n, cx, cy - 4 * u); c.font = `${13 * u}px system-ui, sans-serif`; c.fillStyle = 'rgba(255,255,255,.75)';
-    c.fillText(s.kind === 'tr' ? (s.caught ? '밀리는 중' : '버티는 중') : (s.caught ? '잠기는 중' : '빠져나가는 중'), cx, cy + 16 * u);
+    cv.style.display = s ? 'block' : 'none'; if (!s) { this._sbf = null; return; }
+    const c = cv.getContext('2d'), W = cv.width, H = cv.height, u = W / 300, cx = W / 2, cy = H / 2;
+    // 탭할 때마다 그 쪽 끝이 번쩍인다(참가자 화면은 스냅샷의 탭 횟수로)
+    const now = performance.now(), F = this._sbf || (this._sbf = { na: s.na, nd: s.nd, ta: 0, td: 0 });
+    if (s.na !== F.na) { F.na = s.na; F.ta = now; } if (s.nd !== F.nd) { F.nd = s.nd; F.td = now; }
+    const fa = Math.max(0, 1 - (now - F.ta) / 140), fd = Math.max(0, 1 - (now - F.td) / 140);
+    c.clearRect(0, 0, W, H);
+    const bw = W * .84, bh = 30 * u, x0 = cx - bw / 2, y0 = cy - bh / 2, mx = cx + clamp(s.x, -1, 1) * bw / 2;
+    c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(x0 - 8 * u, y0 - 40 * u, bw + 16 * u, bh + 84 * u);
+    c.globalAlpha = .35 + .5 * fd; c.fillStyle = s.def.css; c.fillRect(x0, y0, mx - x0, bh);
+    c.globalAlpha = .35 + .5 * fa; c.fillStyle = s.atk.css; c.fillRect(mx, y0, x0 + bw - mx, bh); c.globalAlpha = 1;
+    c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 2 * u; c.strokeRect(x0, y0, bw, bh);
+    c.fillStyle = '#fff'; c.fillRect(mx - 4 * u, y0 - 8 * u, 8 * u, bh + 16 * u);
+    c.font = `600 ${15 * u}px system-ui, sans-serif`; c.textAlign = 'center';
+    c.fillText(s.d.n, cx, y0 - 18 * u);
+    c.font = `${12 * u}px system-ui, sans-serif`; c.fillStyle = 'rgba(255,255,255,.8)';
+    c.textAlign = 'left'; c.fillText(s.kind === 'tr' ? '막는 쪽' : '탈출', x0, y0 + bh + 18 * u);
+    c.textAlign = 'right'; c.fillText(s.kind === 'tr' ? '거는 쪽' : '탭', x0 + bw, y0 + bh + 18 * u);
+    c.textAlign = 'center'; c.font = `700 ${16 * u}px system-ui, sans-serif`; c.fillStyle = '#fff';
+    c.fillText('연타!', cx, y0 + bh + 38 * u);
   }
 }
 
@@ -671,7 +676,7 @@ const HELP_HTML = `<h2>조작법</h2><div class="help">
 <p><kbd>LT</kbd>+<kbd>A</kbd> 더블렉 · <kbd>LT</kbd>+<kbd>X</kbd> 싱글렉 · <kbd>LT</kbd>+<kbd>Y</kbd> 클린치 · 상대 태클 순간 <kbd>LT</kbd> = 스프롤 · 다운된 상대에게 <kbd>LT</kbd> = 추격</p>
 <h3>클린치·그라운드</h3><p><kbd>RS</kbd> 튕기기 = 포지션 전환. 상대가 전환할 때 같은 방향으로 튕기면 막는다 (틀리면 잠깐 묶임)</p>
 <p><kbd>X</kbd>/<kbd>Y</kbd> 펀치 · <kbd>LB</kbd>+X/Y 엘보 · <kbd>A</kbd>/<kbd>B</kbd> 니킥(클린치) · <kbd>RT</kbd> 커버</p>
-<p><kbd>LT</kbd>+버튼 = 서브미션. 상대가 걸어올 때 <kbd>LT</kbd>를 눌러 차단.</p><p>힘겨루기: 서브미션과 패스·가드 회복·스윕·탈출·테이크다운은 원 위에서 겨룬다. 거는 쪽은 RS로 원호를 움직여 상대 표식을 덮고(원호는 빠르지만 관성이 있다), 막는 쪽은 RS로 표식을 원호 밖으로 뺀다(느리지만 즉시 꺾을 수 있다). 덮여 있으면 진행, 벗어나 있으면 탈출 게이지가 찬다. 메뉴의 '서브미션 걸기'로 거는 난이도를 바꾼다.</p>
+<p><kbd>LT</kbd>+버튼 = 서브미션. 상대가 걸어올 때 <kbd>LT</kbd>를 눌러 차단.</p><p>힘겨루기: 서브미션과 패스·가드 회복·스윕·탈출·테이크다운은 연타 줄다리기다. 양쪽이 X/Y/A/B 아무거나(터치는 큰 '연타!' 버튼 둘 중 아무거나, 두 손가락을 번갈아 써도 된다)를 빠르게 눌러 막대를 자기 쪽으로 민다. 끝까지 밀면 이긴다. 한 번 누르는 힘은 기술 난이도, 포지션, 스태미나, 쌓인 대미지에 따라 다르고, 초당 약 12회보다 빠른 탭은 세지 않는다. 오래 끌면 막는 쪽으로 조금씩 기운다. 메뉴의 '서브미션 걸기'로 거는 난이도를 바꾼다.</p>
 <h3>기타</h3><p><kbd>BACK</kbd> 시점 전환 · <kbd>START</kbd> 일시정지</p>
 <h3>터치 (휴대폰)</h3><p>왼쪽 아무 데나 대고 끌면 이동 스틱. 오른쪽 네 버튼에는 지금 쓸 수 있는 기술 이름이 뜬다. LB·RB·LT는 한 번 누르면 다음 기술까지 걸려 있다(다시 누르면 해제). 스프롤·서브 차단처럼 노란 경고가 뜨면 LT를 바로 누르면 된다. 작은 원은 RS, 위의 "시점"·"일시정지"는 BACK·START.</p>
 <h3>규칙 (UFC)</h3><p>5분 5라운드, 라운드 사이 1분 휴식. 부심 3명이 10점 필수제로 채점(만장일치·스플릿·다수결). 3넉다운 룰 없음, 대신 심판이 위험하다고 보면 멈춘다. 쓰러진 상대 머리에 니킥 금지. 공방 없이 버티면 심판이 클린치를 떼거나 스탠드업시킨다.</p>

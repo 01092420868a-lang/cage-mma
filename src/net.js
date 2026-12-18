@@ -154,7 +154,7 @@ const Net = {
     const gi = gr ? { p: gr.pos, t: gr.top.idx, A: [R(gr.A.x), R(gr.A.z)],
       tr: gr.tr ? { w: gr.tr.who.idx, d: gr.tr.dir, n: gr.tr.def.n, t: Math.round(gr.tr.t * 100) / 100 } : null,
       se: gr.subE ? { a: gr.subE.atk.idx, n: gr.subE.d.n } : null,
-      sb: (sg => sg ? { k: sg.kind, a: sg.atk.idx, n: sg.d.n, aA: +sg.aA.toFixed(3), aD: +sg.aD.toFixed(3), hw: +sg.hw.toFixed(3), pr: +sg.prog.toFixed(3), es: +sg.esc.toFixed(3), c: sg.caught ? 1 : 0 } : null)(gr.struggle()) } : null;
+      sb: (sg => sg ? { k: sg.kind, a: sg.atk.idx, n: sg.d.n, x: +sg.x.toFixed(3), na: sg.na, nd: sg.nd } : null)(gr.struggle()) } : null;
     const kind = this.inp && this.inp.kind;
     const s = { q: (this.q = (this.q || 0) + 1), ph: g.phase, pt: Math.round(g.phaseT * 10) / 10, tm: Math.round(g.timer * 10) / 10, rd: g.round, n: g.cfg.rounds, F: g.F.map(fs), g: gi, e: this.evq,
       L: kind === 'touch' ? g.touchLayout(gf) : null, cx: kind !== 'touch' ? g.ctxFor(gf) : null, tele: g.cfg.tele ? 1 : 0 };
