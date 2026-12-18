@@ -78,7 +78,7 @@ class AI {
       const shootW = this.style === 'grappler' ? 2.5 : this.style === 'striker' ? .5 : 1;
       // 라운드 초반 10초는 거리를 재느라 태클을 거의 안 한다
       const feel = (f.g.cfg.rtime - f.g.timer) < 10 ? .15 : 1;
-      if (dist < 1.4 && f.stam > 35 && chance(p.shoot * shootW * .7 * feel)) { this.press('LT', chance(.6) ? 'A' : 'X'); return; }
+      if (dist < 1.4 && f.stam > 35 && chance(p.shoot * shootW * .5 * feel)) { this.press('LT', chance(.6) ? 'A' : 'X'); return; }
       if (dist < 1.1 && chance(.05 * shootW * feel)) { this.press('LT', 'Y'); return; }
       let c = pick(COMBOS); if (!chance(p.combo)) c = c.slice(0, 1);
       this.plan = c.slice(); this.planT = .7;
@@ -117,7 +117,7 @@ class AI {
     const subKeys = Object.keys(subs);
     // 상대가 멀쩡하면 서브미션은 아껴 두고, 지치거나 맞아서 흔들릴 때 노린다
     const hurt = 1 + (o.hp.head < 60 ? .8 : 0) + (o.rockT > 0 ? 1 : 0);
-    const subChance = (subKeys.length && this.posT > 4 && this.subCd <= 0 ? .0095 : 0) * (1.6 - o.stamF) * hurt * (this.style === 'grappler' ? 1.6 : 1);
+    const subChance = (subKeys.length && this.posT > 4 && this.subCd <= 0 ? .012 : 0) * (1.6 - o.stamF) * hurt * (this.style === 'grappler' ? 1.6 : 1);
     if (r < subChance && f.stam > 25) {
       // 쉬운 기술일수록 자주 노린다 (lv1 가중치 5, lv5 가중치 1)
       let tot = 0; for (const k of subKeys) tot += 6 - (subs[k].lv || 3);

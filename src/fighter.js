@@ -280,11 +280,11 @@ class Fighter {
     if (zone === 'head' && !blocked && d.dmg >= 8) {
       const fk = .008 * (d.dmg / 10) * (counter ? 2.5 : 1) * (1.6 - .6 * this.hp.head / 100);
       const r = Math.random();
-      if (r < fk * .45) return this.ko(att, imp, 'KO');
-      if (r < fk * 1.6) { this.applyDmg('head', 22); return this.knockdown(att, imp, 'head'); }
+      if (r < fk * .42) return this.ko(att, imp, 'KO');
+      if (r < fk * 1.25) { this.applyDmg('head', 22); return this.knockdown(att, imp, 'head'); }
     }
     // 실제 UFC 넉다운은 경기당 0.5회 안팎이라 문턱을 높게 둔다
-    if (zone === 'head' && this.stun >= 50) return this.knockdown(att, imp, 'head');
+    if (zone === 'head' && this.stun >= 56) return this.knockdown(att, imp, 'head');
     if (zone === 'body' && this.hp.body <= 0) { this.hp.body = 14; return this.knockdown(att, imp, 'body'); }
     if (zone === 'legs' && this.hp.legs <= 0) { this.hp.legs = 14; return this.knockdown(att, imp, 'legs'); }
     if (zone === 'head' && this.stun >= 26 && this.rockT <= 0) { this.rockT = 2.4; g.event(this, '휘청!'); }
