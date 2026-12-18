@@ -2,7 +2,9 @@
 
 **최신 버전 바로 플레이:** https://claude.ai/artifact/GazumwLVKuDuTDgwJrsgNm (매 회차 끝에 같은 링크로 갱신)
 
-**계정 없이 친구와 온라인:** GitHub Pages 주소(저장소 생성 후 아래 v0.6의 설정 참고)
+**계정 없이 친구와 온라인:** https://01092420868a-lang.github.io/cage-mma/ (저장소 Settings → Pages에서 main / root를 켠 뒤부터 열림)
+
+**저장소:** https://github.com/01092420868a-lang/cage-mma (매 회차 커밋을 push)
 
 새 회차 기록은 항상 맨 위에 추가한다.
 
