@@ -72,7 +72,8 @@ class AI {
     if (o.strike && o.strike.ph === 2 && dist < 1.45 && this.seen1('p' + o.strike.id) && chance(p.aggr * .5)) { this.plan = [pick(['cross', 'lhook', 'rkick'])]; this.planT = .4; return; }
     if (dist < 1.3 && !this.holdRT && chance(dt * p.block * 1.2)) this.holdRT = rnd(.3, .6);
     if (this.decT <= 0 && dist < 1.7 && f.stam > 18) {
-      this.decT = rnd(.35, 1.3) / p.aggr;
+      // 실제 경기처럼 거리 재기·페인트 시간을 둔다(예전엔 초당 1회 넘게 쳐서 라운드당 유효타가 너무 많았다)
+      this.decT = rnd(.6, 1.9) / p.aggr * (1.25 - .25 * f.stamF);
       const shootW = this.style === 'grappler' ? 2.5 : this.style === 'striker' ? .5 : 1;
       if (dist < 1.4 && f.stam > 35 && chance(p.shoot * shootW * 3)) { this.press('LT', chance(.6) ? 'A' : 'X'); return; }
       if (dist < 1.1 && chance(.08 * shootW)) { this.press('LT', 'Y'); return; }
@@ -99,6 +100,9 @@ class AI {
     if (this.coverT > 0) { this.coverT -= dt; this.press('RT'); }
     if (this.flickT > 0) { this.flickT -= dt; this.stick('R', this.fx, this.fy); return; }
     if (f.lockT > 0 || gr.tr || gr.subE || f.gs) return;
+    // 포지션을 잡은 직후엔 자리부터 굳힌다(바로 서브를 걸면 1분 안에 끝나는 경기가 많았다)
+    if (this.posK !== pos + role) { this.posK = pos + role; this.posT = 0; }
+    this.posT += dt;
     this.gT -= dt; if (this.gT > 0) return;
     this.gT = rnd(.45, 1.0) / p.aggr;
     const trs = (GT[pos] && GT[pos][role]) || {}, subs = (SUBS[pos] && SUBS[pos][role]) || {}, dmg = (GS_DMG[pos] || {})[role] || {};
@@ -106,7 +110,7 @@ class AI {
     const subKeys = Object.keys(subs);
     // 상대가 멀쩡하면 서브미션은 아껴 두고, 지치거나 맞아서 흔들릴 때 노린다
     const hurt = 1 + (o.hp.head < 60 ? .8 : 0) + (o.rockT > 0 ? 1 : 0);
-    const subChance = (subKeys.length ? .05 : 0) * (1.6 - o.stamF) * hurt * (this.style === 'grappler' ? 1.6 : 1);
+    const subChance = (subKeys.length && this.posT > 4 ? .028 : 0) * (1.6 - o.stamF) * hurt * (this.style === 'grappler' ? 1.6 : 1);
     if (r < subChance && f.stam > 25) {
       // 쉬운 기술일수록 자주 노린다 (lv1 가중치 5, lv5 가중치 1)
       let tot = 0; for (const k of subKeys) tot += 6 - (subs[k].lv || 3);

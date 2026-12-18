@@ -214,7 +214,7 @@ class Grapple {
     // 짧고 싼 전환(사이드로, 스탠드업, 후퇴)은 바로 되고, 나머지(패스·가드 회복·스윕·탈출·테이크다운)는 힘겨루기로 겨룬다
     if (!(def.dur <= .55 || (def.to === 'STAND' && this.role(f) === 'top' && this.pos !== 'CLINCH'))) {
       const k = STR_K.tr;
-      this.tr.st = this.mkStruggle(f, 'tr', def.n, { pr: k.pr, er: k.er, hw: k.hw });
+      this.tr.st = this.mkStruggle(f, 'tr', def.n, { pr: k.pr, er: k.er, hw: k.hw + (def.hw || 0) }); // 백 테이크처럼 어려운 전환은 def.hw로 더 깎는다
       this.g.event(o, def.n + ' 막아라!', 1);
     }
     f.stam -= def.c; f.unans = Math.max(0, f.unans - 1);

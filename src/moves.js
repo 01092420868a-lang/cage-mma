@@ -24,19 +24,19 @@ const ARROW = { up: '↑', down: '↓', left: '←', right: '→' };
 // 포지션 전환: 오른스틱 플릭으로 시작, 상대가 같은 방향을 플릭하면 막힘
 const GT = {
   CLINCH: {
-    top: { up: { to: 'HALF', n: '트립 테이크다운', dur: .8, c: 10, td: 1 }, left: { to: 'GUARD', n: '바디락 테이크다운', dur: .65, c: 9, td: 1 }, right: { to: 'BACK', n: '백 테이크', dur: .95, c: 10 }, down: { to: 'STAND', n: '클린치 풀기', dur: .25, c: 2 } },
+    top: { up: { to: 'HALF', n: '트립 테이크다운', dur: .8, c: 10, td: 1 }, left: { to: 'GUARD', n: '바디락 테이크다운', dur: .65, c: 9, td: 1 }, right: { to: 'BACK', n: '백 테이크', dur: 1.15, c: 13, hw: -.06 }, down: { to: 'STAND', n: '클린치 풀기', dur: .25, c: 2 } },
     bot: { down: { to: 'STAND', n: '클린치 탈출', dur: .55, c: 6 }, up: { to: 'CLINCH', swap: 1, n: '클린치 역전', dur: .7, c: 7 } }
   },
   GUARD: {
     top: { right: { to: 'HALF', n: '가드 패스', dur: .85, c: 8 }, left: { to: 'SIDE', n: '토레안도 패스', dur: 1.1, c: 11 }, up: { to: 'STAND', n: '스탠드업', dur: .7, c: 6 } },
-    bot: { right: { to: 'MOUNT', swap: 1, n: '시저 스윕', dur: .95, c: 10, sweep: 1 }, left: { to: 'BACK', swap: 1, n: '백 테이크', dur: 1.1, c: 11, sweep: 1 }, up: { to: 'STAND', n: '일어나기', dur: 1.0, c: 9 } }
+    bot: { right: { to: 'MOUNT', swap: 1, n: '시저 스윕', dur: .95, c: 10, sweep: 1 }, left: { to: 'BACK', swap: 1, n: '백 테이크', dur: 1.2, c: 12, sweep: 1, hw: -.04 }, up: { to: 'STAND', n: '일어나기', dur: 1.0, c: 9 } }
   },
   HALF: {
     top: { right: { to: 'SIDE', n: '하프 패스', dur: .8, c: 8 }, left: { to: 'MOUNT', n: '마운트 진입', dur: 1.0, c: 10 }, up: { to: 'STAND', n: '스탠드업', dur: .6, c: 5 } },
     bot: { right: { to: 'GUARD', n: '가드 회복', dur: .8, c: 8 }, left: { to: 'HALF', swap: 1, n: '하프가드 스윕', dur: 1.0, c: 10, sweep: 1 }, up: { to: 'STAND', n: '일어나기', dur: 1.1, c: 10 } }
   },
   SIDE: {
-    top: { right: { to: 'MOUNT', n: '마운트 진입', dur: .85, c: 9 }, left: { to: 'BACK', n: '백 테이크', dur: 1.0, c: 10 }, down: { to: 'HALF', n: '하프로 후퇴', dur: .5, c: 3 }, up: { to: 'STAND', n: '스탠드업', dur: .5, c: 4 } },
+    top: { right: { to: 'MOUNT', n: '마운트 진입', dur: .85, c: 9 }, left: { to: 'BACK', n: '백 테이크', dur: 1.0, c: 10, hw: -.05 }, down: { to: 'HALF', n: '하프로 후퇴', dur: .5, c: 3 }, up: { to: 'STAND', n: '스탠드업', dur: .5, c: 4 } },
     bot: { right: { to: 'HALF', n: '하프가드 회복', dur: .85, c: 8 }, left: { to: 'GUARD', n: '가드 회복', dur: 1.1, c: 11 }, up: { to: 'STAND', n: '일어나기', dur: 1.2, c: 12 } }
   },
   MOUNT: {
@@ -79,8 +79,8 @@ const SUBS = {
 };
 // lv별 보정: hw 거는 쪽 우세도(+클수록 탭 힘이 셈), pr 거는 쪽 탭 힘, er 막는 쪽 탭 힘, stuff 진입 차단 확률 배율, lock 진입 뒤 실제로 잠길 기본 확률
 const SUB_LV = [null,
-  { hw: .02, pr: 1.08, er: .96, stuff: .5, lock: .6, t: '쉬움' },
-  { hw: .01, pr: 1.04, er: .98, stuff: .75, lock: .48, t: '쉬운 편' },
+  { hw: .02, pr: 1.08, er: .96, stuff: .5, lock: .46, t: '쉬움' },
+  { hw: .01, pr: 1.04, er: .98, stuff: .75, lock: .4, t: '쉬운 편' },
   { hw: 0, pr: 1, er: 1, stuff: 1, lock: .38, t: '보통' },
   { hw: -.01, pr: .96, er: 1.02, stuff: 1.25, lock: .28, t: '어려움' },
   { hw: -.02, pr: .92, er: 1.04, stuff: 1.5, lock: .18, t: '매우 어려움' }];

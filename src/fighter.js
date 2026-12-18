@@ -55,7 +55,7 @@ class Fighter {
     const p = this.pad;
     if (p.pressed(BTN.RT)) this.rtT = 0;
     if (p.pressed(BTN.LT)) this.ltT = 0;
-    this.stun = Math.max(0, this.stun - (this.rockT > 0 ? 3.5 : 7) * dt);
+    this.stun = Math.max(0, this.stun - (this.rockT > 0 ? 4 : 9) * dt);
     // 자연 회복: 마지막 피격 후 잠시 뒤부터 회복. 영구 손상(cap)까지만 돌아온다
     for (const z in REGEN) {
       this.lastHit[z] += dt;
@@ -255,7 +255,7 @@ class Fighter {
     if (d.path === 'upp') dir.multiplyScalar(.5).y = .8;
     dir.normalize();
     const mfw = fwdV(this.yaw, _f3), mlf = leftV(this.yaw, _f4), fk = this.flk, pw = dmg * (blocked ? .3 : 1);
-    dmg *= zone === 'head' ? .5 : zone === 'body' ? .5 : .75 * (d.legx || 1); // 몸통은 더 천천히 쌓인다
+    dmg *= zone === 'head' ? .44 : zone === 'body' ? .5 : .75 * (d.legx || 1); // 몸통은 더 천천히 쌓인다
     if (zone === 'head') {
       this.applyDmg('head', dmg);
       this.stun += (d.stun || dmg) * (blocked ? .15 : 1) * (1 + (100 - this.hp.head) / 80) * (counter ? 1.4 : 1);
@@ -276,10 +276,11 @@ class Fighter {
     const imp = { pos: this.J[zone === 'head' ? J.HEAD : J.CHE].clone(), vec: dir.clone().multiplyScalar(2 + dmg * .18) };
     if (this.hp.head <= 0) return this.ko(att, imp, 'KO');
     if (zone === 'head' && this.hp.head < 35 && (dmg >= 10 || counter) && chance((35 - this.hp.head) / 35 * (counter ? .7 : .35) * Math.min(1.4, dmg / 12))) return this.ko(att, imp, 'KO');
-    if (zone === 'head' && this.stun >= 34) return this.knockdown(att, imp, 'head');
+    // 실제 UFC 넉다운은 경기당 0.5회 안팎이라 문턱을 높게 둔다
+    if (zone === 'head' && this.stun >= 44) return this.knockdown(att, imp, 'head');
     if (zone === 'body' && this.hp.body <= 0) { this.hp.body = 14; return this.knockdown(att, imp, 'body'); }
     if (zone === 'legs' && this.hp.legs <= 0) { this.hp.legs = 14; return this.knockdown(att, imp, 'legs'); }
-    if (zone === 'head' && this.stun >= 20 && this.rockT <= 0) { this.rockT = 2.4; g.event(this, '휘청!'); }
+    if (zone === 'head' && this.stun >= 26 && this.rockT <= 0) { this.rockT = 2.4; g.event(this, '휘청!'); }
     return 'hit';
   }
   applyDmg(z, d) {
