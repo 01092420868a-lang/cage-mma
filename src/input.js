@@ -82,6 +82,7 @@ const Input = {
       if (p.b[6] + p.b[7] + p.b[0] > 0) { SFX.init(); SFX.resume(); }
     }
     if (typeof Touch !== 'undefined' && Touch.pad) Touch.poll();
+    if (typeof Net !== 'undefined' && window.__mma && window.__mma.netMode === 'host') Net.pollRemote();
     const k = this.kb, K = this.keys; k.latch(); k.b.fill(0);
     for (const c in KMAP) if (K.has(c)) k.b[KMAP[c]] = 1;
     const ax = (a, b) => (K.has(a) ? 1 : 0) - (K.has(b) ? 1 : 0);

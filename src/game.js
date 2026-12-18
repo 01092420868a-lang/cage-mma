@@ -158,22 +158,26 @@ class Game {
   }
   // ---- 이펙트 ----
   hitFx(f, ji, pw, blocked) {
+    Net.rec('fx', f.idx, ji, pw, blocked ? 1 : 0);
     const s = this.fx.find(x => x.t >= 1) || this.fx[0];
     s.t = 0; s.pw = pw; s.m.visible = true; s.m.position.copy(f.J[ji]);
     s.m.material.color.set(blocked ? 0x9cc4ff : pw > 9 ? 0xffd2a0 : 0xffffff);
     if (!blocked) { this.hitstop = Math.max(this.hitstop, clamp(pw / 160, .02, .09)); this.shake = Math.max(this.shake, clamp(pw / 18, .1, .9)); }
   }
   event(f, text, small) {
+    Net.rec('ev', f.idx, text, small ? 1 : 0);
     const el = $('ev' + f.idx); el.textContent = text; el.style.color = f.css; el.classList.toggle('sm', !!small);
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   }
   flash(text, dur) {
+    Net.rec('fl', text, dur || 1.5);
     const el = $('flash'); el.textContent = text; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
     el.style.animationDuration = (dur || 1.5) + 's';
   }
   // ---- 프레임 ----
   frame(rdt) {
     this.menu.update();
+    if (this.netMode === 'guest') return this.guestFrame(rdt);
     const humans = this.F.filter(f => !f.ai);
     if (!this.menu.open) {
       for (const f of humans) {
@@ -181,14 +185,99 @@ class Game {
         if (f.pad.pressed(BTN.BACK)) { const i = this.camModes.indexOf(this.camMode); this.camMode = this.camModes[(i + 1) % this.camModes.length]; this.toast('시점: ' + CAM_N[this.camMode]); }
       }
     }
-    this.paused = this.menu.open && this.cfg.mode !== 'attract';
+    this.paused = this.menu.open && this.cfg.mode !== 'attract' && this.cfg.mode !== 'online';
     let dt = rdt;
     if (this.hitstop > 0) { this.hitstop -= rdt; dt *= .1; }
     if (this.slowmo > 0) { this.slowmo -= rdt; dt *= .3; }
     this.dt = dt;
     if (!this.paused) this.update(dt);
+    if (this.netMode === 'host') Net.sendSnap(this, rdt);
     this.render(rdt);
     this.hud();
+  }
+  // ---- 온라인 ----
+  netStart(role) {
+    const o = this.opts, F = this.F, dev = Net.dev || (Touch.on ? Touch.pad : Input.kb);
+    this.menu.hide();
+    if (role === 'host') {
+      this.netMode = 'host'; this.me = 0;
+      this.newMatch({ mode: 'online', ctrl: [dev, Net.pad], diff: o.diff, rounds: o.rounds, rtime: o.rtime, tele: o.tele });
+      F[1].remote = true; F[0].name = 'P1 (나)'; F[1].name = 'P2';
+    } else {
+      this.netMode = 'guest'; this.me = 1; this.gr = null;
+      this.cfg = { mode: 'online', ctrl: [null, dev], rounds: 5, rtime: 300, tele: true };
+      F.forEach(f => { f.resetMatch(); f.ai = null; f.tJ = null; });
+      F[0].pad = new Pad('net', -1); F[0].remote = true; F[1].pad = dev; F[1].remote = false;
+      F[0].name = 'P1'; F[1].name = 'P2 (나)';
+      this.camModes = ['shoulder', 'fp', 'broadcast']; this.camMode = 'shoulder'; this.result = null; this.phase = 'none';
+      $('hud').classList.add('on');
+      const s = Net.snap; Net.lastEv = s && s.e && s.e.length ? s.e[s.e.length - 1][0] : 0;
+    }
+    this.toast('온라인 대전 시작');
+  }
+  netEnd() {
+    const was = this.netMode; this.netMode = null; this.me = 0; this.F.forEach(f => f.remote = false);
+    Net.leave();
+    if (was) this.startAttract();
+  }
+  // 참가자: 시뮬레이션은 하지 않고 호스트가 보낸 상태를 그린다
+  guestFrame(rdt) {
+    const me = this.F[1];
+    if (!this.menu.open) {
+      if (me.pad.pressed(BTN.START)) this.menu.show('pause');
+      if (me.pad.pressed(BTN.BACK)) { const i = this.camModes.indexOf(this.camMode); this.camMode = this.camModes[(i + 1) % this.camModes.length]; this.toast('시점: ' + CAM_N[this.camMode]); }
+    }
+    Net.sendInput(me.pad);
+    this.applySnap(rdt);
+    this.render(rdt); this.hud();
+  }
+  applySnap(dt) {
+    const s = Net.snap, F = this.F; this.dt = dt; this.time += dt;
+    if (!s) return;
+    const num = (v, a, b) => clamp(+v || 0, a, b);
+    if (s.ph !== this.phase) { this.phase = String(s.ph); this.phaseT = num(s.pt, 0, 99); if (this.phase !== 'over' && this.menu.open && this.menu.scr === 'result') this.menu.hide(); }
+    else this.phaseT += dt;
+    this.timer = num(s.tm, 0, 600); this.round = num(s.rd, 1, 9) | 0; this.cfg.rounds = num(s.n, 1, 9) | 0; this.cfg.tele = !!s.tele;
+    const k = 1 - Math.exp(-dt * 22);
+    (s.F || []).slice(0, 2).forEach((d, i) => {
+      const f = F[i]; if (!d || !Array.isArray(d.J) || d.J.length !== NJ * 3) return;
+      const first = !f.tJ; f.tJ = d.J;
+      for (let j = 0; j < NJ; j++) {
+        const x = num(d.J[j * 3], -2e4, 2e4) / 1000, y = num(d.J[j * 3 + 1], -2e4, 2e4) / 1000, z = num(d.J[j * 3 + 2], -2e4, 2e4) / 1000;
+        if (first) f.J[j].set(x, y, z); else f.J[j].lerp(_g1.set(x, y, z), k);
+      }
+      ['head', 'body', 'legs'].forEach((z, n) => { f.hp[z] = num(d.hp && d.hp[n], -50, 100); f.cap[z] = num(d.cap && d.cap[n], 0, 100); });
+      f.stam = num(d.st, 0, 100); f.stamMax = num(d.sm, 0, 100); f.state = String(d.s || 'stand'); f.rockT = d.rk ? 1 : 0;
+      f.yaw = num(d.y, -10, 10); if (Array.isArray(d.p)) f.pos.set(num(d.p[0], -2e4, 2e4) / 1000, 0, num(d.p[1], -2e4, 2e4) / 1000);
+      f.mq.update(f.J); f.mq.setDamage(f.hp.head);
+    });
+    const g = s.g;
+    if (g && POS_NAME[g.p]) {
+      const top = F[g.t ? 1 : 0], bot = top.opp, P = i => F[i ? 1 : 0];
+      this.gr = { pos: g.p, top, bot, A: { x: num(g.A && g.A[0], -2e4, 2e4) / 1000, z: num(g.A && g.A[1], -2e4, 2e4) / 1000, yaw: 0 },
+        tr: g.tr && RSDIR[g.tr.d] ? { who: P(g.tr.w), dir: g.tr.d, def: { n: String(g.tr.n) }, t: num(g.tr.t, 0, 9) } : null,
+        subE: g.se ? { atk: P(g.se.a), d: { n: String(g.se.n) } } : null,
+        sub: g.sb ? { atk: P(g.sb.a), def: P(g.sb.a).opp, d: { n: String(g.sb.n) }, aA: num(g.sb.aA, -99, 99), aD: num(g.sb.aD, -99, 99), hw: num(g.sb.hw, 0, 4), prog: num(g.sb.pr, 0, 1), esc: num(g.sb.es, 0, 1), caught: !!g.sb.c } : null };
+    } else this.gr = null;
+    // 소리·글자·타격 이펙트 재생
+    for (const e of Array.isArray(s.e) ? s.e : []) {
+      if (!Array.isArray(e) || !(e[0] > Net.lastEv)) continue; Net.lastEv = e[0];
+      const [, t, a, b, c, d] = e;
+      if (t === 'fl') this.flash(String(a), num(b, .3, 5));
+      else if (t === 'ts') this.toast(String(a));
+      else if (t === 'ev') this.event(F[a ? 1 : 0], String(b), !!c);
+      else if (t === 'fx') this.hitFx(F[a ? 1 : 0], num(b, 0, NJ - 1) | 0, num(c, 0, 60), !!d);
+      else if (t === 'sfx' && ['hit', 'block', 'whoosh', 'thud', 'bell', 'crowd'].includes(a) && SFX[a]) SFX[a](...e.slice(3).map(v => num(v, -10, 10)));
+    }
+    this.hitstop = 0;
+    this.shake = Math.max(0, this.shake - dt * 3);
+    for (const x of this.fx) if (x.t < 1) { x.t += dt / .18; x.m.scale.setScalar(.04 + x.t * (.12 + x.pw * .012)); x.m.material.opacity = (1 - x.t) * .85; if (x.t >= 1) x.m.visible = false; }
+    if (this.phase === 'over' && s.res && this.phaseT > 4 && !this.menu.open && !this.resShown) {
+      const r = s.res; this.result = { w: r.w === 0 || r.w === 1 ? F[r.w] : null, method: String(r.m), detail: String(r.d || ''), round: num(r.r, 1, 9) | 0, time: num(r.t, 0, 600) };
+      if (Array.isArray(s.stt)) s.stt.slice(0, 2).forEach((st, i) => { for (const key in F[i].stats) F[i].stats[key] = num(st && st[key], 0, 9999) | 0; });
+      this.resShown = true; this.menu.show('result');
+    }
+    if (this.phase !== 'over') this.resShown = false;
   }
   update(dt) {
     this.time += dt; this.phaseT += dt;
@@ -241,7 +330,7 @@ class Game {
       }
       r.setScissorTest(false);
     } else {
-      const rig = this.rigs[0]; rig.update(rdt, m, m === 'broadcast' ? null : F[0], F[1], this);
+      const me = this.me || 0, rig = this.rigs[0]; rig.update(rdt, m, m === 'broadcast' ? null : F[me], F[1 - me], this);
       // 세로 화면(휴대폰)에서는 가로 시야가 좁아지지 않게 세로 화각을 넓힌다
       const asp = W / H; rig.f0 = rig.f0 || rig.cam.fov;
       rig.cam.fov = asp < 1.4 ? Math.min(100, 2 * Math.atan(Math.tan(rig.f0 * Math.PI / 360) * 1.4 / asp) * 180 / Math.PI) : rig.f0;
@@ -250,7 +339,7 @@ class Game {
     }
     $('split').style.display = m === 'split' || m === 'splitfp' ? 'block' : 'none';
   }
-  toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
+  toast(t) { if (!/^시점/.test(t)) Net.rec('ts', t); const el = $('toast'); el.textContent = t; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
   // ---- HUD ----
   hud() {
     if (!$('hud').classList.contains('on')) return;
@@ -270,23 +359,25 @@ class Game {
     const gr = this.gr;
     $('posl').textContent = gr ? `${POS_NAME[gr.pos]} · ${gr.top.name} ${gr.pos === 'CLINCH' ? '주도' : gr.pos === 'BACK' ? '백' : '탑'}` : '';
     let tele = '';
-    if (gr && gr.tr && this.cfg.tele && gr.tr.t > .3) tele = `${gr.tr.who.name} ${gr.tr.def.n}  <b>${ARROW[gr.tr.dir]}</b>`;
-    if (gr && gr.subE) tele = `${gr.subE.atk.name}: ${gr.subE.d.n}!  <small>LT로 차단</small>`;
+    if (gr && gr.tr && this.cfg.tele && gr.tr.t > .3) tele = `${esc(gr.tr.who.name)} ${esc(gr.tr.def.n)}  <b>${ARROW[gr.tr.dir]}</b>`;
+    if (gr && gr.subE) tele = `${esc(gr.subE.atk.name)}: ${esc(gr.subE.d.n)}!  <small>LT로 차단</small>`;
     $('tele').innerHTML = tele;
     this.drawSub();
     // 조작 힌트
     let tf = null;
     for (const f of this.F) {
-      if (!f.ai && f.pad === Touch.pad) tf = f;
-      const h = f.ai || f.pad === Touch.pad ? '' : this.ctxHTML(f), el = $('ctx' + f.idx);
+      if (!f.ai && !f.remote && f.pad === Touch.pad) tf = f;
+      const h = f.ai || f.remote || f.pad === Touch.pad ? '' : this.ctxHTML(f), el = $('ctx' + f.idx);
       if (el._h !== h) { el._h = h; el.innerHTML = h; }
     }
-    // 터치로 하는 선수가 있으면 화면 버튼에 지금 쓸 수 있는 기술을 붙인다
-    Touch.show(!!tf && !this.menu.open && this.phase !== 'over');
-    if (tf) Touch.label(this.ctxFor(tf));
+    // 터치로 하는 선수가 있으면 그 선수의 포지션 전용 버튼 구성을 띄운다
+    const lay = tf ? this.touchLayout(tf) : null;
+    Touch.show(!!lay && !this.menu.open && this.phase !== 'over');
+    Touch.layout(lay);
   }
   // 지금 상황에서 쓸 수 있는 기술만 버튼으로 보여준다
   ctxFor(f) {
+    if (this.netMode === 'guest') { const c = Net.snap && Net.snap.cx; return f === this.F[1] && c && typeof c === 'object' ? { t: c.t, alert: c.alert, face: c.face || {}, rs: c.rs || {}, mods: Array.isArray(c.mods) ? c.mods : [] } : null; }
     if (this.phase !== 'fight' || this.paused) return null;
     const p = f.pad, gr = this.gr, lb = p.held(BTN.LB), rb = p.held(BTN.RB), lt = p.held(BTN.LT), o = f.opp;
     const c = { t: '', face: {}, rs: {}, mods: [], alert: '' };
@@ -329,14 +420,68 @@ class Game {
   }
   ctxHTML(f) {
     const c = this.ctxFor(f); if (!c) return '';
-    const btn = k => { const v = c.face[k]; return v ? `<div class="fb ${k}${v[1] ? '' : ' off'}"><i>${k}</i><span>${v[0]}</span></div>` : `<div class="fb ${k} none"><i>${k}</i></div>`; };
-    let h = `<div class="ttl">${c.t}</div>`;
-    if (c.alert) h += `<div class="alert">${c.alert}</div>`;
+    const btn = k => { const v = c.face[k]; return v ? `<div class="fb ${k}${v[1] ? '' : ' off'}"><i>${k}</i><span>${esc(v[0])}</span></div>` : `<div class="fb ${k} none"><i>${k}</i></div>`; };
+    let h = `<div class="ttl">${esc(c.t)}</div>`;
+    if (c.alert) h += `<div class="alert">${esc(c.alert)}</div>`;
     if (Object.keys(c.face).length) h += `<div class="diamond"><div></div>${btn('Y')}<div></div>${btn('X')}<div></div>${btn('B')}<div></div>${btn('A')}<div></div></div>`;
     const rs = Object.entries(c.rs);
-    if (rs.length) h += '<div class="rsl">' + rs.map(([d, v]) => d === 'any' ? `<span><kbd>RS</kbd>${v}</span>` : `<span class="${v[1] ? '' : 'off'}"><kbd>RS ${ARROW[d]}</kbd>${v[0]}</span>`).join('') + '</div>';
-    if (c.mods.length) h += '<div class="mods">' + c.mods.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('') + '</div>';
+    if (rs.length) h += '<div class="rsl">' + rs.map(([d, v]) => d === 'any' ? `<span><kbd>RS</kbd>${esc(v)}</span>` : `<span class="${v[1] ? '' : 'off'}"><kbd>RS ${ARROW[d] || ''}</kbd>${esc(v[0])}</span>`).join('') + '</div>';
+    if (c.mods.length) h += '<div class="mods">' + c.mods.map(([k, t]) => `<span><kbd>${esc(k)}</kbd>${esc(t)}</span>`).join('') + '</div>';
     return h;
+  }
+  // 터치 버튼 레이아웃: 포지션마다 전용 버튼 구성(목록·개수·배치)이 따로 있다.
+  // 버튼 하나가 조합 입력을 통째로 보낸다(k: 'LB+X', 'LT+A', 'RS:right', 'RT'(누르고 있기) 등).
+  // rows는 위에서 아래 순서, 마지막 줄이 엄지에 가장 가깝다. al은 왼쪽 큰 경고 버튼, side는 방어 열.
+  touchLayout(f) {
+    if (this.netMode === 'guest') {
+      const L = Net.snap && Net.snap.L; if (f !== this.F[1] || !L || typeof L !== 'object') return null;
+      const okB = b => b && typeof b === 'object' ? { l: String(b.l), k: String(b.k), c: String(b.c).replace(/\W/g, ''), ok: !!b.ok, s: b.s ? String(b.s) : '', h: b.h ? 1 : 0, big: b.big ? 1 : 0, hot: !!b.hot } : null;
+      const arr = a => Array.isArray(a) ? a.map(okB).filter(Boolean) : [];
+      return { t: String(L.t || ''), alert: String(L.alert || ''), rs: L.rs === 'head' || L.rs === 'sub' ? L.rs : null, id: String(L.id || ''), al: okB(L.al), side: arr(L.side), rows: Array.isArray(L.rows) ? L.rows.map(arr) : [] };
+    }
+    if (this.phase !== 'fight' && this.phase !== 'intro') return null;
+    const gr = this.gr, o = f.opp, ok = n => f.stam >= n, L = { t: '', alert: '', rs: null, rows: [], side: [], al: null, id: '' };
+    const B = (l, k, c, okv = true, x = {}) => Object.assign({ l, k, c, ok: okv }, x);
+    if (gr) {
+      const role = gr.role(f), pos = gr.pos;
+      L.id = pos + role;
+      L.t = POS_NAME[pos] + (pos === 'CLINCH' ? (role === 'top' ? ' (주도)' : ' (수비)') : role === 'top' ? (pos === 'BACK' ? ' (백 잡음)' : ' (위)') : ' (아래)');
+      if (gr.sub) { L.id += 'sub'; L.rs = 'sub'; L.t = gr.sub.atk === f ? gr.sub.d.n + ' 잠그는 중 · 표식을 쫓아라' : gr.sub.d.n + ' 방어 중 · 범위 밖으로'; return L; }
+      if (gr.subE && gr.subE.atk === o) { L.id += 'stuff'; L.alert = gr.subE.d.n + '!'; L.al = B('차단!', 'LT', 'a'); }
+      // 상대가 전환 중이면 상대가 쓸 수 있는 전환마다 '막기' 버튼 (방향을 맞히면 막는다)
+      if (gr.tr && gr.tr.who === o) {
+        const otr = GT[pos][gr.role(o)] || {}, hot = this.cfg.tele && gr.tr.t > .3 ? gr.tr.dir : null;
+        L.id += 'blk'; L.alert = hot ? '막기: ' + otr[hot].n : '상대 전환! 읽고 막기';
+        L.rows.push(Object.keys(otr).map(d => B('막기 ' + ARROW[d], 'RS:' + d, 'b', true, { s: otr[d].n, hot: d === hot })));
+        L.side.push(B('커버', 'RT', 'd', true, { h: 1 }));
+        return L;
+      }
+      const tr = GT[pos][role] || {}, sb = (SUBS[pos] || {})[role] || {}, dm = GS_DMG[pos][role] || {};
+      const subs = Object.keys(sb).map(k => B(sb[k].n, 'LT+' + k, 's', ok(10)));
+      if (subs.length) L.rows.push(subs);
+      const trs = Object.keys(tr).map(d => B(tr[d].n, 'RS:' + d, 't', ok(tr[d].c * .5), { s: ARROW[d] }));
+      if (trs.length) L.rows.push(trs);
+      const st = [];
+      if (dm.elbow) st.push(B('왼 엘보', 'LB+X', 'p', ok(2)), B('오른 엘보', 'LB+Y', 'p', ok(2)));
+      if (dm.hknee) st.push(B('머리 니킥', 'LB+A', 'k', ok(3)));
+      if (st.length) L.rows.push(st);
+      const mn = [];
+      if (dm.punch) mn.push(B('왼 펀치', 'X', 'p', ok(2), { big: 1 }), B('오른 펀치', 'Y', 'p', ok(2), { big: 1 }));
+      if (dm.knee) mn.push(B('왼 니킥', 'A', 'k', ok(3), { big: 1 }), B('오른 니킥', 'B', 'k', ok(3), { big: 1 }));
+      if (mn.length) L.rows.push(mn);
+      L.side.push(B('커버', 'RT', 'd', true, { h: 1 }));
+      return L;
+    }
+    if (f.state === 'down' || f.state === 'ko' || f.state === 'tapped') { L.t = '다운'; L.id = 'down'; return L; }
+    if (o.state === 'down') { L.t = '상대 다운'; L.id = 'odown'; L.al = B('파운딩 추격', 'LT', 'a'); L.side.push(B('가드', 'RT', 'd', true, { h: 1 })); return L; }
+    L.t = '스탠딩'; L.id = 'stand'; L.rs = 'head';
+    if (o.state === 'shoot') { L.alert = '태클!'; L.al = B('스프롤!', 'LT', 'a'); L.id += 'spr'; }
+    L.rows.push([B('클린치', 'LT+Y', 'w', ok(6)), B('싱글렉', 'LT+X', 'w', ok(10)), B('더블렉', 'LT+A', 'w', ok(10))]);
+    L.rows.push([B('리드 훅', 'LB+X', 'p', ok(2)), B('리어 훅', 'LB+Y', 'p', ok(2)), B('리드 하이킥', 'LB+A', 'k', ok(5)), B('헤드킥', 'LB+B', 'k', ok(6))]);
+    L.rows.push([B('리드 어퍼', 'RB+X', 'p', ok(2)), B('리어 어퍼', 'RB+Y', 'p', ok(2)), B('팁킥', 'RB+A', 'k', ok(3)), B('미들킥', 'RB+B', 'k', ok(5))]);
+    L.rows.push([B('잽', 'X', 'p', true, { big: 1 }), B('크로스', 'Y', 'p', ok(2), { big: 1 }), B('카프킥', 'A', 'k', ok(3), { big: 1 }), B('로킥', 'B', 'k', ok(4), { big: 1 })]);
+    L.side.push(B('가드', 'RT', 'd', true, { h: 1, big: 1 }), B('대시', 'LS', 'd', f.hp.legs > 30), B('스탠스', 'RS', 'd'));
+    return L;
   }
   drawSub() {
     const cv = $('subui'), gr = this.gr, s = gr && gr.sub;
@@ -367,19 +512,40 @@ class Menu {
     const o = this.g.opts;
     switch (this.scr) {
       case 'title': return [
-        { t: 'CPU와 대전', a: () => this.startCPU() }, { t: '2P 로컬 대전', a: () => this.show('join') },
+        { t: 'CPU와 대전', a: () => this.startCPU() }, { t: '온라인 대전', a: () => this.show('online') }, { t: '2P 같은 기기', a: () => this.show('join') },
         { t: '난이도', v: DIFF_N[o.diff], l: d => o.diff = ['easy', 'normal', 'hard'][(['easy', 'normal', 'hard'].indexOf(o.diff) + d + 3) % 3] },
         { t: '라운드', v: o.rounds + '라운드', l: d => o.rounds = [1, 3, 5][([1, 3, 5].indexOf(o.rounds) + d + 3) % 3] },
         { t: '라운드 시간', v: `${o.rtime / 60 | 0}:${String(o.rtime % 60).padStart(2, '0')}`, l: d => o.rtime = [90, 120, 180, 300][([90, 120, 180, 300].indexOf(o.rtime) + d + 4) % 4] },
         { t: '전환 방향 표시', v: o.tele ? '켜기' : '끄기', l: () => o.tele = !o.tele },
         { t: '진동', v: o.vibe ? '켜기' : '끄기', l: () => { o.vibe = !o.vibe; Input.vibe = o.vibe; } },
         { t: '조작법', a: () => this.show('help') }];
-      case 'pause': return [{ t: '계속', a: () => this.hide() }, { t: '다시 시작', a: () => { this.hide(); this.g.newMatch(this.g.cfg); } }, { t: '조작법', a: () => { this.back = 'pause'; this.show('help'); } }, { t: '메인 메뉴', a: () => this.g.startAttract() }];
-      case 'result': return [{ t: '재대결', a: () => { this.hide(); this.g.newMatch(this.g.cfg); } }, { t: '메인 메뉴', a: () => this.g.startAttract() }];
+      case 'online': return [{ t: '방 만들기', a: () => this.hostRoom() }, { t: '방 번호로 참가', a: () => { this.codeIn = ''; this.show('onjoin'); } }, { t: '돌아가기', a: () => this.show('title') }];
+      case 'onhost': case 'onwait': return [{ t: '취소', a: () => { Net.leave(); this.show('online'); } }];
+      case 'onjoin': return [{ t: '입장', a: () => this.joinRoom() }, { t: '취소', a: () => this.show('online') }];
+      case 'pause': if (this.g.netMode) return [{ t: '계속', a: () => this.hide() }, { t: '조작법', a: () => { this.back = 'pause'; this.show('help'); } }, { t: '나가기', a: () => this.g.netEnd() }];
+        return [{ t: '계속', a: () => this.hide() }, { t: '다시 시작', a: () => { this.hide(); this.g.newMatch(this.g.cfg); } }, { t: '조작법', a: () => { this.back = 'pause'; this.show('help'); } }, { t: '메인 메뉴', a: () => this.g.startAttract() }];
+      case 'result': if (this.g.netMode === 'guest') return [{ t: '나가기', a: () => this.g.netEnd() }];
+        if (this.g.netMode === 'host') return [{ t: '재대결', a: () => { this.hide(); this.g.newMatch(this.g.cfg); this.g.F[1].remote = true; this.g.F[0].name = 'P1 (나)'; this.g.F[1].name = 'P2'; } }, { t: '나가기', a: () => this.g.netEnd() }];
+        return [{ t: '재대결', a: () => { this.hide(); this.g.newMatch(this.g.cfg); } }, { t: '메인 메뉴', a: () => this.g.startAttract() }];
       case 'help': return [{ t: '돌아가기', a: () => this.show(this.back || 'title') }];
       case 'join': return [{ t: '취소', a: () => this.show('title') }];
     }
     return [];
+  }
+  dev() { return this.lastDev || (Touch.on ? Touch.pad : Input.kb); }
+  async hostRoom() {
+    if (!Net.usable()) { this.g.toast('온라인 기능을 쓸 수 없어요 (아래 설명 참고)'); return; }
+    Net.dev = this.dev(); this.code = String(1000 + Math.floor(Math.random() * 9000)); this.show('onhost');
+    const err = await Net.open('host', this.code);
+    if (err) { this.g.toast('방을 못 만들었어요: ' + err); this.show('online'); }
+  }
+  async joinRoom() {
+    if (!/^\d{4}$/.test(this.codeIn || '')) { this.g.toast('방 번호 4자리를 넣어 주세요'); return; }
+    if (!Net.usable()) { this.g.toast('온라인 기능을 쓸 수 없어요'); return; }
+    Net.dev = this.dev(); this.code = this.codeIn; this.show('onwait');
+    const err = await Net.open('guest', this.code);
+    if (err) { this.g.toast('들어가지 못했어요: ' + err); this.show('online'); return; }
+    clearTimeout(this._jt); this._jt = setTimeout(() => { if (this.open && this.scr === 'onwait') { this.g.toast('그 번호의 방을 찾지 못했어요'); Net.leave(); this.show('online'); } }, 12000);
   }
   startCPU() {
     const o = this.g.opts, dev = this.lastDev || (Touch.on ? Touch.pad : Input.kb);
@@ -405,7 +571,7 @@ class Menu {
     const cur = it[this.sel];
     if ((nav === 'left' || nav === 'right') && cur && cur.l) cur.l(nav === 'left' ? -1 : 1);
     if (ok && cur) { if (cur.a) cur.a(); else if (cur.l) cur.l(1); SFX.click(); }
-    if (back) { if (this.scr === 'pause') this.hide(); else if (this.scr === 'help') this.show(this.back || 'title'); }
+    if (back) { if (this.scr === 'pause') this.hide(); else if (this.scr === 'help') this.show(this.back || 'title'); else if (this.scr === 'online') this.show('title'); else if (/^on/.test(this.scr)) { Net.leave(); this.show('online'); } }
     if (nav || ok || back) this.render();
     if (this.scr === 'title') this.renderPads();
   }
@@ -436,6 +602,18 @@ class Menu {
     if (this.scr === 'pause') h += `<h2>일시정지</h2>`;
     if (this.scr === 'result') h += this.resultHTML();
     if (this.scr === 'help') h += HELP_HTML;
+    if (this.scr === 'online') {
+      const st = Net.status === 'ok' ? '<p class="sub">각자 자기 기기에서 이 페이지를 열고, 한 명이 방을 만들면 다른 한 명이 방 번호로 들어옵니다. 방을 만든 쪽 기기가 경기를 계산하고, 들어온 쪽은 조작만 보냅니다.</p>'
+        : Net.status === 'wait' ? '<p class="sub">온라인 연결을 확인하는 중…</p>'
+        : '<p class="sub warn">지금 이 화면에서는 온라인을 쓸 수 없어요. claude.ai에 로그인한 상태로 이 아티팩트 링크를 열어야 하고, 상대도 이 아티팩트에 초대(공유)돼 있어야 합니다.</p>';
+      h += `<h2>온라인 대전</h2>${st}`;
+    }
+    if (this.scr === 'onhost') h += `<h2>방 번호 <span class="code">${esc(this.code)}</span></h2><p class="sub">상대에게 이 번호를 알려 주세요. 상대가 들어오면 바로 시작합니다.</p>`;
+    if (this.scr === 'onwait') h += `<h2>방 ${esc(this.code)}</h2><p class="sub">호스트를 찾는 중…</p>`;
+    if (this.scr === 'onjoin') {
+      h += `<h2>방 번호 입력</h2><div class="codein">${esc((this.codeIn || '').padEnd(4, '·'))}</div><div class="kp">` +
+        ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'OK'].map(d => `<button data-d="${d}">${d}</button>`).join('') + '</div>';
+    }
     if (this.scr === 'join') {
       h += `<h2>2P 로컬 대전</h2><p class="sub">각자 패드의 A 버튼을 누르세요 (키보드는 Enter).</p><div class="slots">` +
         [0, 1].map(i => `<div class="slot p${i}"><b>P${i + 1}</b><span>${this.join[i] ? (this.join[i].kind === 'kb' ? '키보드' : this.join[i].kind === 'touch' ? '터치' : '패드 ' + (this.join[i].index + 1)) : '대기 중…'}</span></div>`).join('') + '</div>';
@@ -445,6 +623,11 @@ class Menu {
     this.el.innerHTML = `<div class="panel ${this.scr}">${h}</div>`;
     this.el.querySelectorAll('li').forEach(li => li.onclick = () => { this.sel = +li.dataset.i; const x = this.items()[this.sel]; this.lastDev = Touch.on ? Touch.pad : this.lastDev || Input.kb; if (x.a) x.a(); else if (x.l) x.l(1); if (this.open) this.render(); });
     if (this.scr === 'title') this.renderPads();
+    if (this.scr === 'onjoin') this.el.querySelectorAll('.kp button').forEach(b => b.onclick = e => {
+      e.stopPropagation(); const d = b.dataset.d; this.codeIn = this.codeIn || '';
+      if (d === '⌫') this.codeIn = this.codeIn.slice(0, -1); else if (d === 'OK') return this.joinRoom(); else if (this.codeIn.length < 4) this.codeIn += d;
+      this.render();
+    });
     if (this.scr === 'join') this.el.querySelector('.slots').onclick = () => { if (Touch.on && !this.join.includes(Touch.pad)) { this.join[this.join[0] ? 1 : 0] = Touch.pad; this.render(); } };
   }
   resultHTML() {
@@ -452,7 +635,7 @@ class Menu {
     const M = { KO: 'KO', TKO: 'TKO', SUB: '서브미션', DEC: '판정', DRAW: '무승부' };
     const t = Math.round(r.time), tt = `${(t / 60) | 0}:${String(t % 60).padStart(2, '0')}`;
     let h = r.w ? `<h2 style="color:${r.w.css}">${r.w.name} 승리</h2>` : `<h2>무승부</h2>`;
-    h += `<p class="sub">${M[r.method] || r.method}${r.detail ? ' (' + r.detail + ')' : ''} · ${r.round}라운드 ${tt}</p>`;
+    h += `<p class="sub">${esc(M[r.method] || r.method)}${r.detail ? ' (' + esc(r.detail) + ')' : ''} · ${r.round}라운드 ${tt}</p>`;
     const [a, b] = g.F, row = (n, x, y) => `<tr><td>${x}</td><th>${n}</th><td>${y}</td></tr>`;
     h += `<table class="stats"><tr><td style="color:${a.css}">${a.name}</td><th></th><td style="color:${b.css}">${b.name}</td></tr>` +
       row('유효타 / 시도', `${a.stats.land} / ${a.stats.thr}`, `${b.stats.land} / ${b.stats.thr}`) +
@@ -477,7 +660,7 @@ const HELP_HTML = `<h2>조작법</h2><div class="help">
 <p class="kb">키보드: WASD 이동 · 방향키 RS · J/I/K/L = X/Y/A/B · U/O = LB/RB · Shift = LT · Space = RT · Q/E = 스틱 클릭 · C = BACK · Esc = START</p></div>`;
 
 // ---------- 시작 ----------
-Input.init(); Touch.init();
+Input.init(); Touch.init(); Net.init();
 const game = new Game();
 window.__mma = game;
 let _last = performance.now();
