@@ -437,7 +437,7 @@ class Game {
       const L = Net.snap && Net.snap.L; if (f !== this.F[1] || !L || typeof L !== 'object') return null;
       const okB = b => b && typeof b === 'object' ? { l: String(b.l), k: String(b.k), c: String(b.c).replace(/\W/g, ''), ok: !!b.ok, s: b.s ? String(b.s) : '', h: b.h ? 1 : 0, big: b.big ? 1 : 0, hot: !!b.hot } : null;
       const arr = a => Array.isArray(a) ? a.map(okB).filter(Boolean) : [];
-      return { t: String(L.t || ''), alert: String(L.alert || ''), rs: L.rs === 'head' || L.rs === 'sub' ? L.rs : null, id: String(L.id || ''), al: okB(L.al), side: arr(L.side), rows: Array.isArray(L.rows) ? L.rows.map(arr) : [] };
+      return { t: String(L.t || ''), alert: String(L.alert || ''), rs: L.rs === 'head' || L.rs === 'sub' ? L.rs : null, mash: L.mash ? 1 : 0, id: String(L.id || ''), al: okB(L.al), side: arr(L.side), rows: Array.isArray(L.rows) ? L.rows.map(arr) : [] };
     }
     if (this.phase !== 'fight' && this.phase !== 'intro') return null;
     const gr = this.gr, o = f.opp, ok = n => f.stam >= n, L = { t: '', alert: '', rs: null, rows: [], side: [], al: null, id: '' };
@@ -448,7 +448,7 @@ class Game {
       L.t = POS_NAME[pos] + (pos === 'CLINCH' ? (role === 'top' ? ' (주도)' : ' (수비)') : role === 'top' ? (pos === 'BACK' ? ' (백 잡음)' : ' (위)') : ' (아래)');
       // 힘겨루기 중(서브미션·패스·가드 회복 등): 버튼을 치우고 큰 스틱 하나만
       const sg = gr.struggle();
-      if (sg) { const at = sg.atk === f; L.id += 'sg' + sg.kind + at; L.t = sg.d.n + (sg.kind === 'sub' ? (at ? ' 잠그는 중' : ' 방어 중') : (at ? ' 시도 중' : ' 막는 중')); L.alert = '빠르게 연타! 두 손가락을 번갈아 써도 된다'; L.rows.push([B('연타!', 'A', 'a', true, { big: 1 }), B('연타!', 'B', 'a', true, { big: 1 })]); return L; }
+      if (sg) { const at = sg.atk === f; L.id += 'sg' + sg.kind + at; L.t = sg.d.n + (sg.kind === 'sub' ? (at ? ' 잠그는 중' : ' 방어 중') : (at ? ' 시도 중' : ' 막는 중')); L.alert = '화면 아무 곳이나 빠르게 연타!'; L.mash = 1; return L; }
       if (gr.subE && gr.subE.atk === o) { L.id += 'stuff'; L.alert = gr.subE.d.n + '!'; L.al = B('차단!', 'LT', 'a'); }
       const tr = GT[pos][role] || {}, sb = (SUBS[pos] || {})[role] || {}, dm = GS_DMG[pos][role] || {};
       const subs = Object.keys(sb).map(k => B(sb[k].n, 'LT+' + k, 's', ok(10), { s: subLv(sb[k]).t }));
@@ -676,7 +676,7 @@ const HELP_HTML = `<h2>조작법</h2><div class="help">
 <p><kbd>LT</kbd>+<kbd>A</kbd> 더블렉 · <kbd>LT</kbd>+<kbd>X</kbd> 싱글렉 · <kbd>LT</kbd>+<kbd>Y</kbd> 클린치 · 상대 태클 순간 <kbd>LT</kbd> = 스프롤 · 다운된 상대에게 <kbd>LT</kbd> = 추격</p>
 <h3>클린치·그라운드</h3><p><kbd>RS</kbd> 튕기기 = 포지션 전환. 상대가 전환할 때 같은 방향으로 튕기면 막는다 (틀리면 잠깐 묶임)</p>
 <p><kbd>X</kbd>/<kbd>Y</kbd> 펀치 · <kbd>LB</kbd>+X/Y 엘보 · <kbd>A</kbd>/<kbd>B</kbd> 니킥(클린치) · <kbd>RT</kbd> 커버</p>
-<p><kbd>LT</kbd>+버튼 = 서브미션. 상대가 걸어올 때 <kbd>LT</kbd>를 눌러 차단.</p><p>힘겨루기: 서브미션과 패스·가드 회복·스윕·탈출·테이크다운은 연타 줄다리기다. 양쪽이 X/Y/A/B 아무거나(터치는 큰 '연타!' 버튼 둘 중 아무거나, 두 손가락을 번갈아 써도 된다)를 빠르게 눌러 막대를 자기 쪽으로 민다. 끝까지 밀면 이긴다. 한 번 누르는 힘은 기술 난이도, 포지션, 스태미나, 쌓인 대미지에 따라 다르고, 초당 약 12회보다 빠른 탭은 세지 않는다. 오래 끌면 막는 쪽으로 조금씩 기운다. 메뉴의 '서브미션 걸기'로 거는 난이도를 바꾼다.</p>
+<p><kbd>LT</kbd>+버튼 = 서브미션. 상대가 걸어올 때 <kbd>LT</kbd>를 눌러 차단.</p><p>힘겨루기: 서브미션과 패스·가드 회복·스윕·탈출·테이크다운은 연타 줄다리기다. 양쪽이 X/Y/A/B 아무거나(터치는 화면 아무 곳이나, 손가락 여러 개를 번갈아 써도 된다)를 빠르게 눌러 막대를 자기 쪽으로 민다. 끝까지 밀면 이긴다. 한 번 누르는 힘은 기술 난이도, 포지션, 스태미나, 쌓인 대미지에 따라 다르고, 초당 약 12회보다 빠른 탭은 세지 않는다. 오래 끌면 막는 쪽으로 조금씩 기운다. 메뉴의 '서브미션 걸기'로 거는 난이도를 바꾼다.</p>
 <h3>기타</h3><p><kbd>BACK</kbd> 시점 전환 · <kbd>START</kbd> 일시정지</p>
 <h3>터치 (휴대폰)</h3><p>왼쪽 아무 데나 대고 끌면 이동 스틱. 오른쪽 네 버튼에는 지금 쓸 수 있는 기술 이름이 뜬다. LB·RB·LT는 한 번 누르면 다음 기술까지 걸려 있다(다시 누르면 해제). 스프롤·서브 차단처럼 노란 경고가 뜨면 LT를 바로 누르면 된다. 작은 원은 RS, 위의 "시점"·"일시정지"는 BACK·START.</p>
 <h3>규칙 (UFC)</h3><p>5분 5라운드, 라운드 사이 1분 휴식. 부심 3명이 10점 필수제로 채점(만장일치·스플릿·다수결). 3넉다운 룰 없음, 대신 심판이 위험하다고 보면 멈춘다. 쓰러진 상대 머리에 니킥 금지. 공방 없이 버티면 심판이 클린치를 떼거나 스탠드업시킨다.</p>

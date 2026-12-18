@@ -15,9 +15,19 @@ const Touch = {
       <div class="tz L"><div class="base"><div class="knob"></div></div></div>
       <div class="tinfo"><b></b><i></i></div>
       <div class="tpanel"><div class="tal"></div><div class="tcol"><div class="tz R"><div class="base"><div class="knob"></div></div><em>머리 움직임 · 아래 = 바디</em></div><div class="tside"></div></div><div class="tgrid"></div></div>
+      <div class="tmash"></div>
       <div class="ttop"><button class="lp" data-k="BACK">시점<small>길게</small></button><button class="lp" data-k="START">일시정지<small>길게</small></button></div>`;
     for (const side of ['L', 'R']) this.stick(side);
     E.querySelectorAll('.ttop button').forEach(b => this.bind(b));
+    // 연타 줄다리기 중에는 화면 전체가 연타 버튼이다. 손가락 여러 개도 된다(초당 상한은 게임 쪽에서 센다).
+    // A·B를 번갈아 넣어 매 프레임 눌림이 새로 읽히게 하고, 밀린 탭은 3개까지만 쌓는다.
+    const m = E.querySelector('.tmash');
+    m.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      if (this.tapQ.length < 3) this.tapQ.push([(this.mashN = (this.mashN || 0) + 1) % 2 ? BTN.A : BTN.B]);
+      this.vib(8); m.classList.add('hit'); clearTimeout(m._h); m._h = setTimeout(() => m.classList.remove('hit'), 70);
+    });
+    m.addEventListener('contextmenu', e => e.preventDefault());
     addEventListener('touchstart', () => this.enable(), { passive: true });
     if (matchMedia('(pointer: coarse)').matches) this.enable();
   },
@@ -87,6 +97,9 @@ const Touch = {
       E.querySelector('.tal').replaceChildren(...(L && L.al ? [mk(L.al)] : []));
       E.querySelector('.tside').replaceChildren(...(L ? L.side.map(mk) : []));
       E.querySelector('.tgrid').replaceChildren(...(L ? L.rows.map(r => { const row = document.createElement('div'); row.className = 'trow'; row.append(...r.map(mk)); return row; }) : []));
+      const mash = !!L && !!L.mash;
+      if (mash && !E.classList.contains('mash')) { this.tapQ.length = 0; for (const s of Object.values(this.st)) { s.id = null; s.x = s.y = 0; } }
+      E.classList.toggle('mash', mash);
       E.classList.toggle('rs-head', !!L && L.rs === 'head'); E.classList.toggle('rs-sub', !!L && L.rs === 'sub');
       E.classList.add('pop'); clearTimeout(this._pop); this._pop = setTimeout(() => E.classList.remove('pop'), 200);
     }

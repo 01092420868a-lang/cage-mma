@@ -135,7 +135,11 @@ body.touch .ctx,body.touch #posl{display:none}
 #touch .tb.dn{background:var(--c);color:#111;transform:scale(.95)}
 #touch .tb.off{opacity:.38}
 #touch .tb.hot{background:var(--gold);color:#111;animation:blink .3s steps(2) infinite}
-#touch .ttop{position:absolute;top:calc(92px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));display:flex;gap:10px}
+#touch .tmash{position:absolute;inset:0;display:none;pointer-events:auto;touch-action:none;background:radial-gradient(transparent 55%,rgba(240,195,60,.10))}
+#touch.mash .tmash{display:block}
+#touch.mash .tmash.hit{background:radial-gradient(transparent 45%,rgba(240,195,60,.28))}
+#touch.mash .tz.L,#touch.mash .tpanel{visibility:hidden}
+#touch .ttop{z-index:2;position:absolute;top:calc(92px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));display:flex;gap:10px}
 #touch .ttop button{padding:6px 14px;border-radius:16px;background:rgba(14,15,20,.55);border:1px solid rgba(255,255,255,.2);font-size:13px;display:flex;flex-direction:column;align-items:center;line-height:1.1}
 #touch .ttop small{font-size:9px;opacity:.6}
 #touch .ttop .dn{background:rgba(255,255,255,.3)}
