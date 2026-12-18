@@ -183,7 +183,7 @@ class Grapple {
     const o = this.other(f), g = this.g, zone = gs.d.zone;
     let dmg = gs.dmg * .32 * (.6 + .4 * f.stamF);
     if (o.cover) { dmg *= .25; o.stam -= 2; }
-    o.hp[zone] -= dmg;
+    o.applyDmg(zone, dmg);
     if (zone === 'head') o.stun += dmg * .6;
     else o.stam -= dmg * .8;
     o.flk.vhp -= dmg * 1.2; o.flk.vhy += (gs.li ? 1 : -1) * dmg;

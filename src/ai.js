@@ -43,7 +43,7 @@ class AI {
     if (s.st === 'shoot' && this.seen1(s.shid) && s.sht < .3 && chance(p.sprawl)) this.press('LT');
     if (s.sid && s.sph >= 0 && s.sph < 2 && dist < 1.8 && this.seen1(s.sid)) {
       const r = Math.random();
-      if (s.stgt === 'leg') { if (r < p.block) this.press('RT'); }
+      if (s.stgt === 'leg' || s.stgt === 'calf') { if (r < p.block) this.press('RT'); }
       else if (r < p.block) this.holdRT = rnd(.3, .5);
       else if (r < p.block + p.slip) { this.slip.t = .28; if (s.spath === 'hook') { this.slip.x = 0; this.slip.y = -1; } else { this.slip.x = pick([-1, 1]); this.slip.y = -.3; } }
       else if (r < p.block + p.slip + p.back) this.backT = .35;

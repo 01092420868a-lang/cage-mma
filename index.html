@@ -49,9 +49,22 @@ html,body{margin:0;height:100%;overflow:hidden;background:#16181d;color:var(--in
 #tele b{font-size:26px;color:var(--gold);vertical-align:middle}
 #tele small{color:var(--dim)}
 #subui{position:absolute;left:50%;top:50%;width:240px;height:240px;margin:-150px 0 0 -120px;display:none}
-.hint{position:absolute;bottom:10px;display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;color:var(--dim);max-width:48vw}
-#hint0{left:14px}#hint1{right:14px;justify-content:flex-end}
-.hint span{white-space:nowrap;background:rgba(0,0,0,.45);padding:1px 6px;border-radius:4px}
+.dm s{position:absolute;left:0;top:0;bottom:0;background:rgba(232,228,218,.22)}
+.r .dm s{left:auto;right:0}
+.ctx{position:absolute;bottom:12px;width:250px;background:rgba(12,13,17,.72);border-radius:10px;padding:8px 10px 10px;font-size:13px}
+.ctx:empty{display:none}
+#ctx0{left:12px;border-top:3px solid var(--red)}#ctx1{right:12px;border-top:3px solid var(--blue)}
+.ctx .ttl{font-weight:600;color:var(--ink);margin-bottom:4px}
+.ctx .alert{color:#111;background:var(--gold);font-weight:600;padding:2px 8px;border-radius:4px;margin-bottom:6px;animation:blink .35s steps(2) infinite}
+.diamond{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;text-align:center;margin:2px 0 6px}
+.fb{display:flex;flex-direction:column;align-items:center;line-height:1.15}
+.fb i{font:600 13px "IBM Plex Sans KR",sans-serif;font-style:normal;width:26px;height:26px;line-height:26px;border-radius:50%;color:#111}
+.fb.A i{background:#5fc25a}.fb.B i{background:#e5544a}.fb.X i{background:#4a8ae5}.fb.Y i{background:#f0c33c}
+.fb span{font-size:12px;margin-top:2px;color:var(--ink)}
+.fb.none i{opacity:.15}.fb.off{opacity:.4}
+.rsl,.mods{display:flex;flex-wrap:wrap;gap:3px 8px;margin-top:3px;color:var(--dim)}
+.rsl span{color:var(--ink)}.rsl .off{opacity:.4}
+.mods{font-size:12px}
 kbd{font:600 12px "IBM Plex Sans KR",sans-serif;color:#111;background:#e9e6df;border-radius:4px;padding:0 5px;margin-right:4px}
 #toast{position:fixed;bottom:60px;left:50%;transform:translateX(-50%);background:var(--panel);padding:6px 16px;border-radius:6px;opacity:0;pointer-events:none}
 #toast.show{animation:ev 1.4s ease-out forwards}
@@ -78,7 +91,7 @@ kbd{font:600 12px "IBM Plex Sans KR",sans-serif;color:#111;background:#e9e6df;bo
 .stats td{text-align:center;padding:4px;font-weight:600}
 .stats th{font-weight:400;color:var(--dim);font-size:13px}
 .stats tr+tr{border-top:1px solid rgba(255,255,255,.08)}
-@media(max-width:700px){.hint{display:none}.pbar .nm{font-size:17px}}
+@media(max-width:700px){.ctx{transform:scale(.8);transform-origin:bottom}.pbar .nm{font-size:17px}}
 @media(prefers-reduced-motion:reduce){#flash.show,.ev.show,#toast.show{animation-duration:.01s!important}}
 </style>
 </head>
@@ -86,14 +99,14 @@ kbd{font:600 12px "IBM Plex Sans KR",sans-serif;color:#111;background:#e9e6df;bo
 <div id="view"></div>
 <div id="split"></div>
 <div id="hud">
-  <div class="pbar" id="pb0"><div class="nm"></div><div class="dm"><span><b></b></span><span><b></b></span><span><b></b></span></div><div class="dm"><label>머리</label><label>몸통</label><label>다리</label></div><div class="st"><b></b><i></i></div></div>
+  <div class="pbar" id="pb0"><div class="nm"></div><div class="dm"><span><s></s><b></b></span><span><s></s><b></b></span><span><s></s><b></b></span></div><div class="dm"><label>머리</label><label>몸통</label><label>다리</label></div><div class="st"><b></b><i></i></div></div>
   <div id="clock"><span id="tm">2:00</span><span id="rnd"></span></div>
-  <div class="pbar r" id="pb1"><div class="nm"></div><div class="dm"><span><b></b></span><span><b></b></span><span><b></b></span></div><div class="dm"><label>머리</label><label>몸통</label><label>다리</label></div><div class="st"><b></b><i></i></div></div>
+  <div class="pbar r" id="pb1"><div class="nm"></div><div class="dm"><span><s></s><b></b></span><span><s></s><b></b></span><span><s></s><b></b></span></div><div class="dm"><label>머리</label><label>몸통</label><label>다리</label></div><div class="st"><b></b><i></i></div></div>
   <div id="posl"></div>
   <div id="ev0" class="ev"></div><div id="ev1" class="ev"></div>
   <div id="tele"></div>
   <canvas id="subui" width="300" height="300"></canvas>
-  <div id="hint0" class="hint"></div><div id="hint1" class="hint"></div>
+  <div id="ctx0" class="ctx"></div><div id="ctx1" class="ctx"></div>
 </div>
 <div id="flash"></div>
 <div id="toast"></div>

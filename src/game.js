@@ -128,7 +128,7 @@ class Game {
   nextRound() {
     this.round++;
     for (const f of this.F) {
-      for (const z of ['head', 'body', 'legs']) f.hp[z] = Math.min(100, f.hp[z] + 12);
+      for (const z of ['head', 'body', 'legs']) f.hp[z] = Math.min(f.cap[z], f.hp[z] + 25); // 라운드 사이 1분 휴식
       f.stamMax = Math.max(60, f.stamMax - 6); f.stam = f.stamMax;
     }
     this.startRound();
@@ -211,7 +211,7 @@ class Game {
       if (!(st.t >= st.st * .75 && st.t <= st.st + st.ac)) continue;
       const o = a.opp; if (!['stand', 'shoot', 'stuffed', 'reach', 'sprawl'].includes(o.state)) continue;
       const [p, q, r] = a.strikeSeg(); const p0 = p.clone();
-      let best = null; const want = st.tgt === 'leg' ? 'legs' : st.tgt;
+      let best = null; const want = st.tgt === 'leg' || st.tgt === 'calf' ? 'legs' : st.tgt;
       for (const [zn, za, zb, zr] of o.zones()) {
         const d = segDist(p0, q, za, zb);
         if (d < r + zr) { const pri = zn === want ? 0 : 1; if (!best || pri < best.pri) best = { zn, pri }; }
@@ -244,6 +244,7 @@ class Game {
       const el = $('pb' + f.idx);
       el.querySelector('.nm').textContent = f.name;
       const z = el.querySelectorAll('.dm b');
+      const cz = el.querySelectorAll('.dm s'); ['head', 'body', 'legs'].forEach((k, i) => cz[i].style.width = clamp(f.cap[k], 0, 100) + '%');
       z[0].style.width = clamp(f.hp.head, 0, 100) + '%'; z[1].style.width = clamp(f.hp.body, 0, 100) + '%'; z[2].style.width = clamp(f.hp.legs, 0, 100) + '%';
       el.querySelector('.st b').style.width = clamp(f.stam, 0, 100) + '%';
       el.querySelector('.st i').style[f.idx ? 'right' : 'left'] = f.stamMax + '%';
@@ -260,23 +261,63 @@ class Game {
     $('tele').innerHTML = tele;
     this.drawSub();
     // 조작 힌트
-    const humans = this.F.filter(f => !f.ai);
-    $('hint0').innerHTML = humans[0] ? this.hintFor(humans[0]) : '';
-    $('hint1').innerHTML = humans[1] ? this.hintFor(humans[1]) : '';
-  }
-  hintFor(f) {
-    const gr = this.gr, k = (b, t) => `<span><kbd>${b}</kbd>${t}</span>`;
-    if (this.phase !== 'fight') return '';
-    if (gr && gr.sub) return gr.sub.atk === f ? k('RS', '상대 표식을 쫓아 잠그기') : k('RS', '붉은 범위에서 빠져나가기');
-    if (gr) {
-      const role = gr.role(f), tr = GT[gr.pos][role] || {}, sb = (SUBS[gr.pos] || {})[role] || {}, dm = GS_DMG[gr.pos][role];
-      let h = Object.keys(tr).map(d => k('RS' + ARROW[d], tr[d].n)).join('');
-      h += Object.keys(sb).map(b => k('LT+' + b, sb[b].n)).join('');
-      if (dm.punch) h += k('X/Y', '펀치'); if (dm.elbow) h += k('LB+X/Y', '엘보'); if (dm.knee) h += k('A/B', '니킥');
-      return h + k('RT', '커버');
+    for (const f of this.F) {
+      const h = f.ai ? '' : this.ctxHTML(f), el = $('ctx' + f.idx);
+      if (el._h !== h) { el._h = h; el.innerHTML = h; }
     }
-    if (f.opp.state === 'down') return k('LT', '파운딩 추격');
-    return k('X', '잽') + k('Y', '크로스') + k('LB+', '훅') + k('RB+', '어퍼') + k('A/B', '로킥') + k('LB+A/B', '하이킥') + k('RB+A/B', '팁/미들') + k('RT', '가드') + k('RS', '머리') + k('LT+A', '태클') + k('LT+Y', '클린치') + k('BACK', '시점');
+  }
+  // 지금 상황에서 쓸 수 있는 기술만 버튼으로 보여준다
+  ctxFor(f) {
+    if (this.phase !== 'fight' || this.paused) return null;
+    const p = f.pad, gr = this.gr, lb = p.held(BTN.LB), rb = p.held(BTN.RB), lt = p.held(BTN.LT), o = f.opp;
+    const c = { t: '', face: {}, rs: {}, mods: [], alert: '' };
+    const sOK = n => f.stam >= n;
+    if (gr) {
+      const role = gr.role(f), pos = gr.pos;
+      if (gr.sub) { c.t = gr.sub.atk === f ? gr.sub.d.n + ' 잠그는 중' : gr.sub.d.n + ' 방어 중'; c.rs.any = gr.sub.atk === f ? '표식 쫓기' : '범위 밖으로'; return c; }
+      c.t = POS_NAME[pos] + (pos === 'CLINCH' ? (role === 'top' ? ' (주도)' : ' (수비)') : role === 'top' ? (pos === 'BACK' ? ' (백 잡음)' : ' (위)') : ' (아래)');
+      const tr = GT[pos][role] || {}, sb = (SUBS[pos] || {})[role] || {}, dm = GS_DMG[pos][role] || {};
+      if (gr.subE && gr.subE.atk === o) c.alert = 'LT 서브미션 차단!';
+      else if (gr.tr && gr.tr.who === o && this.cfg.tele && gr.tr.t > .3) c.alert = 'RS' + ARROW[gr.tr.dir] + ' 막기!';
+      if (lt) { for (const k in sb) c.face[k] = [sb[k].n, sOK(10)]; c.t += ' · 서브미션'; return c; }
+      for (const d in tr) c.rs[d] = [tr[d].n, sOK(tr[d].c * .5)];
+      const n = lb ? 'elbow' : 'punch';
+      if (dm[n]) { c.face.X = [lb ? '왼 엘보' : '왼 펀치', sOK(2)]; c.face.Y = [lb ? '오른 엘보' : '오른 펀치', sOK(2)]; }
+      const kn = lb ? 'hknee' : 'knee';
+      if (dm[kn]) { c.face.A = [lb ? '머리 니킥' : '왼 니킥', sOK(3)]; c.face.B = [lb ? '머리 니킥' : '오른 니킥', sOK(3)]; }
+      if (Object.keys(sb).length) c.mods.push(['LT', '서브미션']);
+      if (dm.elbow || dm.hknee) c.mods.push(['LB', lb ? '기본 타격' : '엘보/니']);
+      c.mods.push(['RT', '커버']);
+      return c;
+    }
+    if (f.state === 'down') { c.t = '다운'; return c; }
+    if (o.state === 'down') { c.t = '상대 다운'; c.mods.push(['LT', '파운딩 추격']); return c; }
+    c.t = '스탠딩';
+    if (o.state === 'shoot') c.alert = 'LT 스프롤!';
+    if (lt) {
+      c.t += ' · 레슬링';
+      c.face = { A: ['더블렉 태클', sOK(10)], X: ['싱글렉 태클', sOK(10)], Y: ['클린치', sOK(6)] };
+      return c;
+    }
+    const body = f.lean.y < -.45;
+    if (lb) c.face = { X: ['리드 훅', sOK(2)], Y: ['리어 훅', sOK(2)], A: ['리드 하이킥', sOK(5)], B: ['헤드킥', sOK(6)] };
+    else if (rb) c.face = { X: ['리드 어퍼', sOK(2)], Y: ['리어 어퍼', sOK(2)], A: ['팁킥', sOK(3)], B: ['미들킥', sOK(5)] };
+    else c.face = { X: [body ? '바디 잽' : '잽', true], Y: [body ? '바디 크로스' : '크로스', sOK(2)], A: ['카프킥', sOK(3)], B: ['로킥', sOK(4)] };
+    c.rs.any = '머리 움직임';
+    c.mods.push(['LB', '훅·하이킥'], ['RB', '어퍼·바디'], ['LT', '레슬링'], ['RT', '가드']);
+    if (f.hp.legs > 30) c.mods.push(['LS 클릭', '대시']);
+    return c;
+  }
+  ctxHTML(f) {
+    const c = this.ctxFor(f); if (!c) return '';
+    const btn = k => { const v = c.face[k]; return v ? `<div class="fb ${k}${v[1] ? '' : ' off'}"><i>${k}</i><span>${v[0]}</span></div>` : `<div class="fb ${k} none"><i>${k}</i></div>`; };
+    let h = `<div class="ttl">${c.t}</div>`;
+    if (c.alert) h += `<div class="alert">${c.alert}</div>`;
+    if (Object.keys(c.face).length) h += `<div class="diamond"><div></div>${btn('Y')}<div></div>${btn('X')}<div></div>${btn('B')}<div></div>${btn('A')}<div></div></div>`;
+    const rs = Object.entries(c.rs);
+    if (rs.length) h += '<div class="rsl">' + rs.map(([d, v]) => d === 'any' ? `<span><kbd>RS</kbd>${v}</span>` : `<span class="${v[1] ? '' : 'off'}"><kbd>RS ${ARROW[d]}</kbd>${v[0]}</span>`).join('') + '</div>';
+    if (c.mods.length) h += '<div class="mods">' + c.mods.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('') + '</div>';
+    return h;
   }
   drawSub() {
     const cv = $('subui'), gr = this.gr, s = gr && gr.sub;

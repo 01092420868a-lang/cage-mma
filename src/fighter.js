@@ -1,6 +1,8 @@
 'use strict';
 // ---------- 파이터: 스탠딩 이동, 타격, 태클, 데미지, 다운/KO ----------
 const STAND_H = .95;
+const REGEN = { head: [3.2, 2], body: [.7, 3], legs: [.35, 3] }; // [초당 회복량, 회복 시작까지 초]
+const PERM = { head: .25, body: .3, legs: .45 }; // 맞은 양 중 영구 손상 비율
 let SID = 0;
 const _f1 = new V3(), _f2 = new V3(), _f3 = new V3(), _f4 = new V3(), _fc = new V3(), _fd = new V3();
 const _fq = new QT(), _fq2 = new QT(), _fq3 = new QT(), _fq4 = new QT();
@@ -23,6 +25,7 @@ class Fighter {
   get stamF() { return clamp(this.stam / 100, 0, 1); }
   resetMatch() {
     this.hp = { head: 100, body: 100, legs: 100 }; this.stamMax = 100; this.stam = 100;
+    this.cap = { head: 100, body: 100, legs: 100 }; this.lastHit = { head: 9, body: 9, legs: 9 };
     this.stats = { thr: 0, land: 0, dmg: 0, td: 0, tda: 0, kd: 0, sub: 0, sweep: 0 };
     this.weak = { neck: 0, arm: 0 }; this.stance = 1;
   }
@@ -39,7 +42,8 @@ class Fighter {
   }
   footLocal(i) { // 스탠스상 발 위치(로컬)
     const s = i === 0 ? 1 : -1, lead = s === this.stance;
-    return lead ? [s * .12, .24] : [s * .14, -.22];
+    const k = .72 + .28 * clamp(this.hp.legs / 100, 0, 1); // 다리가 상하면 보폭이 줄어든다
+    return lead ? [s * .12, .24 * k] : [s * .14, -.22 * k];
   }
   initFeet() {
     for (let i = 0; i < 2; i++) { const [x, z] = this.footLocal(i); fl(this.pos.x, this.pos.z, this.yaw, x, .07, z, this.ft[i].p); this.ft[i].t = 1; }
@@ -52,6 +56,11 @@ class Fighter {
     if (p.pressed(BTN.RT)) this.rtT = 0;
     if (p.pressed(BTN.LT)) this.ltT = 0;
     this.stun = Math.max(0, this.stun - (this.rockT > 0 ? 3.5 : 7) * dt);
+    // 자연 회복: 마지막 피격 후 잠시 뒤부터 회복. 영구 손상(cap)까지만 돌아온다
+    for (const z in REGEN) {
+      this.lastHit[z] += dt;
+      if (this.lastHit[z] > REGEN[z][1] && this.hp[z] > 0 && !(this.state === 'ko' || this.state === 'tapped')) this.hp[z] = Math.min(this.cap[z], this.hp[z] + REGEN[z][0] * dt);
+    }
     const f = this.flk, K = 170, C = 17;
     f.vhp += (-K * f.hp - C * f.vhp) * dt; f.hp += f.vhp * dt;
     f.vhy += (-K * f.hy - C * f.vhy) * dt; f.hy += f.vhy * dt;
@@ -92,13 +101,13 @@ class Fighter {
     if (this.lockT > 0) { mx *= .3; my *= .3; }
     const fw = fwdV(this.yaw, _f1), lf = leftV(this.yaw, _f2);
     const base = my < -.3 ? 1.95 : 2.2;
-    const mul = (.55 + .45 * this.hp.legs / 100) * (.7 + .3 * this.stamF) * (this.strike ? .35 : 1) * (this.block ? .55 : 1) * (this.rockT > 0 ? .55 : 1);
+    const mul = (.4 + .6 * this.hp.legs / 100) * (.7 + .3 * this.stamF) * (this.strike ? .35 : 1) * (this.block ? .55 : 1) * (this.rockT > 0 ? .55 : 1);
     if (S !== 'shoot') {
       const tvx = (fw.x * my - lf.x * mx) * base * mul, tvz = (fw.z * my - lf.z * mx) * base * mul;
       const ak = kexp(S === 'stand' || S === 'idle' ? 11 : 5, dt);
       this.vel.x += (tvx - this.vel.x) * ak; this.vel.z += (tvz - this.vel.z) * ak;
     }
-    if (act && p.pressed(BTN.LS) && this.dashCd <= 0 && this.stam > 8) {
+    if (act && p.pressed(BTN.LS) && this.dashCd <= 0 && this.stam > 8 && this.hp.legs > 30) {
       let ddx = fw.x * my - lf.x * mx, ddz = fw.z * my - lf.z * mx; const m = Math.hypot(ddx, ddz);
       if (m < .2) { ddx = -fw.x; ddz = -fw.z; } else { ddx /= m; ddz /= m; }
       this.vel.x += ddx * 3.3; this.vel.z += ddz * 3.3; this.stam -= 6; this.dashCd = .5;
@@ -160,6 +169,7 @@ class Fighter {
     const oj = o.J;
     if (st.tgt === 'head') st.aim.copy(oj[J.HEAD]);
     else if (st.tgt === 'body') st.aim.lerpVectors(oj[J.PEL], oj[J.CHE], .6);
+    else if (st.tgt === 'calf') { const li = o.stance > 0 ? 0 : 1; st.aim.lerpVectors(oj[KN_IDX[li]], oj[FT_IDX[li]], .35); }
     else { const li = o.stance > 0 ? 0 : 1; st.aim.lerpVectors(oj[HIP_IDX[li]], oj[KN_IDX[li]], .6); }
   }
   updateStrike(dt, o) {
@@ -231,7 +241,7 @@ class Fighter {
     if (ang > .6) dmg *= 1.2;
     const ready = this.state === 'stand' && !this.strike;
     if (zone === 'legs' && this.rtT < .3 && ready) {
-      att.hp.legs -= d.dmg * .6; att.stam -= 4; st.rc += .15;
+      att.applyDmg('legs', d.dmg * .6); att.stam -= 4; st.rc += .15;
       g.event(this, '체크!'); SFX.block(); this.pad.rumble(.2, .4, 80); return 'check';
     }
     if (zone !== 'legs' && d.limb === 'h' && this.rtT < .13 && ready) {
@@ -245,14 +255,14 @@ class Fighter {
     if (d.path === 'upp') dir.multiplyScalar(.5).y = .8;
     dir.normalize();
     const mfw = fwdV(this.yaw, _f3), mlf = leftV(this.yaw, _f4), fk = this.flk, pw = dmg * (blocked ? .3 : 1);
-    dmg *= zone === 'head' ? .45 : .75; // 전체 데미지 스케일
+    dmg *= zone === 'head' ? .5 : zone === 'body' ? .5 : .75 * (d.legx || 1); // 몸통은 더 천천히 쌓인다
     if (zone === 'head') {
-      this.hp.head -= dmg;
+      this.applyDmg('head', dmg);
       this.stun += (d.stun || dmg) * (blocked ? .15 : 1) * (1 + (100 - this.hp.head) / 80) * (counter ? 1.4 : 1);
       fk.vhp += dir.dot(mfw) * pw * 1.6 - (d.path === 'upp' ? pw : 0); fk.vhy += dir.dot(mlf) * pw * 1.8; fk.vhr += dir.dot(mlf) * pw * .8;
     } else if (zone === 'body') {
-      this.hp.body -= dmg; this.stam -= dmg * (blocked ? .3 : .9); fk.vsp += pw * 1.4;
-    } else { this.hp.legs -= dmg; fk.vsp += pw * .4; }
+      this.applyDmg('body', dmg); this.stam -= dmg * (blocked ? .3 : .9); fk.vsp += pw * 1.4;
+    } else { this.applyDmg('legs', dmg); fk.vsp += pw * .4; }
     const push = (d.push || .7) * (blocked ? .6 : 1);
     this.vel.x += dir.x * push; this.vel.z += dir.z * push;
     if (!blocked) { att.stats.land++; att.g.rs(att).land++; }
@@ -271,6 +281,10 @@ class Fighter {
     if (zone === 'legs' && this.hp.legs <= 0) { this.hp.legs = 14; return this.knockdown(att, imp, 'legs'); }
     if (zone === 'head' && this.stun >= 20 && this.rockT <= 0) { this.rockT = 2.4; g.event(this, '휘청!'); }
     return 'hit';
+  }
+  applyDmg(z, d) {
+    this.hp[z] -= d; this.lastHit[z] = 0;
+    this.cap[z] = Math.max(25, this.cap[z] - d * PERM[z]);
   }
   knockdown(att, imp, why) {
     this.state = 'down'; this.downT = 0; this.strike = null; this.sh = null; this.buf = null; this.kdRound++;
@@ -319,7 +333,7 @@ class Fighter {
     if (worst >= 0 && this.ft[1 - worst].t >= 1 && !(this.state !== 'stand' && this.state !== 'idle' && this.state !== 'grapple')) {
       const f = this.ft[worst], [lx, lz] = this.footLocal(worst);
       f.a.copy(f.p); fl(this.pos.x + vx * .2, this.pos.z + vz * .2, yaw, lx, .07, lz, f.b);
-      f.t = 0; f.d = clamp(.2 - spd * .025, .11, .2);
+      f.t = 0; f.d = clamp(.2 - spd * .025, .11, .2) * (1 + (1 - clamp(this.hp.legs / 100, 0, 1)) * .8);
     }
   }
   // ---- 스탠딩 포즈 생성 ----
@@ -390,7 +404,7 @@ class Fighter {
       const A = _f4.copy(st.aim).addScaledVector(leftV(yaw, _f3), front ? 0 : -st.s * .28);
       if (front) A.addScaledVector(fwdV(yaw, _f3), .12);
       st.dir.subVectors(A, st.G).normalize();
-      const h = st.tgt === 'head' ? 1.05 : st.tgt === 'body' ? .8 : .55;
+      const h = st.tgt === 'head' ? 1.05 : st.tgt === 'body' ? .8 : st.tgt === 'calf' ? .38 : .55;
       const C = front ? fl(px, pz, yaw, st.s * .1, .8, .3, _fc) : fl(px, pz, yaw, st.s * .5, h, .3, _fc);
       bez(st.G, C, A, st.e, P.f[i]);
       if (front) flDir(yaw, 0, 1, 1, P.kp[i]); else flDir(yaw, -st.s * .2, .6, 1, P.kp[i]);
