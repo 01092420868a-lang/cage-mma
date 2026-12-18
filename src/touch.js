@@ -124,6 +124,8 @@ const Touch = {
   },
   press(k) {
     if (k.startsWith('RS:')) { this.flick = { d: RSDIR[k.slice(3)], n: 3 }; return; }
+    // 'X@d': 오른스틱을 아래로 숙인 채 펀치 = 바디샷. 같은 프레임에 스틱도 내려야 몸통을 노린다
+    if (k.endsWith('@d')) { this.flick = { d: RSDIR.down, n: 3, now: 1 }; k = k.slice(0, -2); }
     this.tapQ.push(k.split('+').map(c => TCODE[c]));
   },
   vib(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } },
@@ -136,7 +138,7 @@ const Touch = {
     const [lx, ly] = deadzone(this.st.L.x, this.st.L.y, .15);
     let [rx, ry] = deadzone(this.st.R.x, this.st.R.y, .2);
     // 전환 버튼 = RS 튕기기: 한 프레임 0을 거쳐 끝까지 → rsFlick이 문턱 통과로 읽는다
-    if (this.flick) { const f = this.flick; if (f.n < 3) { rx = f.d[0]; ry = f.d[1]; } else { rx = ry = 0; } if (--f.n <= 0) this.flick = null; }
+    if (this.flick) { const f = this.flick; if (f.n < 3 || f.now) { rx = f.d[0]; ry = f.d[1]; } else { rx = ry = 0; } if (--f.n <= 0) this.flick = null; }
     p.ax[0] = lx; p.ax[1] = ly; p.ax[2] = rx; p.ax[3] = ry;
   },
   // 레이아웃이 바뀔 때만 버튼을 새로 만들고, 그 사이엔 쓸 수 있는지(스태미나)·강조만 갱신한다

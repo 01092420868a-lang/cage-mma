@@ -156,7 +156,7 @@ class Fighter {
   startStrike(n) {
     const d = STR[n]; if (!d || this.stam < 2) return;
     const sm = .75 + .25 * this.stamF, s = d.lead ? this.stance : -this.stance;
-    let tgt = d.tgt; if (d.limb === 'h' && this.lean.y < -.45) tgt = 'body';
+    let tgt = d.tgt; if (d.limb === 'h' && (this.lean.y < -.45 || (this.pad && this.pad.ry < -.6))) tgt = 'body'; // 숙이는 중이거나 스틱을 막 내린 순간
     const st = this.strike = { d, n, id: ++SID, t: 0, st: d.st / sm, ac: d.ac, rc: d.rc / sm, s, li: s > 0 ? 0 : 1, tgt, e: 0, ph: 0, r: 0, hit: false, aim: new V3(), dir: new V3(0, 0, 1), G: new V3(), bonus: 1 };
     if (this.counterT > 0) { st.st *= .8; st.bonus = 1.3; this.counterT = 0; }
     if (this.slipT < .5) st.bonus = Math.max(st.bonus, 1.25);
