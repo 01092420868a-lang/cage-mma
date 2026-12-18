@@ -2,7 +2,7 @@
 // ---------- 파이터: 스탠딩 이동, 타격, 태클, 데미지, 다운/KO ----------
 const STAND_H = .95;
 const REGEN = { head: [3.2, 2], body: [.7, 3], legs: [.35, 3] }; // [초당 회복량, 회복 시작까지 초]
-const PERM = { head: .25, body: .3, legs: .45 }; // 맞은 양 중 영구 손상 비율
+const PERM = { head: .13, body: .25, legs: .25 }; // 맞은 양 중 영구 손상 비율
 let SID = 0;
 const _f1 = new V3(), _f2 = new V3(), _f3 = new V3(), _f4 = new V3(), _fc = new V3(), _fd = new V3();
 const _fq = new QT(), _fq2 = new QT(), _fq3 = new QT(), _fq4 = new QT();

@@ -102,7 +102,7 @@ class AI {
     if (f.lockT > 0 || gr.tr || gr.subE || f.gs) return;
     // 포지션을 잡은 직후엔 자리부터 굳힌다(바로 서브를 걸면 1분 안에 끝나는 경기가 많았다)
     if (this.posK !== pos + role) { this.posK = pos + role; this.posT = 0; }
-    this.posT += dt;
+    this.posT += dt; this.subCd = (this.subCd || 0) - dt;
     this.gT -= dt; if (this.gT > 0) return;
     this.gT = rnd(.45, 1.0) / p.aggr;
     const trs = (GT[pos] && GT[pos][role]) || {}, subs = (SUBS[pos] && SUBS[pos][role]) || {}, dmg = (GS_DMG[pos] || {})[role] || {};
@@ -110,19 +110,20 @@ class AI {
     const subKeys = Object.keys(subs);
     // 상대가 멀쩡하면 서브미션은 아껴 두고, 지치거나 맞아서 흔들릴 때 노린다
     const hurt = 1 + (o.hp.head < 60 ? .8 : 0) + (o.rockT > 0 ? 1 : 0);
-    const subChance = (subKeys.length && this.posT > 4 ? .028 : 0) * (1.6 - o.stamF) * hurt * (this.style === 'grappler' ? 1.6 : 1);
+    const subChance = (subKeys.length && this.posT > 4 && this.subCd <= 0 ? .028 : 0) * (1.6 - o.stamF) * hurt * (this.style === 'grappler' ? 1.6 : 1);
     if (r < subChance && f.stam > 25) {
       // 쉬운 기술일수록 자주 노린다 (lv1 가중치 5, lv5 가중치 1)
       let tot = 0; for (const k of subKeys) tot += 6 - (subs[k].lv || 3);
       let x = Math.random() * tot, key = subKeys[0];
       for (const k of subKeys) { x -= 6 - (subs[k].lv || 3); if (x <= 0) { key = k; break; } }
-      if (chance(.35 + .13 * (6 - (subs[key].lv || 3)))) { this.press('LT', key); return; }
+      if (chance(.35 + .13 * (6 - (subs[key].lv || 3)))) { this.press('LT', key); this.subCd = rnd(8, 14); return; } // 한 번 시도하면 다시 각을 만들 시간이 필요하다
     }
     const pref = this.transPref(pos, role, f, o);
     // 포지션 전진은 서두르지 않는다(위에서는 상대가 지칠수록 자주), 나쁜 자세 밑에 깔리면 탈출을 자주 시도
-    const trC = role === 'top' ? .14 + .2 * (1 - o.stamF) : ({ SIDE: .32, MOUNT: .36, BACK: .36 }[pos] || .2);
+    const trC = role === 'top' ? .14 + .2 * (1 - o.stamF) : ({ SIDE: .32, MOUNT: .36, BACK: .45 }[pos] || .2);
     if (r < subChance + trC && pref && trs[pref] && f.stam > trs[pref].c) { this.flick(pref); return; }
-    if (dmg.punch || dmg.knee) {
+    // 매 판단마다 치지는 않는다: 자세 유지·그립 싸움에 쓰는 시간도 있다
+    if ((dmg.punch || dmg.knee) && chance(role === 'top' ? .55 : .35)) {
       if (pos === 'CLINCH' && chance(.5)) this.press(chance(.3) ? 'LB' : 'RB', pick(['A', 'B']));
       else this.press(dmg.elbow && chance(.3) ? 'LB' : 'RB', pick(['X', 'Y']));
     }
