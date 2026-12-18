@@ -2,7 +2,7 @@
 // ---------- 파이터: 스탠딩 이동, 타격, 태클, 데미지, 다운/KO ----------
 const STAND_H = .95;
 const REGEN = { head: [3.2, 2], body: [.7, 3], legs: [.35, 3] }; // [초당 회복량, 회복 시작까지 초]
-const PERM = { head: .13, body: .25, legs: .25 }; // 맞은 양 중 영구 손상 비율
+const PERM = { head: .08, body: .25, legs: .25 }; // 맞은 양 중 영구 손상 비율
 let SID = 0;
 const _f1 = new V3(), _f2 = new V3(), _f3 = new V3(), _f4 = new V3(), _fc = new V3(), _fd = new V3();
 const _fq = new QT(), _fq2 = new QT(), _fq3 = new QT(), _fq4 = new QT();
@@ -255,7 +255,7 @@ class Fighter {
     if (d.path === 'upp') dir.multiplyScalar(.5).y = .8;
     dir.normalize();
     const mfw = fwdV(this.yaw, _f3), mlf = leftV(this.yaw, _f4), fk = this.flk, pw = dmg * (blocked ? .3 : 1);
-    dmg *= zone === 'head' ? .44 : zone === 'body' ? .5 : .75 * (d.legx || 1); // 몸통은 더 천천히 쌓인다
+    dmg *= zone === 'head' ? .62 : zone === 'body' ? .5 : .75 * (d.legx || 1); // 몸통은 더 천천히 쌓인다
     if (zone === 'head') {
       this.applyDmg('head', dmg);
       this.stun += (d.stun || dmg) * (blocked ? .15 : 1) * (1 + (100 - this.hp.head) / 80) * (counter ? 1.4 : 1);
@@ -275,9 +275,16 @@ class Fighter {
     if (this.state === 'shoot') { this.state = 'stuffed'; this.stuffT = .6; this.sh.done = true; }
     const imp = { pos: this.J[zone === 'head' ? J.HEAD : J.CHE].clone(), vec: dir.clone().multiplyScalar(2 + dmg * .18) };
     if (this.hp.head <= 0) return this.ko(att, imp, 'KO');
-    if (zone === 'head' && this.hp.head < 35 && (dmg >= 10 || counter) && chance((35 - this.hp.head) / 35 * (counter ? .7 : .35) * Math.min(1.4, dmg / 12))) return this.ko(att, imp, 'KO');
+    if (zone === 'head' && this.hp.head < 35 && (dmg >= 10 || counter) && chance((35 - this.hp.head) / 35 * (counter ? .45 : .2) * Math.min(1.4, dmg / 12))) return this.ko(att, imp, 'KO');
+    // 한 방: 체력이 남아 있어도 깨끗하게 들어간 강타(특히 카운터·헤드킥)는 드물게 바로 눕힌다. 실제 UFC 피니시의 절반가량이 1라운드에 나오는 이유
+    if (zone === 'head' && !blocked && d.dmg >= 8) {
+      const fk = .008 * (d.dmg / 10) * (counter ? 2.5 : 1) * (1.6 - .6 * this.hp.head / 100);
+      const r = Math.random();
+      if (r < fk * .45) return this.ko(att, imp, 'KO');
+      if (r < fk * 1.6) { this.applyDmg('head', 22); return this.knockdown(att, imp, 'head'); }
+    }
     // 실제 UFC 넉다운은 경기당 0.5회 안팎이라 문턱을 높게 둔다
-    if (zone === 'head' && this.stun >= 44) return this.knockdown(att, imp, 'head');
+    if (zone === 'head' && this.stun >= 50) return this.knockdown(att, imp, 'head');
     if (zone === 'body' && this.hp.body <= 0) { this.hp.body = 14; return this.knockdown(att, imp, 'body'); }
     if (zone === 'legs' && this.hp.legs <= 0) { this.hp.legs = 14; return this.knockdown(att, imp, 'legs'); }
     if (zone === 'head' && this.stun >= 26 && this.rockT <= 0) { this.rockT = 2.4; g.event(this, '휘청!'); }
@@ -289,7 +296,7 @@ class Fighter {
   }
   knockdown(att, imp, why) {
     this.state = 'down'; this.downT = 0; this.strike = null; this.sh = null; this.buf = null; this.kdRound++;
-    att.stats.kd++; this.g.rs(att).score += 15; this.stun = 18;
+    att.stats.kd++; this.g.rs(att).score += 15; this.stun = 18; this.rockT = 9; // 쓰러진 뒤 몇 초는 흔들린 상태: 파운딩을 막지 못하면 심판이 멈춘다
     this.rag.start(this.J, this.Jp, this.g.dt, imp);
     SFX.thud(); this.g.onKnockdown(this, att, why);
     // UFC엔 3넉다운 룰이 없다. 다만 같은 라운드에 거듭 쓰러지고 머리가 많이 상했으면 심판이 멈춘다

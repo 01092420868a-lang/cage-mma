@@ -1,7 +1,7 @@
 'use strict';
 // ---------- 그래플링: 클린치/그라운드 포지션, 전환 경쟁, 그라운드 타격, 서브미션 ----------
 // 힘겨루기 밸런스: pr 거는 쪽 탭 힘 배율, er 막는 쪽 탭 힘 배율, hw 기본 우세도(스태미나·대미지·난이도로 바뀜)
-const STR_K = { sub: { pr: 1, er: 1, hw: .42 }, tr: { pr: 1, er: 1, hw: .56 } };
+const STR_K = { sub: { pr: 1, er: 1, hw: .43 }, tr: { pr: 1, er: 1, hw: .56 } };
 const STR_TAP = .18;
 // 서브미션 난이도(사람이 거는 쪽에만 적용): hw 우세도 보너스, pr 진행 배율, stuff CPU가 진입을 차단할 확률 배율. thw/tpr은 전환 힘겨루기
 const SUBD = { easy: { hw: .05, pr: 1.1, stuff: .5, lock: 1.3, thw: .04, tpr: 1.06 }, normal: { hw: 0, pr: 1, stuff: .85, lock: 1, thw: .01, tpr: 1.01 }, hard: { hw: -.04, pr: .92, stuff: 1.1, lock: .85, thw: -.02, tpr: .97 } };
@@ -240,7 +240,7 @@ class Grapple {
   }
   gsHit(f, gs) {
     const o = this.other(f), g = this.g, zone = gs.d.zone;
-    let dmg = gs.dmg * .24 * (.6 + .4 * f.stamF);
+    let dmg = gs.dmg * .24 * (.6 + .4 * f.stamF) * (this.other(f).rockT > 0 ? 2.2 : 1); // 흔들린 상대는 제대로 막지 못한다
     if (o.cover) { dmg *= .25; o.stam -= 2; }
     o.applyDmg(zone, dmg);
     if (zone === 'head') o.stun += dmg * .6;
@@ -252,7 +252,7 @@ class Grapple {
     g.hitFx(o, zone === 'head' ? J.HEAD : J.CHE, dmg, o.cover);
     if (o.cover) SFX.block(); else SFX.hit(clamp(dmg / 12, 0, 1));
     o.pad.rumble(clamp(dmg / 12, .1, .8), .4, 80);
-    if (zone === 'head' && o.hp.head < 18) { o.unans += o.cover ? .5 : 1; o.unansT = 3; }
+    if (zone === 'head' && (o.hp.head < 30 || o.rockT > 0)) { o.unans += o.cover ? .6 : 1; o.unansT = 4; }
     const imp = { pos: o.J[J.HEAD].clone(), vec: new V3(0, -1, 0) };
     if (o.hp.head <= 0) return o.ko(f, imp, 'TKO');
     if (o.unans >= 4) return o.ko(f, imp, 'TKO');
@@ -292,7 +292,7 @@ class Grapple {
   }
   struggleHW(s) {
     const A = s.atk, D = s.def, k = s.k;
-    let hw = k.hw + .22 * A.stamF - .18 * D.stamF + .12 * (1 - D.hp.head / 100) + (D.rockT > 0 ? .15 : 0);
+    let hw = k.hw + .08 * A.stamF - .08 * D.stamF + .12 * (1 - D.hp.head / 100) + (D.rockT > 0 ? .15 : 0);
     if (s.kind === 'sub') hw += (D.weak[k.lim] || 0) + subLv(k).hw;
     if (!A.ai) hw += SUBD[this.g.opts.subDiff || 'normal'][s.kind === 'sub' ? 'hw' : 'thw'];
     return clamp(hw, .3, 1.15);
@@ -311,14 +311,14 @@ class Grapple {
     const ta = tap(A, 'la'), td = tap(D, 'ld');
     const bonus = !A.ai ? SUBD[g.opts.subDiff || 'normal'][s.kind === 'sub' ? 'pr' : 'tpr'] : 1;
     const T = STR_TAP * (s.kind === 'tr' ? 1.35 : 1);
-    if (ta) { s.x += T * s.k.pr * (s.hw / .46) * bonus * (.6 + .4 * A.stamF); s.na++; A.stam = Math.max(0, A.stam - .35); }
-    if (td) { s.x -= T * s.k.er * (.6 + .4 * D.stamF); s.nd++; D.stam = Math.max(0, D.stam - .3); }
+    if (ta) { s.x += T * s.k.pr * (s.hw / .46) * bonus * (.88 + .12 * A.stamF); s.na++; A.stam = Math.max(0, A.stam - .18); }
+    if (td) { s.x -= T * s.k.er * (.88 + .12 * D.stamF); s.nd++; D.stam = Math.max(0, D.stam - .15); }
     s.x -= dt * (s.t > 5 ? .08 : .02);
     // 운 요소 2: 가끔 자세가 흔들려 한쪽으로 확 쏠린다(막는 쪽에 조금 유리)
     if ((s.sc = (s.sc ?? rnd(.8, 1.6)) - dt) <= 0) { s.sc = rnd(1, 2.2); s.x += rnd(-.22, .14); }
     s.x = Math.min(1, Math.max(-1, s.x));
     s.prog = Math.max(0, s.x); s.esc = Math.max(0, -s.x); s.caught = s.x > 0;
-    A.stam = Math.max(0, A.stam - dt * 2.5); D.stam = Math.max(0, D.stam - dt * (s.caught ? 4 : 2.5));
+    A.stam = Math.max(0, A.stam - dt * 1.3); D.stam = Math.max(0, D.stam - dt * (s.caught ? 2.2 : 1.3)); // 실제 선수는 한 번 버둥댄다고 바닥나지 않는다
     if (s.caught && td) D.pad.rumble(.1, .25, 40);
     return s.x >= 1 ? 'atk' : s.x <= -1 ? 'def' : null;
   }
@@ -352,7 +352,7 @@ class Grapple {
   // 운 요소 1: 진입이 끝나도 실제로 잠기는지는 확률이다(그립이 빠지거나 각도가 안 나온다).
   lockP(atk, d) {
     const D = this.other(atk), L = subLv(d);
-    let p = L.lock + .2 * (1 - D.stamF) + .15 * (1 - D.hp.head / 100) + (D.rockT > 0 ? .2 : 0) + (D.weak[d.lim] || 0);
+    let p = L.lock + .12 * (1 - D.stamF) + .1 * (1 - D.hp.head / 100) + (D.rockT > 0 ? .12 : 0) + (D.weak[d.lim] || 0);
     if (!atk.ai) p *= SUBD[this.g.opts.subDiff || 'normal'].lock;
     return clamp(p, .05, .95);
   }

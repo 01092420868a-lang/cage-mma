@@ -79,10 +79,10 @@ const SUBS = {
 };
 // lv별 보정: hw 거는 쪽 우세도(+클수록 탭 힘이 셈), pr 거는 쪽 탭 힘, er 막는 쪽 탭 힘, stuff 진입 차단 확률 배율, lock 진입 뒤 실제로 잠길 기본 확률
 const SUB_LV = [null,
-  { hw: .02, pr: 1.08, er: .96, stuff: .5, lock: .46, t: '쉬움' },
-  { hw: .01, pr: 1.04, er: .98, stuff: .75, lock: .4, t: '쉬운 편' },
-  { hw: 0, pr: 1, er: 1, stuff: 1, lock: .38, t: '보통' },
-  { hw: -.01, pr: .96, er: 1.02, stuff: 1.25, lock: .28, t: '어려움' },
-  { hw: -.02, pr: .92, er: 1.04, stuff: 1.5, lock: .18, t: '매우 어려움' }];
+  { hw: .02, pr: 1.08, er: .96, stuff: .5, lock: .32, t: '쉬움' },
+  { hw: .01, pr: 1.04, er: .98, stuff: .75, lock: .26, t: '쉬운 편' },
+  { hw: 0, pr: 1, er: 1, stuff: 1, lock: .2, t: '보통' },
+  { hw: -.01, pr: .96, er: 1.02, stuff: 1.25, lock: .15, t: '어려움' },
+  { hw: -.02, pr: .92, er: 1.04, stuff: 1.5, lock: .1, t: '매우 어려움' }];
 const subLv = d => SUB_LV[d && d.lv || 3];
 const SUB_BTN = { X: BTN.X, Y: BTN.Y, A: BTN.A, B: BTN.B };

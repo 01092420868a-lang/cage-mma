@@ -1,9 +1,9 @@
 'use strict';
 // ---------- CPU: 가상 패드에 입력을 넣는 방식 (사람과 같은 규칙) ----------
 const AIP = {
-  easy:   { tap: 5, react: .38, block: .22, slip: .08, back: .12, sprawl: .3, trBlock: .25, subDef: .25, aggr: .55, shoot: .04, subLag: .35, juke: .35, cover: .3, combo: .3 },
-  normal: { tap: 7, react: .26, block: .38, slip: .15, back: .12, sprawl: .55, trBlock: .45, subDef: .45, aggr: .85, shoot: .07, subLag: .22, juke: .55, cover: .5, combo: .55 },
-  hard:   { tap: 9, react: .17, block: .48, slip: .25, back: .1, sprawl: .8, trBlock: .65, subDef: .65, aggr: 1.1, shoot: .09, subLag: .12, juke: .75, cover: .7, combo: .8 },
+  easy:   { tap: 5, react: .38, block: .34, slip: .12, back: .12, sprawl: .3, trBlock: .25, subDef: .25, aggr: .55, shoot: .04, subLag: .35, juke: .35, cover: .3, combo: .3 },
+  normal: { tap: 7, react: .26, block: .48, slip: .2, back: .12, sprawl: .55, trBlock: .45, subDef: .45, aggr: .85, shoot: .07, subLag: .22, juke: .55, cover: .5, combo: .55 },
+  hard:   { tap: 9, react: .17, block: .56, slip: .28, back: .1, sprawl: .8, trBlock: .65, subDef: .65, aggr: 1.1, shoot: .09, subLag: .12, juke: .75, cover: .7, combo: .8 },
 };
 const COMBOS = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'lhook'], ['cross', 'lhook'], ['jab', 'rkick'], ['lkick'], ['rkick'], ['jab', 'cross', 'rbody'], ['rhead'], ['teep'], ['lhook', 'cross'], ['jab', 'rupp', 'lhook'], ['bjab', 'lhook']];
 const REACH = { jab: 1.18, cross: 1.18, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp: 1.0, lkick: 1.38, rkick: 1.28, teep: 1.28, rbody: 1.28, lhead: 1.28, rhead: 1.18, bjab: 1.08 };
@@ -69,16 +69,17 @@ class AI {
       }
       return;
     }
-    if (o.strike && o.strike.ph === 2 && dist < 1.45 && this.seen1('p' + o.strike.id) && chance(p.aggr * .5)) { this.plan = [pick(['cross', 'lhook', 'rkick'])]; this.planT = .4; return; }
-    if (dist < 1.3 && !this.holdRT && chance(dt * p.block * 1.2)) this.holdRT = rnd(.3, .6);
+    if (o.strike && o.strike.ph === 2 && dist < 1.45 && this.seen1('p' + o.strike.id) && chance(p.aggr * .12)) { this.plan = [pick(['cross', 'lhook', 'rkick'])]; this.planT = .4; return; }
+    // 사거리 안에서는 가드를 자주 올려 둔다. 잽처럼 빠른 공격은 보고 막을 수 없어서 미리 올린 가드로 막아야 한다
+    if (dist < 1.4 && !(this.holdRT > 0) && chance(dt * p.block * 2.4)) this.holdRT = rnd(.5, 1.1);
     if (this.decT <= 0 && dist < 1.7 && f.stam > 18) {
       // 실제 경기처럼 거리 재기·페인트 시간을 둔다(예전엔 초당 1회 넘게 쳐서 라운드당 유효타가 너무 많았다)
-      this.decT = rnd(.6, 1.9) / p.aggr * (1.25 - .25 * f.stamF);
+      this.decT = rnd(4, 10) / p.aggr * (1.25 - .25 * f.stamF);
       const shootW = this.style === 'grappler' ? 2.5 : this.style === 'striker' ? .5 : 1;
       // 라운드 초반 10초는 거리를 재느라 태클을 거의 안 한다
       const feel = (f.g.cfg.rtime - f.g.timer) < 10 ? .15 : 1;
-      if (dist < 1.4 && f.stam > 35 && chance(p.shoot * shootW * 3 * feel)) { this.press('LT', chance(.6) ? 'A' : 'X'); return; }
-      if (dist < 1.1 && chance(.08 * shootW * feel)) { this.press('LT', 'Y'); return; }
+      if (dist < 1.4 && f.stam > 35 && chance(p.shoot * shootW * .7 * feel)) { this.press('LT', chance(.6) ? 'A' : 'X'); return; }
+      if (dist < 1.1 && chance(.05 * shootW * feel)) { this.press('LT', 'Y'); return; }
       let c = pick(COMBOS); if (!chance(p.combo)) c = c.slice(0, 1);
       this.plan = c.slice(); this.planT = .7;
     }
@@ -106,13 +107,17 @@ class AI {
     if (this.posK !== pos + role) { this.posK = pos + role; this.posT = 0; }
     this.posT += dt; this.subCd = (this.subCd || 0) - dt;
     this.gT -= dt; if (this.gT > 0) return;
+    // 상대가 쓰러진 뒤 흔들리는 동안엔 전환·서브보다 파운딩으로 끝내러 간다
+    const dmg0 = (GS_DMG[pos] || {})[role] || {};
+    if (role === 'bot' && f.rockT > 0 && chance(.6)) { this.coverT = rnd(.6, 1.2); return; } // 흔들리는 동안은 주로 버틴다(가끔 몸부림쳐 탈출 시도)
+    if (role === 'top' && o.rockT > 0 && dmg0.punch) { this.gT = rnd(.3, .55); this.press(dmg0.elbow && chance(.3) ? 'LB' : 'RB', pick(['X', 'Y'])); return; }
     this.gT = rnd(.45, 1.0) / p.aggr;
     const trs = (GT[pos] && GT[pos][role]) || {}, subs = (SUBS[pos] && SUBS[pos][role]) || {}, dmg = (GS_DMG[pos] || {})[role] || {};
     const r = Math.random();
     const subKeys = Object.keys(subs);
     // 상대가 멀쩡하면 서브미션은 아껴 두고, 지치거나 맞아서 흔들릴 때 노린다
     const hurt = 1 + (o.hp.head < 60 ? .8 : 0) + (o.rockT > 0 ? 1 : 0);
-    const subChance = (subKeys.length && this.posT > 4 && this.subCd <= 0 ? .028 : 0) * (1.6 - o.stamF) * hurt * (this.style === 'grappler' ? 1.6 : 1);
+    const subChance = (subKeys.length && this.posT > 4 && this.subCd <= 0 ? .0095 : 0) * (1.6 - o.stamF) * hurt * (this.style === 'grappler' ? 1.6 : 1);
     if (r < subChance && f.stam > 25) {
       // 쉬운 기술일수록 자주 노린다 (lv1 가중치 5, lv5 가중치 1)
       let tot = 0; for (const k of subKeys) tot += 6 - (subs[k].lv || 3);
@@ -122,10 +127,11 @@ class AI {
     }
     const pref = this.transPref(pos, role, f, o);
     // 포지션 전진은 서두르지 않는다(위에서는 상대가 지칠수록 자주), 나쁜 자세 밑에 깔리면 탈출을 자주 시도
-    const trC = role === 'top' ? .14 + .2 * (1 - o.stamF) : ({ SIDE: .32, MOUNT: .36, BACK: .45 }[pos] || .2);
-    if (r < subChance + trC && pref && trs[pref] && f.stam > trs[pref].c) { this.flick(pref); return; }
+    const trC = role === 'top' ? .14 + .2 * (1 - o.stamF) : ({ SIDE: .4, MOUNT: .42, BACK: .5 }[pos] || .3);
+    // 스태미나를 다 쓰면 서브미션에 무방비가 되므로 여유(15)를 남기고 전환을 시도한다
+    if (r < subChance + trC && pref && trs[pref] && f.stam > trs[pref].c + 15) { this.flick(pref); return; }
     // 매 판단마다 치지는 않는다: 자세 유지·그립 싸움에 쓰는 시간도 있다
-    if ((dmg.punch || dmg.knee) && chance(role === 'top' ? .55 : .35)) {
+    if ((dmg.punch || dmg.knee) && chance(role === 'top' ? (o.rockT > 0 ? .9 : .3) : .15)) {
       if (pos === 'CLINCH' && chance(.5)) this.press(chance(.3) ? 'LB' : 'RB', pick(['A', 'B']));
       else this.press(dmg.elbow && chance(.3) ? 'LB' : 'RB', pick(['X', 'Y']));
     }
