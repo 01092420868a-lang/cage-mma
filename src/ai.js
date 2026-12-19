@@ -5,7 +5,8 @@ const AIP = {
   normal: { tap: 7, react: .26, block: .48, slip: .2, back: .12, sprawl: .55, trBlock: .45, subDef: .45, aggr: .85, shoot: .07, subLag: .22, juke: .55, cover: .5, combo: .55, read: .3 },
   hard:   { tap: 9, react: .17, block: .56, slip: .28, back: .1, sprawl: .8, trBlock: .65, subDef: .65, aggr: 1.1, shoot: .09, subLag: .12, juke: .75, cover: .7, combo: .8, read: .45 },
 };
-const COMBOS = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'lhook'], ['cross', 'lhook'], ['jab', 'rkick'], ['lkick'], ['rkick'], ['jab', 'cross', 'rbody'], ['rhead'], ['teep'], ['lhook', 'cross'], ['jab', 'rupp', 'lhook'], ['bjab', 'lhook']];
+const COMBOS = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'lhook'], ['cross', 'lhook'], ['jab', 'rkick'], ['lkick'], ['rkick'], ['jab', 'cross', 'rbody'], ['rhead'], ['teep'], ['lhook', 'cross'], ['jab', 'rupp', 'lhook'], ['bjab', 'lhook'],
+  ['jab', 'rhook'], ['lupp', 'cross'], ['cross', 'lhook', 'rhook'], ['lhead']]; // 리어 훅·리드 어퍼·리드 하이킥도 쓴다
 const REACH = { jab: 1.18, cross: 1.18, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp: 1.0, lkick: 1.38, rkick: 1.28, teep: 1.28, rbody: 1.28, lhead: 1.28, rhead: 1.18, bjab: 1.08 };
 const STRIKE_KEYS = { jab: ['X'], cross: ['Y'], lhook: ['LB', 'X'], rhook: ['LB', 'Y'], lupp: ['RB', 'X'], rupp: ['RB', 'Y'], lkick: ['A'], rkick: ['B'], lhead: ['LB', 'A'], rhead: ['LB', 'B'], teep: ['RB', 'A'], rbody: ['RB', 'B'], bjab: ['X'] };
 
