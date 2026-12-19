@@ -280,7 +280,7 @@ class Grapple {
     o.applyDmg(zone, dmg);
     if (zone === 'head') o.stun += dmg * .6;
     else o.stam -= dmg * .8;
-    o.flk.vhp -= dmg * 1.2; o.flk.vhy += (gs.li ? 1 : -1) * dmg;
+    if (zone === 'head') { o.flk.vhp -= dmg * 1.2; o.flk.vhy += (gs.li ? 1 : -1) * dmg; } else o.flk.vsp += dmg * 1.1;
     if (!o.cover) { f.stats.land++; f.stats['l' + zone[0]]++; g.rs(f).land++; }
     f.stats.dmg += dmg; g.rs(f).score += dmg * (o.cover ? .3 : 1);
     if (this.tr && this.tr.who === o) { if (this.tr.st) this.tr.st.x = Math.max(-1, this.tr.st.x - .12); else this.tr.t -= .12; }
@@ -490,12 +490,21 @@ class Grapple {
           const tgt = gs.d.zone === 'head' ? o.J[J.HEAD] : o.J[J.CHE];
           P.h[gs.li].lerp(tgt, ext * (gs.n === 'elbow' ? .8 : 1));
           if (gs.n === 'elbow') P.ep[gs.li].subVectors(tgt, P.pel).normalize();
+          // 체중 싣기: 팔만 뻗지 않고 골반이 목표 쪽으로 들어가며 내려앉고 상체가 덮친다
+          _g3.subVectors(tgt, P.pel).setY(0); if (_g3.lengthSq() > 1e-4) P.pel.addScaledVector(_g3.normalize(), .055 * ext);
+          P.pel.y -= .035 * ext; P.sp.multiply(_gq.setFromAxisAngle(XV, .2 * ext));
         }
       }
       if (f.cover && !gs) { // 커버: 손을 얼굴 앞으로
         _g1.copy(f.J[J.NOSE]).sub(f.J[J.HEAD]).normalize();
         for (let i = 0; i < 2; i++) { const s = i ? -1 : 1; P.h[i].copy(f.J[J.HEAD]).addScaledVector(_g1, .14).addScaledVector(_g2.subVectors(f.J[J.SHL], f.J[J.SHR]).normalize(), s * .07); }
       }
+    }
+    // 맞은 반응: 서서 맞을 때 쓰는 흔들림 스프링(flk)을 바닥에서도 쓴다. 몸통을 맞으면 몸이 웅크려진다.
+    // 머리 반동은 그라운드 자세 보간이 느려 묻히므로 Fighter.finalize에서 관절에 직접 얹는다
+    for (const f of [T, B]) {
+      const fk = f.flk, P = f.tp;
+      if (Math.abs(fk.sp) > 1e-3) P.sp.multiply(_gq.setFromAxisAngle(XV, fk.sp * .5));
     }
     const se = this.subE || this.sub;
     if (se) {

@@ -546,6 +546,7 @@ class Fighter {
       if (this.wasRag) { this.pv.zero(); this.wasRag = false; }
       springPose(this.pose, this.pv, this.tp, w, wl, dt);
       solvePose(this.pose, this.J, this.swm);
+      if (this.state === 'grapple') this.groundHeadSnap();
       if (this.jb) {
         const jb = this.jb; jb.t += dt; const u = jb.t / jb.dur;
         if (jb.fall) {
@@ -565,6 +566,15 @@ class Fighter {
       }
     }
     this.mq.update(this.J); this.mq.setDamage(this.hp.head);
+  }
+  // 바닥에서 맞은 머리: 가슴을 축으로 고개가 젖혀졌다(hp: 좌우 어깨축, hy: 척추축) 스프링처럼 돌아온다. 자세 보간 뒤에 얹어 반동이 그대로 보인다
+  groundHeadSnap() {
+    const fk = this.flk; if (Math.abs(fk.hp) + Math.abs(fk.hy) < 2e-3) return;
+    const Jn = this.J, C = Jn[J.CHE];
+    _f1.subVectors(Jn[J.SHL], Jn[J.SHR]).normalize(); _f2.subVectors(Jn[J.HEAD], C).normalize();
+    _fq.setFromAxisAngle(_f1, fk.hp * 1.6).multiply(_fq2.setFromAxisAngle(_f2, fk.hy * 1.4));
+    for (const j of [J.HEAD, J.NOSE]) Jn[j].sub(C).applyQuaternion(_fq).add(C);
+    const lo = .11 - Jn[J.HEAD].y; if (lo > 0) { Jn[J.HEAD].y += lo; Jn[J.NOSE].y += lo; } // 매트를 뚫지 않게
   }
   startJB(dur, fall) { this.jb = { from: this.J.map(v => v.clone()), t: 0, dur, fall }; }
   // 넘어지는 방향 dir(수평 단위 벡터)으로 ang만큼 기울며 mv만큼 밀린다
