@@ -19,14 +19,21 @@ const Touch = {
       <div class="ttop"><button class="lp" data-k="BACK">시점<small>길게</small></button><button class="lp" data-k="START">일시정지<small>길게</small></button></div>`;
     for (const side of ['L', 'R']) this.stick(side);
     E.querySelectorAll('.ttop button').forEach(b => this.bind(b));
-    // 연타 줄다리기 중에는 화면 전체가 연타 버튼이다. 손가락 여러 개도 된다(초당 상한은 게임 쪽에서 센다).
-    // A·B를 번갈아 넣어 매 프레임 눌림이 새로 읽히게 하고, 밀린 탭은 3개까지만 쌓는다.
-    const m = E.querySelector('.tmash');
+    // 서브미션 게이지 중에는 화면 전체가 좌우 스틱이다. 닿은 자리에서 좌우로 끈 만큼 막대가 그쪽으로 움직이고,
+    // 끝까지 끈 뒤 반대로 끌면 기준점이 따라와서 바로 방향을 바꿀 수 있다.
+    const m = E.querySelector('.tmash'), DR = 60;
+    let did = null, dox = 0;
     m.addEventListener('pointerdown', e => {
-      e.preventDefault(); e.stopPropagation();
-      if (this.tapQ.length < 3) this.tapQ.push([(this.mashN = (this.mashN || 0) + 1) % 2 ? BTN.A : BTN.B]);
-      this.vib(8); m.classList.add('hit'); clearTimeout(m._h); m._h = setTimeout(() => m.classList.remove('hit'), 70);
+      e.preventDefault(); e.stopPropagation(); if (did !== null) return;
+      did = e.pointerId; dox = e.clientX; this.dragX = 0; m.setPointerCapture && m.setPointerCapture(e.pointerId); m.classList.add('hit');
     });
+    m.addEventListener('pointermove', e => {
+      if (e.pointerId !== did) return;
+      let dx = e.clientX - dox; if (dx > DR) { dox = e.clientX - DR; dx = DR; } else if (dx < -DR) { dox = e.clientX + DR; dx = -DR; }
+      this.dragX = dx / DR;
+    });
+    const mend = e => { if (e.pointerId !== did) return; did = null; this.dragX = 0; m.classList.remove('hit'); };
+    m.addEventListener('pointerup', mend); m.addEventListener('pointercancel', mend);
     m.addEventListener('contextmenu', e => e.preventDefault());
     addEventListener('touchstart', () => this.enable(), { passive: true });
     if (matchMedia('(pointer: coarse)').matches) this.enable();
@@ -139,7 +146,7 @@ const Touch = {
     let [rx, ry] = deadzone(this.st.R.x, this.st.R.y, .2);
     // 전환 버튼 = RS 튕기기: 한 프레임 0을 거쳐 끝까지 → rsFlick이 문턱 통과로 읽는다
     if (this.flick) { const f = this.flick; if (f.n < 3 || f.now) { rx = f.d[0]; ry = f.d[1]; } else { rx = ry = 0; } if (--f.n <= 0) this.flick = null; }
-    p.ax[0] = lx; p.ax[1] = ly; p.ax[2] = rx; p.ax[3] = ry;
+    p.ax[0] = this.el.classList.contains('mash') ? this.dragX || 0 : lx; p.ax[1] = ly; p.ax[2] = rx; p.ax[3] = ry;
   },
   // 레이아웃이 바뀔 때만 버튼을 새로 만들고, 그 사이엔 쓸 수 있는지(스태미나)·강조만 갱신한다
   layout(L) {
@@ -153,6 +160,7 @@ const Touch = {
       E.querySelector('.tside').replaceChildren(...(L ? L.side.map(mk) : []));
       E.querySelector('.tgrid').replaceChildren(...(L ? L.rows.map(r => { const row = document.createElement('div'); row.className = 'trow'; row.append(...r.map(mk)); return row; }) : []));
       const mash = !!L && !!L.mash;
+      if (mash !== E.classList.contains('mash')) this.dragX = 0;
       if (mash && !E.classList.contains('mash')) { this.tapQ.length = 0; for (const s of Object.values(this.st)) { s.id = null; s.x = s.y = 0; } }
       E.classList.toggle('mash', mash);
       E.classList.toggle('rs-head', !!L && L.rs === 'head'); E.classList.toggle('rs-sub', !!L && L.rs === 'sub');
@@ -160,7 +168,7 @@ const Touch = {
     }
     if (!L || this.menu) return;
     const els = [...E.querySelectorAll('.tal .tb, .tside .tb, .tgrid .tb')];
-    all.forEach((b, i) => { const el = els[i]; if (!el) return; el.classList.toggle('off', !b.ok); el.classList.toggle('hot', !!b.hot); });
+    all.forEach((b, i) => { const el = els[i]; if (!el) return; el.classList.toggle('off', !b.ok); el.classList.toggle('hot', !!b.hot); el.classList.toggle('sel', !!b.sel); });
     const inf = L.t + '|' + L.alert;
     if (E._inf !== inf) { E._inf = inf; E.querySelector('.tinfo b').textContent = L.t; const a = E.querySelector('.tinfo i'); a.textContent = L.alert; a.style.display = L.alert ? '' : 'none'; }
   },

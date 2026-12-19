@@ -154,7 +154,11 @@ const Net = {
     const gi = gr ? { p: gr.pos, t: gr.top.idx, A: [R(gr.A.x), R(gr.A.z)],
       tr: gr.tr ? { w: gr.tr.who.idx, d: gr.tr.dir, n: gr.tr.def.n, t: Math.round(gr.tr.t * 100) / 100 } : null,
       se: gr.subE ? { a: gr.subE.atk.idx, n: gr.subE.d.n } : null,
-      sb: (sg => sg ? { k: sg.kind, a: sg.atk.idx, n: sg.d.n, x: +sg.x.toFixed(3), na: sg.na, nd: sg.nd } : null)(gr.struggle()) } : null;
+      // 심리전에서 아직 공개되지 않은 선택은 참가자 자신의 것만 보낸다
+      sb: (sg => sg ? { k: sg.kind, a: sg.atk.idx, n: sg.d.n, x: +sg.x.toFixed(3), na: sg.na, nd: sg.nd,
+        pa: +sg.pa.toFixed(3), pd: +sg.pd.toFixed(3), wa: +sg.wa.toFixed(3), wd: +sg.wd.toFixed(3), ov: sg.ov ? 1 : 0,
+        bt: +(sg.bt / RPS_BEAT).toFixed(2), nb: sg.nb, la: sg.last ? sg.last.a : '', ld: sg.last ? sg.last.d : '', ldx: sg.last ? +sg.last.dx.toFixed(2) : 0,
+        mc: sg.atk === gf ? sg.ca : sg.def === gf ? sg.cd : '' } : null)(gr.struggle()) } : null;
     const kind = this.inp && this.inp.kind;
     const s = { q: (this.q = (this.q || 0) + 1), ph: g.phase, pt: Math.round(g.phaseT * 10) / 10, tm: Math.round(g.timer * 10) / 10, rd: g.round, n: g.cfg.rounds, F: g.F.map(fs), g: gi, e: this.evq,
       L: kind === 'touch' ? g.touchLayout(gf) : null, cx: kind !== 'touch' ? g.ctxFor(gf) : null, tele: g.cfg.tele ? 1 : 0 };

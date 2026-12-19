@@ -1,9 +1,9 @@
 'use strict';
 // ---------- CPU: 가상 패드에 입력을 넣는 방식 (사람과 같은 규칙) ----------
 const AIP = {
-  easy:   { tap: 5, react: .38, block: .34, slip: .12, back: .12, sprawl: .3, trBlock: .25, subDef: .25, aggr: .55, shoot: .04, subLag: .35, juke: .35, cover: .3, combo: .3 },
-  normal: { tap: 7, react: .26, block: .48, slip: .2, back: .12, sprawl: .55, trBlock: .45, subDef: .45, aggr: .85, shoot: .07, subLag: .22, juke: .55, cover: .5, combo: .55 },
-  hard:   { tap: 9, react: .17, block: .56, slip: .28, back: .1, sprawl: .8, trBlock: .65, subDef: .65, aggr: 1.1, shoot: .09, subLag: .12, juke: .75, cover: .7, combo: .8 },
+  easy:   { tap: 5, react: .38, block: .34, slip: .12, back: .12, sprawl: .3, trBlock: .25, subDef: .25, aggr: .55, shoot: .04, subLag: .35, juke: .35, cover: .3, combo: .3, read: .15 },
+  normal: { tap: 7, react: .26, block: .48, slip: .2, back: .12, sprawl: .55, trBlock: .45, subDef: .45, aggr: .85, shoot: .07, subLag: .22, juke: .55, cover: .5, combo: .55, read: .3 },
+  hard:   { tap: 9, react: .17, block: .56, slip: .28, back: .1, sprawl: .8, trBlock: .65, subDef: .65, aggr: 1.1, shoot: .09, subLag: .12, juke: .75, cover: .7, combo: .8, read: .45 },
 };
 const COMBOS = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'lhook'], ['cross', 'lhook'], ['jab', 'rkick'], ['lkick'], ['rkick'], ['jab', 'cross', 'rbody'], ['rhead'], ['teep'], ['lhook', 'cross'], ['jab', 'rupp', 'lhook'], ['bjab', 'lhook']];
 const REACH = { jab: 1.18, cross: 1.18, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp: 1.0, lkick: 1.38, rkick: 1.28, teep: 1.28, rbody: 1.28, lhead: 1.28, rhead: 1.18, bjab: 1.08 };
@@ -22,7 +22,8 @@ class AI {
       shid: o.sh ? o.sh.id : 0, sht: o.sh ? o.sh.t : 0,
       tr: gr && gr.tr && gr.tr.who === o ? { id: gr.tr.id, dir: gr.tr.dir } : null,
       se: gr && gr.subE && gr.subE.atk === o ? gr.subE.id : 0, gs: !!o.gs,
-      aD: gr && gr.sub ? (gr.sub.atk === o ? gr.sub.aA : gr.sub.aD) : 0
+      aD: gr && gr.sub ? (gr.sub.atk === o ? gr.sub.aA : gr.sub.aD) : 0,
+      gp: (sb => sb && sb.kind === 'sub' ? (sb.atk === o ? sb.pa : sb.pd) : -1)(gr && gr.struggle())
     };
   }
   seen1(id) { if (!id || this.seen.has(id)) return false; this.seen.add(id); if (this.seen.size > 200) this.seen.clear(); return true; }
@@ -84,16 +85,53 @@ class AI {
       this.plan = c.slice(); this.planT = .7;
     }
   }
+  // 게이지: 상대 막대 위치는 반응 시간만큼 늦게 본다. 거는 쪽은 쫓고, 막는 쪽은 도망치다 구석에 몰리면 반대쪽으로 빠져나간다
+  gauge(dt, s, sb) {
+    const f = this.f, p = this.p, atk = sb.atk === f, me = atk ? sb.pa : sb.pd, op = s.gp >= 0 ? s.gp : (atk ? sb.pd : sb.pa);
+    const amp = Math.min(1, p.tap / 9) * this.sbM;
+    let lx;
+    if (atk) lx = clamp((op - me) * 9, -1, 1);
+    else {
+      let away = Math.sign(me - op) || (me < .5 ? 1 : -1);
+      if (this.jk > 0) { this.jk -= dt; lx = this.jkD; }
+      else {
+        const wall = (away < 0 && me < .14) || (away > 0 && me > .86);
+        if (wall && Math.abs(me - op) < .32 && chance(dt * 12 * p.juke)) { this.jk = rnd(.6, .9); this.jkD = -away; lx = -away; }
+        else lx = away;
+      }
+    }
+    this.stick('L', lx * amp, 0);
+  }
+  // 심리전: 박자마다 한 번, 박자 중간쯤 고른다. 지치면 숨을 고르고, 가끔 상대가 자주 고르던 행동을 읽어 받아친다
+  rps(dt, sb) {
+    const f = this.f, p = this.p, atk = sb.atk === f;
+    if (this.rpsN !== sb.nb) {
+      this.rpsN = sb.nb; this.rpsT = rnd(.1, RPS_BEAT * .7);
+      if (sb.last) { this.oh.push(atk ? sb.last.d : sb.last.a); if (this.oh.length > 4) this.oh.shift(); }
+    }
+    if (this.rpsT === null || (this.rpsT -= dt) > 0) return;
+    this.rpsT = null;
+    let c;
+    if (this.oh.length >= 2 && chance(p.read)) {
+      const cnt = {}; for (const x of this.oh) cnt[x] = (cnt[x] || 0) + 1;
+      const m = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+      c = Object.keys(RPS_BEATS).find(k => RPS_BEATS[k] === m);
+    } else {
+      const w = atk ? { P: .45, H: .3, R: .25 } : { P: .38, H: .37, R: .25 };
+      if (f.stamF < .3) { w.R += .3; w.P -= .15; }
+      if (f.stam < 5) w.P = .03;
+      const lose = atk ? sb.x < -.5 : sb.x > .5; if (lose) w.P += .2;
+      let r = Math.random() * (w.P + w.H + w.R); c = r < w.P ? 'P' : r < w.P + w.H ? 'H' : 'R';
+    }
+    this.press(c === 'P' ? 'X' : c === 'H' ? 'A' : 'B');
+  }
   grapple(dt, s, gr) {
     const f = this.f, p = this.p, role = gr.role(f), pos = gr.pos, o = gr.other(f);
-    // 힘겨루기: 난이도별 속도로 연타, 지치면 느려진다
+    // 힘겨루기: 서브미션은 게이지 막대를 쫓거나 피하고, 전환은 박자마다 행동을 고른다
     const sb = gr.struggle();
     if (sb && (sb.atk === f || sb.def === f)) {
-      // 겨루기마다 컨디션이 다르고(±25%), 중간중간 힘을 몰아 쓰거나 늦춘다
-      if (this.sbId !== sb) { this.sbId = sb; this.sbM = rnd(.75, 1.25); this.surT = 0; }
-      if ((this.surT -= dt) <= 0) { this.surT = rnd(.5, 1.2); this.sur = rnd(.8, 1.2); }
-      this.tapT = (this.tapT || 0) - dt;
-      if (this.tapT <= 0) { this.press('A'); this.tapT = rnd(.85, 1.15) / (p.tap * this.sbM * this.sur * (.7 + .3 * f.stamF)); }
+      if (this.sbId !== sb) { this.sbId = sb; this.jk = 0; this.rpsN = -1; this.oh = []; this.sbM = rnd(.8, 1.1); }
+      if (sb.kind === 'sub') this.gauge(dt, s, sb); else this.rps(dt, sb);
       return;
     }
     // 반응: 전환 막기 / 서브 차단 / 커버
@@ -117,7 +155,7 @@ class AI {
     const subKeys = Object.keys(subs);
     // 상대가 멀쩡하면 서브미션은 아껴 두고, 지치거나 맞아서 흔들릴 때 노린다
     const hurt = 1 + (o.hp.head < 60 ? .8 : 0) + (o.rockT > 0 ? 1 : 0);
-    const subChance = (subKeys.length && this.posT > 4 && this.subCd <= 0 ? .012 : 0) * (1.6 - o.stamF) * hurt * (this.style === 'grappler' ? 1.6 : 1);
+    const subChance = (subKeys.length && this.posT > 4 && this.subCd <= 0 ? .045 : 0) * (1.6 - o.stamF) * hurt * (this.style === 'grappler' ? 1.6 : 1);
     if (r < subChance && f.stam > 25) {
       // 쉬운 기술일수록 자주 노린다 (lv1 가중치 5, lv5 가중치 1)
       let tot = 0; for (const k of subKeys) tot += 6 - (subs[k].lv || 3);
