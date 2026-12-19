@@ -33,7 +33,7 @@ class Fighter {
   place(x, z, yaw) {
     this.pos.set(x, 0, z); this.vel.set(0, 0, 0); this.yaw = yaw;
     this.state = 'stand'; this.strike = null; this.buf = null; this.sh = null; this.gr = null; this.gs = null;
-    this.stun = 0; this.rockT = 0; this.block = false; this.cover = false;
+    this.stun = 0; this.rockT = 0; this.stumT = 0; this.stumX = 0; this.stumZ = 0; this.block = false; this.cover = false;
     this.rtT = 9; this.ltT = 9; this.slipT = 9; this.prevLm = 0; this.dashCd = 0; this.lockT = 0; this.sprawlLock = 0;
     this.downT = 0; this.kdRound = 0; this.counterT = 0; this.unans = 0; this.unansT = 0; this.subDefLock = 0; this.riseT = 0; this.jb = null;
     this.lean.x = this.lean.y = 0; for (const k in this.flk) this.flk[k] = 0;
@@ -104,7 +104,12 @@ class Fighter {
     const base = my < -.3 ? 1.95 : 2.2;
     const mul = (.4 + .6 * this.hp.legs / 100) * (.7 + .3 * this.stamF) * (this.strike ? .35 : 1) * (this.block ? .55 : 1) * (this.rockT > 0 ? .55 : 1);
     if (S !== 'shoot') {
-      const tvx = (fw.x * my - lf.x * mx) * base * mul, tvz = (fw.z * my - lf.z * mx) * base * mul;
+      let tvx = (fw.x * my - lf.x * mx) * base * mul, tvz = (fw.z * my - lf.z * mx) * base * mul;
+      // 휘청이면 발이 꼬여 제멋대로 비틀거린다(주로 뒤나 옆으로)
+      if (this.rockT > 0 && S === 'stand') {
+        if ((this.stumT -= dt) <= 0) { this.stumT = rnd(.45, .9); const a = rnd(-2.2, 2.2); this.stumX = -fw.x * Math.cos(a) + lf.x * Math.sin(a); this.stumZ = -fw.z * Math.cos(a) + lf.z * Math.sin(a); }
+        const sm = .75 * Math.min(1, this.rockT); tvx += this.stumX * sm; tvz += this.stumZ * sm;
+      }
       const ak = kexp(S === 'stand' || S === 'idle' ? 11 : 5, dt);
       this.vel.x += (tvx - this.vel.x) * ak; this.vel.z += (tvz - this.vel.z) * ak;
     }
@@ -361,9 +366,11 @@ class Fighter {
     const duck = Math.max(0, -this.lean.y), sway = Math.max(0, this.lean.y), lat = this.lean.x;
     let lunge = 0, twist = 0, leanF = 0, pivot = 0, roll = 0, drop = 0;
     if (st) { const d = st.d, e = st.e; lunge = (d.lunge || 0) * e; twist = -st.s * (d.twist || 0) * e; leanF = (d.lean || 0) * e; pivot = -st.s * (d.pivot || 0) * e; roll = st.s * (d.roll || 0) * e; drop = (d.drop || 0) * e; }
-    const rk = this.rockT > 0 ? Math.sin(this.g.time * 3.1) * .1 * Math.min(1, this.rockT) : 0;
-    let ph = STAND_H - duck * .2 - drop - (this.stam < 15 ? .03 : 0);
-    let pitch = .12 + duck * .5 - sway * .35 + leanF + fk.sp, fwdOff = lunge - sway * .08, k = 0;
+    // 휘청임: 불규칙하게 흔들리고, 무릎이 풀렸다 버텼다 하며, 턱이 떨어진다
+    const ra = this.rockT > 0 ? Math.min(1, this.rockT) : 0, tm = this.g.time;
+    const rk = ra * (Math.sin(tm * 3.1) * .11 + Math.sin(tm * 5.3 + 1) * .06), kb = ra * (.05 + .05 * Math.max(0, Math.sin(tm * 2.3)));
+    let ph = STAND_H - duck * .2 - drop - (this.stam < 15 ? .03 : 0) - kb;
+    let pitch = .12 + duck * .5 - sway * .35 + leanF + fk.sp + kb * 1.5, fwdOff = lunge - sway * .08, k = 0;
     if (S === 'shoot') { k = sstep(this.sh.t / .26); ph = lerp(ph, .52, k); pitch = lerp(pitch, 1.0, k); fwdOff += k * .12; }
     else if (S === 'stuffed') { ph = .45; pitch = 1.15; }
     else if (S === 'sprawl') { ph = .55; pitch = .95; fwdOff = -.25; }
@@ -371,7 +378,7 @@ class Fighter {
     qYaw(yaw - ls * .4 + pivot, P.pq); if (roll) P.pq.multiply(qEul(0, 0, roll * .6, _fq));
     qEul(pitch, ls * .22 + twist, lat * .38 + roll + rk, P.sp);
     const cq = _fq2.copy(P.pq).multiply(P.sp);
-    const hq = qYaw(yaw + fk.hy, _fq3).multiply(qEul(.08 + duck * .15 + fk.hp, 0, lat * .2 + fk.hr + rk, _fq4));
+    const hq = qYaw(yaw + fk.hy, _fq3).multiply(qEul(.08 + duck * .15 + fk.hp + ra * .22, 0, lat * .2 + fk.hr + rk * 1.6, _fq4));
     P.nk.copy(cq).invert().multiply(hq);
     const che = _f1.set(0, DIM.spine, 0).applyQuaternion(cq).add(P.pel);
     for (let i = 0; i < 2; i++) {
