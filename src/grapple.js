@@ -423,7 +423,7 @@ class Grapple {
     }
     const se = this.subE || this.sub;
     if (se) {
-      const A = se.atk, D = se.def, prog = this.sub ? .7 + .3 * Math.sin(this.g.time * 9) * (this.sub.caught ? 1 : .3) : sstep(se.t / se.dur);
+      const A = se.atk, D = se.def, prog = this.sub ? clamp(.74 + .22 * this.sub.x + .04 * Math.sin(this.g.time * 9), .45, 1) : sstep(se.t / se.dur);
       if (se.d.lim === 'neck') {
         _g1.lerpVectors(D.J[J.CHE], D.J[J.HEAD], .45);
         for (let i = 0; i < 2; i++) A.tp.h[i].lerp(_g1, prog * .9);
@@ -434,6 +434,25 @@ class Grapple {
       }
       for (let i = 0; i < 2; i++) D.tp.h[i === 1 && se.d.lim !== 'neck' ? 0 : i].lerp(A.J[HA_IDX[i]], .6 * prog);
       subPose(this, se, this.sub ? 1 : sstep(se.t / se.dur));
+    }
+    const sg = this.struggle();
+    if (sg) this.strugglePose(sg);
+  }
+  // 힘겨루기 몸짓: 이기는 쪽으로 몸이 쏠린다. 거는 쪽이 앞서면 상대를 끌어당기며 몸을 젖히고,
+  // 막는 쪽이 앞서면 손으로 상대를 밀어내며 빠져나가려 한다. 둘 다 힘을 주니 미세하게 떨린다.
+  strugglePose(sg) {
+    const A = sg.atk, D = sg.def, x = sg.x, t = this.g.time, ap = A.tp, dp = D.tp;
+    _g1.subVectors(ap.pel, dp.pel).setY(0);
+    if (_g1.lengthSq() < 1e-4) fwdV(D.yaw, _g1); _g1.normalize();
+    const win = Math.max(0, x), lose = Math.max(0, -x);
+    const sh = Math.sin(t * 23) * .012 * (.4 + Math.abs(x));
+    ap.pel.addScaledVector(_g1, .06 * win - .03 * lose + sh);
+    dp.pel.addScaledVector(_g1, .04 * win - .07 * lose - sh);
+    if (win > 0) ap.sp.multiply(QX(-.22 * win));
+    if (lose > 0) {
+      _g2.copy(A.J[J.CHE]); _g2.y = Math.max(_g2.y, .15);
+      for (let i = 0; i < 2; i++) dp.h[i].lerp(_g2, .35 * lose);
+      dp.sp.multiply(QX(-.18 * lose));
     }
   }
 }
