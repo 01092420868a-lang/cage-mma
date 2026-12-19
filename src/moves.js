@@ -1,6 +1,9 @@
 'use strict';
 // ---------- 기술 데이터 ----------
 // 스탠딩 타격. limb h=손 f=발, lead=리드쪽 팔다리, path: str 직선 / hook / upp / kick 라운드 / front 앞차기
+// 킥 전용: pivot 골반 회전(rad), roll 골반 기울임(차는 쪽 엉덩이가 올라감), turn 디딤발 회전(rad, 뒤꿈치가 상대 쪽으로),
+//   arm 차는 쪽 팔을 아래·뒤로 휘두르는 정도, bk 상체를 뒤로 젖히는 각(rad), ch 무릎을 접어 올릴 때 발 높이(m), rise 디딤발 앞꿈치로 올라서는 정도,
+//   kw 차는 다리 스프링 세기(기본 95, 짧고 빠른 킥은 더 단단하게), hwin 판정이 켜지는 시점(준비 동작 대비 비율, 기본 .75). 크게 도는 킥은 궤적이 목표 근처를 오래 지나가 늦게 켠다
 // st 시동, ac 유효, rc 회수(초). twist=그 쪽 어깨를 앞으로 돌리는 양, pivot=골반 회전, roll=반대로 기울기
 const STR = {
   jab:   { n: '잽', limb: 'h', lead: 1, path: 'str', tgt: 'head', st: .12, ac: .07, rc: .17, dmg: 4, stam: 2.5, stun: 3, lunge: 0.27, twist: .15, lean: .1, over: .09 },
@@ -9,12 +12,12 @@ const STR = {
   rhook: { n: '리어 훅', limb: 'h', lead: 0, path: 'hook', tgt: 'head', st: .23, ac: .08, rc: .3, dmg: 11, stam: 6.5, stun: 12, lunge: 0.12, twist: .7, lean: .05, over: .06 },
   lupp:  { n: '리드 어퍼', limb: 'h', lead: 1, path: 'upp', tgt: 'head', st: .19, ac: .08, rc: .27, dmg: 8, stam: 5, stun: 10, lunge: 0.1, twist: .3, lean: -.05, drop: .06, over: .07 },
   rupp:  { n: '리어 어퍼', limb: 'h', lead: 0, path: 'upp', tgt: 'head', st: .22, ac: .08, rc: .3, dmg: 10, stam: 6, stun: 12, lunge: 0.12, twist: .5, lean: -.05, drop: .08, over: .07 },
-  lkick: { n: '카프킥', limb: 'f', lead: 1, path: 'kick', tgt: 'calf', st: .22, ac: .09, rc: .3, dmg: 5, legx: 1.35, stam: 5, pivot: .4, roll: .1, lunge: 0.03 },
-  rkick: { n: '로킥', limb: 'f', lead: 0, path: 'kick', tgt: 'leg', st: .3, ac: .1, rc: .34, dmg: 9, stam: 7.5, pivot: .8, roll: .15, lunge: 0.18 },
-  teep:  { n: '팁 킥', limb: 'f', lead: 1, path: 'front', tgt: 'body', st: .25, ac: .1, rc: .3, dmg: 4, stam: 5, push: 2.4, lunge: 0.06, lean: -.15 },
-  rbody: { n: '미들킥', limb: 'f', lead: 0, path: 'kick', tgt: 'body', st: .34, ac: .1, rc: .36, dmg: 11, stam: 9, pivot: .9, roll: .3, lunge: 0.17 },
-  lhead: { n: '리드 하이킥', limb: 'f', lead: 1, path: 'kick', tgt: 'head', st: .36, ac: .1, rc: .38, dmg: 11, stam: 9, stun: 18, pivot: .6, roll: .45, lunge: 0.18 },
-  rhead: { n: '헤드킥', limb: 'f', lead: 0, path: 'kick', tgt: 'head', st: .42, ac: .1, rc: .42, dmg: 17, stam: 12, stun: 30, pivot: 1.0, roll: .5, lunge: 0.22 },
+  lkick: { n: '카프킥', limb: 'f', lead: 1, path: 'kick', tgt: 'calf', st: .22, ac: .09, rc: .3, dmg: 5, legx: 1.35, stam: 5, pivot: .55, roll: .1, lunge: 0.03, turn: .5, arm: .35, bk: 0, ch: .3, rise: 0, hwin: .6, kw: 170 },
+  rkick: { n: '로킥', limb: 'f', lead: 0, path: 'kick', tgt: 'leg', st: .3, ac: .1, rc: .34, dmg: 9, stam: 7.5, pivot: 1.05, roll: .2, lunge: 0.18, turn: .9, arm: .8, bk: .04, ch: .42, rise: .5 },
+  teep:  { n: '팁 킥', limb: 'f', lead: 1, path: 'front', tgt: 'body', st: .25, ac: .1, rc: .3, dmg: 4, stam: 5, push: 2.4, lunge: 0.06, lean: -.15, turn: .15, arm: .45, bk: .08, ch: .62, rise: .3 },
+  rbody: { n: '미들킥', limb: 'f', lead: 0, path: 'kick', tgt: 'body', st: .34, ac: .1, rc: .36, dmg: 10.5, stam: 9, pivot: 1.3, roll: .32, lunge: 0.17, turn: 1.25, arm: 1, bk: .1, ch: .55, rise: 1, hwin: .9 },
+  lhead: { n: '리드 하이킥', limb: 'f', lead: 1, path: 'kick', tgt: 'head', st: .36, ac: .1, rc: .38, dmg: 10, stam: 9, stun: 16, pivot: 1.0, roll: .45, lunge: 0.18, turn: 1.1, arm: .85, bk: .2, ch: .7, rise: 1, hwin: .93 },
+  rhead: { n: '헤드킥', limb: 'f', lead: 0, path: 'kick', tgt: 'head', st: .42, ac: .1, rc: .42, dmg: 17, stam: 12, stun: 30, pivot: 1.4, roll: .5, lunge: 0.22, turn: 1.4, arm: 1, bk: .26, ch: .72, rise: 1, hwin: .93 },
 };
 for (const k in STR) STR[k].key = k;
 

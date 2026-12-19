@@ -33,6 +33,10 @@ function bez(a, c, b, t, o) {
   const u = 1 - t;
   return o.set(u * u * a.x + 2 * u * t * c.x + t * t * b.x, u * u * a.y + 2 * u * t * c.y + t * t * b.y, u * u * a.z + 2 * u * t * c.z + t * t * b.z);
 }
+function bez3(a, b, c, d, t, o) {
+  const u = 1 - t, A = u * u * u, B = 3 * u * u * t, C = 3 * u * t * t, D = t * t * t;
+  return o.set(A * a.x + B * b.x + C * c.x + D * d.x, A * a.y + B * b.y + C * c.y + D * d.y, A * a.z + B * b.z + C * c.z + D * d.z);
+}
 // 선분-선분 최단거리 (Ericson). 접점 중앙은 segDist.pt
 const _sd = { d1: new V3(), d2: new V3(), r: new V3(), c1: new V3(), c2: new V3() };
 function segDist(p1, q1, p2, q2) {

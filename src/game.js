@@ -316,7 +316,7 @@ class Game {
   checkHits() {
     for (const a of this.F) {
       const st = a.strike; if (!st || st.hit || a.state !== 'stand') continue;
-      if (!(st.t >= st.st * .75 && st.t <= st.st + st.ac)) continue;
+      if (!(st.t >= st.st * (st.d.hwin || .75) && st.t <= st.st + st.ac)) continue;
       const o = a.opp; if (!['stand', 'shoot', 'stuffed', 'reach', 'sprawl'].includes(o.state)) continue;
       const [p, q, r] = a.strikeSeg(); const p0 = p.clone();
       let best = null; const want = st.tgt === 'leg' || st.tgt === 'calf' ? 'legs' : st.tgt;
