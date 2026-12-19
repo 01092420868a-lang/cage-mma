@@ -193,7 +193,9 @@ class Fighter {
     if (T < st.st) { st.ph = 0; st.e = .88 * easeIn(T / st.st); }
     else if (T < st.st + st.ac) { st.ph = 1; st.e = .88 + .12 * ((T - st.st) / st.ac); }
     else {
-      if (st.ph < 2) { st.ph = 2; if (!st.hit) { st.whiff = true; st.rc += .07; this.stam -= 1; } }
+      if (st.ph < 2) { st.ph = 2; if (!st.hit) { st.whiff = true; st.rc += .07; this.stam -= 1;
+        // 빗나간 라운드킥은 받쳐 줄 몸이 없어 그대로 몸이 돌아간다(스핀 스루). 회수가 더 길어 반격에 노출된다
+        if (st.d.path === 'kick' && st.tgt !== 'calf') { st.spin = true; st.rc += .1; } } }
       st.r = (T - st.st - st.ac) / st.rc; st.e = 1 - sstep(st.r);
       if (st.r >= 1) { this.strike = null; if (st.d.limb === 'f') { this.ft[st.li].p.copy(this.J[FT_IDX[st.li]]); this.ft[st.li].p.y = .07; } }
     }
@@ -210,6 +212,7 @@ class Fighter {
     else {
       // 회수: 무릎을 먼저 다시 접고, 골반은 조금 늦게 풀리며, 마지막에 발을 내려놓는다
       const r = st.r; st.kx = 1 - sstep(r / .6); st.kr = 1 - sstep((r - .08) / .8); st.kc = 1 - sstep((r - .3) / .7);
+      if (st.spin) st.kr = 1 - sstep((r - .45) / .55) + .4 * Math.sin(PI * clamp(r / .75, 0, 1));
       st.fp = .4 * st.kc + .6 * st.kx;
     }
   }
@@ -393,7 +396,7 @@ class Fighter {
     let kick = null;
     if (st) { const d = st.d, e = st.e; lunge = (d.lunge || 0) * e; twist = -st.s * (d.twist || 0) * e; leanF = (d.lean || 0) * e; pivot = -st.s * (d.pivot || 0) * e; roll = st.s * (d.roll || 0) * e; drop = (d.drop || 0) * e;
       // 킥은 골반 회전·기울임을 발보다 먼저 kr로 몰고, 높이 찰수록 상체를 뒤로 젖히고 디딤발 앞꿈치로 올라선다
-      if (d.limb === 'f') { kick = st; const k = st.kr; pivot = -st.s * (d.pivot || 0) * k; roll = st.s * (d.roll || 0) * k; leanF -= (d.bk || 0) * k; drop -= .028 * (d.rise || 0) * k; } }
+      if (d.limb === 'f') { kick = st; const k = st.kr, k1 = Math.min(1, k); pivot = -st.s * (d.pivot || 0) * k; roll = st.s * (d.roll || 0) * k1; leanF -= (d.bk || 0) * k1; drop -= .028 * (d.rise || 0) * k1; } }
     // 휘청임: 불규칙하게 흔들리고, 무릎이 풀렸다 버텼다 하며, 턱이 떨어진다
     const ra = this.rockT > 0 ? Math.min(1, this.rockT) : 0, tm = this.g.time;
     const rk = ra * (Math.sin(tm * 3.1) * .11 + Math.sin(tm * 5.3 + 1) * .06), kb = ra * (.05 + .05 * Math.max(0, Math.sin(tm * 2.3)));
@@ -426,19 +429,19 @@ class Fighter {
       flDir(yaw, s * .35, 0, 1, P.kp[i]);
       fwdV(yaw - ls * (lead ? .25 : .85), P.td[i]).y = -.15;
       if (kick) {
-        const d = kick.d, k = kick.kr;
+        const d = kick.d, k = kick.kr, ka = Math.min(1, k); // 스핀 스루 때는 kr이 1을 넘는다: 몸통·디딤발만 더 돌고 팔은 끝 자세에 머문다
         if (i === kick.li) {
           // 차는 쪽 팔: 아래·뒤로 내려 휘두르며 회전의 반작용을 잡는다(무에타이 코칭의 '팔을 뒤로 던져라')
           // 상체가 기울어도 손은 실제로 엉덩이 높이 뒤쪽으로 가야 하므로 골반 회전(pq)만 쓰고 높이는 월드 기준으로 정한다
           _f2.set(s * .3, 0, -.22).applyQuaternion(P.pq).add(P.pel); _f2.y = P.pel.y + .12;
-          P.h[i].lerp(_f2, (d.arm || 0) * k);
-          _f2.set(s * .4, 0, -1).applyQuaternion(P.pq); P.ep[i].lerp(_f2, (d.arm || 0) * k);
+          P.h[i].lerp(_f2, (d.arm || 0) * ka);
+          _f2.set(s * .4, 0, -1).applyQuaternion(P.pq); P.ep[i].lerp(_f2, (d.arm || 0) * ka);
         } else {
           // 디딤발: 골반과 함께 돌아 뒤꿈치가 상대 쪽을 향하고, 앞꿈치로 살짝 올라선다
-          fwdV(yaw - ls * (lead ? .25 : .85) - kick.s * (d.turn || 0) * k, P.td[i]).y = -.15 - .5 * (d.rise || 0) * k;
-          P.f[i].y += .035 * (d.rise || 0) * k;
+          fwdV(yaw - ls * (lead ? .25 : .85) - kick.s * (d.turn || 0) * k, P.td[i]).y = -.15 - .5 * (d.rise || 0) * ka;
+          P.f[i].y += .035 * (d.rise || 0) * ka;
           // 반대 팔은 얼굴을 가린다
-          _f2.set(s * .06, .14, .22).applyQuaternion(cq).add(che); P.h[i].lerp(_f2, .7 * k);
+          _f2.set(s * .06, .14, .22).applyQuaternion(cq).add(che); P.h[i].lerp(_f2, .7 * ka);
         }
       }
       // 상태별 덮어쓰기
@@ -500,11 +503,15 @@ class Fighter {
       else { P1 = fl(px, pz, yaw, s * .3, ch, -.02, _fc); P2 = fl(px, pz, yaw, s * .68, h, .32, _fc2); }
       // 회수는 왔던 큰 원을 되짚지 않고 무릎을 접어 엉덩이 옆(P1)으로 당겼다가 내려놓는다
       if (st.ph < 2) bez3(st.G, P1, P2, A, st.fp, P.f[i]);
-      else bez(A, front ? P1 : fl(px, pz, yaw, s * .26, ch * .65, .14, _fc), st.G, 1 - st.fp, P.f[i]);
+      else if (st.spin) {
+        // 스핀 스루: 다리가 몸 앞을 가로질러 계속 돌다가 반대쪽 앞에 떨어진다. 디딤 뒤에는 스텝으로 자세를 되찾는다
+        const L = fl(px, pz, yaw, -s * .06, .07, .34, _fc2);
+        bez(A, fl(px, pz, yaw, -s * .38, ch * .6, .38, _fc), L, 1 - st.fp, P.f[i]);
+      } else bez(A, front ? P1 : fl(px, pz, yaw, s * .26, ch * .65, .14, _fc), st.G, 1 - st.fp, P.f[i]);
       // 무릎 방향: 접을 때는 앞·위, 골반이 넘어가면(turn over) 무릎이 차는 방향(가로)을 향해 정강이가 수평으로 눕는다
       if (front) flDir(yaw, 0, 1, .6, P.kp[i]);
       else {
-        const tov = clamp(.35 + (d.roll || 0) * 1.4, 0, 1) * st.kr;
+        const tov = clamp(.35 + (d.roll || 0) * 1.4, 0, 1) * Math.min(1, st.kr);
         P.kp[i].copy(flDir(yaw, -s * .2, .6, 1, _f3).normalize().multiplyScalar(1 - tov)).add(flDir(yaw, -s, .35, .2, _f2).normalize().multiplyScalar(tov));
       }
       // 발끝: 라운드킥은 발등을 펴서 정강이 연장선, 팁킥은 발끝을 세워 발바닥(앞꿈치)으로 민다
