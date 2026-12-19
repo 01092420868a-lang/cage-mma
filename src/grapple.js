@@ -289,8 +289,8 @@ class Grapple {
     o.pad.rumble(clamp(dmg / 12, .1, .8), .4, 80);
     if (zone === 'head' && (o.hp.head < 30 || o.rockT > 0)) { o.unans += o.cover ? .6 : 1; o.unansT = 4; }
     const imp = { pos: o.J[J.HEAD].clone(), vec: new V3(0, -1, 0) };
-    if (o.hp.head <= 0) return o.ko(f, imp, 'TKO');
-    if (o.unans >= 4) return o.ko(f, imp, 'TKO');
+    if (o.hp.head <= 0) return o.ko(f, imp, 'TKO', '그라운드 ' + gs.d.n);
+    if (o.unans >= 4) return o.ko(f, imp, 'TKO', '그라운드 ' + gs.d.n);
     if (o.hp.body <= 0) { o.hp.body = 5; o.stam = 0; }
   }
   startTrans(f, dir, def) {

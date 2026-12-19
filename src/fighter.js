@@ -277,21 +277,21 @@ class Fighter {
     if (blocked) SFX.block(); else SFX.hit(clamp(dmg / 15, 0, 1));
     this.pad.rumble(clamp(pw / 15, .1, 1), .5, 90 + pw * 6); att.pad.rumble(.05, clamp(pw / 20, .1, .6), 50);
     // 휘청이는 채 가드만 올리고 맞고만 있는 것도 심판은 '방어 의사 없음'으로 본다
-    if (blocked) { if (zone === 'head' && this.rockT > 0 && this.hurtHit(att, dir, .3)) return 'ko'; return 'block'; }
+    if (blocked) { if (zone === 'head' && this.rockT > 0 && this.hurtHit(att, dir, .3, d)) return 'ko'; return 'block'; }
     if (this.strike) this.strike = null;
     if (this.state === 'shoot') { this.state = 'stuffed'; this.stuffT = .6; this.sh.done = true; }
     const imp = { pos: this.J[zone === 'head' ? J.HEAD : J.CHE].clone(), vec: dir.clone().multiplyScalar(2 + dmg * .18) };
-    if (this.hp.head <= 0) return this.ko(att, imp, 'KO');
-    if (zone === 'head' && this.hp.head < 35 && (dmg >= 10 || counter) && chance((35 - this.hp.head) / 35 * (counter ? .32 : .14) * Math.min(1.4, dmg / 12))) return this.ko(att, imp, 'KO');
+    if (this.hp.head <= 0) return this.ko(att, imp, 'KO', d.n);
+    if (zone === 'head' && this.hp.head < 35 && (dmg >= 10 || counter) && chance((35 - this.hp.head) / 35 * (counter ? .32 : .14) * Math.min(1.4, dmg / 12))) return this.ko(att, imp, 'KO', d.n);
     // 한 방: 체력이 남아 있어도 깨끗하게 들어간 강타(특히 카운터·헤드킥)는 드물게 바로 눕힌다. 실제 UFC 피니시의 절반가량이 1라운드에 나오는 이유
     if (zone === 'head' && !blocked && d.dmg >= 8) {
       const fk = .013 * (d.dmg / 10) * (counter ? 2.5 : 1) * (1.6 - .6 * this.hp.head / 100);
       const r = Math.random();
-      if (r < fk * .22) return this.ko(att, imp, 'KO');
+      if (r < fk * .22) return this.ko(att, imp, 'KO', d.n);
       if (r < fk * .62) { this.applyDmg('head', 22); return this.knockdown(att, imp, 'head'); }
     }
     // 스탠딩 심판 스톱: 휘청이거나 머리가 많이 상한 채 받아치지 못하고 연달아 맞으면 심판이 멈춘다(실제 UFC TKO의 상당수)
-    if (zone === 'head' && (this.rockT > 0 || this.hp.head < 30) && this.hurtHit(att, dir, dmg >= 8 ? 1 : .6)) return 'ko';
+    if (zone === 'head' && (this.rockT > 0 || this.hp.head < 30) && this.hurtHit(att, dir, dmg >= 8 ? 1 : .6, d)) return 'ko';
     // 실제 UFC 넉다운은 경기당 0.5회 안팎이라 문턱을 높게 둔다
     if (zone === 'head' && this.stun >= 59) return this.knockdown(att, imp, 'head');
     if (zone === 'body' && this.hp.body <= 0) { this.hp.body = 14; return this.knockdown(att, imp, 'body'); }
@@ -300,10 +300,10 @@ class Fighter {
     return 'hit';
   }
   // 휘청이는 중에 받은 타격을 '받아치지 못한 타격'으로 센다. 1.8이 차면 심판이 멈춘다. 직접 타격을 내면 0.5씩 깎인다
-  hurtHit(att, dir, w) {
+  hurtHit(att, dir, w, d) {
     this.unans += w; this.unansT = 3.5; if (this.rockT > 0) this.rockT = Math.max(this.rockT, 1.2);
     if (this.unans < 1.8) return false;
-    this.ko(att, { pos: this.J[J.HEAD].clone(), vec: dir.clone().multiplyScalar(2.5) }, 'TKO'); return true;
+    this.ko(att, { pos: this.J[J.HEAD].clone(), vec: dir.clone().multiplyScalar(2.5) }, 'TKO', d.limb === 'f' ? '킥 연타' : '펀치 연타'); return true;
   }
   applyDmg(z, d) {
     this.hp[z] -= d; this.lastHit[z] = 0;
@@ -330,12 +330,12 @@ class Fighter {
     this.state = 'stand'; this.vel.set(0, 0, 0); this.initFeet(); this.buildStand(); this.pose.copy(this.tp);
     this.jb = { from, t: 0, dur: 1.0 }; this.lockT = 1.0; this.rockT = 1.8;
   }
-  ko(att, imp, how) {
+  ko(att, imp, how, det) {
     if (this.state === 'ko') return 'ko';
     if (this.gr) this.g.endGrapple(true);
     this.state = 'ko'; this.strike = null; this.gs = null;
     this.rag.start(this.J, this.Jp, this.g.dt, imp);
-    SFX.thud(); this.g.finish(att, how);
+    SFX.thud(); this.g.finish(att, how, det);
     return 'ko';
   }
   // ---- 발 스텝 ----
