@@ -331,7 +331,13 @@ class Grapple {
       const P = (x, y, z) => fl(this.A.x, this.A.z, this.A.yaw, x, y, z, _g1);
       if (def.to === 'BACK') { P(0, 0, .45); this.A.yaw = this.A.yaw; } else { P(0, 0, .55); this.A.yaw += PI; }
       const c = _g1; arenaClamp(c, 1.0); this.A.x = c.x; this.A.z = c.z;
-      for (const x of [top, bot]) x.startJB(.55);
+      if (def.to === 'BACK') for (const x of [top, bot]) x.startJB(.55);
+      else {
+        // 클린치 테이크다운(트립·바디락): 서서 태클 때처럼 밑에 깔릴 쪽이 뒤로 넘어가고 위쪽이 덮친다
+        const d = new V3().subVectors(bot.pos, top.pos).setY(0); if (d.lengthSq() < 1e-4) fwdV(top.yaw, d); d.normalize();
+        bot.startFall(.8, d, def.n === '트립 테이크다운' ? 1.25 : 1.4, .25, 1); top.startFall(.75, d, .6, .2);
+        for (const x of [top, bot]) x.lockT = Math.max(x.lockT, .6);
+      }
       SFX.thud();
     } else if (this.pos === 'CLINCH') this.A.yaw += PI;
     this.top = top; this.bot = bot; this.pos = def.to; this.blendK = 4;
