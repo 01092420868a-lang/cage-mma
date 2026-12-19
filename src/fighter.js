@@ -38,7 +38,7 @@ class Fighter {
     this.state = 'stand'; this.strike = null; this.buf = null; this.sh = null; this.gr = null; this.gs = null;
     this.stun = 0; this.rockT = 0; this.stumT = 0; this.stumX = 0; this.stumZ = 0; this.block = false; this.cover = false;
     this.rtT = 9; this.ltT = 9; this.slipT = 9; this.prevLm = 0; this.dashCd = 0; this.lockT = 0; this.sprawlLock = 0;
-    this.downT = 0; this.kdRound = 0; this.counterT = 0; this.unans = 0; this.unansT = 0; this.subDefLock = 0; this.riseT = 0; this.jb = null;
+    this.downT = 0; this.kdRound = 0; this.counterT = 0; this.unans = 0; this.unansT = 0; this.subDefLock = 0; this.riseT = 0; this.jb = null; this.tapAx = null; this.tapT = 0; this.tapLim = null;
     this.lean.x = this.lean.y = 0; for (const k in this.flk) this.flk[k] = 0;
     this.initFeet();
     this.buildStand(); this.pose.copy(this.tp); this.pv.zero(); solvePose(this.pose, this.J);
@@ -81,7 +81,8 @@ class Fighter {
     this.tick(dt);
     const S = this.state;
     if (S === 'down') return this.updateDown(dt);
-    if (S === 'ko' || S === 'tapped') { if (S === 'ko') this.rag.step(dt); return; }
+    if (S === 'ko') { this.rag.step(dt); return; }
+    if (S === 'tapped') { this.buildTapped(dt); return; }
     if (S === 'grapple') return;
     this.updateStand(dt);
   }
@@ -397,6 +398,33 @@ class Fighter {
       f.t = 0; f.d = clamp(.2 - spd * .025, .11, .2) * (1 + (1 - clamp(this.hp.legs / 100, 0, 1)) * .8);
     }
   }
+  // ---- 탭아웃 뒤 ----
+  // 항복한 선수: 바닥에 등을 대고 누우며, 한 손으로 매트를 빠르게 세 번 치고(탭), 다른 손은 공격당한 목이나 팔을 감싼다.
+  // 서브미션이 걸렸던 자세(엎드림·앉음 등)에서 느린 스프링(w≈11)으로 천천히 풀려 눕는다
+  buildTapped(dt) {
+    const t = this.tapT = (this.tapT || 0) + dt, P = this.tp, Jn = this.J;
+    if (!this.tapAx) {
+      // 누울 방향: 지금 골반→머리 방향(바닥 평면). 거의 서 있거나 앉아 있었으면 뒤로 눕는다
+      const hd = new V3().subVectors(Jn[J.HEAD], Jn[J.PEL]).setY(0);
+      if (hd.lengthSq() < .04) hd.copy(fwdV(this.yaw)).multiplyScalar(-1);
+      hd.normalize();
+      const X = new V3().crossVectors(hd, UPV), m = new THREE.Matrix4().makeBasis(X, hd, UPV);
+      this.tapAx = { q: new QT().setFromRotationMatrix(m), hd, X, x: Jn[J.PEL].x, z: Jn[J.PEL].z, side: this.tapLim === 'arm' ? 1 : 0 };
+    }
+    const A = this.tapAx, L = (x, y, z, o) => o.set(A.x, .13, A.z).addScaledVector(A.X, x).addScaledVector(A.hd, y).add(_f5.set(0, z, 0));
+    P.pel.set(A.x, .13, A.z); P.pq.copy(A.q); qEul(.08, 0, 0, P.sp); qEul(.3 + (t < 1.4 ? .15 : 0), t < 1.4 ? 0 : .35, 0, P.nk);
+    for (let i = 0; i < 2; i++) {
+      const s = i === 0 ? 1 : -1;
+      L(s * .17, -.5, -.06, P.f[i]); P.kp[i].copy(A.X).multiplyScalar(s * .35).add(UPV);
+      P.td[i].copy(A.hd).multiplyScalar(-1).y = .6;
+    }
+    // 탭하는 손(i=0): 1.2초 동안 초당 3번 매트를 친다. 그 뒤에는 옆에 내려놓는다
+    const tap = t < 1.2 ? Math.max(0, Math.sin(t * PI * 2 * 2.6)) : 0;
+    L(.42, .15, -.06 + tap * .16, P.h[0]); P.ep[0].copy(UPV);
+    // 다른 손: 목 조르기였으면 목을, 관절기였으면 반대쪽 팔꿈치를 감싼다
+    if (A.side) L(.16, .24, .14, P.h[1]); else L(-.03, .5, .12, P.h[1]);
+    P.ep[1].copy(A.X).multiplyScalar(-1).y = .3;
+  }
   // ---- 스탠딩 포즈 생성 ----
   buildStand() {
     const P = this.tp, ls = this.stance, yaw = this.yaw, st = this.strike, fk = this.flk, o = this.opp, S = this.state;
@@ -539,7 +567,7 @@ class Fighter {
       for (let i = 0; i < NJ; i++) this.J[i].copy(this.rag.p[i]); this.wasRag = true;
     } else {
       // 2차 스프링: 예전 1차 보간(초당 비율 r)과 반응 시간이 비슷하도록 고유진동수 w ≈ 2.15r
-      const w = 2.15 * (this.gr ? this.gr.blendK : (this.riseT > 0 ? 7 : 24)), wl = [w, w, w, w], sk = this.swm.sk;
+      const w = 2.15 * (this.gr ? this.gr.blendK : this.state === 'tapped' ? 5 : (this.riseT > 0 ? 7 : 24)), wl = [w, w, w, w], sk = this.swm.sk;
       for (let i = 0; i < 4; i++) sk[i] = kexp(this.gr ? 12 : 16, dt);
       if (this.strike) { const h = this.strike.d.limb === 'h', i = h ? this.strike.li : 2 + this.strike.li; wl[i] = h ? Infinity : (this.strike.d.kw || KICK_W); sk[i] = kexp(h ? 40 : KICK_SK, dt); }
       if (this.gs) { const i = this.gs.li + (this.gs.leg ? 2 : 0); wl[i] = 69; sk[i] = kexp(40, dt); }

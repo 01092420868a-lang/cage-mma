@@ -454,7 +454,7 @@ class Grapple {
   updateSub(dt) {
     const s = this.sub, A = s.atk, D = s.def, g = this.g;
     const r = this.stepStruggle(s, dt);
-    if (r === 'atk') { this.sub = null; D.state = 'tapped'; g.finish(A, 'SUB', s.d.n); }
+    if (r === 'atk') { this.sub = null; D.state = 'tapped'; D.tapLim = s.d.lim; D.tapT = 0; g.finish(A, 'SUB', s.d.n); }
     else if (r === 'def') {
       this.sub = null; A.lockT = 1.1; A.stam -= 8; D.weak[s.d.lim] = (D.weak[s.d.lim] || 0) + .08;
       g.event(D, '탈출!'); SFX.block();
