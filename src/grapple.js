@@ -281,7 +281,7 @@ class Grapple {
     if (zone === 'head') o.stun += dmg * .6;
     else o.stam -= dmg * .8;
     o.flk.vhp -= dmg * 1.2; o.flk.vhy += (gs.li ? 1 : -1) * dmg;
-    if (!o.cover) { f.stats.land++; g.rs(f).land++; }
+    if (!o.cover) { f.stats.land++; f.stats['l' + zone[0]]++; g.rs(f).land++; }
     f.stats.dmg += dmg; g.rs(f).score += dmg * (o.cover ? .3 : 1);
     if (this.tr && this.tr.who === o) { if (this.tr.st) this.tr.st.x = Math.max(-1, this.tr.st.x - .12); else this.tr.t -= .12; }
     g.hitFx(o, zone === 'head' ? J.HEAD : J.CHE, dmg, o.cover);

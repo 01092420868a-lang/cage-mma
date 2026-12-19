@@ -27,7 +27,7 @@ class Fighter {
   resetMatch() {
     this.hp = { head: 100, body: 100, legs: 100 }; this.stamMax = 100; this.stam = 100;
     this.cap = { head: 100, body: 100, legs: 100 }; this.lastHit = { head: 9, body: 9, legs: 9 };
-    this.stats = { thr: 0, land: 0, dmg: 0, td: 0, tda: 0, kd: 0, sub: 0, sweep: 0 };
+    this.stats = { thr: 0, land: 0, lh: 0, lb: 0, ll: 0, dmg: 0, td: 0, tda: 0, kd: 0, sub: 0, sweep: 0 };
     this.weak = { neck: 0, arm: 0 }; this.stance = 1;
   }
   place(x, z, yaw) {
@@ -271,7 +271,7 @@ class Fighter {
     } else { this.applyDmg('legs', dmg); fk.vsp += pw * .4; }
     const push = (d.push || .7) * (blocked ? .6 : 1);
     this.vel.x += dir.x * push; this.vel.z += dir.z * push;
-    if (!blocked) { att.stats.land++; att.g.rs(att).land++; }
+    if (!blocked) { att.stats.land++; att.stats['l' + zone[0]]++; att.g.rs(att).land++; }
     att.stats.dmg += dmg; g.rs(att).score += dmg * (blocked ? .25 : 1);
     g.hitFx(this, zone === 'head' ? J.HEAD : J.CHE, pw, blocked);
     if (blocked) SFX.block(); else SFX.hit(clamp(dmg / 15, 0, 1));

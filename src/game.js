@@ -718,6 +718,7 @@ class Menu {
     const [a, b] = g.F, row = (n, x, y) => `<tr><td>${x}</td><th>${n}</th><td>${y}</td></tr>`;
     h += `<table class="stats"><tr><td style="color:${a.css}">${a.name}</td><th></th><td style="color:${b.css}">${b.name}</td></tr>` +
       row('유효타 / 시도', `${a.stats.land} / ${a.stats.thr}`, `${b.stats.land} / ${b.stats.thr}`) +
+      row('머리 · 몸통 · 다리', `${a.stats.lh} · ${a.stats.lb} · ${a.stats.ll}`, `${b.stats.lh} · ${b.stats.lb} · ${b.stats.ll}`) +
       row('넉다운', a.stats.kd, b.stats.kd) + row('테이크다운', `${a.stats.td} / ${a.stats.tda}`, `${b.stats.td} / ${b.stats.tda}`) +
       row('스윕', a.stats.sweep, b.stats.sweep) + row('서브미션 시도', a.stats.sub, b.stats.sub) +
       row('남은 체력(머리)', Math.max(0, a.hp.head | 0), Math.max(0, b.hp.head | 0)) + '</table>';
