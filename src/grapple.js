@@ -5,7 +5,7 @@ const STR_K = { sub: { pr: 1, er: 1, hw: .43 }, tr: { pr: 1, er: 1, hw: .56 } };
 const STR_TAP = .18;
 // 서브미션 난이도(사람이 거는 쪽에만 적용): hw 우세도 보너스, pr 진행 배율, stuff CPU가 진입을 차단할 확률 배율. thw/tpr은 전환 힘겨루기
 const SUBD = { easy: { hw: .05, pr: 1.1, stuff: .5, lock: 1.3, thw: .04, tpr: 1.06 }, normal: { hw: 0, pr: 1, stuff: .85, lock: 1, thw: .01, tpr: 1.01 }, hard: { hw: -.04, pr: .92, stuff: 1.1, lock: .85, thw: -.02, tpr: .97 } };
-const _g1 = new V3(), _g2 = new V3(), _g3 = new V3(), _gq = new QT(), _gq2 = new QT();
+const _g1 = new V3(), _g2 = new V3(), _g3 = new V3(), _g4 = new V3(), _gq = new QT(), _gq2 = new QT();
 const QX = a => qAx(XV, a, new QT()), QY = a => qAx(UPV, a, new QT());
 
 // 포지션별 포즈. 앵커 프레임: 하위(bot)는 머리가 -z 쪽으로 눕는다. 인덱스 0 = 그 파이터의 왼쪽
@@ -129,6 +129,37 @@ function subPose(gr, se, k) {
     // 서서 거는 길로틴: 상대 머리를 겨드랑이 아래로 눌러 허리를 숙이게 한다
     dp.sp.slerp(_gq2.copy(qEul(1.0, 0, 0)), k); dp.nk.slerp(_gq.copy(qEul(.5, 0, 0)), k);
     ap.sp.slerp(_gq2.copy(qEul(-.15, 0, 0)), k);
+  } else if (pos === 'HALF' || pos === 'SIDE') {
+    // 하프·사이드 서브미션: 팔 한쪽(ai)을 잡고 꺾거나, 머리 옆으로 몸을 낮춰 목을 감는다
+    const ai = 1, sh = df.J[SH_IDX[ai]], so = df.J[SH_IDX[1 - ai]], hd = df.J[J.HEAD];
+    _g1.subVectors(sh, so).setY(0); if (_g1.lengthSq() < 1e-4) _g1.set(1, 0, 0); _g1.normalize(); // 몸 바깥쪽
+    _g2.subVectors(hd, df.J[J.PEL]).setY(0); if (_g2.lengthSq() < 1e-4) _g2.set(0, 0, -1); _g2.normalize(); // 머리 쪽
+    const toHand = (wx, wy, wh) => { _g3.copy(sh).addScaledVector(_g1, wx).addScaledVector(_g2, wh); _g3.y = wy; dp.h[ai].lerp(_g3, k); };
+    if (role === 'bot') {
+      // 아래에서 키무라: 옆으로 일어나 앉으며 상대 팔을 등 뒤로 돌린다. 위 선수는 앞으로 끌려 숙여진다
+      mv(ap.pel, .06, .17, .04); ap.sp.slerp(_gq2.copy(qEul(.95, 0, -.4)), k);
+      dp.sp.slerp(_gq2.copy(qEul(.95, 0, 0)), k); mv(dp.pel, -.08, .36, .36);
+    } else if (n === '다스 초크' || n === '암 트라이앵글') {
+      // 머리를 상대 머리 옆 바닥까지 낮추고, 상대 팔을 얼굴 쪽으로 밀어 붙인 채 목을 감는다
+      ap.sp.slerp(_gq2.copy(qEul(1.2, 0, 0)), k); ap.nk.slerp(_gq.copy(qEul(-.1, .5, 0)), k);
+      _g3.copy(ap.pel).addScaledVector(_g2, .12); _g3.y = Math.max(.24, ap.pel.y - .14); ap.pel.lerp(_g3, k);
+      _g3.copy(hd).addScaledVector(_g1, -.08); _g3.y = hd.y + .06; dp.h[ai].lerp(_g3, k);
+      for (let i = 0; i < 2; i++) { _g3.copy(hd).addScaledVector(_g1, i ? .1 : -.14); _g3.y = .08; ap.h[i].lerp(_g3, k * .8); }
+      dp.nk.slerp(_gq.copy(qEul(.3, -.5, 0)), k);
+    } else if (n === '아메리카나') {
+      // 가슴을 붙여 누르고, 상대 팔을 머리 옆 바닥에 ㄴ자로 눌러 손목을 들어 올린다
+      ap.sp.slerp(_gq2.copy(qEul(1.15, 0, 0)), k); _g3.copy(ap.pel); _g3.y = Math.max(.28, ap.pel.y - .1); ap.pel.lerp(_g3, k);
+      toHand(.24, .06, .22);
+      for (let i = 0; i < 2; i++) ap.h[i].lerp(_g3, k * (i ? .9 : 1));
+      dp.ep[ai].lerp(_g4.copy(_g1).setY(-.3), k);
+    } else if (n === '키무라') {
+      // 상체를 세워 상대 팔을 들어 등 뒤 쪽으로 돌린다(하프는 무릎 위에서, 사이드는 옆에서)
+      ap.sp.slerp(_gq2.copy(qEul(pos === 'SIDE' ? .62 : .35, 0, 0)), k);
+      _g3.copy(ap.pel); _g3.y += .06; ap.pel.lerp(_g3, k);
+      toHand(-.05, .42, .05);
+      for (let i = 0; i < 2; i++) ap.h[i].lerp(_g3, k * (i ? .85 : 1));
+      dp.pq.slerp(_gq.copy(dp.pq).multiply(QY(-.35)), k);
+    }
   } else if (pos === 'BACK' && n === '리어 네이키드 초크') {
     // 뒤에서 몸을 젖혀 조르고, 다리는 허리를 감는다
     ap.sp.slerp(_gq2.copy(qEul(-.1, 0, 0)), k); dp.nk.slerp(_gq.copy(qEul(-.35, 0, 0)), k);
