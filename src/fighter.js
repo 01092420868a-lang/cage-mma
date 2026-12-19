@@ -4,6 +4,7 @@ const STAND_H = .95;
 const REGEN = { head: [3.2, 2], body: [.7, 3], legs: [.35, 3] }; // [초당 회복량, 회복 시작까지 초]
 const PERM = { head: .08, body: .25, legs: .25 }; // 맞은 양 중 영구 손상 비율
 let SID = 0;
+const ROCK_T = 4; // 휘청임 지속(초). 맞을 때마다 최소 1.2초로 다시 늘어난다
 const _f1 = new V3(), _f2 = new V3(), _f3 = new V3(), _f4 = new V3(), _fc = new V3(), _fd = new V3();
 const _fq = new QT(), _fq2 = new QT(), _fq3 = new QT(), _fq4 = new QT(), _fv = new V3();
 const mkJ = () => Array.from({ length: NJ }, () => new V3());
@@ -162,7 +163,7 @@ class Fighter {
     if (this.slipT < .5) st.bonus = Math.max(st.bonus, 1.25);
     if (d.limb === 'f') { st.G.copy(this.ft[st.li].p); this.ft[st.li].t = 1; }
     this.aimAt(st, this.opp);
-    this.stam -= d.stam; this.stats.thr++; this.g.rs(this).thr++;
+    this.stam -= d.stam; this.stats.thr++; this.g.rs(this).thr++; this.unans = Math.max(0, this.unans - .5);
     SFX.whoosh(d.limb === 'f' ? 1 : .4);
   }
   aimAt(st, o) {
@@ -270,7 +271,8 @@ class Fighter {
     g.hitFx(this, zone === 'head' ? J.HEAD : J.CHE, pw, blocked);
     if (blocked) SFX.block(); else SFX.hit(clamp(dmg / 15, 0, 1));
     this.pad.rumble(clamp(pw / 15, .1, 1), .5, 90 + pw * 6); att.pad.rumble(.05, clamp(pw / 20, .1, .6), 50);
-    if (blocked) return 'block';
+    // 휘청이는 채 가드만 올리고 맞고만 있는 것도 심판은 '방어 의사 없음'으로 본다
+    if (blocked) { if (zone === 'head' && this.rockT > 0 && this.hurtHit(att, dir, .3)) return 'ko'; return 'block'; }
     if (this.strike) this.strike = null;
     if (this.state === 'shoot') { this.state = 'stuffed'; this.stuffT = .6; this.sh.done = true; }
     const imp = { pos: this.J[zone === 'head' ? J.HEAD : J.CHE].clone(), vec: dir.clone().multiplyScalar(2 + dmg * .18) };
@@ -280,15 +282,23 @@ class Fighter {
     if (zone === 'head' && !blocked && d.dmg >= 8) {
       const fk = .013 * (d.dmg / 10) * (counter ? 2.5 : 1) * (1.6 - .6 * this.hp.head / 100);
       const r = Math.random();
-      if (r < fk * .42) return this.ko(att, imp, 'KO');
-      if (r < fk * 1.25) { this.applyDmg('head', 22); return this.knockdown(att, imp, 'head'); }
+      if (r < fk * .28) return this.ko(att, imp, 'KO');
+      if (r < fk * .75) { this.applyDmg('head', 22); return this.knockdown(att, imp, 'head'); }
     }
+    // 스탠딩 심판 스톱: 휘청이거나 머리가 많이 상한 채 받아치지 못하고 연달아 맞으면 심판이 멈춘다(실제 UFC TKO의 상당수)
+    if (zone === 'head' && (this.rockT > 0 || this.hp.head < 30) && this.hurtHit(att, dir, dmg >= 8 ? 1 : .6)) return 'ko';
     // 실제 UFC 넉다운은 경기당 0.5회 안팎이라 문턱을 높게 둔다
     if (zone === 'head' && this.stun >= 56) return this.knockdown(att, imp, 'head');
     if (zone === 'body' && this.hp.body <= 0) { this.hp.body = 14; return this.knockdown(att, imp, 'body'); }
     if (zone === 'legs' && this.hp.legs <= 0) { this.hp.legs = 14; return this.knockdown(att, imp, 'legs'); }
-    if (zone === 'head' && this.stun >= 26 && this.rockT <= 0) { this.rockT = 2.4; g.event(this, '휘청!'); }
+    if (zone === 'head' && this.stun >= 26 && this.rockT <= 0) { this.rockT = ROCK_T; g.event(this, '휘청!'); }
     return 'hit';
+  }
+  // 휘청이는 중에 받은 타격을 '받아치지 못한 타격'으로 센다. 1.8이 차면 심판이 멈춘다. 직접 타격을 내면 0.5씩 깎인다
+  hurtHit(att, dir, w) {
+    this.unans += w; this.unansT = 3.5; if (this.rockT > 0) this.rockT = Math.max(this.rockT, 1.2);
+    if (this.unans < 1.8) return false;
+    this.ko(att, { pos: this.J[J.HEAD].clone(), vec: dir.clone().multiplyScalar(2.5) }, 'TKO'); return true;
   }
   applyDmg(z, d) {
     this.hp[z] -= d; this.lastHit[z] = 0;

@@ -58,6 +58,12 @@ class AI {
     this.circT -= dt; if (this.circT <= 0) { this.circ = pick([-1, -.5, 0, .5, 1]); this.circT = rnd(.6, 1.8); }
     if (this.backT > 0) { this.backT -= dt; my = -1; }
     if (f.stam < 25 && dist < 1.6) my = -.8;
+    // 휘청이면 가드를 올리고 물러나거나 붙잡아 버틴다. 가끔은 받아친다(심판에게 방어 의사를 보여야 한다)
+    if (f.rockT > 0) {
+      my = dist < 1.5 ? -1 : my; if (!(this.holdRT > 0) && chance(dt * 3)) this.holdRT = rnd(.4, .9);
+      if (dist < 1.15 && chance(dt * .8)) { this.press('LT', 'Y'); return; }
+      if (dist < 1.4 && f.canChain && f.canChain() && chance(dt * .9 * p.aggr)) { this.plan = [pick(['jab', 'cross', 'lhook'])]; this.planT = .4; }
+    }
     this.stick('L', this.circ * .7, my);
     if (o.state === 'down' && dist < 1.9 && chance(dt * 2)) { this.press('LT'); return; }
     if (f.state !== 'stand') return;
@@ -73,6 +79,8 @@ class AI {
     if (o.strike && o.strike.ph === 2 && dist < 1.45 && this.seen1('p' + o.strike.id) && chance(p.aggr * .12)) { this.plan = [pick(['cross', 'lhook', 'rkick'])]; this.planT = .4; return; }
     // 사거리 안에서는 가드를 자주 올려 둔다. 잽처럼 빠른 공격은 보고 막을 수 없어서 미리 올린 가드로 막아야 한다
     if (dist < 1.4 && !(this.holdRT > 0) && chance(dt * p.block * 2.4)) this.holdRT = rnd(.5, 1.1);
+    // 상대가 휘청이면 몰아쳐 끝내러 간다
+    if (o.rockT > 0 && o.state === 'stand' && f.rockT <= 0 && dist < 1.8 && f.stam > 10 && this.decT > .6) this.decT = rnd(.15, .6) / p.aggr;
     if (this.decT <= 0 && dist < 1.7 && f.stam > 18) {
       // 실제 경기처럼 거리 재기·페인트 시간을 둔다(예전엔 초당 1회 넘게 쳐서 라운드당 유효타가 너무 많았다)
       this.decT = rnd(4, 10) / p.aggr * (1.25 - .25 * f.stamF);
