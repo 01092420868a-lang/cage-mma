@@ -103,7 +103,7 @@ class Game {
       f.gr = null; f.state = 'stand'; f.gs = null; f.cover = false; f.startJB(.5);
       f.pos.copy(p); arenaClamp(f.pos, .4); f.vel.set(0, 0, 0); f.lockT = .35;
     }
-    for (const f of [T, B]) { f.yaw = Math.atan2(f.opp.pos.x - f.pos.x, f.opp.pos.z - f.pos.z); f.initFeet(); f.buildStand(); f.pose.copy(f.tp); }
+    for (const f of [T, B]) { f.yaw = Math.atan2(f.opp.pos.x - f.pos.x, f.opp.pos.z - f.pos.z); f.initFeet(); f.buildStand(); f.pose.copy(f.tp); f.pv.zero(); }
     this.event(gr.top, name);
   }
   onKnockdown(f, att, why) {

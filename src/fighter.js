@@ -16,10 +16,11 @@ class Fighter {
     this.mq = new Mannequin(g.scene, o.col, idx);
     this.J = mkJ(); this.Jp = mkJ(); this.jb = null;
     this.pose = new Pose(); this.tp = new Pose(); this.rag = new Ragdoll();
+    this.pv = new PoseVel(); this.swm = { sw: [new V3(), new V3(), new V3(), new V3()], sk: [1, 1, 1, 1] }; // 스프링 속도, 팔꿈치·무릎 방향 기억
     this.pos = new V3(); this.vel = new V3(); this.yaw = 0; this.stance = 1;
     this.ft = [0, 1].map(() => ({ p: new V3(), a: new V3(), b: new V3(), t: 1, d: .16 }));
     this.lean = { x: 0, y: 0 };
-    this.flk = { hp: 0, hy: 0, hr: 0, sp: 0, vhp: 0, vhy: 0, vhr: 0, vsp: 0 };
+    this.flk = { hp: 0, hy: 0, hr: 0, sp: 0, vhp: 0, vhy: 0, vhr: 0, vsp: 0, px: 0, pz: 0, vpx: 0, vpz: 0 }; this.acc = new V3(); this.pvel = new V3();
     this.resetMatch();
   }
   get opp() { return this.g.F[1 - this.idx]; }
@@ -38,7 +39,7 @@ class Fighter {
     this.downT = 0; this.kdRound = 0; this.counterT = 0; this.unans = 0; this.unansT = 0; this.subDefLock = 0; this.riseT = 0; this.jb = null;
     this.lean.x = this.lean.y = 0; for (const k in this.flk) this.flk[k] = 0;
     this.initFeet();
-    this.buildStand(); this.pose.copy(this.tp); solvePose(this.pose, this.J);
+    this.buildStand(); this.pose.copy(this.tp); this.pv.zero(); solvePose(this.pose, this.J);
     for (let i = 0; i < NJ; i++) this.Jp[i].copy(this.J[i]);
   }
   footLocal(i) { // 스탠스상 발 위치(로컬)
@@ -67,6 +68,11 @@ class Fighter {
     f.vhy += (-K * f.hy - C * f.vhy) * dt; f.hy += f.vhy * dt;
     f.vhr += (-K * f.hr - C * f.vhr) * dt; f.hr += f.vhr * dt;
     f.vsp += (-K * f.sp - C * f.vsp) * dt; f.sp += f.vsp * dt;
+    // 맞으면 골반(무게중심)이 맞은 방향으로 밀렸다가 덜 감쇠된 스프링처럼 몇 번 흔들리며 돌아온다
+    f.vpx += (-95 * f.px - 9 * f.vpx) * dt; f.px += f.vpx * dt; f.vpz += (-95 * f.pz - 9 * f.vpz) * dt; f.pz += f.vpz * dt;
+    // 관성: 몸의 가속도(부드럽게 걸러서)를 기억해 두고 자세를 기울이는 데 쓴다
+    if (dt > 0) { _f5.subVectors(this.vel, this.pvel).multiplyScalar(1 / dt); _f5.y = 0; if (_f5.lengthSq() > 900) _f5.setLength(30); this.acc.lerp(_f5, kexp(9, dt)); }
+    this.pvel.copy(this.vel);
     this.stam = clamp(this.stam, 0, this.stamMax);
   }
   update(dt) {
@@ -269,6 +275,7 @@ class Fighter {
     } else if (zone === 'body') {
       this.applyDmg('body', dmg); this.stam -= dmg * (blocked ? .3 : .9); fk.vsp += pw * 1.4;
     } else { this.applyDmg('legs', dmg); fk.vsp += pw * .4; }
+    { const m = (zone === 'legs' ? .012 : .03) * pw; fk.vpx += dir.x * m; fk.vpz += dir.z * m; }
     const push = (d.push || .7) * (blocked ? .6 : 1);
     this.vel.x += dir.x * push; this.vel.z += dir.z * push;
     if (!blocked) { att.stats.land++; att.stats['l' + zone[0]]++; att.g.rs(att).land++; }
@@ -327,7 +334,7 @@ class Fighter {
     const from = this.rag.p.map(v => v.clone());
     const o = this.opp; this.pos.set(this.rag.p[0].x, 0, this.rag.p[0].z); arenaClamp(this.pos, .5);
     this.yaw = Math.atan2(o.pos.x - this.pos.x, o.pos.z - this.pos.z);
-    this.state = 'stand'; this.vel.set(0, 0, 0); this.initFeet(); this.buildStand(); this.pose.copy(this.tp);
+    this.state = 'stand'; this.vel.set(0, 0, 0); this.initFeet(); this.buildStand(); this.pose.copy(this.tp); this.pv.zero();
     this.jb = { from, t: 0, dur: 1.0 }; this.lockT = 1.0; this.rockT = 1.8;
   }
   ko(att, imp, how, det) {
@@ -374,10 +381,16 @@ class Fighter {
     if (S === 'shoot') { k = sstep(this.sh.t / .26); ph = lerp(ph, .52, k); pitch = lerp(pitch, 1.0, k); fwdOff += k * .12; }
     else if (S === 'stuffed') { ph = .45; pitch = 1.15; }
     else if (S === 'sprawl') { ph = .55; pitch = .95; fwdOff = -.25; }
+    // 관성: 앞으로 가속하면 상체가 앞으로 숙고 골반은 뒤에 남는다(멈출 때는 반대). 옆으로도 같은 원리
+    const af = this.acc.dot(fwdV(yaw, _f5)), al = this.acc.dot(leftV(yaw, _f5)), live = S === 'stand' || S === 'idle';
+    const iP = live ? clamp(af * .028, -.13, .13) : 0, iR = live ? clamp(al * .026, -.11, .11) : 0;
+    pitch += iP; fwdOff -= live ? clamp(af * .005, -.035, .035) : 0;
     fl(this.pos.x, this.pos.z, yaw, -lat * .07 + rk * .3, ph, fwdOff, P.pel);
+    P.pel.x += fk.px; P.pel.z += fk.pz;
     qYaw(yaw - ls * .4 + pivot, P.pq); if (roll) P.pq.multiply(qEul(0, 0, roll * .6, _fq));
-    qEul(pitch, ls * .22 + twist, lat * .38 + roll + rk, P.sp);
+    qEul(pitch, ls * .22 + twist, lat * .38 + roll + rk + iR * IR_SIGN, P.sp);
     const cq = _fq2.copy(P.pq).multiply(P.sp);
+    if (live || S === 'reach') this.balance(P, cq, st);
     const hq = qYaw(yaw + fk.hy, _fq3).multiply(qEul(.08 + duck * .15 + fk.hp + ra * .22, 0, lat * .2 + fk.hr + rk * 1.6, _fq4));
     P.nk.copy(cq).invert().multiply(hq);
     const che = _f1.set(0, DIM.spine, 0).applyQuaternion(cq).add(P.pel);
@@ -408,6 +421,19 @@ class Fighter {
       }
     }
     if (st) this.strikePose(P, duck);
+  }
+  // 무게중심(골반과 상체 질량)을 발이 딛고 있는 범위 안으로 옮긴다. 킥을 찰 때는 디딤발 위로, 걸음 중에는 딛고 있는 발 쪽으로
+  balance(P, cq, st) {
+    const up = _fb.set(0, DIM.spine * .45, 0).applyQuaternion(cq), cx = P.pel.x + up.x, cz = P.pel.z + up.z;
+    const kick = st && st.d.limb === 'f' ? st.li : -1, A = this.ft[0], B = this.ft[1];
+    const s0 = kick !== 0 && A.t >= 1, s1 = kick !== 1 && B.t >= 1;
+    let tx, tz, beta;
+    // 두 발로 딛고 있을 때는 기본 자세가 이미 두 발 사이에 무게중심이 오게 짜여 있어 손대지 않는다
+    if (s0 !== s1) {
+      // 걸음 중이면 발을 든 정도(sin)만큼만 디딤발로 체중을 옮겨, 발을 들고 내리는 순간 골반이 튀지 않게 한다
+      const F = s0 ? A.p : B.p, sw = s0 ? B : A; tx = F.x; tz = F.z; beta = kick >= 0 ? .75 * clamp(st.e * 1.5, 0, 1) : .3 * Math.sin(Math.PI * clamp(sw.t, 0, 1));
+    } else return;
+    P.pel.x += (tx - cx) * beta; P.pel.z += (tz - cz) * beta;
   }
   strikePose(P, duck) {
     const st = this.strike, d = st.d, i = st.li, yaw = this.yaw, px = this.pos.x, pz = this.pos.z;
@@ -441,13 +467,16 @@ class Fighter {
   finalize(dt) {
     for (let i = 0; i < NJ; i++) this.Jp[i].copy(this.J[i]);
     if (this.state === 'down' || this.state === 'ko') {
-      for (let i = 0; i < NJ; i++) this.J[i].copy(this.rag.p[i]);
+      for (let i = 0; i < NJ; i++) this.J[i].copy(this.rag.p[i]); this.wasRag = true;
     } else {
-      const kb = kexp(this.gr ? this.gr.blendK : (this.riseT > 0 ? 7 : 24), dt), kl = [kb, kb, kb, kb];
-      if (this.strike) kl[this.strike.d.limb === 'h' ? this.strike.li : 2 + this.strike.li] = 1;
-      if (this.gs) kl[this.gs.li + (this.gs.leg ? 2 : 0)] = kexp(32, dt);
-      this.pose.toward(this.tp, kb, kl);
-      solvePose(this.pose, this.J);
+      // 2차 스프링: 예전 1차 보간(초당 비율 r)과 반응 시간이 비슷하도록 고유진동수 w ≈ 2.15r
+      const w = 2.15 * (this.gr ? this.gr.blendK : (this.riseT > 0 ? 7 : 24)), wl = [w, w, w, w], sk = this.swm.sk;
+      for (let i = 0; i < 4; i++) sk[i] = kexp(this.gr ? 12 : 16, dt);
+      if (this.strike) { const i = this.strike.d.limb === 'h' ? this.strike.li : 2 + this.strike.li; wl[i] = Infinity; sk[i] = kexp(40, dt); }
+      if (this.gs) { const i = this.gs.li + (this.gs.leg ? 2 : 0); wl[i] = 69; sk[i] = kexp(40, dt); }
+      if (this.wasRag) { this.pv.zero(); this.wasRag = false; }
+      springPose(this.pose, this.pv, this.tp, w, wl, dt);
+      solvePose(this.pose, this.J, this.swm);
       if (this.jb) {
         const jb = this.jb; jb.t += dt; const u = jb.t / jb.dur;
         if (jb.fall) {
@@ -488,4 +517,5 @@ class Fighter {
     ];
   }
 }
-const _z1 = new V3(), _z2 = new V3(), _z3 = new V3(), _z4 = new V3();
+const _z1 = new V3(), _z2 = new V3(), _z3 = new V3(), _z4 = new V3(), _f5 = new V3(), _fb = new V3();
+const IR_SIGN = -1; // 옆으로 가속하면 그쪽으로 기운다(측정으로 부호 확인)

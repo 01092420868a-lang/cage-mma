@@ -7,8 +7,8 @@ const SH_IDX = [J.SHL, J.SHR], EL_IDX = [J.ELL, J.ELR], HA_IDX = [J.HAL, J.HAR];
 const HIP_IDX = [J.HIPL, J.HIPR], KN_IDX = [J.KNL, J.KNR], FT_IDX = [J.FTL, J.FTR], TOE_IDX = [J.TOEL, J.TOER];
 
 // 2본 IK: root→mid→end, pole 방향으로 관절이 꺾임. 반환값 = 닿지 못한 거리
-const _tb = { d: new V3(), dir: new V3(), p: new V3() };
-function twoBone(root, tgt, a, b, pole, mid, end) {
+const _tb = { d: new V3(), dir: new V3(), p: new V3(), q: new V3() };
+function twoBone(root, tgt, a, b, pole, mid, end, sw, k) {
   const d = _tb.d.subVectors(tgt, root), L = d.length();
   const dir = _tb.dir;
   if (L > 1e-6) dir.copy(d).multiplyScalar(1 / L); else dir.set(0, -1, 0);
@@ -17,6 +17,11 @@ function twoBone(root, tgt, a, b, pole, mid, end) {
   const p = _tb.p.copy(pole).addScaledVector(dir, -pole.dot(dir));
   if (p.lengthSq() < 1e-8) { p.set(dir.y, -dir.x, 0); if (p.lengthSq() < 1e-8) p.set(1, 0, 0); }
   p.normalize();
+  // 팔꿈치·무릎이 꺾이는 방향(스위블)을 직전 방향에서 조금씩만 돌린다. 손이 어깨 가까이 있으면 손이 조금만 움직여도 팔꿈치가 크게 튀기 때문
+  if (sw) {
+    if (sw.lengthSq() > .5) { const q = _tb.q.copy(sw).addScaledVector(dir, -sw.dot(dir)); if (q.lengthSq() > 1e-6) { q.normalize(); p.lerpVectors(q, p, k).normalize(); } }
+    sw.copy(p);
+  }
   mid.copy(root).addScaledVector(dir, a * ca).addScaledVector(p, a * sa);
   end.copy(root).addScaledVector(dir, reach);
   return L - reach;
@@ -45,8 +50,41 @@ class Pose {
   }
 }
 
+// ---------- 2차 스프링-댐퍼(임계 감쇠) ----------
+// 1차 지수 보간(lerp)은 위치는 이어지지만 목표가 바뀌는 순간 속도가 뚝 끊긴다. 속도까지 이어지게 위치·속도를 함께 적분한다
+function sprV(x, v, T, w, dt) {
+  if (!(w < 1e3)) { v.subVectors(T, x).multiplyScalar(1 / dt); if (v.lengthSq() > 144) v.setLength(12); x.copy(T); return; }
+  const e = Math.exp(-w * dt);
+  for (const c of 'xyz') { const d = x[c] - T[c], t = (v[c] + w * d) * dt; v[c] = (v[c] - w * t) * e; x[c] = T[c] + (d + t) * e; }
+}
+const _sq = new QT(), _sv = new V3();
+function sprQ(q, v, T, w, dt) {
+  // 현재 = exp(d)·목표 로 두고, 회전 차이 d(축·각 벡터)를 0으로 끌어당긴다
+  _sq.copy(T).invert().premultiply(q); if (_sq.w < 0) { _sq.x = -_sq.x; _sq.y = -_sq.y; _sq.z = -_sq.z; _sq.w = -_sq.w; }
+  const s = Math.sqrt(_sq.x * _sq.x + _sq.y * _sq.y + _sq.z * _sq.z), ang = 2 * Math.atan2(s, _sq.w);
+  if (s > 1e-7) _sv.set(_sq.x, _sq.y, _sq.z).multiplyScalar(ang / s); else _sv.set(0, 0, 0);
+  if (!(w < 1e3)) { v.copy(_sv).multiplyScalar(-1 / dt); q.copy(T); return; }
+  const e = Math.exp(-w * dt);
+  for (const c of 'xyz') { const d = _sv[c], t = (v[c] + w * d) * dt; v[c] = (v[c] - w * t) * e; _sv[c] = (d + t) * e; }
+  const a2 = _sv.length(); if (a2 < 1e-7) { q.copy(T); return; }
+  _sq.setFromAxisAngle(_sv.multiplyScalar(1 / a2), a2); q.copy(_sq).multiply(T);
+}
+class PoseVel {
+  constructor() { this.pel = new V3(); this.pq = new V3(); this.sp = new V3(); this.nk = new V3(); this.h = [new V3(), new V3()]; this.ep = [new V3(), new V3()]; this.f = [new V3(), new V3()]; this.kp = [new V3(), new V3()]; this.td = [new V3(), new V3()]; }
+  zero() { for (const k of ['pel', 'pq', 'sp', 'nk']) this[k].set(0, 0, 0); for (let i = 0; i < 2; i++) for (const k of ['h', 'ep', 'f', 'kp', 'td']) this[k][i].set(0, 0, 0); }
+}
+// P를 목표 T 쪽으로 스프링으로 끌어간다. w: 몸통 고유진동수(rad/s), wl: [왼손, 오른손, 왼발, 오른발] (Infinity면 그대로 따라감)
+function springPose(P, V, T, w, wl, dt) {
+  sprV(P.pel, V.pel, T.pel, w, dt); sprQ(P.pq, V.pq, T.pq, w, dt); sprQ(P.sp, V.sp, T.sp, w, dt); sprQ(P.nk, V.nk, T.nk, w * 1.2, dt);
+  for (let i = 0; i < 2; i++) {
+    const wh = wl[i], wf = wl[2 + i];
+    sprV(P.h[i], V.h[i], T.h[i], wh, dt); sprV(P.ep[i], V.ep[i], T.ep[i], wh, dt);
+    sprV(P.f[i], V.f[i], T.f[i], wf, dt); sprV(P.kp[i], V.kp[i], T.kp[i], wf, dt); sprV(P.td[i], V.td[i], T.td[i], wf, dt);
+  }
+}
 const _cq = new QT(), _hq = new QT();
-function solvePose(P, Jo) {
+function solvePose(P, Jo, M) {
+  const sw = M ? M.sw : null, sk = M ? M.sk : null;
   Jo[J.PEL].copy(P.pel);
   _cq.copy(P.pq).multiply(P.sp); _hq.copy(_cq).multiply(P.nk);
   Jo[J.CHE].set(0, DIM.spine, 0).applyQuaternion(_cq).add(P.pel);
@@ -54,12 +92,12 @@ function solvePose(P, Jo) {
   Jo[J.NOSE].set(0, 0, .12).applyQuaternion(_hq).add(Jo[J.HEAD]);
   Jo[J.SHL].set(DIM.shX, DIM.shY, -.02).applyQuaternion(_cq).add(Jo[J.CHE]);
   Jo[J.SHR].set(-DIM.shX, DIM.shY, -.02).applyQuaternion(_cq).add(Jo[J.CHE]);
-  const r0 = twoBone(Jo[J.SHL], P.h[0], DIM.up, DIM.fo, P.ep[0].lengthSq() > 1e-6 ? P.ep[0] : UPV, Jo[J.ELL], Jo[J.HAL]);
-  const r1 = twoBone(Jo[J.SHR], P.h[1], DIM.up, DIM.fo, P.ep[1].lengthSq() > 1e-6 ? P.ep[1] : UPV, Jo[J.ELR], Jo[J.HAR]);
+  const r0 = twoBone(Jo[J.SHL], P.h[0], DIM.up, DIM.fo, P.ep[0].lengthSq() > 1e-6 ? P.ep[0] : UPV, Jo[J.ELL], Jo[J.HAL], sw && sw[0], sk && sk[0]);
+  const r1 = twoBone(Jo[J.SHR], P.h[1], DIM.up, DIM.fo, P.ep[1].lengthSq() > 1e-6 ? P.ep[1] : UPV, Jo[J.ELR], Jo[J.HAR], sw && sw[1], sk && sk[1]);
   Jo[J.HIPL].set(DIM.hipX, DIM.hipY, 0).applyQuaternion(P.pq).add(P.pel);
   Jo[J.HIPR].set(-DIM.hipX, DIM.hipY, 0).applyQuaternion(P.pq).add(P.pel);
-  const r2 = twoBone(Jo[J.HIPL], P.f[0], DIM.th, DIM.sh, P.kp[0], Jo[J.KNL], Jo[J.FTL]);
-  const r3 = twoBone(Jo[J.HIPR], P.f[1], DIM.th, DIM.sh, P.kp[1], Jo[J.KNR], Jo[J.FTR]);
+  const r2 = twoBone(Jo[J.HIPL], P.f[0], DIM.th, DIM.sh, P.kp[0], Jo[J.KNL], Jo[J.FTL], sw && sw[2], sk && sk[2]);
+  const r3 = twoBone(Jo[J.HIPR], P.f[1], DIM.th, DIM.sh, P.kp[1], Jo[J.KNR], Jo[J.FTR], sw && sw[3], sk && sk[3]);
   for (let i = 0; i < 2; i++) {
     const t = P.td[i]; const L = t.length() || 1;
     Jo[TOE_IDX[i]].copy(t).multiplyScalar(DIM.toe / L).add(Jo[FT_IDX[i]]);
