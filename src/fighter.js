@@ -1,6 +1,7 @@
 'use strict';
 // ---------- 파이터: 스탠딩 이동, 타격, 태클, 데미지, 다운/KO ----------
 const STAND_H = .95;
+const UPPER_J = [J.CHE, J.HEAD, J.NOSE, J.SHL, J.SHR, J.ELL, J.ELR, J.HAL, J.HAR];
 // 차는 다리는 펀치처럼 즉시 따라가게 두면 단계가 바뀌는 순간(뻗기→회수) 꺾임이 그대로 보여서, 아주 빠른 스프링으로만 다듬는다
 let KICK_W = 95, KICK_SK = 6;
 const REGEN = { head: [3.2, 2], body: [.7, 3], legs: [.35, 3] }; // [초당 회복량, 회복 시작까지 초]
@@ -574,7 +575,7 @@ class Fighter {
       if (this.wasRag) { this.pv.zero(); this.wasRag = false; }
       springPose(this.pose, this.pv, this.tp, w, wl, dt);
       solvePose(this.pose, this.J, this.swm);
-      if (this.state === 'grapple') this.groundHeadSnap();
+      if (this.state === 'grapple') this.grappleHitSnap();
       if (this.jb) {
         const jb = this.jb; jb.t += dt; const u = jb.t / jb.dur;
         if (jb.fall) {
@@ -597,10 +598,16 @@ class Fighter {
     }
     this.mq.update(this.J); this.mq.setDamage(this.hp.head);
   }
-  // 바닥에서 맞은 머리: 가슴을 축으로 고개가 젖혀졌다(hp: 좌우 어깨축, hy: 척추축) 스프링처럼 돌아온다. 자세 보간 뒤에 얹어 반동이 그대로 보인다
-  groundHeadSnap() {
-    const fk = this.flk; if (Math.abs(fk.hp) + Math.abs(fk.hy) < 2e-3) return;
-    const Jn = this.J, C = Jn[J.CHE];
+  // 그라운드·클린치에서 맞은 반동. 이 상태의 자세 보간은 느려서(초당 약 19rad) 0.1초짜리 반동을 지워 버리므로 관절에 직접 얹는다.
+  // 몸통: 골반을 축으로 상체가 앞으로 접힌다(누워 있으면 웅크리듯 말린다). 머리: 가슴을 축으로 고개가 젖혀지고 돌아간다
+  grappleHitSnap() {
+    const fk = this.flk, Jn = this.J;
+    if (Math.abs(fk.sp) > 2e-3) {
+      const Pp = Jn[J.PEL]; _f1.subVectors(Jn[J.SHL], Jn[J.SHR]).normalize(); _fq.setFromAxisAngle(_f1, fk.sp * 1.5);
+      for (const j of UPPER_J) Jn[j].sub(Pp).applyQuaternion(_fq).add(Pp);
+    }
+    if (Math.abs(fk.hp) + Math.abs(fk.hy) < 2e-3) return;
+    const C = Jn[J.CHE];
     _f1.subVectors(Jn[J.SHL], Jn[J.SHR]).normalize(); _f2.subVectors(Jn[J.HEAD], C).normalize();
     _fq.setFromAxisAngle(_f1, fk.hp * 1.6).multiply(_fq2.setFromAxisAngle(_f2, fk.hy * 1.4));
     for (const j of [J.HEAD, J.NOSE]) Jn[j].sub(C).applyQuaternion(_fq).add(C);

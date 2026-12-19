@@ -486,6 +486,11 @@ class Grapple {
           const fw = fwdV(f.yaw, _g1);
           _g2.copy(P.pel).addScaledVector(fw, .3 * ext); _g2.y = lerp(P.f[gs.li].y, P.pel.y - .2 + (gs.n === 'hknee' ? .25 : 0), ext);
           P.f[gs.li].lerp(_g2, ext); P.kp[gs.li].copy(fw).y = .8;
+          // 니킥은 무릎만 드는 게 아니라 엉덩이를 앞으로 밀어 넣고 어깨는 뒤로 젖히며, 클린치면 상대 목을 아래로 끌어당긴다
+          if (this.pos === 'CLINCH') {
+            P.pel.addScaledVector(fw, .07 * ext); P.sp.multiply(_gq.setFromAxisAngle(XV, -.18 * ext));
+            for (let i = 0; i < 2; i++) P.h[i].y -= .06 * ext;
+          }
         } else {
           const tgt = gs.d.zone === 'head' ? o.J[J.HEAD] : o.J[J.CHE];
           P.h[gs.li].lerp(tgt, ext * (gs.n === 'elbow' ? .8 : 1));
@@ -500,12 +505,7 @@ class Grapple {
         for (let i = 0; i < 2; i++) { const s = i ? -1 : 1; P.h[i].copy(f.J[J.HEAD]).addScaledVector(_g1, .14).addScaledVector(_g2.subVectors(f.J[J.SHL], f.J[J.SHR]).normalize(), s * .07); }
       }
     }
-    // 맞은 반응: 서서 맞을 때 쓰는 흔들림 스프링(flk)을 바닥에서도 쓴다. 몸통을 맞으면 몸이 웅크려진다.
-    // 머리 반동은 그라운드 자세 보간이 느려 묻히므로 Fighter.finalize에서 관절에 직접 얹는다
-    for (const f of [T, B]) {
-      const fk = f.flk, P = f.tp;
-      if (Math.abs(fk.sp) > 1e-3) P.sp.multiply(_gq.setFromAxisAngle(XV, fk.sp * .5));
-    }
+    // 맞은 반동(머리·몸통)은 보간이 느려 묻히므로 Fighter.grappleHitSnap에서 관절에 직접 얹는다
     const se = this.subE || this.sub;
     if (se) {
       const A = se.atk, D = se.def, prog = this.sub ? clamp(.74 + .22 * this.sub.x + .04 * Math.sin(this.g.time * 9), .45, 1) : sstep(se.t / se.dur);
