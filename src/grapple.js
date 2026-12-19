@@ -394,7 +394,7 @@ class Grapple {
     if (s.t > 8) dx -= .06; // 오래 끌면 막는 쪽으로
     const cost = { P: 2.2, H: 1, R: -2.5 }; // 박자당. 밀기만 하면 예전 연타(초당 약 2.6)와 비슷하게 닳는다
     for (const [f, c, o] of [[A, a, d], [D, d, a]]) f.stam = clamp(f.stam - cost[c] - (c === 'P' && o === 'H' ? 1.5 : 0), 0, f.stamMax);
-    s.x += dx; s.last = { a, d, dx, n: s.nb };
+    s.x += dx; s.last = { a, d, dx, n: s.nb }; s.lastT = s.t;
     if (dx > .15) D.pad.rumble(.2, .35, 80); else if (dx < -.15) A.pad.rumble(.2, .35, 80);
     if (Math.abs(dx) > .15) SFX.block();
   }
@@ -517,11 +517,22 @@ class Grapple {
   // 힘겨루기 몸짓: 이기는 쪽으로 몸이 쏠린다. 거는 쪽이 앞서면 상대를 끌어당기며 몸을 젖히고,
   // 막는 쪽이 앞서면 손으로 상대를 밀어내며 빠져나가려 한다. 둘 다 힘을 주니 미세하게 떨린다.
   strugglePose(sg) {
-    const A = sg.atk, D = sg.def, x = sg.x, t = this.g.time, ap = A.tp, dp = D.tp;
+    const A = sg.atk, D = sg.def, t = this.g.time, ap = A.tp, dp = D.tp;
+    // 심리전 박자가 닫힌 직후 0.4초 동안은 그 결과만큼 몸이 크게 쏠린다(막힌 밀기는 튕겨 나가고, 통한 밀기는 확 밀고 들어간다)
+    const imp = sg.kind === 'tr' && sg.last && sg.lastT != null ? sg.last.dx * 1.4 * Math.max(0, 1 - (sg.t - sg.lastT) / .4) : 0;
+    const x = clamp(sg.x + imp, -1, 1);
     _g1.subVectors(ap.pel, dp.pel).setY(0);
     if (_g1.lengthSq() < 1e-4) fwdV(D.yaw, _g1); _g1.normalize();
     const win = Math.max(0, x), lose = Math.max(0, -x);
     const sh = Math.sin(t * 23) * .012 * (.4 + Math.abs(x));
+    if (sg.kind === 'tr') {
+      // 전환: 이기는 쪽이 상대 쪽으로 밀고 들어가고, 지는 쪽은 밀려난다
+      ap.pel.addScaledVector(_g1, -.1 * win + .12 * lose + sh);
+      dp.pel.addScaledVector(_g1, -.07 * win + .04 * lose - sh);
+      if (win > 0) ap.sp.multiply(QX(.3 * win));
+      if (lose > 0) { ap.sp.multiply(QX(-.25 * lose)); _g2.copy(A.J[J.CHE]); _g2.y = Math.max(_g2.y, .15); for (let i = 0; i < 2; i++) dp.h[i].lerp(_g2, .5 * lose); }
+      return;
+    }
     ap.pel.addScaledVector(_g1, .06 * win - .03 * lose + sh);
     dp.pel.addScaledVector(_g1, .04 * win - .07 * lose - sh);
     if (win > 0) ap.sp.multiply(QX(-.22 * win));

@@ -278,7 +278,7 @@ class Fighter {
     if (zone === 'head' && this.hp.head < 35 && (dmg >= 10 || counter) && chance((35 - this.hp.head) / 35 * (counter ? .45 : .2) * Math.min(1.4, dmg / 12))) return this.ko(att, imp, 'KO');
     // 한 방: 체력이 남아 있어도 깨끗하게 들어간 강타(특히 카운터·헤드킥)는 드물게 바로 눕힌다. 실제 UFC 피니시의 절반가량이 1라운드에 나오는 이유
     if (zone === 'head' && !blocked && d.dmg >= 8) {
-      const fk = .008 * (d.dmg / 10) * (counter ? 2.5 : 1) * (1.6 - .6 * this.hp.head / 100);
+      const fk = .0105 * (d.dmg / 10) * (counter ? 2.5 : 1) * (1.6 - .6 * this.hp.head / 100);
       const r = Math.random();
       if (r < fk * .42) return this.ko(att, imp, 'KO');
       if (r < fk * 1.25) { this.applyDmg('head', 22); return this.knockdown(att, imp, 'head'); }
