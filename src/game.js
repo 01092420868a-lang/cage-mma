@@ -510,7 +510,7 @@ class Game {
   }
   drawSub() {
     const cv = $('subui'), gr = this.gr, s = gr && (gr.struggle ? gr.struggle() : gr.sub);
-    cv.style.display = s ? 'block' : 'none'; if (!s) { this._sbf = null; return; }
+    cv.style.display = s ? 'block' : 'none'; document.body.classList.toggle('strug', !!s); if (!s) { this._sbf = null; return; }
     const c = cv.getContext('2d'), W = cv.width, H = cv.height, u = W / 300, cx = W / 2, cy = H / 2;
     // 화면 앞의 사람이 한 명일 때만 그 사람 기준 안내와 선택을 보여 준다(같은 기기 2인은 서로 선택을 숨긴다)
     const hum = this.F.filter(f => !f.ai && !f.remote), me = this.netMode === 'guest' ? this.F[1] : hum.length === 1 ? hum[0] : null;
