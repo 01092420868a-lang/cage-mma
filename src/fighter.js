@@ -427,13 +427,17 @@ class Fighter {
     const hq = qYaw(yaw + fk.hy, _fq3).multiply(qEul(.08 + duck * .15 + fk.hp + ra * .22, 0, lat * .2 + fk.hr + rk * 1.6, _fq4));
     P.nk.copy(cq).invert().multiply(hq);
     const che = _f1.set(0, DIM.spine, 0).applyQuaternion(cq).add(P.pel);
+    // 가드: 올리고 내리는 목표를 0.08초에 걸쳐 부드럽게 옮긴다. 목표가 한 프레임에 뛰면 스프링을 거쳐도 손이 튄다. 막기 판정(this.block)은 그대로 즉시다
+    this.gk = clamp((this.gk || 0) + (this.block ? 1 : -1) * (this.g.dt || 1 / 60) / .08, 0, 1);
+    const gw = sstep(this.gk);
     for (let i = 0; i < 2; i++) {
       const s = i === 0 ? 1 : -1, lead = s === ls;
       let gx, gy, gz;
-      if (this.block) { gx = s * .085; gy = .17; gz = .2; } else if (lead) { gx = s * .1; gy = .04; gz = .31; } else { gx = s * .12; gy = .07; gz = .17; }
+      if (lead) { gx = s * .1; gy = .04; gz = .31; } else { gx = s * .12; gy = .07; gz = .17; }
+      if (gw > 0) { gx = lerp(gx, s * .085, gw); gy = lerp(gy, .17, gw); gz = lerp(gz, .2, gw); }
       if (this.rockT > 0) gy -= .14; else if (this.stam < 20) gy -= .07;
       P.h[i].set(gx, gy, gz).applyQuaternion(cq).add(che);
-      if (this.block) P.ep[i].set(s * .1, -1, .25).applyQuaternion(cq); else P.ep[i].set(s * .6, -1, -.2).applyQuaternion(cq);
+      P.ep[i].set(lerp(s * .6, s * .1, gw), -1, lerp(-.2, .25, gw)).applyQuaternion(cq);
       P.f[i].copy(this.ft[i].p);
       flDir(yaw, s * .35, 0, 1, P.kp[i]);
       fwdV(yaw - ls * (lead ? .25 : .85), P.td[i]).y = -.15;
