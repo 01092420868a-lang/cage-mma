@@ -112,8 +112,10 @@ class AI {
     if (this.rpsT === null || (this.rpsT -= dt) > 0) return;
     this.rpsT = null;
     let c;
-    if (this.oh.length >= 2 && chance(p.read)) {
-      const cnt = {}; for (const x of this.oh) cnt[x] = (cnt[x] || 0) + 1;
+    // 상대가 같은 행동만 되풀이하면 그만큼 더 자주 읽는다(한 가지만 누르는 전략이 통하지 않게)
+    const cnt = {}; for (const x of this.oh) cnt[x] = (cnt[x] || 0) + 1;
+    const rep = this.oh.length >= 3 ? Math.max(...Object.values(cnt)) / this.oh.length : 0;
+    if (this.oh.length >= 2 && chance(Math.min(.85, p.read + (rep >= 1 ? .35 : rep >= .75 ? .15 : 0)))) {
       const m = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
       c = Object.keys(RPS_BEATS).find(k => RPS_BEATS[k] === m);
     } else {
