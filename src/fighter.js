@@ -287,13 +287,13 @@ class Fighter {
     if (zone === 'head' && !blocked && d.dmg >= 8) {
       const fk = .013 * (d.dmg / 10) * (counter ? 2.5 : 1) * (1.6 - .6 * this.hp.head / 100);
       const r = Math.random();
-      if (r < fk * .28) return this.ko(att, imp, 'KO');
-      if (r < fk * .75) { this.applyDmg('head', 22); return this.knockdown(att, imp, 'head'); }
+      if (r < fk * .22) return this.ko(att, imp, 'KO');
+      if (r < fk * .62) { this.applyDmg('head', 22); return this.knockdown(att, imp, 'head'); }
     }
     // 스탠딩 심판 스톱: 휘청이거나 머리가 많이 상한 채 받아치지 못하고 연달아 맞으면 심판이 멈춘다(실제 UFC TKO의 상당수)
     if (zone === 'head' && (this.rockT > 0 || this.hp.head < 30) && this.hurtHit(att, dir, dmg >= 8 ? 1 : .6)) return 'ko';
     // 실제 UFC 넉다운은 경기당 0.5회 안팎이라 문턱을 높게 둔다
-    if (zone === 'head' && this.stun >= 56) return this.knockdown(att, imp, 'head');
+    if (zone === 'head' && this.stun >= 59) return this.knockdown(att, imp, 'head');
     if (zone === 'body' && this.hp.body <= 0) { this.hp.body = 14; return this.knockdown(att, imp, 'body'); }
     if (zone === 'legs' && this.hp.legs <= 0) { this.hp.legs = 14; return this.knockdown(att, imp, 'legs'); }
     if (zone === 'head' && this.stun >= 26 && this.rockT <= 0) { this.rockT = ROCK_T; g.event(this, '휘청!'); }
