@@ -117,7 +117,7 @@ class Game {
     const wasGr = !!this.gr;
     if (this.gr) { this.gr = null; for (const f of this.F) { f.gr = null; f.gs = null; } }
     w.state = 'idle'; w.strike = null;
-    if (wasGr || w.state === 'grapple') { w.pos.set(w.J[0].x, 0, w.J[0].z); w.startJB(.7); w.initFeet(); }
+    if (wasGr || w.state === 'grapple') { w.pos.set(w.J[0].x, 0, w.J[0].z); if (method === 'SUB') w.startJB(1.25, null, .4); else w.startJB(.7); w.initFeet(); } // 서브미션은 탭을 받고 0.5초쯤 기술을 붙잡았다가 풀고 일어난다
     if (method === 'SUB') l.state = 'tapped';
     if (method === 'KO') this.slowmo = 1.4;
     const txt = { KO: 'KO!', TKO: 'TKO!', SUB: '탭아웃!', DEC: '판정' }[method] || method;

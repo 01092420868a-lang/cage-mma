@@ -587,8 +587,10 @@ class Fighter {
             this.J[i].lerpVectors(_fv, this.J[i], w);
           }
         } else {
-          const w = sstep(u);
+          const h = jb.hold, w = sstep(h ? (u - h) / (1 - h) : u);
           for (let i = 0; i < NJ; i++) this.J[i].lerpVectors(jb.from[i], this.J[i], w);
+          // 붙잡고 있는 동안 손을 서서히 놓는다: 손이 가슴 쪽으로 20%까지(팔꿈치는 절반) 당겨진다
+          if (h && u < h) { const r = .2 * u / h; for (const j of [J.HAL, J.HAR]) this.J[j].lerp(jb.from[J.CHE], r); for (const j of [J.ELL, J.ELR]) this.J[j].lerp(jb.from[J.CHE], r * .5); }
         }
         if (this.jb.t >= this.jb.dur) this.jb = null;
       }
@@ -604,7 +606,8 @@ class Fighter {
     for (const j of [J.HEAD, J.NOSE]) Jn[j].sub(C).applyQuaternion(_fq).add(C);
     const lo = .11 - Jn[J.HEAD].y; if (lo > 0) { Jn[J.HEAD].y += lo; Jn[J.NOSE].y += lo; } // 매트를 뚫지 않게
   }
-  startJB(dur, fall) { this.jb = { from: this.J.map(v => v.clone()), t: 0, dur, fall }; }
+  // hold: 처음 이 비율만큼은 원래 자세를 붙잡고 있다가(기술을 풀기 전 잠깐 버팀) 남은 시간에 일어선다
+  startJB(dur, fall, hold) { this.jb = { from: this.J.map(v => v.clone()), t: 0, dur, fall, hold: hold || 0 }; }
   // 넘어지는 방향 dir(수평 단위 벡터)으로 ang만큼 기울며 mv만큼 밀린다
   // hip: 골반을 축으로 돌며 엉덩이가 바닥으로 떨어진다(다리가 들리는 더블렉). 아니면 발을 축으로 앞으로 덮친다
   startFall(dur, dir, ang, mv, hip) {
