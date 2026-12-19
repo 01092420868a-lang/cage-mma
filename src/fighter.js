@@ -174,7 +174,14 @@ class Fighter {
     const st = this.strike = { d, n, id: ++SID, t: 0, st: d.st / sm, ac: d.ac, rc: d.rc / sm, s, li: s > 0 ? 0 : 1, tgt, e: 0, ph: 0, r: 0, hit: false, aim: new V3(), dir: new V3(0, 0, 1), G: new V3(), bonus: 1, kc: 0, kr: 0, kx: 0, fp: 0 };
     if (this.counterT > 0) { st.st *= .8; st.bonus = 1.3; this.counterT = 0; }
     if (this.slipT < .5) st.bonus = Math.max(st.bonus, 1.25);
-    if (d.limb === 'f') { st.G.copy(this.ft[st.li].p); this.ft[st.li].t = 1; }
+    if (d.limb === 'f') {
+      st.G.copy(this.ft[st.li].p); this.ft[st.li].t = 1;
+      // 뒷발 킥: 앞발을 바깥 사선 앞으로 먼저 내딛어 골반이 열리고 무게중심이 디딤발 위로 온다(코칭 글의 '스텝 앤 피벗')
+      const sp = this.ft[1 - st.li];
+      if (d.stepz && sp.t >= 1) {
+        sp.a.copy(sp.p); fl(sp.p.x, sp.p.z, this.yaw, -s * d.stepx, .07, d.stepz, sp.b); sp.t = 0; sp.d = st.st * .42; st.kd = .36;
+      }
+    }
     this.aimAt(st, this.opp);
     this.stam -= d.stam; this.stats.thr++; this.g.rs(this).thr++; this.unans = Math.max(0, this.unans - .5);
     SFX.whoosh(d.limb === 'f' ? 1 : .4);
@@ -206,7 +213,9 @@ class Fighter {
   kickPhase(st, T) {
     if (st.ph === 0) {
       const u = T / st.st;
-      st.kc = sstep(u / .5); st.kr = sstep((u - .08) / .72); st.kx = sstep((u - .42) / .58);
+      // 스텝이 있으면 차는 발은 디딤발이 땅에 닿을 무렵부터 뜬다(두 발이 동시에 뜨지 않게)
+      const u0 = (st.kd || 0) * .8, v = Math.max(0, u - u0) / (1 - u0);
+      st.kc = sstep(v / .5); st.kr = sstep((u - .08) / .72); st.kx = sstep((v - .42) / .58);
       st.fp = .88 * (.4 * st.kc + .6 * st.kx);
     } else if (st.ph === 1) { st.kc = st.kr = st.kx = 1; st.fp = .88 + .12 * clamp((T - st.st) / st.ac, 0, 1); }
     else {
