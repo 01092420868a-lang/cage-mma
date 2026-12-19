@@ -174,6 +174,7 @@ class Game {
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   }
   flash(text, dur) {
+    if (this.cfg && this.cfg.mode === 'attract') return; // 메뉴 뒤 데모 경기의 큰 글자가 메뉴 글자를 가리지 않게
     Net.rec('fl', text, dur || 1.5);
     const el = $('flash'); el.textContent = text; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
     el.style.animationDuration = (dur || 1.5) + 's';
@@ -584,7 +585,7 @@ class Menu {
         if (this.g.netMode === 'host') return [{ t: '재대결', a: () => { this.hide(); this.g.newMatch(this.g.cfg); this.g.F[1].remote = true; this.g.F[0].name = 'P1 (나)'; this.g.F[1].name = 'P2'; } }, { t: '나가기', a: () => this.g.netEnd() }];
         return [{ t: '재대결', a: () => { this.hide(); this.g.newMatch(this.g.cfg); } }, { t: '메인 메뉴', a: () => this.g.startAttract() }];
       case 'help': return [{ t: '돌아가기', a: () => this.show(this.back || 'title') }];
-      case 'join': return [{ t: '취소', a: () => this.show('title') }];
+      case 'join': return Touch.on ? [{ t: '온라인 대전으로', a: () => this.show('online') }, { t: '취소', a: () => this.show('title') }] : [{ t: '취소', a: () => this.show('title') }];
     }
     return [];
   }
@@ -687,7 +688,7 @@ class Menu {
         ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'OK'].map(d => `<button data-d="${d}">${d}</button>`).join('') + '</div>';
     }
     if (this.scr === 'join') {
-      h += `<h2>2P 로컬 대전</h2><p class="sub">각자 패드의 A 버튼을 누르세요 (키보드는 Enter).</p><div class="slots">` +
+      h += `<h2>2P 로컬 대전</h2><p class="sub">${Touch.on ? '한 명은 아래 P1 칸을 눌러 터치로, 다른 한 명은 블루투스 패드의 A 버튼(키보드는 Enter)으로 참가합니다. 패드가 없으면 각자 기기로 온라인 대전을 하세요.' : '각자 패드의 A 버튼을 누르세요 (키보드는 Enter).'}</p><div class="slots">` +
         [0, 1].map(i => `<div class="slot p${i}"><b>P${i + 1}</b><span>${this.join[i] ? (this.join[i].kind === 'kb' ? '키보드' : this.join[i].kind === 'touch' ? '터치' : '패드 ' + (this.join[i].index + 1)) : '대기 중…'}</span></div>`).join('') + '</div>';
     }
     h += '<ul>' + it.map((x, i) => `<li class="${i === this.sel ? 'sel' : ''}" data-i="${i}"><span>${x.t}</span>${x.v !== undefined ? `<em>‹ ${x.v} ›</em>` : ''}</li>`).join('') + '</ul>';
