@@ -8,6 +8,10 @@
 // st 시동, ac 유효, rc 회수(초). twist=그 쪽 어깨를 앞으로 돌리는 양, pivot=골반 회전, roll=반대로 기울기
 //   wide 킥이 옆으로 도는 폭(기본 .68, 카프킥은 짧게 끊어 차려고 좁힌다).
 //   chain(펀치) 몸 전체로 치기: 뒷발 앞꿈치 회전 → 골반(pivot) → 어깨(twist) → 팔 순서로 출발하고, 팔은 진행도만큼만 뻗는다.
+// 데미지(dmg) 기준: 잽 4 = 1.0배. 펀치 연구(힘판·타격 센서)에서 뒷손 스트레이트·훅이 잽의 약 1.4~1.6배 힘을 내고, 스트레이트는 유효 질량이 가장 커서
+// 뒷손은 잽의 2배 이상으로 둔다. 킥은 같은 선수의 뒷손 펀치보다 대략 2배 힘을 낸다는 측정이 많아 뒷발 하이킥 17(크로스의 약 2.1배),
+// 앞발 킥은 도움닫기와 골반 회전이 짧아 뒷발의 약 75%로 둔다(리드 하이킥 13). 미들킥은 같은 킥이 몸통으로 가므로 14(몸통 피해는 따로 0.5배로 쌓인다).
+// 니킥은 체중을 실어 밀어 올리는 기술이라 미들킥에 가깝게 13. 니킥 힘을 직접 잰 논문은 찾지 못해 이 값은 추정이다
 const STR = {
   jab:   { n: '잽', limb: 'h', lead: 1, path: 'str', tgt: 'head', st: .12, ac: .07, rc: .17, dmg: 4, stam: 2.5, stun: 3, lunge: 0.27, twist: .15, lean: .1, over: .09 },
   cross: { n: '크로스', limb: 'h', lead: 0, path: 'str', tgt: 'head', st: .17, ac: .08, rc: .22, dmg: 8, stam: 4.5, stun: 8, lunge: 0.22, pivot: .5, twist: .38, lean: .15, over: .09, chain: 1 },
@@ -15,16 +19,16 @@ const STR = {
   rhook: { n: '리어 훅', limb: 'h', lead: 0, path: 'hook', tgt: 'head', st: .23, ac: .08, rc: .3, dmg: 11, stam: 6.5, stun: 12, lunge: 0.12, twist: .7, lean: .05, over: .06 },
   lupp:  { n: '리드 어퍼', limb: 'h', lead: 1, path: 'upp', tgt: 'head', st: .19, ac: .08, rc: .27, dmg: 8, stam: 5, stun: 10, lunge: 0.1, twist: .3, lean: -.05, drop: .06, over: .07 },
   rupp:  { n: '리어 어퍼', limb: 'h', lead: 0, path: 'upp', tgt: 'head', st: .22, ac: .08, rc: .3, dmg: 10, stam: 6, stun: 12, lunge: 0.12, twist: .5, lean: -.05, drop: .08, over: .07 },
-  lkick: { n: '카프킥', limb: 'f', lead: 1, path: 'kick', tgt: 'calf', st: .19, ac: .08, rc: .24, dmg: 5, legx: 1.35, stam: 4.5, pivot: .3, roll: 0, lunge: 0.03, turn: .25, arm: .15, bk: 0, ch: .2, rise: 0, hwin: .6, kw: 190, wide: .6 },
-  rkick: { n: '로킥', limb: 'f', lead: 0, path: 'kick', tgt: 'leg', st: .3, ac: .1, rc: .34, dmg: 9, stam: 7.5, pivot: 1.05, roll: .2, lunge: 0.18, turn: .9, arm: .8, bk: .04, ch: .42, rise: .5, stepx: .07, stepz: .13 },
-  teep:  { n: '팁 킥', limb: 'f', lead: 1, path: 'front', tgt: 'body', st: .25, ac: .1, rc: .3, dmg: 4, stam: 5, push: 2.4, lunge: 0.06, lean: -.15, turn: .15, arm: .45, bk: .08, ch: .62, rise: .3 },
-  rbody: { n: '미들킥', limb: 'f', lead: 0, path: 'kick', tgt: 'body', st: .34, ac: .1, rc: .36, dmg: 10.5, stam: 9, pivot: 1.3, roll: .32, lunge: 0.17, turn: 1.25, arm: 1, bk: .1, ch: .55, rise: 1, hwin: .9, stepx: .08, stepz: .15 },
-  lhead: { n: '리드 하이킥', limb: 'f', lead: 1, path: 'kick', tgt: 'head', st: .36, ac: .1, rc: .38, dmg: 10, stam: 9, stun: 16, pivot: 1.0, roll: .45, lunge: 0.18, turn: 1.1, arm: .85, bk: .2, ch: .7, rise: 1, hwin: .93 },
+  lkick: { n: '카프킥', limb: 'f', lead: 1, path: 'kick', tgt: 'calf', st: .19, ac: .08, rc: .24, dmg: 6, legx: 1.35, stam: 4.5, pivot: .3, roll: 0, lunge: 0.03, turn: .25, arm: .15, bk: 0, ch: .2, rise: 0, hwin: .6, kw: 190, wide: .6 },
+  rkick: { n: '로킥', limb: 'f', lead: 0, path: 'kick', tgt: 'leg', st: .3, ac: .1, rc: .34, dmg: 11, stam: 7.5, pivot: 1.05, roll: .2, lunge: 0.18, turn: .9, arm: .8, bk: .04, ch: .42, rise: .5, stepx: .07, stepz: .13 },
+  teep:  { n: '팁 킥', limb: 'f', lead: 1, path: 'front', tgt: 'body', st: .25, ac: .1, rc: .3, dmg: 5, stam: 5, push: 2.4, lunge: 0.06, lean: -.15, turn: .15, arm: .45, bk: .08, ch: .62, rise: .3 },
+  rbody: { n: '미들킥', limb: 'f', lead: 0, path: 'kick', tgt: 'body', st: .34, ac: .1, rc: .36, dmg: 14, stam: 9, pivot: 1.3, roll: .32, lunge: 0.17, turn: 1.25, arm: 1, bk: .1, ch: .55, rise: 1, hwin: .9, stepx: .08, stepz: .15 },
+  lhead: { n: '리드 하이킥', limb: 'f', lead: 1, path: 'kick', tgt: 'head', st: .36, ac: .1, rc: .38, dmg: 13, stam: 9, stun: 21, pivot: 1.0, roll: .45, lunge: 0.18, turn: 1.1, arm: .85, bk: .2, ch: .7, rise: 1, hwin: .93 },
   // 오블리크 킥: 앞발 무릎을 들고 발끝을 바깥으로 돌린 채 뒤꿈치(발바닥)로 상대 앞다리 무릎 위를 아래로 밟듯 찍는다. 전진을 끊는 견제기
   //   lock 맞은 쪽이 잠깐 굳는 시간(초)
   obliq: { n: '오블리크 킥', limb: 'f', lead: 1, path: 'obl', tgt: 'knee', st: .2, ac: .08, rc: .22, dmg: 3.5, stam: 3.5, push: 1.6, lunge: 0.05, pivot: .22, roll: 0, turn: .35, arm: .2, bk: .1, ch: .5, rise: 0, hwin: .6, kw: 180, lock: .35 },
   // 니킥: 뒷다리 무릎을 골반으로 밀어 올린다(어깨는 살짝 뒤, 골반은 앞). 상대가 숙이거나 태클로 들어오면 머리를 노리고, 태클 카운터는 크게 들어간다
-  rknee: { n: '니킥', limb: 'f', lead: 0, path: 'knee', tgt: 'body', st: .26, ac: .09, rc: .3, dmg: 9, stam: 6.5, stun: 12, push: 1.2, lunge: 0.24, pivot: .25, roll: 0, turn: .3, arm: 0, bk: .12, ch: .6, rise: .6, hwin: .65, kw: 150 },
+  rknee: { n: '니킥', limb: 'f', lead: 0, path: 'knee', tgt: 'body', st: .26, ac: .09, rc: .3, dmg: 13, stam: 6.5, stun: 17, push: 1.2, lunge: 0.24, pivot: .25, roll: 0, turn: .3, arm: 0, bk: .12, ch: .6, rise: .6, hwin: .65, kw: 150 },
   rhead: { n: '헤드킥', limb: 'f', lead: 0, path: 'kick', tgt: 'head', st: .42, ac: .1, rc: .42, dmg: 17, stam: 12, stun: 30, pivot: 1.4, roll: .5, lunge: 0.22, turn: 1.4, arm: 1, bk: .26, ch: .72, rise: 1, hwin: .93, stepx: .09, stepz: .15 },
 };
 for (const k in STR) STR[k].key = k;
