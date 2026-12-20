@@ -181,7 +181,7 @@ class Fighter {
     const d = STR[n]; if (!d || this.stam < 2) return;
     const sm = .75 + .25 * this.stamF, s = d.lead ? this.stance : -this.stance;
     let tgt = d.tgt; if (d.limb === 'h' && (this.lean.y < -.45 || (this.pad && this.pad.ry < -.6))) tgt = 'body'; // 숙이는 중이거나 스틱을 막 내린 순간
-    const st = this.strike = { d, n, id: ++SID, t: 0, st: d.st / sm, ac: d.ac, rc: d.rc / sm, s, li: s > 0 ? 0 : 1, tgt, e: 0, ph: 0, r: 0, hit: false, aim: new V3(), dir: new V3(0, 0, 1), G: new V3(), bonus: 1, kc: 0, kr: 0, kx: 0, fp: 0 };
+    const st = this.strike = { d, n, id: ++SID, t: 0, st: d.st / sm, ac: d.ac, rc: d.rc / sm, s, li: s > 0 ? 0 : 1, tgt, e: 0, ph: 0, r: 0, hit: false, aim: new V3(), dir: new V3(0, 0, 1), G: new V3(), bonus: 1, kc: 0, kr: 0, kx: 0, fp: 0, kf: 0, kp: 0, ks: 0 };
     if (this.counterT > 0) { st.st *= .8; st.bonus = 1.3; this.counterT = 0; }
     if (this.slipT < .5) st.bonus = Math.max(st.bonus, 1.25);
     if (d.limb === 'f') {
@@ -217,6 +217,17 @@ class Fighter {
       if (st.r >= 1) { this.strike = null; if (st.d.limb === 'f') { this.ft[st.li].p.copy(this.J[FT_IDX[st.li]]); this.ft[st.li].p.y = .07; } }
     }
     if (st.d.limb === 'f') this.kickPhase(st, T);
+    else if (st.d.chain) this.chainPhase(st, T);
+  }
+  // 몸 전체로 치는 펀치(크로스): 뒷발 앞꿈치 회전 → 골반 → 어깨 → 팔 순서로 조금씩 늦게 출발한다.
+  // 회수는 반대로 팔이 먼저 같은 길로 돌아오고, 어깨·골반·발이 뒤따른다
+  chainPhase(st, T) {
+    if (st.ph === 0) {
+      const u = T / st.st;
+      st.kf = sstep(u / .5); st.kp = sstep((u - .05) / .6); st.ks = sstep((u - .2) / .65);
+      st.e = .88 * easeIn(clamp((u - .15) / .85, 0, 1));
+    } else if (st.ph === 1) { st.kf = st.kp = st.ks = 1; }
+    else { const r = st.r; st.ks = 1 - sstep((r - .05) / .8); st.kp = 1 - sstep((r - .12) / .85); st.kf = 1 - sstep((r - .2) / .8); }
   }
   // 킥 단계: 실제 킥은 골반부터 돌고(근위→원위) 무릎이 먼저 접혀 올라간 뒤, 골반 회전이 거의 끝날 무렵 무릎이 펴지며 정강이가 들어간다.
   // kc 무릎 접기, kr 골반·디딤발 회전, kx 무릎 펴기(0~1). fp는 발이 궤적 위 어디쯤인지.
@@ -443,7 +454,10 @@ class Fighter {
     let kick = null;
     if (st) { const d = st.d, e = st.e; lunge = (d.lunge || 0) * e; twist = -st.s * (d.twist || 0) * e; leanF = (d.lean || 0) * e; pivot = -st.s * (d.pivot || 0) * e; roll = st.s * (d.roll || 0) * e; drop = (d.drop || 0) * e;
       // 킥은 골반 회전·기울임을 발보다 먼저 kr로 몰고, 높이 찰수록 상체를 뒤로 젖히고 디딤발 앞꿈치로 올라선다
-      if (d.limb === 'f') { kick = st; const k = st.kr, k1 = Math.min(1, k); pivot = -st.s * (d.pivot || 0) * k; roll = st.s * (d.roll || 0) * k1; leanF -= (d.bk || 0) * k1; drop -= .028 * (d.rise || 0) * k1; } }
+      if (d.limb === 'f') { kick = st; const k = st.kr, k1 = Math.min(1, k); pivot = -st.s * (d.pivot || 0) * k; roll = st.s * (d.roll || 0) * k1; leanF -= (d.bk || 0) * k1; drop -= .028 * (d.rise || 0) * k1; }
+      // 체중 이동(lunge)과 골반 회전은 골반 단계(kp), 어깨 비틀기·숙임은 어깨 단계(ks)를 따른다
+      else if (d.chain) { lunge = (d.lunge || 0) * st.kp; pivot = -st.s * (d.pivot || 0) * st.kp; twist = -st.s * (d.twist || 0) * st.ks; leanF = (d.lean || 0) * st.ks; } }
+    const chn = st && st.d.chain ? st : null;
     // 휘청임: 불규칙하게 흔들리고, 무릎이 풀렸다 버텼다 하며, 턱이 떨어진다
     const ra = this.rockT > 0 ? Math.min(1, this.rockT) : 0, tm = this.g.time;
     const rk = ra * (Math.sin(tm * 3.1) * .11 + Math.sin(tm * 5.3 + 1) * .06), kb = ra * (.05 + .05 * Math.max(0, Math.sin(tm * 2.3)));
@@ -462,7 +476,9 @@ class Fighter {
     qEul(pitch, ls * .22 + twist, lat * .38 + roll + rk + iR * IR_SIGN, P.sp);
     const cq = _fq2.copy(P.pq).multiply(P.sp);
     if (live || S === 'reach') this.balance(P, cq, st);
-    const hq = qYaw(yaw + fk.hy, _fq3).multiply(qEul(.08 + duck * .15 + fk.hp + ra * .22, 0, lat * .2 + fk.hr + rk * 1.6, _fq4));
+    // 크로스: 턱을 당겨 치는 쪽 어깨 뒤로 숨긴다(고개를 숙이고 앞손 쪽으로 살짝 기울인다)
+    const chin = chn ? chn.ks : 0;
+    const hq = qYaw(yaw + fk.hy, _fq3).multiply(qEul(.08 + duck * .15 + fk.hp + ra * .22 + .16 * chin, 0, lat * .2 + fk.hr + rk * 1.6 + (chn ? chn.s : 0) * .12 * chin, _fq4));
     P.nk.copy(cq).invert().multiply(hq);
     const che = _f1.set(0, DIM.spine, 0).applyQuaternion(cq).add(P.pel);
     // 가드: 올리고 내리는 목표를 0.08초에 걸쳐 부드럽게 옮긴다. 목표가 한 프레임에 뛰면 스프링을 거쳐도 손이 튄다. 막기 판정(this.block)은 그대로 즉시다
@@ -479,6 +495,13 @@ class Fighter {
       P.f[i].copy(this.ft[i].p);
       flDir(yaw, s * .35, 0, 1, P.kp[i]);
       fwdV(yaw - ls * (lead ? .25 : .85), P.td[i]).y = -.15;
+      if (chn) {
+        if (i === chn.li) {
+          // 뒷발: 앞꿈치를 축으로 뒤꿈치를 바깥으로 돌리며 들어 올린다(골반과 같은 방향)
+          fwdV(yaw - ls * (lead ? .25 : .85) - chn.s * .8 * chn.kf, P.td[i]).y = -.15 - .45 * chn.kf;
+          P.f[i].y += .03 * chn.kf;
+        } else { _f2.set(s * .05, .15, .2).applyQuaternion(cq).add(che); P.h[i].lerp(_f2, .85 * chn.ks); } // 반대 손은 얼굴 가드
+      }
       if (kick) {
         const d = kick.d, k = kick.kr, ka = Math.min(1, k); // 스핀 스루 때는 kr이 1을 넘는다: 몸통·디딤발만 더 돌고 팔은 끝 자세에 머문다
         if (i === kick.li) {
@@ -543,6 +566,9 @@ class Fighter {
         else C = _fc.lerpVectors(G, A, .5);
         bez(G, C, A, st.e, P.h[i]);
       } else P.h[i].lerpVectors(G, A, st.e);
+      // 몸 전체 펀치: 목표가 팔 길이보다 멀어도 팔이 처음부터 다 펴지지 않게, 어깨-손 거리를 진행도(e)만큼만 허용한다.
+      // 그래야 골반·어깨가 먼저 돌고 팔은 마지막에 뻗는다
+      if (d.chain) { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(P.h[i], sh), L = v.length(), Lm = .24 + .38 * st.e; if (L > Lm) P.h[i].copy(sh).addScaledVector(v, Lm / L); }
       if (d.path === 'hook') flDir(yaw, st.s, .35, -.2, P.ep[i]);
       else if (d.path === 'upp') flDir(yaw, st.s * .4, -1, -.3, P.ep[i]);
       else flDir(yaw, st.s * .5, -1, -.1, P.ep[i]);
@@ -555,7 +581,7 @@ class Fighter {
       const h = st.tgt === 'head' ? 1.05 : st.tgt === 'body' ? .8 : st.tgt === 'calf' ? .38 : .55;
       let P1, P2;
       if (front) { P1 = fl(px, pz, yaw, s * .12, ch, .12, _fc); P2 = fl(px, pz, yaw, s * .06, ch + .12, .45, _fc2); }
-      else { P1 = fl(px, pz, yaw, s * .3, ch, -.02, _fc); P2 = fl(px, pz, yaw, s * .68, h, .32, _fc2); }
+      else { P1 = fl(px, pz, yaw, s * .3, ch, -.02, _fc); P2 = fl(px, pz, yaw, s * (d.wide || .68), h, .32, _fc2); } // 카프킥은 옆으로 크게 돌지 않고 짧게 끊어 찬다(wide)
       // 회수는 왔던 큰 원을 되짚지 않고 무릎을 접어 엉덩이 옆(P1)으로 당겼다가 내려놓는다
       if (st.ph < 2) bez3(st.G, P1, P2, A, st.fp, P.f[i]);
       else if (st.spin) {

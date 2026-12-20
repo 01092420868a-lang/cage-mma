@@ -7,7 +7,7 @@ const AIP = {
 };
 const COMBOS = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'lhook'], ['cross', 'lhook'], ['jab', 'rkick'], ['lkick'], ['rkick'], ['jab', 'cross', 'rbody'], ['rhead'], ['teep'], ['lhook', 'cross'], ['jab', 'rupp', 'lhook'], ['bjab', 'lhook'],
   ['jab', 'rhook'], ['lupp', 'cross'], ['cross', 'lhook', 'rhook'], ['lhead']]; // 리어 훅·리드 어퍼·리드 하이킥도 쓴다
-const REACH = { jab: 1.18, cross: 1.18, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp: 1.0, lkick: 1.38, rkick: 1.28, teep: 1.28, rbody: 1.28, lhead: 1.28, rhead: 1.18, bjab: 1.08 };
+const REACH = { jab: 1.18, cross: 1.18, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp: 1.0, lkick: 1.33, rkick: 1.28, teep: 1.28, rbody: 1.28, lhead: 1.28, rhead: 1.18, bjab: 1.08 };
 const STRIKE_KEYS = { jab: ['X'], cross: ['Y'], lhook: ['LB', 'X'], rhook: ['LB', 'Y'], lupp: ['RB', 'X'], rupp: ['RB', 'Y'], lkick: ['A'], rkick: ['B'], lhead: ['LB', 'A'], rhead: ['LB', 'B'], teep: ['RB', 'A'], rbody: ['RB', 'B'], bjab: ['X'] };
 
 class AI {
