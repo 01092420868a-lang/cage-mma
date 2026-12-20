@@ -575,7 +575,13 @@ class Fighter {
         const shj = this.J[SH_IDX[i]], hv = _f3.subVectors(P.h[i], shj), hd = hv.length(), R0 = .45, RM = .6;
         if (hd > R0) P.h[i].copy(shj).addScaledVector(hv, (R0 + (RM - R0) * Math.tanh((hd - R0) / (RM - R0))) / hd);
         if (lead) fl(this.pos.x, this.pos.z, yaw, s * .15, .07, .32, P.f[i]);
-        else { fl(this.pos.x, this.pos.z, yaw, s * .15, .07, -.5, P.f[i]); flDir(yaw, 0, -1, .6, P.kp[i]); P.td[i].lerp(flDir(yaw, 0, -.2, -1, _f3), k); } // 뒷무릎을 꿇으면 발등이 바닥에 눕는다(발끝은 뒤로)
+        else { flDir(yaw, 0, -1, .6, P.kp[i]); // 뒷무릎을 꿇으면 발등이 바닥에 눕는다(발끝은 뒤로).
+          // 바깥으로 돌아간 발끝을 뒤쪽으로 곧장 보간하면 중간에 발끝이 옆을 봐서 무릎-발끝이 어긋난다.
+          // 그래서 먼저 발끝을 앞으로 돌리고(k 0~0.5), 뒤꿈치를 들어 발끝이 앞 → 아래 → 뒤로 무릎이 굽는 면 안에서 돌게 한다
+          const hy = yaw - ls * .85 * Math.max(0, 1 - 2 * k), pa = lerp(.149, 2.95, k), cp = Math.cos(pa);
+          P.td[i].set(Math.sin(hy) * cp, -Math.sin(pa), Math.cos(hy) * cp);
+          // 발끝이 아래를 향하는 동안은 발끝으로 서서 뒤꿈치(발목)가 발 길이만큼 들린다. 안 그러면 발끝이 바닥을 뚫고 앞뒤로 뒤집힌다
+          fl(this.pos.x, this.pos.z, yaw, s * .15, Math.max(.07, .014 + DIM.toe * Math.sin(pa)), -.5, P.f[i]); }
       } else if (S === 'stuffed') {
         fl(this.pos.x, this.pos.z, yaw, s * .22, .06, .42, P.h[i]);
         fl(this.pos.x, this.pos.z, yaw, s * .15, .07, -.45, P.f[i]); flDir(yaw, 0, -1, .6, P.kp[i]); flDir(yaw, 0, -.2, -1, P.td[i]);
