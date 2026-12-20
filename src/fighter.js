@@ -11,6 +11,7 @@ const ROCK_T = 4; // 휘청임 지속(초). 맞을 때마다 최소 1.2초로 �
 const _f1 = new V3(), _f2 = new V3(), _f3 = new V3(), _f4 = new V3(), _fc = new V3(), _fc2 = new V3(), _fd = new V3();
 const _fq = new QT(), _fq2 = new QT(), _fq3 = new QT(), _fq4 = new QT(), _fv = new V3();
 const mkJ = () => Array.from({ length: NJ }, () => new V3());
+const _FT = mkJ(), _FF = mkJ(), _fc3 = new V3(), _fc4 = new V3(), _fc5 = new V3(), _fc6 = new V3();
 
 class Fighter {
   constructor(g, idx, o) {
@@ -582,11 +583,14 @@ class Fighter {
           // 테이크다운: 선 자세 그대로 발목(축)을 중심으로 넘어지는 호를 그린 뒤, 후반에 누운 자세로 섞는다
           const fa = jb.fall, a = sstep(Math.min(1, u / .62)), w = sstep(clamp((u - .38) / .62, 0, 1));
           _fq.setFromAxisAngle(fa.axis, fa.ang * a);
+          const F = fa.td ? this.tdFrom(fa, u) : jb.from;
           for (let i = 0; i < NJ; i++) {
-            _fv.copy(jb.from[i]).sub(fa.piv).applyQuaternion(_fq).add(fa.piv).addScaledVector(fa.mv, a);
+            _fv.copy(F[i]).sub(fa.piv).applyQuaternion(_fq).add(fa.piv).addScaledVector(fa.mv, a);
             if (_fv.y < .04) _fv.y = .04;
-            this.J[i].lerpVectors(_fv, this.J[i], w);
+            _FT[i].copy(_fv);
           }
+          if (fa.td) this.tdHands(fa, u);
+          for (let i = 0; i < NJ; i++) this.J[i].lerpVectors(_FT[i], this.J[i], w);
         } else {
           const h = jb.hold, w = sstep(h ? (u - h) / (1 - h) : u);
           for (let i = 0; i < NJ; i++) this.J[i].lerpVectors(jb.from[i], this.J[i], w);
@@ -617,12 +621,66 @@ class Fighter {
   startJB(dur, fall, hold) { this.jb = { from: this.J.map(v => v.clone()), t: 0, dur, fall, hold: hold || 0 }; }
   // 넘어지는 방향 dir(수평 단위 벡터)으로 ang만큼 기울며 mv만큼 밀린다
   // hip: 골반을 축으로 돌며 엉덩이가 바닥으로 떨어진다(다리가 들리는 더블렉). 아니면 발을 축으로 앞으로 덮친다
-  startFall(dur, dir, ang, mv, hip) {
+  // td: { o: 상대, att: 거는 쪽인지, kind: 'double'|'single'|'body' }
+  startFall(dur, dir, ang, mv, hip, td) {
     const piv = hip ? this.J[J.PEL].clone() : new V3().addVectors(this.J[J.FTL], this.J[J.FTR]).multiplyScalar(.5);
     if (!hip) piv.y = 0;
     const axis = new V3().crossVectors(UPV, dir).normalize();
     const m = dir.clone().multiplyScalar(mv); if (hip) m.y = -(piv.y - .2);
-    this.startJB(dur, { piv, axis, ang, mv: m });
+    if (td) {
+      td.dir = dir.clone(); td.side = new V3(-dir.z, 0, dir.x);
+      // 싱글렉: 거는 쪽 골반에 더 가까운 상대 무릎을 잡는다
+      const o = td.o, me = td.att ? this : o, P = me.J[J.PEL];
+      td.leg = (td.att ? o : this).J[J.KNL].distanceToSquared(P) < (td.att ? o : this).J[J.KNR].distanceToSquared(P) ? 0 : 1;
+    }
+    this.startJB(dur, { piv, axis, ang, mv: m, td });
+  }
+  // 당하는 쪽(더블렉): 넘어지기 전 선 자세에서 두 발을 골반 아래로 모으고 거는 쪽으로 살짝 끌려가게 한다(다리를 감겨 들리는 느낌)
+  tdFrom(fa, u) {
+    const td = fa.td, F = this.jb.from;
+    for (let i = 0; i < NJ; i++) _FF[i].copy(F[i]);
+    if (td.att || td.kind === 'body') return _FF;
+    const m = sstep(Math.min(1, u / .3)), P = F[J.PEL];
+    for (let k = 0; k < 2; k++) {
+      if (td.kind === 'single' && k !== td.leg) continue;
+      const ft = FT_IDX[k], sd = td.side.dot(_fc2.subVectors(F[HIP_IDX[k]], P)) > 0 ? 1 : -1;
+      _fv.set(P.x, F[ft].y, P.z).addScaledVector(td.side, sd * .1).addScaledVector(td.dir, -.1);
+      if (td.kind === 'single') _fv.y += .25; // 잡힌 다리는 들린다
+      _fv.lerpVectors(F[ft], _fv, m);
+      const dT = _fc2.subVectors(_fv, F[ft]);
+      _FF[TOE_IDX[k]].add(dT);
+      // 무릎은 거는 쪽(앞)으로 굽힌다
+      twoBone(_FF[HIP_IDX[k]], _fv, DIM.th, DIM.sh, _fc3.copy(td.dir).negate().addScaledVector(UPV, .3), _FF[KN_IDX[k]], _FF[ft]);
+    }
+    return _FF;
+  }
+  // 거는 쪽 손은 상대 무릎 뒤를 감고, 당하는 쪽 손은 거는 쪽 어깨를 누른다. 끝으로 갈수록 그래플 자세(w)가 덮는다
+  tdHands(fa, u) {
+    const td = fa.td, o = td.o, T = _FT;
+    const rp = td.kind === 'body' ? .4 : td.att ? .12 : .15; // 클린치는 손이 목에서 허리까지 멀리 옮겨 가므로 천천히
+    const g = sstep(Math.min(1, u / rp)) * (1 - sstep(clamp((u - (td.att ? .5 : .4)) / .35, 0, 1)));
+    if (g <= 0) return;
+    for (let i = 0; i < 2; i++) {
+      const sh = i === 0 ? J.SHL : J.SHR, el = i === 0 ? J.ELL : J.ELR, ha = i === 0 ? J.HAL : J.HAR;
+      // 어느 쪽 무릎·어깨를 잡을지는 처음 한 번만 정한다(넘어지며 몸이 돌아도 손이 반대쪽으로 튀지 않게)
+      if (!td.pk) {
+        const sdA = [J.SHL, J.SHR].map(j => td.side.dot(_fc2.subVectors(T[j], T[J.PEL])) > 0 ? 1 : -1);
+        const oL = td.side.dot(_fc2.subVectors(o.J[td.att ? J.KNL : J.SHL], o.J[J.PEL])) > 0 ? 1 : -1;
+        td.pk = sdA.map(sd => ({ sd, j: td.att ? (sd === oL ? J.KNL : J.KNR) : (sd === oL ? J.SHL : J.SHR) }));
+      }
+      const sd = td.pk[i].sd;
+      if (td.att) {
+        if (td.kind === 'body') _fv.copy(o.J[J.PEL]).addScaledVector(td.side, sd * .13).addScaledVector(td.dir, .1);
+        else {
+          // 무릎 뒤: 같은 쪽 무릎(싱글렉은 잡은 무릎 하나를 두 손으로)
+          const kn = td.kind === 'single' ? KN_IDX[td.leg] : td.pk[i].j;
+          _fv.copy(o.J[kn]).addScaledVector(td.dir, .09).addScaledVector(td.side, td.kind === 'single' ? sd * .05 : 0);
+        }
+      } else _fv.copy(o.J[td.pk[i].j]).addScaledVector(UPV, .07);
+      _fc3.copy(T[el]); const hx = _fc4.copy(T[ha]);
+      twoBone(T[sh], _fv, DIM.up, DIM.fo, _fc2.copy(td.side).multiplyScalar(sd).addScaledVector(UPV, -.4), _fc5, _fc6);
+      T[el].lerpVectors(_fc3, _fc5, g); T[ha].lerpVectors(hx, _fc6, g);
+    }
   }
   zones() {
     const Jn = this.J;

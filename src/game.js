@@ -80,7 +80,7 @@ class Game {
     this.startGrapple(a, o, pos, A);
     // 당하는 쪽은 뒤로 넘어가고, 거는 쪽은 허리를 감은 채 앞으로 덮친다
     const d = fwdV(a.yaw, new V3());
-    o.startFall(.85, d, kind === 'single' ? 1.2 : 1.4, .3, 1); a.startFall(.8, d, .7, .25);
+    o.startFall(.85, d, kind === 'single' ? 1.2 : 1.4, .3, 1, { o: a, att: false, kind }); a.startFall(.8, d, .7, .25, 0, { o, att: true, kind });
     a.lockT = Math.max(a.lockT, .6); o.lockT = Math.max(o.lockT, .7);
   }
   clinch(a, o) {
