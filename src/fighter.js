@@ -7,6 +7,9 @@ let KICK_W = 95, KICK_SK = 6;
 const REGEN = { head: [3.2, 2], body: [.7, 3], legs: [.35, 3] }; // [초당 회복량, 회복 시작까지 초]
 const PERM = { head: .08, body: .25, legs: .25 }; // 맞은 양 중 영구 손상 비율
 let SID = 0;
+// 부상 확률(드물게): oblBreak 오블리크 정타 1회당 무릎 꺾임(과부하가 쌓이면 최대 3.5배, 들어오는 체중이면 더),
+// subBreak 관절기 마무리 때 탭 대신 관절이 꺾일 확률(과부하에 비례해 커짐), subRate 깊게 걸린 관절기의 초당 과부하
+const INJ = { oblBreak: .004, subBreak: .06, subRate: 26 };
 const ROCK_T = 4; // 휘청임 지속(초). 맞을 때마다 최소 1.2초로 다시 늘어난다
 const _f1 = new V3(), _f2 = new V3(), _f3 = new V3(), _f4 = new V3(), _fc = new V3(), _fc2 = new V3(), _fd = new V3();
 const _fq = new QT(), _fq2 = new QT(), _fq3 = new QT(), _fq4 = new QT(), _fv = new V3();
@@ -34,6 +37,8 @@ class Fighter {
     this.cap = { head: 100, body: 100, legs: 100 }; this.lastHit = { head: 9, body: 9, legs: 9 };
     this.stats = { thr: 0, land: 0, lh: 0, lb: 0, ll: 0, dmg: 0, td: 0, tda: 0, kd: 0, sub: 0, sweep: 0 };
     this.weak = { neck: 0, arm: 0 }; this.stance = 1;
+    // 부상: br 멍(몸통, 왼·오른다리, 왼·오른팔), jt 관절 과부하(왼·오른무릎, 왼·오른팔꿈치, 왼·오른어깨), 0~100. 경기 내내 남는다
+    this.inj = { br: [0, 0, 0, 0, 0], jt: [0, 0, 0, 0, 0, 0], wn: {} }; this.brk = -1;
   }
   place(x, z, yaw) {
     this.pos.set(x, 0, z); this.vel.set(0, 0, 0); this.yaw = yaw;
@@ -113,7 +118,7 @@ class Fighter {
     if (this.lockT > 0) { mx *= .3; my *= .3; }
     const fw = fwdV(this.yaw, _f1), lf = leftV(this.yaw, _f2);
     const base = my < -.3 ? 1.95 : 2.2;
-    const mul = (.4 + .6 * this.hp.legs / 100) * (.7 + .3 * this.stamF) * (this.strike ? .35 : 1) * (this.block ? .55 : 1) * (this.rockT > 0 ? .55 : 1);
+    const mul = (1 - .3 * Math.max(this.legW(0), this.legW(1))) * (.4 + .6 * this.hp.legs / 100) * (.7 + .3 * this.stamF) * (this.strike ? .35 : 1) * (this.block ? .55 : 1) * (this.rockT > 0 ? .55 : 1);
     if (S !== 'shoot') {
       let tvx = (fw.x * my - lf.x * mx) * base * mul, tvz = (fw.z * my - lf.z * mx) * base * mul;
       // 휘청이면 발이 꼬여 제멋대로 비틀거린다(주로 뒤나 옆으로)
@@ -124,7 +129,7 @@ class Fighter {
       const ak = kexp(S === 'stand' || S === 'idle' ? 11 : 5, dt);
       this.vel.x += (tvx - this.vel.x) * ak; this.vel.z += (tvz - this.vel.z) * ak;
     }
-    if (act && p.pressed(BTN.LS) && this.dashCd <= 0 && this.stam > 8 && this.hp.legs > 30) {
+    if (act && p.pressed(BTN.LS) && this.dashCd <= 0 && this.stam > 8 && this.hp.legs > 30 && Math.max(this.legW(0), this.legW(1)) < .5) {
       let ddx = fw.x * my - lf.x * mx, ddz = fw.z * my - lf.z * mx; const m = Math.hypot(ddx, ddz);
       if (m < .2) { ddx = -fw.x; ddz = -fw.z; } else { ddx /= m; ddz /= m; }
       this.vel.x += ddx * 3.3; this.vel.z += ddz * 3.3; this.stam -= 6; this.dashCd = .5;
@@ -185,6 +190,7 @@ class Fighter {
     if (d.limb === 'h' && (this.lean.y < -.45 || (this.pad && this.pad.ry < -.6))) tgt = 'body'; // 숙이는 중이거나 스틱을 막 내린 순간
     const st = this.strike = { d, n, id: ++SID, t: 0, st: d.st / sm, ac: d.ac, rc: d.rc / sm, s, li: s > 0 ? 0 : 1, tgt, e: 0, ph: 0, r: 0, hit: false, aim: new V3(), dir: new V3(0, 0, 1), G: new V3(), bonus: 1, kc: 0, kr: 0, kx: 0, fp: 0, kf: 0, kp: 0, ks: 0 };
     if (this.counterT > 0) { st.st *= .8; st.bonus = 1.3; this.counterT = 0; }
+    { const w = d.limb === 'f' ? this.legW(st.li) : this.armW(st.li); if (w > 0) { st.st *= 1 + .25 * w; st.rc *= 1 + .2 * w; } } // 다친 팔다리는 느리다
     if (this.slipT < .5) st.bonus = Math.max(st.bonus, 1.25);
     if (d.limb === 'f') {
       st.G.copy(this.ft[st.li].p); this.ft[st.li].t = 1;
@@ -304,7 +310,7 @@ class Fighter {
   // ---- 피격 ----
   takeHit(att, st, zone) {
     const d = st.d, g = this.g;
-    let dmg = d.dmg * (.6 + .4 * att.stamF) * st.bonus;
+    let dmg = d.dmg * (.6 + .4 * att.stamF) * st.bonus * (1 - .35 * (d.limb === 'f' ? att.legW(st.li) : att.armW(st.li))); // 다친 팔다리로 치면 약하다
     const counter = (this.strike && this.strike.ph < 2) || this.state === 'shoot';
     if (counter) dmg *= 1.35;
     const kc = d.path === 'knee' && this.state === 'shoot'; if (kc) dmg *= 1.6; // 태클로 숙여 들어오는 머리에 니: 들어오는 힘까지 더해진다
@@ -319,7 +325,7 @@ class Fighter {
       st.rc += .3; this.counterT = .6; g.event(this, '패리!'); SFX.block(); this.pad.rumble(.1, .5, 60); return 'parry';
     }
     let blocked = false;
-    if (zone !== 'legs' && this.block && ang < 1.1) { blocked = true; dmg *= zone === 'head' ? .15 : .3; this.stam -= d.dmg * .9; }
+    if (zone !== 'legs' && this.block && ang < 1.1) { blocked = true; dmg *= zone === 'head' ? .15 : .3; this.stam -= d.dmg * .9; this.bruise(3, d.dmg * .25); this.bruise(4, d.dmg * .25); } // 막은 팔뚝에 멍
     // 맞은 방향
     const afw = fwdV(att.yaw, _f1), alf = leftV(att.yaw, _f2), dir = _fd.copy(afw);
     if (d.path === 'hook' || d.path === 'kick') dir.multiplyScalar(.5).addScaledVector(alf, -st.s * .85);
@@ -332,8 +338,21 @@ class Fighter {
       this.stun += (d.stun || dmg) * (blocked ? .15 : 1) * (1 + (100 - this.hp.head) / 80) * (counter ? 1.4 : 1) * (kc ? 1.8 : 1);
       fk.vhp += dir.dot(mfw) * pw * 1.6 - (d.path === 'upp' ? pw : 0); fk.vhy += dir.dot(mlf) * pw * 1.8; fk.vhr += dir.dot(mlf) * pw * .8;
     } else if (zone === 'body') {
-      this.applyDmg('body', dmg); this.stam -= dmg * (blocked ? .3 : .9); fk.vsp += pw * 1.4;
+      this.applyDmg('body', dmg); this.stam -= dmg * (blocked ? .3 : .9); fk.vsp += pw * 1.4; if (!blocked) this.bruise(0, dmg * 1.3);
     } else { this.applyDmg('legs', dmg); fk.vsp += pw * .4; }
+    // 다리: 맞은 쪽(공격 발에 가까운 무릎)에 멍과 무릎 부담. 오블리크 킥 정타는 무릎을 뒤로 꺾을 수 있다
+    let kneeBreak = false;
+    if (zone === 'legs' && !blocked) {
+      const tip = att.J[d.limb === 'f' ? FT_IDX[st.li] : HA_IDX[st.li]], li = tip.distanceTo(this.J[J.KNL]) < tip.distanceTo(this.J[J.KNR]) ? 0 : 1;
+      this.bruise(1 + li, dmg * 1.4);
+      if (d.limb === 'f') {
+        const lead = li === (this.stance > 0 ? 0 : 1), clean = d.path === 'obl' && lead && this.ft[li].t >= 1 && this.kneeFlex(li) < 54; // 땅을 딛고 체중이 실린 앞다리, 평소 스탠스(약 50°)보다 펴진 무릎
+        const into = Math.max(0, this.vel.dot(fwdV(this.yaw, _f1))); // 앞으로 들어오며 체중을 실은 다리
+        this.jointLoad(li, d.path === 'obl' ? (clean ? 9 + 4 * into : 3) : dmg * .18);
+        if (clean) { const L = this.inj.jt[li] / 100; kneeBreak = chance(INJ.oblBreak * (1 + 2.5 * L * L) * (1 + Math.min(1.5, into))); }
+        st.clean = clean;
+      }
+    }
     { const m = (zone === 'legs' ? .012 : .03) * pw; fk.vpx += dir.x * m; fk.vpz += dir.z * m; }
     const push = (d.push || .7) * (blocked ? .6 : 1);
     this.vel.x += dir.x * push; this.vel.z += dir.z * push;
@@ -348,6 +367,7 @@ class Fighter {
     if (d.lock) { this.lockT = Math.max(this.lockT, d.lock); if (this.state === 'stand') { const fw = fwdV(this.yaw, _f1), v = this.vel.dot(fw); if (v > 0) this.vel.addScaledVector(fw, -v); } } // 전진을 끊고 잠깐 굳는다
     if (this.state === 'shoot') { this.state = 'stuffed'; this.stuffT = .6; this.sprw = false; this.sh.done = true; }
     const imp = { pos: this.J[zone === 'head' ? J.HEAD : J.CHE].clone(), vec: dir.clone().multiplyScalar(2 + dmg * .18) };
+    if (kneeBreak) { this.inj.jt[this.brk = (this.J[J.KNL].distanceTo(att.J[FT_IDX[st.li]]) < this.J[J.KNR].distanceTo(att.J[FT_IDX[st.li]]) ? 0 : 1)] = 100; g.event(this, '무릎 꺾임!'); imp.pos.copy(this.J[KN_IDX[this.brk]]); imp.vec.copy(dir).multiplyScalar(1.4).setY(-.6); return this.ko(att, imp, 'TKO', '무릎 부상'); }
     if (this.hp.head <= 0) return this.ko(att, imp, 'KO', d.n);
     if (zone === 'head' && this.hp.head < 35 && (dmg >= 10 || counter) && chance((35 - this.hp.head) / 35 * (counter ? .32 : .14) * Math.min(1.4, dmg / 12))) return this.ko(att, imp, 'KO', d.n);
     // 한 방: 체력이 남아 있어도 깨끗하게 들어간 강타(특히 카운터·헤드킥)는 드물게 바로 눕힌다. 실제 UFC 피니시의 절반가량이 1라운드에 나오는 이유
@@ -372,6 +392,17 @@ class Fighter {
     if (this.unans < 1.8) return false;
     this.ko(att, { pos: this.J[J.HEAD].clone(), vec: dir.clone().multiplyScalar(2.5) }, 'TKO', d.limb === 'f' ? '킥 연타' : '펀치 연타'); return true;
   }
+  // ---- 부상 ----
+  bruise(k, a) { this.inj.br[k] = Math.min(100, this.inj.br[k] + a); }
+  // 관절 과부하: 55를 넘으면 경고(절뚝임·기능 저하)를 한 번 띄운다
+  jointLoad(j, a) {
+    const t = this.inj.jt, b = t[j]; t[j] = Math.min(100, b + a);
+    if (b < 55 && t[j] >= 55 && !this.inj.wn[j]) { this.inj.wn[j] = 1; this.g.event(this, ['절뚝임', '절뚝임', '팔꿈치 통증', '팔꿈치 통증', '어깨 통증', '어깨 통증'][j]); }
+  }
+  // 경고 단계 기능 저하(0~1): 과부하 45부터 100까지
+  legW(i) { return clamp((this.inj.jt[i] - 45) / 55, 0, 1); }
+  armW(i) { return clamp((Math.max(this.inj.jt[2 + i], this.inj.jt[4 + i]) - 45) / 55, 0, 1); }
+  kneeFlex(i) { const J0 = this.J, a = _f1.subVectors(J0[KN_IDX[i]], J0[HIP_IDX[i]]), b = _f2.subVectors(J0[FT_IDX[i]], J0[KN_IDX[i]]); return Math.acos(clamp(a.dot(b) / (a.length() * b.length() || 1), -1, 1)) * 57.3; }
   applyDmg(z, d) {
     this.hp[z] -= d; this.lastHit[z] = 0;
     this.cap[z] = Math.max(25, this.cap[z] - d * PERM[z]);
@@ -469,7 +500,9 @@ class Fighter {
     // 휘청임: 불규칙하게 흔들리고, 무릎이 풀렸다 버텼다 하며, 턱이 떨어진다
     const ra = this.rockT > 0 ? Math.min(1, this.rockT) : 0, tm = this.g.time;
     const rk = ra * (Math.sin(tm * 3.1) * .11 + Math.sin(tm * 5.3 + 1) * .06), kb = ra * (.05 + .05 * Math.max(0, Math.sin(tm * 2.3)));
-    let ph = STAND_H - duck * .2 - drop - (this.stam < 15 ? .03 : 0) - kb;
+    // 절뚝임: 다친 무릎에 체중이 실릴 때마다 골반이 툭 떨어진다(걸을수록 크게)
+    const lw = Math.max(this.legW(0), this.legW(1)), limp = lw > 0 && (S === 'stand' || S === 'idle') ? lw * clamp(Math.hypot(this.vel.x, this.vel.z) / 1.2, .25, 1) * Math.max(0, Math.sin(this.g.time * 8.5)) : 0;
+    let ph = STAND_H - duck * .2 - drop - (this.stam < 15 ? .03 : 0) - kb - .045 * limp;
     let pitch = .12 + duck * .5 - sway * .35 + leanF + fk.sp + kb * 1.5, fwdOff = lunge - sway * .08, k = 0;
     if (S === 'shoot') { k = sstep(this.sh.t / .26); ph = lerp(ph, .52, k); pitch = lerp(pitch, 1.0, k); fwdOff += k * .12; }
     else if (S === 'stuffed') { ph = .45; pitch = 1.15; }
@@ -651,7 +684,15 @@ class Fighter {
     if (this.state === 'down' || this.state === 'ko') {
       for (let i = 0; i < NJ; i++) this.J[i].copy(this.rag.p[i]); this.wasRag = true;
       // 래그돌은 점과 막대뿐이라 무릎이 반대로 꺾일 수 있다: 보여 줄 관절만 무릎 경첩·고관절 범위에 다시 맞춘다
-      for (let i = 0; i < 2; i++) refitLeg(this.J[HIP_IDX[i]], this.J[KN_IDX[i]], this.J[FT_IDX[i]], this.J[TOE_IDX[i]], this.J, i ? -1 : 1);
+      for (let i = 0; i < 2; i++) {
+        const H = this.J[HIP_IDX[i]], K = this.J[KN_IDX[i]], Fo = this.J[FT_IDX[i]], To = this.J[TOE_IDX[i]];
+        refitLeg(H, K, Fo, To, this.J, i ? -1 : 1);
+        // 오블리크 킥으로 꺾인 무릎: 접히는 반대쪽으로 25° 과신전된 채 쓰러진다
+        if (this.brk === i) {
+          const u = _f1.subVectors(Fo, H).normalize(), c = _f2.copy(H).addScaledVector(u, _f3.subVectors(K, H).dot(u)), n = _f3.subVectors(K, c);
+          if (n.lengthSq() > 1e-8) { n.normalize(); const tf = _f4.subVectors(To, Fo); Fo.copy(H).addScaledVector(u, 2 * DIM.th * Math.cos(.218)); K.copy(H).addScaledVector(u, DIM.th * Math.cos(.218)).addScaledVector(n, -DIM.th * Math.sin(.218)); To.copy(Fo).add(tf); }
+        }
+      }
     } else {
       // 2차 스프링: 예전 1차 보간(초당 비율 r)과 반응 시간이 비슷하도록 고유진동수 w ≈ 2.15r
       const w = 2.15 * (this.gr ? this.gr.blendK : this.state === 'tapped' ? 5 : (this.riseT > 0 ? 7 : 24)), wl = [w, w, w, w], sk = this.swm.sk;
@@ -700,7 +741,7 @@ class Fighter {
         if (this.jb.t >= this.jb.dur) this.jb = null;
       }
     }
-    this.mq.update(this.J); this.mq.setDamage(this.hp.head);
+    this.mq.update(this.J); this.mq.setDamage(this.hp.head); this.mq.setInjury(this.inj);
   }
   // 그라운드·클린치에서 맞은 반동. 이 상태의 자세 보간은 느려서(초당 약 19rad) 0.1초짜리 반동을 지워 버리므로 관절에 직접 얹는다.
   // 몸통: 골반을 축으로 상체가 앞으로 접힌다(누워 있으면 웅크리듯 말린다). 머리: 가슴을 축으로 고개가 젖혀지고 돌아간다

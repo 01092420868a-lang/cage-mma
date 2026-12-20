@@ -149,7 +149,7 @@ const Net = {
     if (!this.r || !this.other) return;
     this.sendT -= dt; if (this.sendT > 0) return; this.sendT = 1 / 30;
     const R = v => Math.round(v * 1000);
-    const fs = f => ({ J: f.J.flatMap(v => [R(v.x), R(v.y), R(v.z)]), hp: ['head', 'body', 'legs'].map(k => Math.round(f.hp[k])), cap: ['head', 'body', 'legs'].map(k => Math.round(f.cap[k])), st: Math.round(f.stam), sm: Math.round(f.stamMax), s: f.state, rk: f.rockT > 0 ? 1 : 0, y: Math.round(f.yaw * 100) / 100, p: [R(f.pos.x), R(f.pos.z)] });
+    const fs = f => ({ J: f.J.flatMap(v => [R(v.x), R(v.y), R(v.z)]), hp: ['head', 'body', 'legs'].map(k => Math.round(f.hp[k])), cap: ['head', 'body', 'legs'].map(k => Math.round(f.cap[k])), st: Math.round(f.stam), sm: Math.round(f.stamMax), ij: [...f.inj.br, ...f.inj.jt].map(Math.round), s: f.state, rk: f.rockT > 0 ? 1 : 0, y: Math.round(f.yaw * 100) / 100, p: [R(f.pos.x), R(f.pos.z)] });
     const gr = g.gr, gf = g.F[1];
     const gi = gr ? { p: gr.pos, t: gr.top.idx, A: [R(gr.A.x), R(gr.A.z)],
       tr: gr.tr ? { w: gr.tr.who.idx, d: gr.tr.dir, n: gr.tr.def.n, t: Math.round(gr.tr.t * 100) / 100 } : null,

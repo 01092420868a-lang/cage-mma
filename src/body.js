@@ -256,6 +256,25 @@ class Mannequin {
     this.knJ = [M(GEO.sph, joint), M(GEO.sph, joint)]; this.shin = [M(GEO.cyl, skin), M(GEO.cyl, skin)];
     this.foot = [M(GEO.box, dark), M(GEO.box, dark)];
     this.qP = new QT(); this.qC = new QT(); this.qH = new QT();
+    // 멍: 부위마다 피부 재질을 따로 두고 맞은 만큼 붉은 보라색으로, 관절 과부하는 무릎·팔꿈치가 붉게 부어 보인다
+    const cl = m => m.clone();
+    this.bm = [cl(skin), cl(skin), cl(skin), cl(skin), cl(skin)];
+    this.chest.material = this.abd.material = this.bm[0];
+    for (let i = 0; i < 2; i++) { this.th[i].material = this.shin[i].material = this.bm[1 + i]; this.ua[i].material = this.fa[i].material = this.bm[3 + i]; }
+    this.jm = [cl(joint), cl(joint), cl(joint), cl(joint)];
+    for (let i = 0; i < 2; i++) { this.knJ[i].material = this.jm[i]; this.elJ[i].material = this.jm[2 + i]; }
+    this.jBase = joint.color.clone(); this.bruiseC = new THREE.Color(0x7a4a68); this.swellC = new THREE.Color(0xb8443a);
+    this._inj = ''; this.kS = [1, 1];
+  }
+  setInjury(inj) {
+    const k = inj.br.map(v => v | 0).join() + '|' + inj.jt.map(v => v | 0).join(); if (k === this._inj) return; this._inj = k;
+    for (let i = 0; i < 5; i++) this.bm[i].color.copy(this.skinBase).lerp(this.bruiseC, clamp(inj.br[i] / 100, 0, 1) * .75);
+    const jt = inj.jt;
+    for (let i = 0; i < 2; i++) {
+      this.jm[i].color.copy(this.jBase).lerp(this.swellC, clamp((jt[i] - 20) / 80, 0, 1));
+      this.jm[2 + i].color.copy(this.jBase).lerp(this.swellC, clamp((Math.max(jt[2 + i], jt[4 + i]) - 20) / 80, 0, 1));
+      this.kS[i] = 1 + .25 * clamp((jt[i] - 40) / 60, 0, 1);
+    }
   }
   setDamage(head) { this.headM.color.copy(this.skinBase).lerp(this.hurt, clamp((100 - head) / 100, 0, 1) * .65); }
   update(Jt) {
@@ -285,7 +304,7 @@ class Mannequin {
       const hp = Jt[HIP_IDX[i]], kn = Jt[KN_IDX[i]], ft = Jt[FT_IDX[i]], toe = Jt[TOE_IDX[i]];
       placeSeg(this.th[i], hp, kn, .074);
       placeSeg(this.shorts[i], hp, _b.lerpVectors(hp, kn, .45), .09);
-      this.knJ[i].position.copy(kn); this.knJ[i].scale.setScalar(.058);
+      this.knJ[i].position.copy(kn); this.knJ[i].scale.setScalar(.058 * this.kS[i]);
       placeSeg(this.shin[i], kn, ft, .054);
       const fm = this.foot[i];
       fm.position.lerpVectors(ft, toe, .4);

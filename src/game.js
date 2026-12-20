@@ -110,7 +110,7 @@ class Game {
   onKnockdown(f, att, why) {
     this.flash('넉다운!', 1.2); this.shake = 1; this.hitstop = .12; SFX.crowd(.8, 2);
   }
-  finish(w, method, detail) {
+  finish(w, method, detail, ftxt) {
     if (this.phase === 'over') return;
     const l = w.opp;
     this.phase = 'over'; this.phaseT = 0;
@@ -121,7 +121,7 @@ class Game {
     if (wasGr || w.state === 'grapple') { w.pos.set(w.J[0].x, 0, w.J[0].z); if (method === 'SUB') w.startJB(1.25, null, .4); else w.startJB(.7); w.initFeet(); } // 서브미션은 탭을 받고 0.5초쯤 기술을 붙잡았다가 풀고 일어난다
     if (method === 'SUB') l.state = 'tapped';
     if (method === 'KO') this.slowmo = 1.4;
-    const txt = { KO: 'KO!', TKO: 'TKO!', SUB: '탭아웃!', DEC: '판정' }[method] || method;
+    const txt = ftxt || { KO: 'KO!', TKO: 'TKO!', SUB: '탭아웃!', DEC: '판정' }[method] || method;
     this.flash(txt, 2.5); SFX.crowd(1, 3); setTimeout(() => SFX.bell(), 250);
   }
   endRound() {
@@ -255,7 +255,8 @@ class Game {
       ['head', 'body', 'legs'].forEach((z, n) => { f.hp[z] = num(d.hp && d.hp[n], -50, 100); f.cap[z] = num(d.cap && d.cap[n], 0, 100); });
       f.stam = num(d.st, 0, 100); f.stamMax = num(d.sm, 0, 100); f.state = String(d.s || 'stand'); f.rockT = d.rk ? 1 : 0;
       f.yaw = num(d.y, -10, 10); if (Array.isArray(d.p)) f.pos.set(num(d.p[0], -2e4, 2e4) / 1000, 0, num(d.p[1], -2e4, 2e4) / 1000);
-      f.mq.update(f.J); f.mq.setDamage(f.hp.head);
+      if (Array.isArray(d.ij) && d.ij.length === 11) d.ij.forEach((v, n) => { if (n < 5) f.inj.br[n] = num(v, 0, 100); else f.inj.jt[n - 5] = num(v, 0, 100); });
+      f.mq.update(f.J); f.mq.setDamage(f.hp.head); f.mq.setInjury(f.inj);
     });
     const g = s.g;
     if (g && POS_NAME[g.p]) {
@@ -742,6 +743,7 @@ const HELP_HTML = `<h2>조작법</h2><div class="help">
 <p><kbd>LT</kbd>+버튼 = 서브미션. 상대가 걸어올 때 <kbd>LT</kbd>를 눌러 차단.</p><p>서브미션 힘겨루기는 게이지 겹치기다. 왼쪽 스틱(터치는 화면 아무 데나 대고 좌우로 끌기)으로 자기 막대를 움직인다. 거는 쪽은 넓은 막대로 상대의 좁은 막대를 덮고 있으면 잠기고, 막는 쪽은 막대를 빼내 있으면 풀린다. 진행 막대가 끝까지 가면 탭 또는 탈출이다. 거는 쪽 막대 폭은 기술 난이도, 상대의 대미지와 스태미나에 따라 넓어진다. 막는 쪽 막대는 지칠수록 느리고, 덮인 동안에는 더 둔해진다. 구석에 몰리면 상대 막대를 뚫고 반대쪽으로 빠져나가야 한다. 서브미션은 진입 동작이 끝나도 그립·각도가 안 나오면 그대로 실패한다(쉬운 기술일수록, 상대가 지치거나 흔들렸을수록 잘 잠긴다). 메뉴의 '서브미션 걸기'로 거는 난이도를 바꾼다.</p><p>패스·가드 회복·스윕·탈출·테이크다운 힘겨루기는 심리전이다. 밀기(X·Y), 버티기(A), 숨 고르기(B) 중 하나를 고르면 바꿀 때까지 유지되고, 약 0.8초마다 박자 원이 닫히며 서로의 선택을 맞춰 본다. 밀기는 숨 고르기에 크게 이기고, 버티기는 밀기를 막아 내고, 숨 고르기는 버티기보다 유리하면서 스태미나를 채운다. 밀기끼리 부딪히면 힘(우세도·스태미나)이 센 쪽이 민다. 밀기는 스태미나가 많이 든다.</p>
 <h3>기타</h3><p><kbd>BACK</kbd> 시점 전환 · <kbd>START</kbd> 일시정지</p>
 <h3>터치 (태블릿)</h3><p>왼손 엄지: 왼쪽 아무 데나 대고 끌면 이동, 두 번 톡 치면 대시.</p><p>스탠딩, 오른손 엄지: 왼손·오른손·왼발·오른발 네 버튼. 톡 치면 기본기(잽, 크로스, 카프킥, 로킥), 옆으로 밀면 훅·팁킥·미들킥, 위로 밀면 어퍼·하이킥·헤드킥, 손 버튼을 아래로 밀면 바디 펀치, 왼발을 아래로 밀면 오블리크 킥(상대 앞무릎을 밟아 전진을 끊는다), 오른발을 아래로 밀면 니킥(태클로 들어오는 상대에게 카운터로 크게 들어간다). 가드는 누르고 있는 동안 막고, 누른 채 밀면 머리를 빼서 피한다. 잡기는 톡 = 클린치, 아래로 = 더블렉, 옆으로 = 싱글렉. 기술이 나가면 버튼 위에 이름이 잠깐 뜬다.</p><p>그라운드·클린치: 포지션, 서브미션, 타격, 커버 네 버튼. 포지션과 서브미션은 누르면 지금 쓸 수 있는 것만 펼쳐지고(서브미션에는 난이도가 적힌다), 고르거나 3초가 지나면 닫힌다. 타격은 톡 = 펀치(좌우 번갈아), 위로 = 엘보, 아래로 = 니킥. 스프롤·서브미션 차단처럼 노란 버튼이 뜨면 바로 누른다. 서브미션 힘겨루기 중에는 화면을 좌우로 끌고, 전환 힘겨루기 중에는 밀기·버티기·숨 고르기 버튼을 고른다. 위의 "시점"·"일시정지"는 길게 누른다.</p>
+<h3>부상</h3><p>맞은 부위에 멍이 들고, 킥과 관절기를 받으면 무릎·팔꿈치·어깨에 부담이 쌓인다(관절이 붉게 붓는다). 많이 쌓이면 절뚝이거나 그 팔다리가 느리고 약해진다. 체중이 실린 앞다리에 오블리크 킥이 제대로 들어가면 드물게 무릎이 꺾여 TKO(무릎 부상)로 끝나고, 관절기에 탭이 늦으면 드물게 관절이 꺾인다(테크니컬 서브미션).</p>
 <h3>규칙 (UFC)</h3><p>5분 5라운드, 라운드 사이 1분 휴식. 부심 3명이 10점 필수제로 채점(만장일치·스플릿·다수결). 3넉다운 룰 없음, 대신 심판이 위험하다고 보면 멈춘다. 쓰러진 상대 머리에 니킥 금지. 공방 없이 버티면 심판이 클린치를 떼거나 스탠드업시킨다.</p>
 <p class="kb">키보드: WASD 이동 · 방향키 RS · J/I/K/L = X/Y/A/B · U/O = LB/RB · Shift = LT · Space = RT · Q/E = 스틱 클릭 · C = BACK · Esc = START</p></div>`;
 

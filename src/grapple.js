@@ -459,12 +459,24 @@ class Grapple {
     const L = subLv(d);
     this.sub = this.mkStruggle(atk, 'sub', d.n, { pr: k.pr * L.pr, er: k.er * L.er, hw: k.hw, lim: d.lim, lv: d.lv || 3 });
     this.sub.d = d;
+    // 관절기는 팔꿈치(암바) 또는 어깨(키무라·아메리카나)에 부담이 쌓인다. 어느 팔인지는 한 번 정한다
+    if (d.lim === 'arm') this.sub.jt = (/암바/.test(d.n) ? 2 : 4) + (Math.random() < .5 ? 0 : 1);
     SFX.crowd(.6, 1.5);
   }
   updateSub(dt) {
     const s = this.sub, A = s.atk, D = s.def, g = this.g;
     const r = this.stepStruggle(s, dt);
-    if (r === 'atk') { this.sub = null; D.state = 'tapped'; D.tapLim = s.d.lim; D.tapT = 0; g.finish(A, 'SUB', s.d.n); }
+    // 깊게 걸릴수록(x>0.3) 관절에 부담이 쌓인다. 탈출해도 남아서 그 팔이 약해진다
+    if (s.jt != null && s.x > .3) D.jointLoad(s.jt, INJ.subRate * (s.x - .3) / .7 * dt);
+    if (r === 'atk') {
+      this.sub = null;
+      // 탭을 늦게 하면 관절이 먼저 꺾인다: 과부하가 쌓인 만큼 확률이 커진다(실제로는 심판이 멈추는 '테크니컬 서브미션')
+      const L = s.jt != null ? D.inj.jt[s.jt] / 100 : 0;
+      if (s.jt != null && chance(INJ.subBreak * (.4 + 2 * L * L))) {
+        D.inj.jt[s.jt] = 100; D.state = 'tapped'; D.tapLim = s.d.lim; D.tapT = 0;
+        g.event(D, (s.jt < 4 ? '팔꿈치' : '어깨') + ' 꺾임!'); g.finish(A, 'SUB', s.d.n + ' · ' + (s.jt < 4 ? '팔꿈치' : '어깨') + ' 부상', '관절 꺾임!');
+      } else { D.state = 'tapped'; D.tapLim = s.d.lim; D.tapT = 0; g.finish(A, 'SUB', s.d.n); }
+    }
     else if (r === 'def') {
       this.sub = null; A.lockT = 1.1; A.stam -= 8; D.weak[s.d.lim] = (D.weak[s.d.lim] || 0) + .08;
       g.event(D, '탈출!'); SFX.block();
