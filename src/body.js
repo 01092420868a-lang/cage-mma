@@ -150,9 +150,10 @@ function floorToe(F, To, K, H) {
 }
 // 무릎 돌림 속도 제한: 무릎이 엉덩이-발목 축을 중심으로 한 프레임에 maxA(rad)보다 많이 돌면(IK 폴이 뒤집혀 무릎이 반대편으로 튀는 경우)
 // 지난 프레임 방향에서 maxA만큼만 돌린다. 축 둘레로 돌리므로 뼈 길이·발 위치는 그대로고, 발끝도 같이 돌린다.
-// prev: 지난 프레임의 무릎 방향(축에 수직인 단위벡터), has: prev가 유효한지. 반환값이 다음 프레임의 has다
+// prev: 지난 프레임의 무릎 방향(축에 수직인 단위벡터), has: prev가 유효한지. 반환값이 다음 프레임의 has다.
+// 팔에도 쓴다(H=어깨, K=팔꿈치, F=손, To=null)
 const _sa = new V3(), _sk = new V3(), _sp = new V3(), _sx = new V3(), _swq = new QT(), _sK = new V3(), _sT = new V3();
-function limitSwivel(H, K, F, To, prev, has, maxA) {
+function limitSwivel(H, K, F, To, prev, has, maxA, AX, sd) {
   const a = _sa.subVectors(F, H), la = a.length(); if (la < 1e-4) return has; a.multiplyScalar(1 / la);
   const k = _sk.subVectors(K, H); k.addScaledVector(a, -k.dot(a)); const lk = k.length();
   if (lk < .03) return has; // 거의 편 다리는 무릎 방향이 정해지지 않는다: 지난 방향을 그대로 기억해 둔다
@@ -165,9 +166,20 @@ function limitSwivel(H, K, F, To, prev, has, maxA) {
       if (Math.abs(ang) > maxA) {
         _swq.setFromAxisAngle(a, Math.sign(ang) * maxA - ang);
         _sK.copy(K).sub(H).applyQuaternion(_swq).add(H);
-        if (_sK.y >= KNEE_FLOOR || _sK.y >= K.y) { // 돌린 무릎이 바닥을 뚫으면 두지 않는다
-          K.copy(_sK); _sT.copy(To).sub(F).applyQuaternion(_swq).add(F); To.copy(_sT); floorToe(F, To, K, H);
-          k.applyQuaternion(_swq);
+        // 짧은 쪽 길이 바닥 밑으로 깊이 지나가면, 실제 사람처럼 무릎을 들어 위로(반대 방향) 넘긴다
+        // (AX=[X,Y,Z] 골반 축과 sd를 주면, 넘기는 길이 고관절 범위를 지금보다 5° 넘게 벗어날 때는 넘기지 않는다)
+        if (Math.min(K.y, KNEE_FLOOR) - _sK.y >= .02) {
+          _swq.setFromAxisAngle(a, -Math.sign(ang) * maxA - ang);
+          _sK.copy(K).sub(H).applyQuaternion(_swq).add(H);
+          if (AX && hipViol(H, _sK, AX[0], AX[1], AX[2], sd) > Math.max(5, hipViol(H, K, AX[0], AX[1], AX[2], sd) + 5)) _sK.y = -1;
+        }
+        // 바닥에 닿은 무릎이 축 반대편으로 넘어갈 때는 그 사이 길이 바닥 밑을 지난다. 2cm 안이면 바닥 높이에 붙여 미끄러지듯 넘어가게 하고
+        // (뼈 길이 오차 2cm 이하), 더 깊으면 돌리지 않는다
+        const dip = Math.min(K.y, KNEE_FLOOR) - _sK.y;
+        if (dip < .02) {
+          if (dip > 0) _sK.y += dip;
+          K.copy(_sK); k.applyQuaternion(_swq);
+          if (To) { _sT.copy(To).sub(F).applyQuaternion(_swq).add(F); To.copy(_sT); floorToe(F, To, K, H); }
         }
       }
     }

@@ -11,6 +11,7 @@ let SID = 0;
 // subBreak 관절기 마무리 때 탭 대신 관절이 꺾일 확률(과부하에 비례해 커짐), subRate 깊게 걸린 관절기의 초당 과부하
 const INJ = { oblBreak: .004, subBreak: .06, subRate: 26 };
 const ROCK_T = 4; // 휘청임 지속(초). 맞을 때마다 최소 1.2초로 다시 늘어난다
+const LIMB_J = [J.KNL, J.FTL, J.TOEL, J.KNR, J.FTR, J.TOER, J.ELL, J.HAL, J.ELR, J.HAR];
 const _f1 = new V3(), _f2 = new V3(), _f3 = new V3(), _f4 = new V3(), _fc = new V3(), _fc2 = new V3(), _fd = new V3();
 const _fq = new QT(), _fq2 = new QT(), _fq3 = new QT(), _fq4 = new QT(), _fv = new V3();
 const mkJ = () => Array.from({ length: NJ }, () => new V3());
@@ -754,21 +755,32 @@ class Fighter {
           if (h && u < h) { const r = .2 * u / h; for (const j of [J.HAL, J.HAR]) this.J[j].lerp(jb.from[J.CHE], r); for (const j of [J.ELL, J.ELR]) this.J[j].lerp(jb.from[J.CHE], r * .5); }
         }
         // 두 자세를 위치로 섞으면 팔다리 길이가 늘었다 줄었다 한다(최대 33cm): 섞은 뒤 뼈 길이와 관절 제한을 다시 맞춘다
-        const Jn = this.J;
-        for (let i = 0; i < 2; i++) {
+        // 섞기가 끝나면(u=1) 이 보정이 없는 자세로 바로 넘어가므로, 끝 30% 동안 보정 전 관절 쪽으로 서서히 되돌려 끝 프레임에서 튀지 않게 한다
+        const Jn = this.J, rb = jb.fall ? 0 : sstep(clamp((u - .7) / .3, 0, 1));
+        if (rb > 0) for (const j of LIMB_J) _FT[j].copy(Jn[j]);
+        const refit = () => { for (let i = 0; i < 2; i++) {
           refitLeg(Jn[HIP_IDX[i]], Jn[KN_IDX[i]], Jn[FT_IDX[i]], Jn[TOE_IDX[i]], Jn, i ? -1 : 1);
           _fv.addVectors(Jn[SH_IDX[i]], Jn[HA_IDX[i]]).multiplyScalar(.5).negate().add(Jn[EL_IDX[i]]);
           if (_fv.lengthSq() < 1e-8) _fv.set(0, -1, 0);
           _fc2.copy(Jn[HA_IDX[i]]); twoBone(Jn[SH_IDX[i]], _fc2, DIM.up, DIM.fo, _fv, Jn[EL_IDX[i]], Jn[HA_IDX[i]]);
-        }
+        } };
+        refit();
+        // 되돌린 위치를 목표·폴로 한 번 더 맞춰 뼈 길이를 지킨다(u=1이면 보정 전 자세 그대로가 된다)
+        if (rb > 0) { for (const j of LIMB_J) Jn[j].lerp(_FT[j], rb); refit(); }
         if (this.jb.t >= this.jb.dur) this.jb = null;
       }
     }
     // 무릎이 엉덩이-발목 축을 중심으로 초당 900°보다 빨리 돌지 않게 한다(폴 뒤집힘으로 무릎이 반대편으로 튀는 것 방지). 순간이동(리셋) 뒤엔 새로 잡는다
-    if (!this.swv) this.swv = [new V3(), new V3()], this.swh = [false, false];
-    if (this.J[J.PEL].distanceTo(this.Jp[J.PEL]) > .3) this.swh[0] = this.swh[1] = false;
+    // 팔꿈치도 어깨-손 축 둘레로 같은 제한을 둔다(그라운드 자세 섞기가 끝나는 순간 팔꿈치가 반대편으로 뒤집히던 것)
+    if (!this.swv) this.swv = [new V3(), new V3(), new V3(), new V3()], this.swh = [false, false, false, false];
+    if (this.J[J.PEL].distanceTo(this.Jp[J.PEL]) > .3) this.swh.fill(false);
     const mA = 15.7 * Math.min(dt || 1 / 60, 1 / 30);
-    for (let i = 0; i < 2; i++) this.swh[i] = limitSwivel(this.J[HIP_IDX[i]], this.J[KN_IDX[i]], this.J[FT_IDX[i]], this.J[TOE_IDX[i]], this.swv[i], this.swh[i], mA);
+    { // 골반 축(X=왼쪽 엉덩이 쪽, Y=위, Z=앞): refitLeg와 같은 방식
+      const Jn = this.J, X = _f1.subVectors(Jn[J.HIPL], Jn[J.HIPR]).normalize(), Y = _f2.addVectors(Jn[J.HIPL], Jn[J.HIPR]).multiplyScalar(-.5).add(Jn[J.PEL]);
+      Y.addScaledVector(X, -Y.dot(X)).normalize(); const Z = _f3.crossVectors(X, Y), AX = [X, Y, Z];
+      for (let i = 0; i < 2; i++) this.swh[i] = limitSwivel(Jn[HIP_IDX[i]], Jn[KN_IDX[i]], Jn[FT_IDX[i]], Jn[TOE_IDX[i]], this.swv[i], this.swh[i], mA, AX, i ? -1 : 1);
+    }
+    for (let i = 0; i < 2; i++) this.swh[2 + i] = limitSwivel(this.J[SH_IDX[i]], this.J[EL_IDX[i]], this.J[HA_IDX[i]], null, this.swv[2 + i], this.swh[2 + i], mA);
     this.mq.update(this.J); this.mq.setDamage(this.hp.head); this.mq.setInjury(this.inj);
   }
   // 그라운드·클린치에서 맞은 반동. 이 상태의 자세 보간은 느려서(초당 약 19rad) 0.1초짜리 반동을 지워 버리므로 관절에 직접 얹는다.
