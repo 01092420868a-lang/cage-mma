@@ -490,6 +490,10 @@ class Fighter {
       // 상태별 덮어쓰기
       if (S === 'shoot') {
         _f2.copy(o.J[KN_IDX[1 - i]]); _f2.y += .1; P.h[i].lerp(_f2, k);
+        // 상대 무릎이 팔 길이보다 멀면 팔이 한 프레임에 쭉 펴지며 팔꿈치가 튄다(IK 끝점 특이점).
+        // 어깨에서 손까지 거리를 팔 길이(.62)의 97% 안쪽으로 부드럽게 눌러 둔다
+        const shj = this.J[SH_IDX[i]], hv = _f3.subVectors(P.h[i], shj), hd = hv.length(), R0 = .45, RM = .6;
+        if (hd > R0) P.h[i].copy(shj).addScaledVector(hv, (R0 + (RM - R0) * Math.tanh((hd - R0) / (RM - R0))) / hd);
         if (lead) fl(this.pos.x, this.pos.z, yaw, s * .15, .07, .32, P.f[i]);
         else { fl(this.pos.x, this.pos.z, yaw, s * .15, .07, -.5, P.f[i]); flDir(yaw, 0, -1, .6, P.kp[i]); }
       } else if (S === 'stuffed') {
