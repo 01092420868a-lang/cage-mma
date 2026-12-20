@@ -39,7 +39,7 @@ class Fighter {
     this.pos.set(x, 0, z); this.vel.set(0, 0, 0); this.yaw = yaw;
     this.state = 'stand'; this.strike = null; this.buf = null; this.sh = null; this.gr = null; this.gs = null;
     this.stun = 0; this.rockT = 0; this.stumT = 0; this.stumX = 0; this.stumZ = 0; this.block = false; this.cover = false;
-    this.rtT = 9; this.ltT = 9; this.slipT = 9; this.prevLm = 0; this.dashCd = 0; this.lockT = 0; this.sprawlLock = 0;
+    this.rtT = 9; this.ltT = 9; this.slipT = 9; this.prevLm = 0; this.dashCd = 0; this.lockT = 0; this.sprawlLock = 0; this.sprw = false;
     this.downT = 0; this.kdRound = 0; this.counterT = 0; this.unans = 0; this.unansT = 0; this.subDefLock = 0; this.riseT = 0; this.jb = null; this.tapAx = null; this.tapT = 0; this.tapLim = null;
     this.lean.x = this.lean.y = 0; for (const k in this.flk) this.flk[k] = 0;
     this.initFeet();
@@ -131,7 +131,14 @@ class Fighter {
     }
     if (act) this.readActions(p, dist, o);
     if (S === 'shoot') this.updateShoot(dt, dist, o);
-    else if (S === 'stuffed') { this.stuffT -= dt; if (this.stuffT <= 0) this.state = 'stand'; }
+    else if (S === 'stuffed') {
+      this.stuffT -= dt; if (this.stuffT <= 0) { this.state = 'stand'; this.sprw = false; }
+      // 스프롤에 막혀도 들어오던 몸은 상대에게 닿을 때까지 미끄러져 들어간다(멀리서 스프롤하면 허공에 막히던 문제)
+      else if (this.sprw && dist > .82) {
+        const sp = Math.min(3.6, (dist - .82) * 7), k2 = kexp(14, dt);
+        this.vel.x += (fw.x * sp - this.vel.x) * k2; this.vel.z += (fw.z * sp - this.vel.z) * k2;
+      }
+    }
     else if (S === 'sprawl') { this.sprT -= dt; if (this.sprT <= 0) this.state = 'stand'; }
     else if (S === 'reach') this.updateReach(dt, dist, o);
     if (this.strike) this.updateStrike(dt, o);
@@ -248,7 +255,7 @@ class Fighter {
     const fw = fwdV(this.yaw, _f1), spd = s.t < .1 ? 1.2 : s.t < .36 ? 4.3 : 0, k = kexp(12, dt);
     this.vel.x += (fw.x * spd - this.vel.x) * k; this.vel.z += (fw.z * spd - this.vel.z) * k;
     if (!s.done && s.t >= .28 && dist < 1.0 && o.takeable()) { s.done = true; this.g.takedown(this, o, s.kind); return; }
-    if (s.t >= .45 && !s.done) { s.done = true; this.state = 'stuffed'; this.stuffT = .5; this.vel.multiplyScalar(.3); }
+    if (s.t >= .45 && !s.done) { s.done = true; this.state = 'stuffed'; this.stuffT = .5; this.sprw = false; this.vel.multiplyScalar(.3); }
   }
   trySprawl(o) {
     if (this.sprawlLock > 0) return;
@@ -256,7 +263,8 @@ class Fighter {
     else this.sprawlLock = .35;
   }
   sprawledBy(o) {
-    this.sh.done = true; this.state = 'stuffed'; this.stuffT = .9; this.stam -= 8; this.vel.multiplyScalar(.2);
+    this.sh.done = true; this.state = 'stuffed'; this.stuffT = .9; this.stam -= 8; this.sprw = true;
+    if (this.pos.distanceTo(o.pos) < .9) this.vel.multiplyScalar(.2);
     o.state = 'sprawl'; o.sprT = .55; o.strike = null;
     this.g.event(o, '스프롤!'); this.g.rs(o).score += 3; SFX.thud();
   }
@@ -319,7 +327,7 @@ class Fighter {
     // 휘청이는 채 가드만 올리고 맞고만 있는 것도 심판은 '방어 의사 없음'으로 본다
     if (blocked) { if (zone === 'head' && this.rockT > 0 && this.hurtHit(att, dir, .3, d)) return 'ko'; return 'block'; }
     if (this.strike) this.strike = null;
-    if (this.state === 'shoot') { this.state = 'stuffed'; this.stuffT = .6; this.sh.done = true; }
+    if (this.state === 'shoot') { this.state = 'stuffed'; this.stuffT = .6; this.sprw = false; this.sh.done = true; }
     const imp = { pos: this.J[zone === 'head' ? J.HEAD : J.CHE].clone(), vec: dir.clone().multiplyScalar(2 + dmg * .18) };
     if (this.hp.head <= 0) return this.ko(att, imp, 'KO', d.n);
     if (zone === 'head' && this.hp.head < 35 && (dmg >= 10 || counter) && chance((35 - this.hp.head) / 35 * (counter ? .32 : .14) * Math.min(1.4, dmg / 12))) return this.ko(att, imp, 'KO', d.n);
