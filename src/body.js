@@ -35,7 +35,8 @@ const LEG_MIN = 2 * .455 * Math.sin(15 * Math.PI / 180), KNEE_FLOOR = .055, ANKL
 const _lk = { u: new V3(), c: new V3(), e1: new V3(), e2: new V3(), t: new V3() };
 // 무릎이 바닥(관절 반지름) 아래로 들어가면, 엉덩이-발목 축을 중심으로 무릎을 돌려(스위블) 가장 가까운 바닥 위 위치로 옮긴다.
 // 뼈 길이와 발 위치는 그대로다. 원 전체가 바닥 아래면 가장 높은 곳에 둔다
-function liftKnee(H, K, F) {
+// 두 후보가 비슷하게 가까우면(무릎이 바로 아래로 처진 경우) 매 프레임 번갈아 뒤집히므로, out(바깥 방향)이 있으면 바깥으로 벌어지는 쪽을 더 쳐준다
+function liftKnee(H, K, F, out) {
   if (K.y >= KNEE_FLOOR) return;
   const { u, c, e1, e2 } = _lk;
   u.subVectors(F, H); const L = u.length(); if (L < 1e-5) return; u.multiplyScalar(1 / L);
@@ -45,7 +46,9 @@ function liftKnee(H, K, F) {
   const A = e1.y, B = e2.y, R = Math.hypot(A, B); if (R < 1e-6) return;
   const ph = Math.atan2(B, A), k = (KNEE_FLOOR - c.y) / (r * R);
   let th;
-  if (k >= 1) th = ph; else { const dd = Math.acos(Math.max(-1, k)), t1 = ph + dd, t2 = ph - dd; const w = x => Math.abs(Math.atan2(Math.sin(x), Math.cos(x))); th = w(t1) < w(t2) ? t1 : t2; }
+  if (k >= 1) th = ph; else { const dd = Math.acos(Math.max(-1, k)), t1 = ph + dd, t2 = ph - dd; const w = x => Math.abs(Math.atan2(Math.sin(x), Math.cos(x))); let c1 = w(t1), c2 = w(t2);
+    if (out) { const o = (t) => (e1.dot(out) * Math.cos(t) + e2.dot(out) * Math.sin(t)); const bw = .8 * Math.max(0, 1 - Math.abs(c1 - c2) / .6); c1 -= bw * o(t1); c2 -= bw * o(t2); }
+    th = c1 < c2 ? t1 : t2; }
   K.copy(c).addScaledVector(e1, r * Math.cos(th)).addScaledVector(e2, r * Math.sin(th));
 }
 // 고관절 가동 범위: 허벅지가 '아래'에서 벌어질 수 있는 최대 각(°). 앞 125(굽힘), 바깥 95(벌림, 킥 선수 기준), 뒤 35(폄), 안쪽 35(모음).
@@ -83,13 +86,16 @@ function hipFit(H, K, F, pq, sd, AX) {
   K.copy(c).addScaledVector(e1, r * Math.cos(best)).addScaledVector(e2, r * Math.sin(best));
 }
 // 다리 하나를 제한 안에서 푼다: 발 목표는 바닥 위로, 무릎은 150° 이하로, 무릎은 바닥 위로, 고관절은 가동 범위 안으로
-const _lt = new V3();
+const _lt = new V3(), _lko = new V3();
 function solveLeg(H, tgt, pole, K, F, sw, k, pq, sd, AX) {
   _lt.copy(tgt); if (_lt.y < ANKLE_FLOOR) _lt.y = ANKLE_FLOOR;
   const miss = twoBone(H, _lt, DIM.th, DIM.sh, pole, K, F, sw, k, LEG_MIN);
   if (F.y < ANKLE_FLOOR) F.y = ANKLE_FLOOR;
-  liftKnee(H, K, F);
-  if (pq || AX) hipFit(H, K, F, pq, sd, AX);
+  if (pq || AX) {
+    if (AX) _lko.copy(AX[0]); else _lko.set(1, 0, 0).applyQuaternion(pq);
+    liftKnee(H, K, F, _lko.multiplyScalar(sd || 1));
+    hipFit(H, K, F, pq, sd, AX);
+  } else liftKnee(H, K, F);
   return miss;
 }
 // 발목 제한: 발은 무릎이 굽는 평면 안에서 정강이와 60°(발등 굽힘 30°)~170°(발끝 펴기 80°) 사이,
@@ -164,14 +170,20 @@ function limitSwivel(H, K, F, To, prev, has, maxA, AX, sd) {
       p.multiplyScalar(1 / lp);
       const ang = Math.atan2(_sx.crossVectors(p, k).dot(a), p.dot(k));
       if (Math.abs(ang) > maxA) {
-        _swq.setFromAxisAngle(a, Math.sign(ang) * maxA - ang);
+        // 위로 넘기기로 한 뒤에는 목표에 닿을 때까지 같은 방향으로 계속 돌린다(안 그러면 짧은 쪽으로 되돌아와 매 프레임 떨린다)
+        const ot = prev.ot || 0, dir = ot || Math.sign(ang);
+        _swq.setFromAxisAngle(a, dir * maxA - ang);
         _sK.copy(K).sub(H).applyQuaternion(_swq).add(H);
+        if (ot && Math.min(K.y, KNEE_FLOOR) - _sK.y >= .02) { prev.ot = 0; _swq.setFromAxisAngle(a, Math.sign(ang) * maxA - ang); _sK.copy(K).sub(H).applyQuaternion(_swq).add(H); }
+        else if (ot) { /* 계속 넘기는 중 */ }
+        else
         // 짧은 쪽 길이 바닥 밑으로 깊이 지나가면, 실제 사람처럼 무릎을 들어 위로(반대 방향) 넘긴다
         // (AX=[X,Y,Z] 골반 축과 sd를 주면, 넘기는 길이 고관절 범위를 지금보다 5° 넘게 벗어날 때는 넘기지 않는다)
         if (Math.min(K.y, KNEE_FLOOR) - _sK.y >= .02) {
           _swq.setFromAxisAngle(a, -Math.sign(ang) * maxA - ang);
           _sK.copy(K).sub(H).applyQuaternion(_swq).add(H);
           if (AX && hipViol(H, _sK, AX[0], AX[1], AX[2], sd) > Math.max(5, hipViol(H, K, AX[0], AX[1], AX[2], sd) + 5)) _sK.y = -1;
+          else prev.ot = -Math.sign(ang);
         }
         // 바닥에 닿은 무릎이 축 반대편으로 넘어갈 때는 그 사이 길이 바닥 밑을 지난다. 2cm 안이면 바닥 높이에 붙여 미끄러지듯 넘어가게 하고
         // (뼈 길이 오차 2cm 이하), 더 깊으면 돌리지 않는다
@@ -180,10 +192,11 @@ function limitSwivel(H, K, F, To, prev, has, maxA, AX, sd) {
           if (dip > 0) _sK.y += dip;
           K.copy(_sK); k.applyQuaternion(_swq);
           if (To) { _sT.copy(To).sub(F).applyQuaternion(_swq).add(F); To.copy(_sT); floorToe(F, To, K, H); }
-        }
-      }
+        } else prev.ot = 0;
+      } else prev.ot = 0;
     }
   }
+  if (!has) prev.ot = 0;
   prev.copy(k); return true;
 }
 const _lp = new V3();
