@@ -145,7 +145,7 @@ class Game {
       for (const r of this.rounds) {
         const a = r.s[0].score, b = r.s[1].score, d = a - b + rnd(-1, 1) * (4 + .06 * (a + b));
         if (Math.abs(d) < .15) { t[0] += 10; t[1] += 10; continue; } // 실제 10-10 채점은 1% 미만
-        const w = d > 0 ? 0 : 1, big = Math.abs(d) > 40 + .9 * Math.min(a, b) + .35 * Math.max(a, b); // 10-8은 일방적인 라운드에만
+        const w = d > 0 ? 0 : 1, big = Math.abs(d) > 60 + .9 * Math.min(a, b) + .35 * Math.max(a, b); // 10-8은 일방적인 라운드에만. 문턱이 낮으면 10-8 한 번에 합계가 같아져 무승부가 실제(약 1%)보다 잦다
         t[w] += 10; t[1 - w] += big ? 8 : 9;
       }
       return t;

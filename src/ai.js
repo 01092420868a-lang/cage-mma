@@ -92,6 +92,11 @@ class AI {
       if (dist < 1.4 && f.stam > 35 && chance(p.shoot * shootW * .5 * feel)) { this.press('LT', chance(.6) ? 'A' : 'X'); return; }
       if (dist < 1.1 && chance(.05 * shootW * feel)) { this.press('LT', 'Y'); return; }
       let c = pick(COMBOS); if (!chance(p.combo)) c = c.slice(0, 1);
+      // 부상 의식: 상대가 절뚝이면(무릎 과부하) 그 다리를 더 노리고, 내 무릎이 다쳤으면 그 다리로 차는 콤보는 피한다
+      const ow = Math.max(o.legW(0), o.legW(1));
+      if (ow > 0 && chance(.25 + .5 * ow)) c = pick([['rkick'], ['lkick'], ['obliq'], ['jab', 'rkick']]);
+      const lead = f.stance > 0 ? 0 : 1, bad = n => { const k = STR[n]; return k && k.limb === 'f' && chance(1.4 * f.legW(k.lead ? lead : 1 - lead)); };
+      if (c.some(bad)) c = pick([['jab', 'cross'], ['jab'], ['cross', 'lhook']]);
       this.plan = c.slice(); this.planT = .7;
     }
   }
