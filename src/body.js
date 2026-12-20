@@ -430,6 +430,7 @@ function hipCone(P, h, k, sd, w) {
   t.copy(X).multiplyScalar(sd * sn * s2).addScaledVector(Y, -cs).addScaledVector(Z, sn * c).multiplyScalar(L).add(P[h]);
   P[k].lerp(t, w);
 }
+const RAG_VMAX = 6;
 class Ragdoll {
   constructor() {
     this.p = []; this.o = []; this.v = []; this.c = [];
@@ -465,6 +466,8 @@ class Ragdoll {
       }
       for (let i = 0; i < NJ; i++) {
         Vv[i].subVectors(P[i], O[i]).multiplyScalar(1 / h);
+        // 제약(특히 고관절 범위)이 관절을 크게 옮기면 그 보정이 그대로 속도가 되어 다리가 초속 30m로 휘둘린다. 넘어지는 사람 팔다리 속도 정도로 묶는다
+        if (Vv[i].lengthSq() > RAG_VMAX * RAG_VMAX) Vv[i].setLength(RAG_VMAX);
         if (P[i].y <= RAG_R[i] + .003) { Vv[i].x *= .82; Vv[i].z *= .82; if (Vv[i].y < 0) Vv[i].y *= -.15; }
       }
     }
