@@ -613,6 +613,11 @@ class Fighter {
     const st = this.strike, d = st.d, i = st.li, yaw = this.yaw, px = this.pos.x, pz = this.pos.z;
     if (d.limb === 'h') {
       const G = _f3.copy(P.h[i]);
+      // 연타에서 다음 펀치가 시작될 때 손은 앞 펀치를 거두는 중이라 가드 자리에 없다. 펀치 중엔 손에 스프링이 없어(wl=∞)
+      // 가드 자리에서 궤적을 시작하면 첫 프레임에 손이 순간이동한다(초속 15m). 시작 순간의 실제 손 위치와 가드의 차이를 기억해
+      // 출발점에 더하고, 진행도 e가 0.6이 될 때까지 0으로 줄인다
+      if (!st.h0) st.h0 = this.pose.h[i].clone().sub(G);
+      if (st.ph < 2) G.addScaledVector(st.h0, 1 - sstep(Math.min(1, st.e / .6)));
       st.dir.subVectors(st.aim, G).normalize();
       const A = _f4.copy(st.aim).addScaledVector(st.dir, d.over || .08);
       if (st.ph < 2) {
@@ -628,6 +633,9 @@ class Fighter {
       if (d.path === 'hook') flDir(yaw, st.s, .35, -.2, P.ep[i]);
       else if (d.path === 'upp') flDir(yaw, st.s * .4, -1, -.3, P.ep[i]);
       else flDir(yaw, st.s * .5, -1, -.1, P.ep[i]);
+      // 팔꿈치 방향(폴)도 펀치 중엔 스프링이 없어 한 프레임에 바뀐다(훅 시작 때 팔꿈치가 초속 11m로 튐). 시작 때 방향에서 e 0.4까지 넘어간다
+      if (!st.ep0) st.ep0 = this.pose.ep[i].clone();
+      if (st.ph < 2) P.ep[i].lerpVectors(st.ep0, _fc2.copy(P.ep[i]), sstep(Math.min(1, st.e / .4)));
     } else if (d.path === 'obl' || d.path === 'knee') {
       const s = st.s, Jn = this.J, fw = fwdV(yaw, _f5), ka = Math.min(1, st.kr), kc = Math.min(1, st.kc * 1.5);
       if (d.path === 'obl') {
