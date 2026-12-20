@@ -103,7 +103,8 @@ class AI {
   // 게이지: 상대 막대 위치는 반응 시간만큼 늦게 본다. 거는 쪽은 쫓고, 막는 쪽은 도망치다 구석에 몰리면 반대쪽으로 빠져나간다
   gauge(dt, s, sb) {
     const f = this.f, p = this.p, atk = sb.atk === f, me = atk ? sb.pa : sb.pd, op = s.gp >= 0 ? s.gp : (atk ? sb.pd : sb.pa);
-    const amp = Math.min(1, p.tap / 9) * this.sbM;
+    // 막는 쪽은 빠져나가려고 더 빠르게 움직인다(전에는 AI끼리 잠긴 서브미션의 91%가 그대로 탭으로 끝났다)
+    const amp = Math.min(1, p.tap / (atk ? 9 : 8)) * this.sbM;
     let lx;
     if (atk) lx = clamp((op - me) * 9, -1, 1);
     else {
