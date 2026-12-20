@@ -133,7 +133,7 @@ function subPose(gr, se, k) {
     // 서서 거는 길로틴: 상대 머리를 겨드랑이 아래로 눌러 허리를 숙이게 한다
     dp.sp.slerp(_gq2.copy(qEul(1.0, 0, 0)), k); dp.nk.slerp(_gq.copy(qEul(.5, 0, 0)), k);
     ap.sp.slerp(_gq2.copy(qEul(-.15, 0, 0)), k);
-  } else if (pos === 'HALF' || pos === 'SIDE') {
+  } else if (pos === 'HALF' || pos === 'SIDE' || (pos === 'MOUNT' && role === 'top')) {
     // 하프·사이드 서브미션: 팔 한쪽(ai)을 잡고 꺾거나, 머리 옆으로 몸을 낮춰 목을 감는다
     const ai = 1, sh = df.J[SH_IDX[ai]], so = df.J[SH_IDX[1 - ai]], hd = df.J[J.HEAD];
     _g1.subVectors(sh, so).setY(0); if (_g1.lengthSq() < 1e-4) _g1.set(1, 0, 0); _g1.normalize(); // 몸 바깥쪽
@@ -150,6 +150,8 @@ function subPose(gr, se, k) {
       _g3.copy(hd).addScaledVector(_g1, -.08); _g3.y = hd.y + .06; dp.h[ai].lerp(_g3, k);
       for (let i = 0; i < 2; i++) { _g3.copy(hd).addScaledVector(_g1, i ? .1 : -.14); _g3.y = .08; ap.h[i].lerp(_g3, k * .8); }
       dp.nk.slerp(_gq.copy(qEul(.3, -.5, 0)), k);
+      // 마운트에서는 조이려면 잡힌 팔 반대쪽으로 내려와야 한다(실전처럼 사이드로 빠지며 조인다)
+      if (pos === 'MOUNT') { _g3.copy(ap.pel).addScaledVector(_g1, -.3); _g3.y = Math.max(.22, ap.pel.y - .06); ap.pel.lerp(_g3, k); }
     } else if (n === '아메리카나') {
       // 가슴을 붙여 누르고, 상대 팔을 머리 옆 바닥에 ㄴ자로 눌러 손목을 들어 올린다
       ap.sp.slerp(_gq2.copy(qEul(1.15, 0, 0)), k); _g3.copy(ap.pel); _g3.y = Math.max(.28, ap.pel.y - .1); ap.pel.lerp(_g3, k);
@@ -164,6 +166,14 @@ function subPose(gr, se, k) {
       for (let i = 0; i < 2; i++) ap.h[i].lerp(_g3, k * (i ? .85 : 1));
       dp.pq.slerp(_gq.copy(dp.pq).multiply(QY(-.35)), k);
     }
+  } else if (pos === 'BACK' && n === '바디 트라이앵글 암바') {
+    // 바디 트라이앵글로 허리를 묶은 채 옆으로 젖혀 눕고, 상대 팔을 자기 가슴 쪽으로 끌어 쭉 편다
+    const ai = 1, sh = df.J[SH_IDX[ai]], so = df.J[SH_IDX[1 - ai]];
+    _g1.subVectors(sh, so).setY(0); if (_g1.lengthSq() < 1e-4) _g1.set(1, 0, 0); _g1.normalize();
+    ap.sp.slerp(_gq2.copy(qEul(-.4, 0, .45)), k); dp.sp.slerp(_gq.copy(qEul(-.2, 0, .25)), k);
+    _g3.copy(at.J[J.CHE]).addScaledVector(_g1, .12); _g3.y += .05; dp.h[ai].lerp(_g3, k);
+    dp.ep[ai].lerp(_g4.copy(_g1).setY(-.5), k);
+    for (let i = 0; i < 2; i++) { _g3.copy(df.J[HA_IDX[ai]]).addScaledVector(_g1, i ? -.06 : .02); ap.h[i].lerp(_g3, k); }
   } else if (pos === 'BACK' && n === '리어 네이키드 초크') {
     // 뒤에서 몸을 젖혀 조르고, 다리는 허리를 감는다
     ap.sp.slerp(_gq2.copy(qEul(-.1, 0, 0)), k); dp.nk.slerp(_gq.copy(qEul(-.35, 0, 0)), k);
