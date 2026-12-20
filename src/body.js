@@ -8,23 +8,129 @@ const HIP_IDX = [J.HIPL, J.HIPR], KN_IDX = [J.KNL, J.KNR], FT_IDX = [J.FTL, J.FT
 
 // 2본 IK: root→mid→end, pole 방향으로 관절이 꺾임. 반환값 = 닿지 못한 거리
 const _tb = { d: new V3(), dir: new V3(), p: new V3(), q: new V3() };
-function twoBone(root, tgt, a, b, pole, mid, end, sw, k) {
+function twoBone(root, tgt, a, b, pole, mid, end, sw, k, mn) {
   const d = _tb.d.subVectors(tgt, root), L = d.length();
   const dir = _tb.dir;
   if (L > 1e-6) dir.copy(d).multiplyScalar(1 / L); else dir.set(0, -1, 0);
-  const reach = clamp(L, Math.abs(a - b) + .02, a + b - .0005);
+  const reach = clamp(L, mn || Math.abs(a - b) + .02, a + b - .0005);
   const ca = clamp((a * a + reach * reach - b * b) / (2 * a * reach), -1, 1), sa = Math.sqrt(1 - ca * ca);
   const p = _tb.p.copy(pole).addScaledVector(dir, -pole.dot(dir));
   if (p.lengthSq() < 1e-8) { p.set(dir.y, -dir.x, 0); if (p.lengthSq() < 1e-8) p.set(1, 0, 0); }
   p.normalize();
   // 팔꿈치·무릎이 꺾이는 방향(스위블)을 직전 방향에서 조금씩만 돌린다. 손이 어깨 가까이 있으면 손이 조금만 움직여도 팔꿈치가 크게 튀기 때문
   if (sw) {
-    if (sw.lengthSq() > .5) { const q = _tb.q.copy(sw).addScaledVector(dir, -sw.dot(dir)); if (q.lengthSq() > 1e-6) { q.normalize(); p.lerpVectors(q, p, k).normalize(); } }
+    // 직전 방향이 지금 폴과 90° 넘게 어긋나면(누웠다 일어난 직후처럼 예전 자세의 방향이 남은 경우) 천천히 돌리지 않고 바로 맞춘다.
+    // 그대로 두면 무릎이 한동안 뒤로 꺾여 있다
+    if (sw.lengthSq() > .5) { const q = _tb.q.copy(sw).addScaledVector(dir, -sw.dot(dir)); if (q.lengthSq() > 1e-6) { q.normalize(); if (q.dot(p) > 0) p.lerpVectors(q, p, k).normalize(); } }
     sw.copy(p);
   }
   mid.copy(root).addScaledVector(dir, a * ca).addScaledVector(p, a * sa);
   end.copy(root).addScaledVector(dir, reach);
   return L - reach;
+}
+
+// ---- 다리 관절 제한(실제 인체 기준) ----
+// 무릎은 150°보다 더 접히지 않는다: 엉덩이-발목 거리의 최소값 = 2·허벅지·sin(15°) (허벅지=정강이 길이)
+const LEG_MIN = 2 * .455 * Math.sin(15 * Math.PI / 180), KNEE_FLOOR = .055, ANKLE_FLOOR = .045, TOE_FLOOR = .012;
+const _lk = { u: new V3(), c: new V3(), e1: new V3(), e2: new V3(), t: new V3() };
+// 무릎이 바닥(관절 반지름) 아래로 들어가면, 엉덩이-발목 축을 중심으로 무릎을 돌려(스위블) 가장 가까운 바닥 위 위치로 옮긴다.
+// 뼈 길이와 발 위치는 그대로다. 원 전체가 바닥 아래면 가장 높은 곳에 둔다
+function liftKnee(H, K, F) {
+  if (K.y >= KNEE_FLOOR) return;
+  const { u, c, e1, e2 } = _lk;
+  u.subVectors(F, H); const L = u.length(); if (L < 1e-5) return; u.multiplyScalar(1 / L);
+  c.copy(H).addScaledVector(u, _lk.t.subVectors(K, H).dot(u));
+  e1.subVectors(K, c); const r = e1.length(); if (r < 1e-4) return; e1.multiplyScalar(1 / r);
+  e2.crossVectors(u, e1);
+  const A = e1.y, B = e2.y, R = Math.hypot(A, B); if (R < 1e-6) return;
+  const ph = Math.atan2(B, A), k = (KNEE_FLOOR - c.y) / (r * R);
+  let th;
+  if (k >= 1) th = ph; else { const dd = Math.acos(Math.max(-1, k)), t1 = ph + dd, t2 = ph - dd; const w = x => Math.abs(Math.atan2(Math.sin(x), Math.cos(x))); th = w(t1) < w(t2) ? t1 : t2; }
+  K.copy(c).addScaledVector(e1, r * Math.cos(th)).addScaledVector(e2, r * Math.sin(th));
+}
+// 고관절 가동 범위: 허벅지가 '아래'에서 벌어질 수 있는 최대 각(°). 앞 125(굽힘), 바깥 95(벌림, 킥 선수 기준), 뒤 35(폄), 안쪽 35(모음).
+// 그 사이 방향은 cos²·sin²으로 섞는다
+const HIP_LIM = { f: 125, o: 95, b: 35, i: 35 };
+const _hp = { X: new V3(), Y: new V3(), Z: new V3(), d: new V3() };
+function hipViol(H, K, X, Y, Z, sd) {
+  const d = _hp.d.subVectors(K, H); const L = d.length(); if (L < 1e-5) return 0;
+  const x = d.dot(X) * sd / L, y = d.dot(Y) / L, z = d.dot(Z) / L;
+  const th = Math.acos(clamp(-y, -1, 1)) / D2R, hz = Math.hypot(x, z);
+  if (hz < 1e-6) return Math.max(0, th - Math.min(HIP_LIM.f, HIP_LIM.o, HIP_LIM.b, HIP_LIM.i));
+  const c = z / hz, s2 = x / hz;
+  const lim = (c > 0 ? HIP_LIM.f : HIP_LIM.b) * c * c + (s2 > 0 ? HIP_LIM.o : HIP_LIM.i) * s2 * s2;
+  return Math.max(0, th - lim);
+}
+// 고관절이 범위를 벗어나면 무릎을 엉덩이-발목 축 둘레로 돌려(발 위치·뼈 길이 그대로) 범위 안에서 지금과 가장 가까운 곳으로 옮긴다.
+// 범위 안이 없으면 가장 덜 벗어나는 곳으로
+// pq 대신 골반 축을 직접 넘길 수도 있다(X=왼쪽, Y=위, Z=앞; 보간된 관절에서 구한 것)
+function hipFit(H, K, F, pq, sd, AX) {
+  const { X, Y, Z } = _hp;
+  if (AX) { X.copy(AX[0]); Y.copy(AX[1]); Z.copy(AX[2]); } else { X.set(1, 0, 0).applyQuaternion(pq); Y.set(0, 1, 0).applyQuaternion(pq); Z.set(0, 0, 1).applyQuaternion(pq); }
+  if (hipViol(H, K, X, Y, Z, sd) <= 0) return;
+  const { u, c, e1, e2 } = _lk;
+  u.subVectors(F, H); const L = u.length(); if (L < 1e-5) return; u.multiplyScalar(1 / L);
+  c.copy(H).addScaledVector(u, _lk.t.subVectors(K, H).dot(u));
+  e1.subVectors(K, c); const r = e1.length(); if (r < 1e-4) return; e1.multiplyScalar(1 / r); e2.crossVectors(u, e1);
+  let best = 0, bv = Infinity;
+  for (let n = 1; n < 48; n++) {
+    const th = (n < 24 ? n : n - 48) * (Math.PI / 24); // 가까운 각도부터 양쪽으로
+    _lt.copy(c).addScaledVector(e1, r * Math.cos(th)).addScaledVector(e2, r * Math.sin(th));
+    if (_lt.y < KNEE_FLOOR) continue;
+    const v = hipViol(H, _lt, X, Y, Z, sd) + Math.abs(th) * .5; // 같은 수준이면 덜 돌린 쪽
+    if (v < bv) { bv = v; best = th; }
+  }
+  K.copy(c).addScaledVector(e1, r * Math.cos(best)).addScaledVector(e2, r * Math.sin(best));
+}
+// 다리 하나를 제한 안에서 푼다: 발 목표는 바닥 위로, 무릎은 150° 이하로, 무릎은 바닥 위로, 고관절은 가동 범위 안으로
+const _lt = new V3();
+function solveLeg(H, tgt, pole, K, F, sw, k, pq, sd, AX) {
+  _lt.copy(tgt); if (_lt.y < ANKLE_FLOOR) _lt.y = ANKLE_FLOOR;
+  const miss = twoBone(H, _lt, DIM.th, DIM.sh, pole, K, F, sw, k, LEG_MIN);
+  if (F.y < ANKLE_FLOOR) F.y = ANKLE_FLOOR;
+  liftKnee(H, K, F);
+  if (pq || AX) hipFit(H, K, F, pq, sd, AX);
+  return miss;
+}
+// 발목 제한: 발은 무릎이 굽는 평면 안에서 정강이와 60°(발등 굽힘 30°)~170°(발끝 펴기 80°) 사이,
+// 평면 밖으로는 35°(정강이 회전+발목 안팎 기울기)까지만. 무릎이 앞으로 굽는데 발끝이 뒤(정강이 뒤쪽)를 보면 반대로 꺾인 것이므로 앞쪽으로 뒤집는다
+const _ft = { su: new V3(), an: new V3(), ax: new V3(), f: new V3() }, D2R = Math.PI / 180;
+function fixToe(H, K, F, To) {
+  const { su, an, ax, f } = _ft;
+  su.subVectors(F, K); const ls = su.length(); if (ls < 1e-5) return; su.multiplyScalar(1 / ls);
+  f.subVectors(To, F); const lf = f.length(); if (lf < 1e-5) return;
+  an.subVectors(K, H); an.addScaledVector(su, -an.dot(su)); // 정강이 앞쪽(무릎이 튀어나온 쪽)
+  const bent = an.length() > .455 * Math.sin(15 * D2R);
+  if (!bent) { an.copy(f).addScaledVector(su, -f.dot(su)); if (an.lengthSq() < 1e-8) return; }
+  an.normalize(); ax.crossVectors(su, an);
+  const fs = f.dot(su), fa = f.dot(an), fx = f.dot(ax);
+  let be = Math.atan2(Math.abs(fa), -fs), ga = Math.atan2(fx, Math.hypot(fs, fa));
+  if (fa < 0 && !bent) be = Math.atan2(fa, -fs);
+  be = clamp(be, 60 * D2R, 170 * D2R); ga = clamp(ga, -35 * D2R, 35 * D2R);
+  const cg = Math.cos(ga);
+  To.copy(F).addScaledVector(su, -Math.cos(be) * cg * DIM.toe).addScaledVector(an, Math.sin(be) * cg * DIM.toe).addScaledVector(ax, Math.sin(ga) * DIM.toe);
+}
+// 발끝이 바닥 아래면 발목을 축으로 발을 들어 올린다(발 길이 유지)
+function floorToe(F, To) {
+  if (To.y >= TOE_FLOOR) return;
+  const dy = TOE_FLOOR - F.y; To.y = TOE_FLOOR;
+  const hx = To.x - F.x, hz = To.z - F.z, hl = Math.hypot(hx, hz), want = Math.sqrt(Math.max(0, DIM.toe * DIM.toe - dy * dy));
+  if (hl > 1e-5) { To.x = F.x + hx * want / hl; To.z = F.z + hz * want / hl; }
+}
+// 이미 놓인 관절(보간 등으로 뼈 길이가 바뀐 것)을 다시 제한 안으로: 무릎이 튀어나온 방향을 폴로 써서 같은 쪽으로 굽힌다
+const _lp = new V3();
+const _rt = new V3(), _rax = [new V3(), new V3(), new V3()];
+function refitLeg(H, K, F, To, Jo, sd) {
+  const toeOff = _rt.subVectors(To, F);
+  _lp.addVectors(H, F).multiplyScalar(.5).negate().add(K);
+  if (_lp.lengthSq() < 1e-8) _lp.set(0, 0, 1);
+  let AX = null;
+  if (Jo) { // 골반 축: X=HIPL-HIPR, Y=골반-엉덩이 중점, Z=X×Y
+    const [X, Y, Z] = _rax; X.subVectors(Jo[J.HIPL], Jo[J.HIPR]).normalize();
+    Y.addVectors(Jo[J.HIPL], Jo[J.HIPR]).multiplyScalar(-.5).add(Jo[J.PEL]); Y.addScaledVector(X, -Y.dot(X)).normalize(); Z.crossVectors(X, Y); AX = _rax;
+  }
+  _lt.copy(F); solveLeg(H, _lt, _lp, K, F, null, 0, null, sd, AX);
+  const tl = toeOff.length(); To.copy(F).addScaledVector(toeOff, tl > 1e-5 ? DIM.toe / tl : 0); fixToe(H, K, F, To); floorToe(F, To);
 }
 
 class Pose {
@@ -96,11 +202,13 @@ function solvePose(P, Jo, M) {
   const r1 = twoBone(Jo[J.SHR], P.h[1], DIM.up, DIM.fo, P.ep[1].lengthSq() > 1e-6 ? P.ep[1] : UPV, Jo[J.ELR], Jo[J.HAR], sw && sw[1], sk && sk[1]);
   Jo[J.HIPL].set(DIM.hipX, DIM.hipY, 0).applyQuaternion(P.pq).add(P.pel);
   Jo[J.HIPR].set(-DIM.hipX, DIM.hipY, 0).applyQuaternion(P.pq).add(P.pel);
-  const r2 = twoBone(Jo[J.HIPL], P.f[0], DIM.th, DIM.sh, P.kp[0], Jo[J.KNL], Jo[J.FTL], sw && sw[2], sk && sk[2]);
-  const r3 = twoBone(Jo[J.HIPR], P.f[1], DIM.th, DIM.sh, P.kp[1], Jo[J.KNR], Jo[J.FTR], sw && sw[3], sk && sk[3]);
+  const r2 = solveLeg(Jo[J.HIPL], P.f[0], P.kp[0], Jo[J.KNL], Jo[J.FTL], sw && sw[2], sk && sk[2], P.pq, 1);
+  const r3 = solveLeg(Jo[J.HIPR], P.f[1], P.kp[1], Jo[J.KNR], Jo[J.FTR], sw && sw[3], sk && sk[3], P.pq, -1);
   for (let i = 0; i < 2; i++) {
     const t = P.td[i]; const L = t.length() || 1;
-    Jo[TOE_IDX[i]].copy(t).multiplyScalar(DIM.toe / L).add(Jo[FT_IDX[i]]);
+    const To = Jo[TOE_IDX[i]].copy(t).multiplyScalar(DIM.toe / L).add(Jo[FT_IDX[i]]);
+    fixToe(Jo[HIP_IDX[i]], Jo[KN_IDX[i]], Jo[FT_IDX[i]], To);
+    floorToe(Jo[FT_IDX[i]], To); // 발끝이 바닥을 뚫지 않게
   }
   solvePose.miss = [r0, r1, r2, r3];
 }
@@ -200,6 +308,23 @@ const RAG_LINKS = [
 const RAG_MIN = [[4, 6, .22], [7, 9, .22], [10, 12, .42], [14, 16, .42], [2, 0, .45]];
 const RAG_R = [.1, .12, .11, .04, .06, .05, .065, .06, .05, .065, .07, .06, .06, .03, .07, .06, .06, .03];
 const RAG_W = [.5, .5, 1, 1, .8, 1, 1, .8, 1, 1, .8, 1, 1, 1, .8, 1, 1, 1];
+// 래그돌 고관절 원뿔: 넓적다리가 HIP_LIM 범위를 벗어나면 같은 방위에서 한계 각도까지 무릎을 당긴다(길이 유지)
+const _rc = { X: new V3(), Y: new V3(), Z: new V3(), d: new V3(), t: new V3() };
+function hipCone(P, h, k, sd, w) {
+  const { X, Y, Z, d, t } = _rc;
+  X.subVectors(P[J.HIPL], P[J.HIPR]); if (X.lengthSq() < 1e-8) return; X.normalize();
+  Y.addVectors(P[J.HIPL], P[J.HIPR]).multiplyScalar(-.5).add(P[J.PEL]); Y.addScaledVector(X, -Y.dot(X)); if (Y.lengthSq() < 1e-8) return; Y.normalize();
+  Z.crossVectors(X, Y);
+  d.subVectors(P[k], P[h]); const L = d.length(); if (L < 1e-5) return;
+  const x = d.dot(X) * sd / L, y = d.dot(Y) / L, z = d.dot(Z) / L, hz = Math.hypot(x, z);
+  if (hz < 1e-4) return;
+  const c = z / hz, s2 = x / hz, th = Math.acos(clamp(-y, -1, 1)) / D2R;
+  const lim = (c > 0 ? HIP_LIM.f : HIP_LIM.b) * c * c + (s2 > 0 ? HIP_LIM.o : HIP_LIM.i) * s2 * s2;
+  if (th <= lim) return;
+  const sn = Math.sin(lim * D2R), cs = Math.cos(lim * D2R);
+  t.copy(X).multiplyScalar(sd * sn * s2).addScaledVector(Y, -cs).addScaledVector(Z, sn * c).multiplyScalar(L).add(P[h]);
+  P[k].lerp(t, w);
+}
 class Ragdoll {
   constructor() {
     this.p = []; this.o = []; this.v = []; this.c = [];
@@ -227,6 +352,7 @@ class Ragdoll {
       for (let it = 0; it < 6; it++) {
         for (const [a, b, L, k] of this.c) this._link(a, b, L, k, 0);
         for (const [a, b, L] of RAG_MIN) this._link(a, b, L, 1, 1);
+        hipCone(P, J.HIPL, J.KNL, 1, .5); hipCone(P, J.HIPR, J.KNR, -1, .5);
         for (let i = 0; i < NJ; i++) {
           if (P[i].y < RAG_R[i]) P[i].y = RAG_R[i];
           arenaClamp(P[i], .15);

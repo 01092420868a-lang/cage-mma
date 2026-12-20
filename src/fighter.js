@@ -526,10 +526,10 @@ class Fighter {
         const shj = this.J[SH_IDX[i]], hv = _f3.subVectors(P.h[i], shj), hd = hv.length(), R0 = .45, RM = .6;
         if (hd > R0) P.h[i].copy(shj).addScaledVector(hv, (R0 + (RM - R0) * Math.tanh((hd - R0) / (RM - R0))) / hd);
         if (lead) fl(this.pos.x, this.pos.z, yaw, s * .15, .07, .32, P.f[i]);
-        else { fl(this.pos.x, this.pos.z, yaw, s * .15, .07, -.5, P.f[i]); flDir(yaw, 0, -1, .6, P.kp[i]); }
+        else { fl(this.pos.x, this.pos.z, yaw, s * .15, .07, -.5, P.f[i]); flDir(yaw, 0, -1, .6, P.kp[i]); P.td[i].lerp(flDir(yaw, 0, -.2, -1, _f3), k); } // 뒷무릎을 꿇으면 발등이 바닥에 눕는다(발끝은 뒤로)
       } else if (S === 'stuffed') {
         fl(this.pos.x, this.pos.z, yaw, s * .22, .06, .42, P.h[i]);
-        fl(this.pos.x, this.pos.z, yaw, s * .15, .07, -.45, P.f[i]); flDir(yaw, 0, -1, .6, P.kp[i]);
+        fl(this.pos.x, this.pos.z, yaw, s * .15, .07, -.45, P.f[i]); flDir(yaw, 0, -1, .6, P.kp[i]); flDir(yaw, 0, -.2, -1, P.td[i]);
       } else if (S === 'sprawl') {
         P.h[i].copy(o.J[J.CHE]).addScaledVector(leftV(o.yaw, _f2), -s * .15);
         fl(this.pos.x, this.pos.z, yaw, s * .3, .07, -.85, P.f[i]); flDir(yaw, 0, -1, .4, P.kp[i]);
@@ -597,7 +597,14 @@ class Fighter {
       }
       // 발끝: 라운드킥은 발등을 펴서 정강이 연장선, 팁킥은 발끝을 세워 발바닥(앞꿈치)으로 민다
       if (front) P.td[i].copy(flDir(yaw, 0, .25 + .75 * st.kx, 1 - .6 * st.kx, _f3));
-      else P.td[i].subVectors(this.J[FT_IDX[i]], this.J[KN_IDX[i]]).normalize().lerp(fwdV(yaw, _f3).setY(-.3), 1 - st.kx);
+      else {
+        // 라운드킥 발: 발이 뜨면 발등을 펴서(발끝을 정강이 방향으로, 정강이 앞쪽으로 살짝) 찬다. 전에는 무릎을 접은 동안 발끝이
+        // 앞을 보고 있어 정강이와 반대로 꺾였다. 바닥에 있을 때(kc≈0)만 스탠스 방향으로 섞는다
+        const Jn = this.J, su = _f3.subVectors(Jn[FT_IDX[i]], Jn[KN_IDX[i]]).normalize(), th = _f2.subVectors(Jn[KN_IDX[i]], Jn[HIP_IDX[i]]);
+        th.addScaledVector(su, -th.dot(su)); if (th.lengthSq() > 1e-6) th.normalize();
+        _fc2.copy(su).addScaledVector(th, .5);
+        P.td[i].lerp(_fc2, Math.min(1, st.kc * 1.6));
+      }
     }
   }
   // ---- 최종 포즈 → 관절 → 메쉬 ----
@@ -605,6 +612,8 @@ class Fighter {
     for (let i = 0; i < NJ; i++) this.Jp[i].copy(this.J[i]);
     if (this.state === 'down' || this.state === 'ko') {
       for (let i = 0; i < NJ; i++) this.J[i].copy(this.rag.p[i]); this.wasRag = true;
+      // 래그돌은 점과 막대뿐이라 무릎이 반대로 꺾일 수 있다: 보여 줄 관절만 무릎 경첩·고관절 범위에 다시 맞춘다
+      for (let i = 0; i < 2; i++) refitLeg(this.J[HIP_IDX[i]], this.J[KN_IDX[i]], this.J[FT_IDX[i]], this.J[TOE_IDX[i]], this.J, i ? -1 : 1);
     } else {
       // 2차 스프링: 예전 1차 보간(초당 비율 r)과 반응 시간이 비슷하도록 고유진동수 w ≈ 2.15r
       const w = 2.15 * (this.gr ? this.gr.blendK : this.state === 'tapped' ? 5 : (this.riseT > 0 ? 7 : 24)), wl = [w, w, w, w], sk = this.swm.sk;
@@ -641,6 +650,14 @@ class Fighter {
           for (let i = 0; i < NJ; i++) this.J[i].lerpVectors(jb.from[i], this.J[i], w);
           // 붙잡고 있는 동안 손을 서서히 놓는다: 손이 가슴 쪽으로 20%까지(팔꿈치는 절반) 당겨진다
           if (h && u < h) { const r = .2 * u / h; for (const j of [J.HAL, J.HAR]) this.J[j].lerp(jb.from[J.CHE], r); for (const j of [J.ELL, J.ELR]) this.J[j].lerp(jb.from[J.CHE], r * .5); }
+        }
+        // 두 자세를 위치로 섞으면 팔다리 길이가 늘었다 줄었다 한다(최대 33cm): 섞은 뒤 뼈 길이와 관절 제한을 다시 맞춘다
+        const Jn = this.J;
+        for (let i = 0; i < 2; i++) {
+          refitLeg(Jn[HIP_IDX[i]], Jn[KN_IDX[i]], Jn[FT_IDX[i]], Jn[TOE_IDX[i]], Jn, i ? -1 : 1);
+          _fv.addVectors(Jn[SH_IDX[i]], Jn[HA_IDX[i]]).multiplyScalar(.5).negate().add(Jn[EL_IDX[i]]);
+          if (_fv.lengthSq() < 1e-8) _fv.set(0, -1, 0);
+          _fc2.copy(Jn[HA_IDX[i]]); twoBone(Jn[SH_IDX[i]], _fc2, DIM.up, DIM.fo, _fv, Jn[EL_IDX[i]], Jn[HA_IDX[i]]);
         }
         if (this.jb.t >= this.jb.dur) this.jb = null;
       }
