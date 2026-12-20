@@ -505,8 +505,14 @@ class Fighter {
     let ph = STAND_H - duck * .2 - drop - (this.stam < 15 ? .03 : 0) - kb - .045 * limp;
     let pitch = .12 + duck * .5 - sway * .35 + leanF + fk.sp + kb * 1.5, fwdOff = lunge - sway * .08, k = 0;
     if (S === 'shoot') { k = sstep(this.sh.t / .26); ph = lerp(ph, .52, k); pitch = lerp(pitch, 1.0, k); fwdOff += k * .12; }
-    else if (S === 'stuffed') { ph = .45; pitch = 1.15; }
-    else if (S === 'sprawl') { ph = .55; pitch = .95; fwdOff = -.25; }
+    else if (S === 'stuffed') { if (this.sprw) { ph = .34; pitch = 1.45; } else { ph = .45; pitch = 1.15; } }
+    // 스프롤: 다리를 뒤로 쭉 빼고 골반을 바닥 쪽으로 떨어뜨려, 가슴으로 상대 등(어깻죽지)을 위에서 누른다
+    else if (S === 'sprawl') {
+      const oc = o.J[J.CHE], cy = oc.y + .19; ph = .3;
+      pitch = Math.acos(clamp((cy - ph) / DIM.spine, .2, .95));
+      fwdOff = clamp(_f5.subVectors(oc, this.pos).dot(fwdV(yaw, _f4)) - Math.sin(pitch) * DIM.spine + .13, -.9, .6);
+      this.sprO = fwdOff;
+    }
     // 관성: 앞으로 가속하면 상체가 앞으로 숙고 골반은 뒤에 남는다(멈출 때는 반대). 옆으로도 같은 원리
     const af = this.acc.dot(fwdV(yaw, _f5)), al = this.acc.dot(leftV(yaw, _f5)), live = S === 'stand' || S === 'idle';
     const iP = live ? clamp(af * .028, -.13, .13) : 0, iR = live ? clamp(al * .026, -.11, .11) : 0;
@@ -514,12 +520,14 @@ class Fighter {
     fl(this.pos.x, this.pos.z, yaw, -lat * .07 + rk * .3, ph, fwdOff, P.pel);
     P.pel.x += fk.px; P.pel.z += fk.pz;
     qYaw(yaw - ls * .4 + pivot, P.pq); if (roll) P.pq.multiply(qEul(0, 0, roll * .6, _fq));
+    // 스프롤은 골반째 앞으로 엎어진다(허리만 숙이면 뒤로 뺀 다리가 고관절 뒤쪽 한계 35°를 넘는다)
+    if (S === 'sprawl') { const a = pitch * .95; P.pq.multiply(qEul(a, 0, 0, _fq)); pitch -= a; }
     qEul(pitch, ls * .22 + twist, lat * .38 + roll + rk + iR * IR_SIGN, P.sp);
     const cq = _fq2.copy(P.pq).multiply(P.sp);
     if (live || S === 'reach') this.balance(P, cq, st);
     // 크로스: 턱을 당겨 치는 쪽 어깨 뒤로 숨긴다(고개를 숙이고 앞손 쪽으로 살짝 기울인다)
     const chin = chn ? chn.ks : 0;
-    const hq = qYaw(yaw + fk.hy, _fq3).multiply(qEul(.08 + duck * .15 + fk.hp + ra * .22 + .16 * chin, 0, lat * .2 + fk.hr + rk * 1.6 + (chn ? chn.s : 0) * .12 * chin, _fq4));
+    const hq = qYaw(yaw + fk.hy, _fq3).multiply(qEul((S === 'stuffed' && this.sprw ? .75 : S === 'sprawl' ? .55 : 0) + .08 + duck * .15 + fk.hp + ra * .22 + .16 * chin, 0, lat * .2 + fk.hr + rk * 1.6 + (chn ? chn.s : 0) * .12 * chin, _fq4));
     P.nk.copy(cq).invert().multiply(hq);
     const che = _f1.set(0, DIM.spine, 0).applyQuaternion(cq).add(P.pel);
     // 가드: 올리고 내리는 목표를 0.08초에 걸쳐 부드럽게 옮긴다. 목표가 한 프레임에 뛰면 스프링을 거쳐도 손이 튄다. 막기 판정(this.block)은 그대로 즉시다
@@ -572,8 +580,9 @@ class Fighter {
         fl(this.pos.x, this.pos.z, yaw, s * .22, .06, .42, P.h[i]);
         fl(this.pos.x, this.pos.z, yaw, s * .15, .07, -.45, P.f[i]); flDir(yaw, 0, -1, .6, P.kp[i]); flDir(yaw, 0, -.2, -1, P.td[i]);
       } else if (S === 'sprawl') {
-        P.h[i].copy(o.J[J.CHE]).addScaledVector(leftV(o.yaw, _f2), -s * .15);
-        fl(this.pos.x, this.pos.z, yaw, s * .3, .07, -.85, P.f[i]); flDir(yaw, 0, -1, .4, P.kp[i]);
+        // 두 팔은 상대 등을 넘어 옆구리(광배)를 감싸고, 발은 골반에서 다리 길이만큼 뒤로 벌려 발끝으로 딛는다
+        P.h[i].copy(o.J[J.CHE]).addScaledVector(leftV(o.yaw, _f2), -s * .2); P.h[i].y -= .07;
+        fl(this.pos.x, this.pos.z, yaw, s * .34, .06, (this.sprO || 0) - .86, P.f[i]); flDir(yaw, 0, -1, .3, P.kp[i]); flDir(yaw, 0, -1, -.25, P.td[i]);
       } else if (S === 'reach') {
         _f2.copy(o.J[J.HEAD]); _f2.y -= .12; _f2.addScaledVector(leftV(o.yaw, _f3), -s * .07);
         P.h[i].lerp(_f2, sstep(this.rcT / .2));
