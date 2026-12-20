@@ -756,6 +756,11 @@ class Fighter {
         if (this.jb.t >= this.jb.dur) this.jb = null;
       }
     }
+    // 무릎이 엉덩이-발목 축을 중심으로 초당 900°보다 빨리 돌지 않게 한다(폴 뒤집힘으로 무릎이 반대편으로 튀는 것 방지). 순간이동(리셋) 뒤엔 새로 잡는다
+    if (!this.swv) this.swv = [new V3(), new V3()], this.swh = [false, false];
+    if (this.J[J.PEL].distanceTo(this.Jp[J.PEL]) > .3) this.swh[0] = this.swh[1] = false;
+    const mA = 15.7 * Math.min(dt || 1 / 60, 1 / 30);
+    for (let i = 0; i < 2; i++) this.swh[i] = limitSwivel(this.J[HIP_IDX[i]], this.J[KN_IDX[i]], this.J[FT_IDX[i]], this.J[TOE_IDX[i]], this.swv[i], this.swh[i], mA);
     this.mq.update(this.J); this.mq.setDamage(this.hp.head); this.mq.setInjury(this.inj);
   }
   // 그라운드·클린치에서 맞은 반동. 이 상태의 자세 보간은 느려서(초당 약 19rad) 0.1초짜리 반동을 지워 버리므로 관절에 직접 얹는다.
