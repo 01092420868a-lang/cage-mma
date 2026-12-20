@@ -11,7 +11,7 @@ const ROCK_T = 4; // 휘청임 지속(초). 맞을 때마다 최소 1.2초로 �
 const _f1 = new V3(), _f2 = new V3(), _f3 = new V3(), _f4 = new V3(), _fc = new V3(), _fc2 = new V3(), _fd = new V3();
 const _fq = new QT(), _fq2 = new QT(), _fq3 = new QT(), _fq4 = new QT(), _fv = new V3();
 const mkJ = () => Array.from({ length: NJ }, () => new V3());
-const _FT = mkJ(), _FF = mkJ(), _fc3 = new V3(), _fc4 = new V3(), _fc5 = new V3(), _fc6 = new V3();
+const _FT = mkJ(), _FF = mkJ(), _fc3 = new V3(), _fc4 = new V3(), _fc5 = new V3(), _fc6 = new V3(), _fdr = new V3();
 
 class Fighter {
   constructor(g, idx, o) {
@@ -584,8 +584,15 @@ class Fighter {
           const fa = jb.fall, a = sstep(Math.min(1, u / .62)), w = sstep(clamp((u - .38) / .62, 0, 1));
           _fq.setFromAxisAngle(fa.axis, fa.ang * a);
           const F = fa.td ? this.tdFrom(fa, u) : jb.from;
+          // 들어오던 속도를 바로 끊지 않는다: 거는 쪽은 0.06초 시간상수로 감속하며 밀고 들어가고, 당하는 쪽은 그만큼 밀려난다
+          const dr = _fdr.set(0, 0, 0);
+          if (fa.td && fa.td.v0) {
+            const tau = .06, v = fa.td.v0;
+            if (fa.td.att) dr.copy(v).multiplyScalar(tau * (1 - Math.exp(-jb.t / tau)));
+            else dr.copy(v).multiplyScalar(tau * .6 * sstep(Math.min(1, u / .35)));
+          }
           for (let i = 0; i < NJ; i++) {
-            _fv.copy(F[i]).sub(fa.piv).applyQuaternion(_fq).add(fa.piv).addScaledVector(fa.mv, a);
+            _fv.copy(F[i]).sub(fa.piv).applyQuaternion(_fq).add(fa.piv).addScaledVector(fa.mv, a).add(dr);
             if (_fv.y < .04) _fv.y = .04;
             _FT[i].copy(_fv);
           }
@@ -650,14 +657,16 @@ class Fighter {
       const dT = _fc2.subVectors(_fv, F[ft]);
       _FF[TOE_IDX[k]].add(dT);
       // 무릎은 거는 쪽(앞)으로 굽힌다
-      twoBone(_FF[HIP_IDX[k]], _fv, DIM.th, DIM.sh, _fc3.copy(td.dir).negate().addScaledVector(UPV, .3), _FF[KN_IDX[k]], _FF[ft]);
+      // IK 결과를 m만큼만 섞는다(시작 프레임에 무릎 방향이 바뀌며 튀지 않게)
+      twoBone(_FF[HIP_IDX[k]], _fv, DIM.th, DIM.sh, _fc3.copy(td.dir).negate().addScaledVector(UPV, .3), _fc4, _fc5);
+      _FF[KN_IDX[k]].lerp(_fc4, m); _FF[ft].lerp(_fc5, m);
     }
     return _FF;
   }
   // 거는 쪽 손은 상대 무릎 뒤를 감고, 당하는 쪽 손은 거는 쪽 어깨를 누른다. 끝으로 갈수록 그래플 자세(w)가 덮는다
   tdHands(fa, u) {
     const td = fa.td, o = td.o, T = _FT;
-    const rp = td.kind === 'body' ? .4 : td.att ? .12 : .15; // 클린치는 손이 목에서 허리까지 멀리 옮겨 가므로 천천히
+    const rp = td.kind === 'body' ? .4 : td.att ? .22 : .15; // 클린치는 손이 목에서 허리까지 멀리 옮겨 가므로 천천히
     const g = sstep(Math.min(1, u / rp)) * (1 - sstep(clamp((u - (td.att ? .5 : .4)) / .35, 0, 1)));
     if (g <= 0) return;
     for (let i = 0; i < 2; i++) {

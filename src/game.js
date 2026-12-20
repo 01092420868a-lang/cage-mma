@@ -72,6 +72,7 @@ class Game {
     this.gr = new Grapple(this, top, bot, pos, A);
   }
   takedown(a, o, kind) {
+    const v0 = new V3(a.vel.x, 0, a.vel.z);
     const fw = fwdV(a.yaw, _c1);
     const A = { x: o.pos.x + fw.x * .3, z: o.pos.z + fw.z * .3, yaw: a.yaw + PI };
     const c = _c2.set(A.x, 0, A.z); arenaClamp(c, 1.0); A.x = c.x; A.z = c.z;
@@ -80,7 +81,7 @@ class Game {
     this.startGrapple(a, o, pos, A);
     // 당하는 쪽은 뒤로 넘어가고, 거는 쪽은 허리를 감은 채 앞으로 덮친다
     const d = fwdV(a.yaw, new V3());
-    o.startFall(.85, d, kind === 'single' ? 1.2 : 1.4, .3, 1, { o: a, att: false, kind }); a.startFall(.8, d, .7, .25, 0, { o, att: true, kind });
+    o.startFall(.85, d, kind === 'single' ? 1.2 : 1.4, .3, 1, { o: a, att: false, kind, v0 }); a.startFall(.8, d, .7, .25, 0, { o, att: true, kind, v0 });
     a.lockT = Math.max(a.lockT, .6); o.lockT = Math.max(o.lockT, .7);
   }
   clinch(a, o) {
