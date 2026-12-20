@@ -10,13 +10,14 @@ const RPS = { pp: .6, win: 1.2, stuff: .5, tie: 0, rest: .35, x0: .1 }, RPS_BEAT
 // 서브미션 난이도(사람이 거는 쪽에만 적용): hw 우세도 보너스, pr 진행 배율, stuff CPU가 진입을 차단할 확률 배율. thw/tpr은 전환 힘겨루기
 const SUBD = { easy: { hw: .05, pr: 1.1, stuff: .5, lock: 1.3, thw: .04, tpr: 1.06 }, normal: { hw: 0, pr: 1, stuff: .85, lock: 1, thw: .01, tpr: 1.01 }, hard: { hw: -.04, pr: .92, stuff: 1.1, lock: .85, thw: -.02, tpr: .97 } };
 const _g1 = new V3(), _g2 = new V3(), _g3 = new V3(), _g4 = new V3(), _gq = new QT(), _gq2 = new QT();
+const _gPT = new Pose(), _gPB = new Pose(), _gJT = Array.from({ length: NJ }, () => new V3()), _gJB = Array.from({ length: NJ }, () => new V3());
 const QX = a => qAx(XV, a, new QT()), QY = a => qAx(UPV, a, new QT());
 
 // 포지션별 포즈. 앵커 프레임: 하위(bot)는 머리가 -z 쪽으로 눕는다. 인덱스 0 = 그 파이터의 왼쪽
-function buildPos(pos, T, B, A, tp, bp) {
+function buildPos(pos, T, B, A, tp, bp, tjO, bjO) {
   const P = (x, y, z, o) => fl(A.x, A.z, A.yaw, x, y, z, o);
   const D = (x, y, z, o) => flDir(A.yaw, x, y, z, o);
-  const tj = T.J, bj = B.J;
+  const tj = tjO || T.J, bj = bjO || B.J;
   const supine = (o, roll) => o.copy(qYaw(A.yaw)).multiply(QX(-PI / 2)).multiply(QY(roll || 0));
   const kneel = (o, yawOff, tilt) => o.copy(qYaw(A.yaw + yawOff)).multiply(QX(tilt));
   const at = (o, v, x, y, z) => o.copy(v).add(D(x, y, z, _g3));
@@ -485,6 +486,13 @@ class Grapple {
   buildPoses() {
     const T = this.top, B = this.bot;
     buildPos(this.pos, T, B, this.A, T.tp, B.tp);
+    // 자세 섞기(jb) 중에는 상대의 지금 관절이 옛 자세와 새 자세 사이를 지나간다. 그 관절에 손을 붙이면 손 목표가 상대를 따라
+    // 엉뚱한 길(자기 어깨를 뚫는 길 등)로 움직이므로, 섞는 동안에는 상대의 목표 자세 관절을 기준으로 다시 만든다
+    if ((T.jb || B.jb) && this.pos !== 'CLINCH') {
+      solvePose(T.tp, _gJT); solvePose(B.tp, _gJB);
+      buildPos(this.pos, T, B, this.A, _gPT, _gPB, T.jb ? _gJT : null, B.jb ? _gJB : null);
+      for (let i = 0; i < 2; i++) { T.tp.h[i].copy(_gPT.h[i]); B.tp.h[i].copy(_gPB.h[i]); } // 손만 바꾼다(발은 상대 다리에 걸린 채 따라가야 한다)
+    }
     if (this.pos !== 'CLINCH') {
       T.yaw = this.A.yaw + ({ SIDE: PI / 2, BACK: 0 }[this.pos] ?? PI);
       B.yaw = this.A.yaw + (this.pos === 'BACK' ? 0 : PI);

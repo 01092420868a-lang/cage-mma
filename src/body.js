@@ -187,7 +187,12 @@ function limitSwivel(H, K, F, To, prev, has, maxA, AX, sd) {
         }
         // 바닥에 닿은 무릎이 축 반대편으로 넘어갈 때는 그 사이 길이 바닥 밑을 지난다. 2cm 안이면 바닥 높이에 붙여 미끄러지듯 넘어가게 하고
         // (뼈 길이 오차 2cm 이하), 더 깊으면 돌리지 않는다
-        const dip = Math.min(K.y, KNEE_FLOOR) - _sK.y;
+        let dip = Math.min(K.y, KNEE_FLOOR) - _sK.y;
+        // 어느 쪽으로도 못 돌리면 목표로 바로 튀지 말고 직전 방향에 그대로 둔다(목표가 갈 수 있는 곳으로 오면 다시 따라간다)
+        if (dip >= .02) {
+          prev.ot = 0; _swq.setFromAxisAngle(a, -ang); _sK.copy(K).sub(H).applyQuaternion(_swq).add(H);
+          dip = Math.min(K.y, KNEE_FLOOR) - _sK.y;
+        }
         if (dip < .02) {
           if (dip > 0) _sK.y += dip;
           K.copy(_sK); k.applyQuaternion(_swq);
