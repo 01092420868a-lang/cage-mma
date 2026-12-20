@@ -6,9 +6,9 @@ const AIP = {
   hard:   { tap: 9, react: .17, block: .56, slip: .28, back: .1, sprawl: .8, trBlock: .65, subDef: .65, aggr: 1.1, shoot: .09, subLag: .12, juke: .75, cover: .7, combo: .8, read: .45 },
 };
 const COMBOS = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'lhook'], ['cross', 'lhook'], ['jab', 'rkick'], ['lkick'], ['rkick'], ['jab', 'cross', 'rbody'], ['rhead'], ['teep'], ['lhook', 'cross'], ['jab', 'rupp', 'lhook'], ['bjab', 'lhook'],
-  ['jab', 'rhook'], ['lupp', 'cross'], ['cross', 'lhook', 'rhook'], ['lhead']]; // 리어 훅·리드 어퍼·리드 하이킥도 쓴다
-const REACH = { jab: 1.18, cross: 1.18, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp: 1.0, lkick: 1.33, rkick: 1.28, teep: 1.28, rbody: 1.28, lhead: 1.28, rhead: 1.18, bjab: 1.08 };
-const STRIKE_KEYS = { jab: ['X'], cross: ['Y'], lhook: ['LB', 'X'], rhook: ['LB', 'Y'], lupp: ['RB', 'X'], rupp: ['RB', 'Y'], lkick: ['A'], rkick: ['B'], lhead: ['LB', 'A'], rhead: ['LB', 'B'], teep: ['RB', 'A'], rbody: ['RB', 'B'], bjab: ['X'] };
+  ['jab', 'rhook'], ['lupp', 'cross'], ['cross', 'lhook', 'rhook'], ['lhead'], ['obliq'], ['jab', 'rknee']]; // 리어 훅·리드 어퍼·리드 하이킥도 쓴다
+const REACH = { jab: 1.18, cross: 1.18, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp: 1.0, lkick: 1.33, rkick: 1.28, teep: 1.28, rbody: 1.28, lhead: 1.28, rhead: 1.18, bjab: 1.08, obliq: 1.15, rknee: .9 };
+const STRIKE_KEYS = { jab: ['X'], cross: ['Y'], lhook: ['LB', 'X'], rhook: ['LB', 'Y'], lupp: ['RB', 'X'], rupp: ['RB', 'Y'], lkick: ['A'], rkick: ['B'], lhead: ['LB', 'A'], rhead: ['LB', 'B'], teep: ['RB', 'A'], rbody: ['RB', 'B'], bjab: ['X'], obliq: ['A'], rknee: ['B'] };
 
 class AI {
   constructor(f, diff) {
@@ -42,10 +42,11 @@ class AI {
   stand(dt, s, o) {
     const f = this.f, p = this.p, dist = f.dist || 3;
     // 방어 반응
-    if (s.st === 'shoot' && this.seen1(s.shid) && s.sht < .3 && chance(p.sprawl)) this.press('LT');
+    // 태클을 읽으면 대개 스프롤, 가까우면 가끔 카운터 니
+    if (s.st === 'shoot' && this.seen1(s.shid) && s.sht < .3) { if (dist < 1.15 && f.canChain() && chance(p.read * .4)) { this.press('B'); this.stick('R', 0, -1); } else if (chance(p.sprawl)) this.press('LT'); }
     if (s.sid && s.sph >= 0 && s.sph < 2 && dist < 1.8 && this.seen1(s.sid)) {
       const r = Math.random();
-      if (s.stgt === 'leg' || s.stgt === 'calf') { if (r < p.block) this.press('RT'); }
+      if (s.stgt === 'leg' || s.stgt === 'calf' || s.stgt === 'knee') { if (r < p.block) this.press('RT'); }
       else if (r < p.block) this.holdRT = rnd(.3, .5);
       else if (r < p.block + p.slip) { this.slip.t = .28; if (s.spath === 'hook') { this.slip.x = 0; this.slip.y = -1; } else { this.slip.x = pick([-1, 1]); this.slip.y = -.3; } }
       else if (r < p.block + p.slip + p.back) this.backT = .35;
@@ -73,7 +74,7 @@ class AI {
     if (this.plan.length) {
       if (f.canChain() && dist <= REACH[this.plan[0]] + .02) {
         const n = this.plan.shift(); this.press(...STRIKE_KEYS[n]);
-        if (n === 'bjab') this.stick('R', 0, -1);
+        if (n === 'bjab' || n === 'obliq' || n === 'rknee') this.stick('R', 0, -1);
       }
       return;
     }

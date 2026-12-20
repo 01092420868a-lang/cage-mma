@@ -172,15 +172,17 @@ class Fighter {
     const lb = p.held(BTN.LB), rb = p.held(BTN.RB);
     if (p.pressed(BTN.X)) return lb ? 'lhook' : rb ? 'lupp' : 'jab';
     if (p.pressed(BTN.Y)) return lb ? 'rhook' : rb ? 'rupp' : 'cross';
-    if (p.pressed(BTN.A)) return lb ? 'lhead' : rb ? 'teep' : 'lkick';
-    if (p.pressed(BTN.B)) return lb ? 'rhead' : rb ? 'rbody' : 'rkick';
+    const dn = !lb && !rb && p.ry < -.6; // 오른스틱을 아래로 내린 채 발 = 오블리크 킥(앞발) / 니킥(뒷발)
+    if (p.pressed(BTN.A)) return lb ? 'lhead' : rb ? 'teep' : dn ? 'obliq' : 'lkick';
+    if (p.pressed(BTN.B)) return lb ? 'rhead' : rb ? 'rbody' : dn ? 'rknee' : 'rkick';
     return null;
   }
   canChain() { const s = this.strike; return !s || (s.ph === 2 && s.r > (s.d.limb === 'f' ? .6 : .35)); }
   startStrike(n) {
     const d = STR[n]; if (!d || this.stam < 2) return;
     const sm = .75 + .25 * this.stamF, s = d.lead ? this.stance : -this.stance;
-    let tgt = d.tgt; if (d.limb === 'h' && (this.lean.y < -.45 || (this.pad && this.pad.ry < -.6))) tgt = 'body'; // 숙이는 중이거나 스틱을 막 내린 순간
+    let tgt = d.tgt; if (d.path === 'knee' && (this.opp.state === 'shoot' || this.opp.J[J.HEAD].y < 1.3)) tgt = 'head'; // 숙인 머리·태클로 들어오는 머리
+    if (d.limb === 'h' && (this.lean.y < -.45 || (this.pad && this.pad.ry < -.6))) tgt = 'body'; // 숙이는 중이거나 스틱을 막 내린 순간
     const st = this.strike = { d, n, id: ++SID, t: 0, st: d.st / sm, ac: d.ac, rc: d.rc / sm, s, li: s > 0 ? 0 : 1, tgt, e: 0, ph: 0, r: 0, hit: false, aim: new V3(), dir: new V3(0, 0, 1), G: new V3(), bonus: 1, kc: 0, kr: 0, kx: 0, fp: 0, kf: 0, kp: 0, ks: 0 };
     if (this.counterT > 0) { st.st *= .8; st.bonus = 1.3; this.counterT = 0; }
     if (this.slipT < .5) st.bonus = Math.max(st.bonus, 1.25);
@@ -200,6 +202,7 @@ class Fighter {
     const oj = o.J;
     if (st.tgt === 'head') st.aim.copy(oj[J.HEAD]);
     else if (st.tgt === 'body') st.aim.lerpVectors(oj[J.PEL], oj[J.CHE], .6);
+    else if (st.tgt === 'knee') { const li = o.stance > 0 ? 0 : 1; st.aim.lerpVectors(oj[KN_IDX[li]], oj[HIP_IDX[li]], .14); }
     else if (st.tgt === 'calf') { const li = o.stance > 0 ? 0 : 1; st.aim.lerpVectors(oj[KN_IDX[li]], oj[FT_IDX[li]], .35); }
     else { const li = o.stance > 0 ? 0 : 1; st.aim.lerpVectors(oj[HIP_IDX[li]], oj[KN_IDX[li]], .6); }
   }
@@ -252,6 +255,9 @@ class Fighter {
     if (d.limb === 'h') return [_f3.lerpVectors(Jn[EL_IDX[i]], Jn[HA_IDX[i]], .55), Jn[HA_IDX[i]], .065];
     // 팁킥은 발끝을 세우고 발바닥(앞꿈치)으로 밀기 때문에 발목에서 앞쪽으로 판정을 낸다
     if (d.path === 'front') return [Jn[FT_IDX[i]], fwdV(this.yaw, _f3).multiplyScalar(.14).add(Jn[FT_IDX[i]]), .07];
+    // 니킥은 무릎 끝, 오블리크 킥은 뒤꿈치·발바닥으로 맞힌다
+    if (d.path === 'knee') return [_f3.lerpVectors(Jn[HIP_IDX[i]], Jn[KN_IDX[i]], .6), _f5.copy(Jn[KN_IDX[i]]).addScaledVector(fwdV(this.yaw, _f4), .07), .085];
+    if (d.path === 'obl') return [_f3.lerpVectors(Jn[KN_IDX[i]], Jn[FT_IDX[i]], .7), Jn[FT_IDX[i]], .075];
     return [_f3.copy(Jn[KN_IDX[i]]), Jn[TOE_IDX[i]], .075];
   }
   // ---- 태클 ----
@@ -301,6 +307,7 @@ class Fighter {
     let dmg = d.dmg * (.6 + .4 * att.stamF) * st.bonus;
     const counter = (this.strike && this.strike.ph < 2) || this.state === 'shoot';
     if (counter) dmg *= 1.35;
+    const kc = d.path === 'knee' && this.state === 'shoot'; if (kc) dmg *= 1.6; // 태클로 숙여 들어오는 머리에 니: 들어오는 힘까지 더해진다
     const ang = Math.abs(wrapA(Math.atan2(att.pos.x - this.pos.x, att.pos.z - this.pos.z) - this.yaw));
     if (ang > .6) dmg *= 1.2;
     const ready = this.state === 'stand' && !this.strike;
@@ -322,7 +329,7 @@ class Fighter {
     dmg *= zone === 'head' ? .62 : zone === 'body' ? .5 : .75 * (d.legx || 1); // 몸통은 더 천천히 쌓인다
     if (zone === 'head') {
       this.applyDmg('head', dmg);
-      this.stun += (d.stun || dmg) * (blocked ? .15 : 1) * (1 + (100 - this.hp.head) / 80) * (counter ? 1.4 : 1);
+      this.stun += (d.stun || dmg) * (blocked ? .15 : 1) * (1 + (100 - this.hp.head) / 80) * (counter ? 1.4 : 1) * (kc ? 1.8 : 1);
       fk.vhp += dir.dot(mfw) * pw * 1.6 - (d.path === 'upp' ? pw : 0); fk.vhy += dir.dot(mlf) * pw * 1.8; fk.vhr += dir.dot(mlf) * pw * .8;
     } else if (zone === 'body') {
       this.applyDmg('body', dmg); this.stam -= dmg * (blocked ? .3 : .9); fk.vsp += pw * 1.4;
@@ -338,6 +345,7 @@ class Fighter {
     // 휘청이는 채 가드만 올리고 맞고만 있는 것도 심판은 '방어 의사 없음'으로 본다
     if (blocked) { if (zone === 'head' && this.rockT > 0 && this.hurtHit(att, dir, .3, d)) return 'ko'; return 'block'; }
     if (this.strike) this.strike = null;
+    if (d.lock) { this.lockT = Math.max(this.lockT, d.lock); if (this.state === 'stand') { const fw = fwdV(this.yaw, _f1), v = this.vel.dot(fw); if (v > 0) this.vel.addScaledVector(fw, -v); } } // 전진을 끊고 잠깐 굳는다
     if (this.state === 'shoot') { this.state = 'stuffed'; this.stuffT = .6; this.sprw = false; this.sh.done = true; }
     const imp = { pos: this.J[zone === 'head' ? J.HEAD : J.CHE].clone(), vec: dir.clone().multiplyScalar(2 + dmg * .18) };
     if (this.hp.head <= 0) return this.ko(att, imp, 'KO', d.n);
@@ -572,6 +580,36 @@ class Fighter {
       if (d.path === 'hook') flDir(yaw, st.s, .35, -.2, P.ep[i]);
       else if (d.path === 'upp') flDir(yaw, st.s * .4, -1, -.3, P.ep[i]);
       else flDir(yaw, st.s * .5, -1, -.1, P.ep[i]);
+    } else if (d.path === 'obl' || d.path === 'knee') {
+      const s = st.s, Jn = this.J, fw = fwdV(yaw, _f5), ka = Math.min(1, st.kr), kc = Math.min(1, st.kc * 1.5);
+      if (d.path === 'obl') {
+        // 오블리크 킥: 무릎을 들어 발을 상대 무릎 위 앞에 띄운 뒤(P2) 아래·앞으로 밟아 내린다(목표보다 4cm 아래까지 찍고 지나간다).
+        // 고관절을 바깥으로 돌려 무릎과 발끝이 함께 바깥을 향하고, 뒤꿈치·발바닥이 상대 무릎에 닿는다
+        const A = _f4.copy(st.aim).addScaledVector(fw, .05); A.y = Math.max(.12, A.y - .04);
+        const P1 = fl(px, pz, yaw, s * .14, d.ch, .1, _fc), P2 = _fc2.lerpVectors(P1, A, .55); P2.y = Math.max(A.y + .22, d.ch);
+        st.dir.subVectors(A, st.G).normalize();
+        if (st.ph < 2) bez3(st.G, P1, P2, A, st.fp, P.f[i]); else bez(A, P1, st.G, 1 - st.fp, P.f[i]);
+        flDir(yaw, s * .55, .45, .8, P.kp[i]);
+        P.td[i].lerp(flDir(yaw, s * .8, .12, .55, _f3), kc);
+      } else {
+        // 니킥: 무릎 목표는 엉덩이에서 목표 쪽으로 넓적다리 길이만큼. 고관절 굽힘이 115°를 넘지 않게 앙각을 25°로 묶는다.
+        // 정강이는 무릎 아래 뒤로 접히고(발끝은 아래), 발은 뒤꿈치를 먼저 뒤로 들었다가 무릎을 따라 올라온다
+        const H = Jn[HIP_IDX[i]], K = _f4.subVectors(st.aim, H), hz = Math.hypot(K.x, K.z) || 1e-3;
+        const el = clamp(Math.atan2(K.y, hz), -.9, .44), L = DIM.th * .97;
+        K.set(K.x / hz * Math.cos(el), Math.sin(el), K.z / hz * Math.cos(el)).multiplyScalar(L).add(H);
+        const F = _f3.copy(K).addScaledVector(fw, -.16); F.y -= .42; F.sub(K).setLength(DIM.sh * .98).add(K);
+        const P1 = fl(px, pz, yaw, s * .12, .25, -.12, _fc), P2 = fl(px, pz, yaw, s * .08, .45, .1, _fc2);
+        st.dir.subVectors(K, st.G).normalize();
+        if (st.ph < 2) bez3(st.G, P1, P2, F, st.fp, P.f[i]); else bez(F, P1, st.G, 1 - st.fp, P.f[i]);
+        flDir(yaw, 0, .5, 1, P.kp[i]);
+        P.td[i].lerp(flDir(yaw, 0, -1, .3, _f2), kc);
+        // 두 손은 앞으로 뻗어 상대 목·어깨를 잡고 무릎 쪽으로 끌어내린다
+        const ch = Jn[J.CHE], lf = leftV(yaw, _f2);
+        for (let j = 0; j < 2; j++) {
+          _fc.copy(ch).addScaledVector(fw, .34).addScaledVector(lf, (j ? -1 : 1) * .13); _fc.y += .1 - .2 * Math.min(1, st.kx);
+          P.h[j].lerp(_fc, .7 * ka);
+        }
+      }
     } else {
       const front = d.path === 'front', s = st.s, ch = d.ch || .5;
       const A = _f4.copy(st.aim).addScaledVector(leftV(yaw, _f3), front ? 0 : -s * .28);

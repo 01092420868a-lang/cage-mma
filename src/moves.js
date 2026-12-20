@@ -20,6 +20,11 @@ const STR = {
   teep:  { n: '팁 킥', limb: 'f', lead: 1, path: 'front', tgt: 'body', st: .25, ac: .1, rc: .3, dmg: 4, stam: 5, push: 2.4, lunge: 0.06, lean: -.15, turn: .15, arm: .45, bk: .08, ch: .62, rise: .3 },
   rbody: { n: '미들킥', limb: 'f', lead: 0, path: 'kick', tgt: 'body', st: .34, ac: .1, rc: .36, dmg: 10.5, stam: 9, pivot: 1.3, roll: .32, lunge: 0.17, turn: 1.25, arm: 1, bk: .1, ch: .55, rise: 1, hwin: .9, stepx: .08, stepz: .15 },
   lhead: { n: '리드 하이킥', limb: 'f', lead: 1, path: 'kick', tgt: 'head', st: .36, ac: .1, rc: .38, dmg: 10, stam: 9, stun: 16, pivot: 1.0, roll: .45, lunge: 0.18, turn: 1.1, arm: .85, bk: .2, ch: .7, rise: 1, hwin: .93 },
+  // 오블리크 킥: 앞발 무릎을 들고 발끝을 바깥으로 돌린 채 뒤꿈치(발바닥)로 상대 앞다리 무릎 위를 아래로 밟듯 찍는다. 전진을 끊는 견제기
+  //   lock 맞은 쪽이 잠깐 굳는 시간(초)
+  obliq: { n: '오블리크 킥', limb: 'f', lead: 1, path: 'obl', tgt: 'knee', st: .2, ac: .08, rc: .22, dmg: 3.5, stam: 3.5, push: 1.6, lunge: 0.05, pivot: .22, roll: 0, turn: .35, arm: .2, bk: .1, ch: .5, rise: 0, hwin: .6, kw: 180, lock: .35 },
+  // 니킥: 뒷다리 무릎을 골반으로 밀어 올린다(어깨는 살짝 뒤, 골반은 앞). 상대가 숙이거나 태클로 들어오면 머리를 노리고, 태클 카운터는 크게 들어간다
+  rknee: { n: '니킥', limb: 'f', lead: 0, path: 'knee', tgt: 'body', st: .26, ac: .09, rc: .3, dmg: 9, stam: 6.5, stun: 12, push: 1.2, lunge: 0.24, pivot: .25, roll: 0, turn: .3, arm: 0, bk: .12, ch: .6, rise: .6, hwin: .65, kw: 150 },
   rhead: { n: '헤드킥', limb: 'f', lead: 0, path: 'kick', tgt: 'head', st: .42, ac: .1, rc: .42, dmg: 17, stam: 12, stun: 30, pivot: 1.4, roll: .5, lunge: 0.22, turn: 1.4, arm: 1, bk: .26, ch: .72, rise: 1, hwin: .93, stepx: .09, stepz: .15 },
 };
 for (const k in STR) STR[k].key = k;
