@@ -111,11 +111,23 @@ function fixToe(H, K, F, To) {
   To.copy(F).addScaledVector(su, -Math.cos(be) * cg * DIM.toe).addScaledVector(an, Math.sin(be) * cg * DIM.toe).addScaledVector(ax, Math.sin(ga) * DIM.toe);
 }
 // 발끝이 바닥 아래면 발목을 축으로 발을 들어 올린다(발 길이 유지)
-function floorToe(F, To) {
+// K를 주면, 바닥에 맞추느라 발목이 60~170° 밖으로 꺾인 경우 발끝이 향하는 수평 방향을 범위 안에서 가장 가까운 쪽으로 돌린다
+// (정강이가 바닥에 거의 누운 채 무릎이 발 앞에 있을 때, 발끝이 무릎 쪽을 보면 발등이 정강이에 접힌다)
+const _tfk = new V3(), _tfd = new V3();
+function floorToe(F, To, K) {
   if (To.y >= TOE_FLOOR) return;
   const dy = TOE_FLOOR - F.y; To.y = TOE_FLOOR;
   const hx = To.x - F.x, hz = To.z - F.z, hl = Math.hypot(hx, hz), want = Math.sqrt(Math.max(0, DIM.toe * DIM.toe - dy * dy));
   if (hl > 1e-5) { To.x = F.x + hx * want / hl; To.z = F.z + hz * want / hl; }
+  if (!K || hl < 1e-5) return;
+  const sk = _tfk.subVectors(K, F), lk = sk.length(); if (lk < 1e-5) return;
+  const akAt = (c, sn) => { _tfd.set(c * want, -dy, sn * want); return Math.acos(clamp(_tfd.dot(sk) / (lk * DIM.toe), -1, 1)) / D2R; };
+  const a0 = Math.atan2(hz, hx), ak = akAt(Math.cos(a0), Math.sin(a0));
+  if ((ak >= 55 && ak <= 175) || K.y - F.y > .12) return; // 정강이가 바닥에 거의 누운 경우만. 몇 도 벗어난 것은 두고, 눈에 띄게 접힌 것만 고친다(크게 돌리면 무릎-발끝 방향이 어긋난다)
+  for (let n = 1; n <= 90; n++) for (const sg of [1, -1]) {
+    const a = a0 + sg * n * Math.PI / 90, v = akAt(Math.cos(a), Math.sin(a));
+    if (v >= 60.2 && v <= 169.8) { To.x = F.x + Math.cos(a) * want; To.z = F.z + Math.sin(a) * want; return; }
+  }
 }
 // 이미 놓인 관절(보간 등으로 뼈 길이가 바뀐 것)을 다시 제한 안으로: 무릎이 튀어나온 방향을 폴로 써서 같은 쪽으로 굽힌다
 const _lp = new V3();
@@ -130,7 +142,7 @@ function refitLeg(H, K, F, To, Jo, sd) {
     Y.addVectors(Jo[J.HIPL], Jo[J.HIPR]).multiplyScalar(-.5).add(Jo[J.PEL]); Y.addScaledVector(X, -Y.dot(X)).normalize(); Z.crossVectors(X, Y); AX = _rax;
   }
   _lt.copy(F); solveLeg(H, _lt, _lp, K, F, null, 0, null, sd, AX);
-  const tl = toeOff.length(); To.copy(F).addScaledVector(toeOff, tl > 1e-5 ? DIM.toe / tl : 0); fixToe(H, K, F, To); floorToe(F, To);
+  const tl = toeOff.length(); To.copy(F).addScaledVector(toeOff, tl > 1e-5 ? DIM.toe / tl : 0); fixToe(H, K, F, To); floorToe(F, To, K);
 }
 
 class Pose {
@@ -208,7 +220,7 @@ function solvePose(P, Jo, M) {
     const t = P.td[i]; const L = t.length() || 1;
     const To = Jo[TOE_IDX[i]].copy(t).multiplyScalar(DIM.toe / L).add(Jo[FT_IDX[i]]);
     fixToe(Jo[HIP_IDX[i]], Jo[KN_IDX[i]], Jo[FT_IDX[i]], To);
-    floorToe(Jo[FT_IDX[i]], To); // 발끝이 바닥을 뚫지 않게
+    floorToe(Jo[FT_IDX[i]], To, Jo[KN_IDX[i]]); // 발끝이 바닥을 뚫지 않게
   }
   solvePose.miss = [r0, r1, r2, r3];
 }
