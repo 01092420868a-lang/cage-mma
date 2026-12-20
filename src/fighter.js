@@ -677,13 +677,16 @@ class Fighter {
       let P1, P2;
       if (front) { P1 = fl(px, pz, yaw, s * .12, ch, .12, _fc); P2 = fl(px, pz, yaw, s * .06, ch + .12, .45, _fc2); }
       else { P1 = fl(px, pz, yaw, s * .3, ch, -.02, _fc); P2 = fl(px, pz, yaw, s * (d.wide || .68), h, .32, _fc2); } // 카프킥은 옆으로 크게 돌지 않고 짧게 끊어 찬다(wide)
-      // 회수는 왔던 큰 원을 되짚지 않고 무릎을 접어 엉덩이 옆(P1)으로 당겼다가 내려놓는다
+      // 회수는 왔던 큰 원을 되짚지 않고 무릎을 접어 엉덩이 옆(P1)으로 당겼다가 내려놓는다.
+      // 하이킥은 높은 목표에서 곧장 내려오면 발이 자기 엉덩이 관절 15cm 옆을 지나 다리가 다 접혀도 못 닿고 무릎이 뒤집힌다:
+      // 목표가 높을수록 당기는 점을 더 바깥·뒤·위로 둬서 발이 엉덩이를 비켜 돌아오게 한다
+      const hk = clamp((h - .8) / .25, 0, 1);
       if (st.ph < 2) bez3(st.G, P1, P2, A, st.fp, P.f[i]);
       else if (st.spin) {
         // 스핀 스루: 다리가 몸 앞을 가로질러 계속 돌다가 반대쪽 앞에 떨어진다. 디딤 뒤에는 스텝으로 자세를 되찾는다
         const L = fl(px, pz, yaw, -s * .06, .07, .34, _fc2);
         bez(A, fl(px, pz, yaw, -s * .38, ch * .6, .38, _fc), L, 1 - st.fp, P.f[i]);
-      } else bez(A, front ? P1 : fl(px, pz, yaw, s * .26, ch * .65, .14, _fc), st.G, 1 - st.fp, P.f[i]);
+      } else bez(A, front ? P1 : fl(px, pz, yaw, s * lerp(.26, .55, hk), ch * lerp(.65, 1, hk), lerp(.14, -.15, hk), _fc), st.G, 1 - st.fp, P.f[i]);
       // 무릎 방향: 접을 때는 앞·위, 골반이 넘어가면(turn over) 무릎이 차는 방향(가로)을 향해 정강이가 수평으로 눕는다
       if (front) flDir(yaw, 0, 1, .6, P.kp[i]);
       else {
