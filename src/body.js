@@ -8,11 +8,14 @@ const HIP_IDX = [J.HIPL, J.HIPR], KN_IDX = [J.KNL, J.KNR], FT_IDX = [J.FTL, J.FT
 
 // 2본 IK: root→mid→end, pole 방향으로 관절이 꺾임. 반환값 = 닿지 못한 거리
 const _tb = { d: new V3(), dir: new V3(), p: new V3(), q: new V3() };
-function twoBone(root, tgt, a, b, pole, mid, end, sw, k, mn) {
+function twoBone(root, tgt, a, b, pole, mid, end, sw, k, mn, soft) {
   const d = _tb.d.subVectors(tgt, root), L = d.length();
   const dir = _tb.dir;
   if (L > 1e-6) dir.copy(d).multiplyScalar(1 / L); else dir.set(0, -1, 0);
-  const reach = clamp(L, mn || Math.abs(a - b) + .02, a + b - .0005);
+  let reach = clamp(L, mn || Math.abs(a - b) + .02, a + b - .0005);
+  // 부드러운 펴짐(soft IK): 거의 다 펴진 구간(마지막 soft m)에서는 목표 거리를 지수 곡선으로 줄여 관절이 완전히 잠기지 않게 한다.
+  // 다 펴질 무렵에는 목표가 조금만 움직여도 무릎·팔꿈치가 크게 튀기 때문(뒷발이 끌려가며 펴질 때 무릎이 한 프레임에 몇 cm씩 움직였다)
+  if (soft) { const ds = a + b - soft; if (reach > ds) reach = ds + soft * (1 - Math.exp((ds - L) / soft)); }
   const ca = clamp((a * a + reach * reach - b * b) / (2 * a * reach), -1, 1), sa = Math.sqrt(1 - ca * ca);
   const p = _tb.p.copy(pole).addScaledVector(dir, -pole.dot(dir));
   if (p.lengthSq() < 1e-8) { p.set(dir.y, -dir.x, 0); if (p.lengthSq() < 1e-8) p.set(1, 0, 0); }
@@ -31,7 +34,7 @@ function twoBone(root, tgt, a, b, pole, mid, end, sw, k, mn) {
 
 // ---- 다리 관절 제한(실제 인체 기준) ----
 // 무릎은 150°보다 더 접히지 않는다: 엉덩이-발목 거리의 최소값 = 2·허벅지·sin(15°) (허벅지=정강이 길이)
-const LEG_MIN = 2 * .455 * Math.sin(15 * Math.PI / 180), KNEE_FLOOR = .055, ANKLE_FLOOR = .045, TOE_FLOOR = .012;
+const LEG_SOFT = .04, LEG_MIN = 2 * .455 * Math.sin(15 * Math.PI / 180), KNEE_FLOOR = .055, ANKLE_FLOOR = .045, TOE_FLOOR = .012;
 const _lk = { u: new V3(), c: new V3(), e1: new V3(), e2: new V3(), t: new V3() };
 // 무릎이 바닥(관절 반지름) 아래로 들어가면, 엉덩이-발목 축을 중심으로 무릎을 돌려(스위블) 가장 가까운 바닥 위 위치로 옮긴다.
 // 뼈 길이와 발 위치는 그대로다. 원 전체가 바닥 아래면 가장 높은 곳에 둔다
@@ -89,7 +92,7 @@ function hipFit(H, K, F, pq, sd, AX) {
 const _lt = new V3(), _lko = new V3();
 function solveLeg(H, tgt, pole, K, F, sw, k, pq, sd, AX) {
   _lt.copy(tgt); if (_lt.y < ANKLE_FLOOR) _lt.y = ANKLE_FLOOR;
-  const miss = twoBone(H, _lt, DIM.th, DIM.sh, pole, K, F, sw, k, LEG_MIN);
+  const miss = twoBone(H, _lt, DIM.th, DIM.sh, pole, K, F, sw, k, LEG_MIN, LEG_SOFT);
   if (F.y < ANKLE_FLOOR) F.y = ANKLE_FLOOR;
   if (pq || AX) {
     if (AX) _lko.copy(AX[0]); else _lko.set(1, 0, 0).applyQuaternion(pq);
@@ -284,8 +287,8 @@ function solvePose(P, Jo, M) {
   Jo[J.NOSE].set(0, 0, .12).applyQuaternion(_hq).add(Jo[J.HEAD]);
   Jo[J.SHL].set(DIM.shX, DIM.shY, -.02).applyQuaternion(_cq).add(Jo[J.CHE]);
   Jo[J.SHR].set(-DIM.shX, DIM.shY, -.02).applyQuaternion(_cq).add(Jo[J.CHE]);
-  const r0 = twoBone(Jo[J.SHL], P.h[0], DIM.up, DIM.fo, P.ep[0].lengthSq() > 1e-6 ? P.ep[0] : UPV, Jo[J.ELL], Jo[J.HAL], sw && sw[0], sk && sk[0]);
-  const r1 = twoBone(Jo[J.SHR], P.h[1], DIM.up, DIM.fo, P.ep[1].lengthSq() > 1e-6 ? P.ep[1] : UPV, Jo[J.ELR], Jo[J.HAR], sw && sw[1], sk && sk[1]);
+  const r0 = twoBone(Jo[J.SHL], P.h[0], DIM.up, DIM.fo, P.ep[0].lengthSq() > 1e-6 ? P.ep[0] : UPV, Jo[J.ELL], Jo[J.HAL], sw && sw[0], sk && sk[0], 0, .03);
+  const r1 = twoBone(Jo[J.SHR], P.h[1], DIM.up, DIM.fo, P.ep[1].lengthSq() > 1e-6 ? P.ep[1] : UPV, Jo[J.ELR], Jo[J.HAR], sw && sw[1], sk && sk[1], 0, .03);
   Jo[J.HIPL].set(DIM.hipX, DIM.hipY, 0).applyQuaternion(P.pq).add(P.pel);
   Jo[J.HIPR].set(-DIM.hipX, DIM.hipY, 0).applyQuaternion(P.pq).add(P.pel);
   const r2 = solveLeg(Jo[J.HIPL], P.f[0], P.kp[0], Jo[J.KNL], Jo[J.FTL], sw && sw[2], sk && sk[2], P.pq, 1);
