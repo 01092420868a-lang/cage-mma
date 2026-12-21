@@ -741,7 +741,16 @@ class Fighter {
         // 스핀 스루: 다리가 몸 앞을 가로질러 계속 돌다가 반대쪽 앞에 떨어진다. 디딤 뒤에는 스텝으로 자세를 되찾는다
         const L = fl(px, pz, yaw, -s * .06, .07, .34, _fc2);
         bez(A, fl(px, pz, yaw, -s * .38, ch * .6, .38, _fc), L, 1 - st.fp, P.f[i]);
-      } else bez(A, front ? P1 : fl(px, pz, yaw, s * lerp(.26, .55, hk), ch * lerp(.65, 1, hk), lerp(.14, -.15, hk), _fc), st.G, 1 - st.fp, P.f[i]);
+      } else if (front || hk <= 0) bez(A, front ? P1 : fl(px, pz, yaw, s * .26, ch * .65, .14, _fc), st.G, 1 - st.fp, P.f[i]);
+      else {
+        // 하이킥 회수: 목표(몸 앞 반대쪽)에서 당김점(엉덩이 뒤 옆)으로 곧장 가면 발이 골반 수평 0.33m 옆을 직선으로 스쳐
+        // 골반 둘레를 한 프레임에 58°씩 돌았다(무릎 0.25 튐). 차고 들어온 바깥 호(P2 쪽)를 먼저 되짚어 큰 반지름으로 돌아온다.
+        // 2차 곡선(A, Pp, G)을 3차로 올린 것과 hk만큼 섞어 미들킥 쪽은 예전 경로와 같다
+        const Pp = fl(px, pz, yaw, s * lerp(.26, .55, hk), ch * lerp(.65, 1, hk), lerp(.14, -.15, hk), _fc);
+        const Q = fl(px, pz, yaw, s * (d.wide || .68) * .9, h * .95, .3, _f2), C1 = _f1.copy(A).add(Pp).add(Pp).multiplyScalar(1 / 3).lerp(Q, hk);
+        const C2 = Q.copy(Pp).multiplyScalar(2).add(st.G).multiplyScalar(1 / 3);
+        bez3(A, C1, C2, st.G, 1 - st.fp, P.f[i]);
+      }
       // 라운드킥은 다리를 거의 편 채 정강이로 맞힌다. 베지어만 따르면 맞는 순간에도 발이 바깥 조절점(P2) 쪽에 28%쯤 남아
       // 무릎이 110~130° 접힌 채 맞았다(접은 다리로 때리는 모양). 펴는 단계(kx)만큼 엉덩이에서 발까지를 다리 길이의 98%까지 밀어 낸다.
       // 방향은 그대로라 발은 같은 궤적의 바깥 원을 돌고, 회수 때는 kx가 먼저 줄어 무릎이 다시 접힌다
