@@ -860,8 +860,11 @@ class Fighter {
       // 2차 스프링: 예전 1차 보간(초당 비율 r)과 반응 시간이 비슷하도록 고유진동수 w ≈ 2.15r
       // 태클 막힘·스프롤은 자세가 크게 바뀌어(발이 앞 0.3m → 뒤 0.45m) 보통 속도(약 0.02초)로 따라가면 무릎이 한 프레임에 0.3m씩 미끄러졌다.
       // 그 자세와 거기서 일어서는 0.35초 동안은 약 0.2초에 걸쳐 따라간다
-      this.sbT = (this.sbT || 0) - dt; const soft = this.state === 'stuffed' || this.state === 'sprawl' || this.sbT > 0;
-      const w = 2.15 * (this.gr ? this.gr.blendK : this.state === 'tapped' ? 5 : (this.riseT > 0 ? 7 : soft ? 11 : 24)), wl = [w, w, w, w], sk = this.swm.sk;
+      this.sbT = (this.sbT || 0) - dt; const crouch = this.state === 'stuffed' || this.state === 'sprawl', soft = crouch || this.sbT > 0;
+      // 스프롤·태클 막힘에서 일어서는 첫 0.15초는 스프링을 더 느리게 시작한다: 처음부터 같은 세기로 당기면 엉덩이가 한 번에 솟아
+      // 바닥에 닿은 무릎이 한 프레임에 0.17m씩 끌려갔다
+      const rise = !crouch && this.sbT > 0 ? .45 + .55 * clamp((.35 - this.sbT) / .15, 0, 1) : 1;
+      const w = 2.15 * (this.gr ? this.gr.blendK : this.state === 'tapped' ? 5 : (this.riseT > 0 ? 7 : soft ? 11 * rise : 24)), wl = [w, w, w, w], sk = this.swm.sk;
       for (let i = 0; i < 4; i++) sk[i] = kexp(this.gr ? 12 : 16, dt);
       if (this.strike) { const h = this.strike.d.limb === 'h', i = h ? this.strike.li : 2 + this.strike.li; wl[i] = h ? Infinity : (this.strike.d.kw || KICK_W); sk[i] = kexp(h ? 40 : KICK_SK, dt); }
       if (this.gs) { const i = this.gs.li + (this.gs.leg ? 2 : 0); wl[i] = 69; sk[i] = kexp(40, dt); }
