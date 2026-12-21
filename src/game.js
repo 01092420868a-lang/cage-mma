@@ -584,7 +584,7 @@ class Menu {
     const o = this.g.opts;
     switch (this.scr) {
       case 'title': return [
-        { t: 'CPU와 대전', a: () => this.startCPU() }, { t: '온라인 대전', a: () => this.show('online') }, { t: '2P 같은 기기', a: () => this.show('join') },
+        { t: 'CPU와 대전', a: () => this.startCPU() }, this.onItem('온라인 대전'), { t: '2P 같은 기기', a: () => this.show('join') },
         { t: '난이도', v: DIFF_N[o.diff], l: d => o.diff = ['easy', 'normal', 'hard'][(['easy', 'normal', 'hard'].indexOf(o.diff) + d + 3) % 3] },
         { t: '서브미션 걸기', v: DIFF_N[o.subDiff], l: d => o.subDiff = ['easy', 'normal', 'hard'][(['easy', 'normal', 'hard'].indexOf(o.subDiff) + d + 3) % 3] },
         { t: '라운드', v: o.rounds + '라운드', l: d => o.rounds = [1, 3, 5][([1, 3, 5].indexOf(o.rounds) + d + 3) % 3] },
@@ -601,12 +601,15 @@ class Menu {
         if (this.g.netMode === 'host') return [{ t: '재대결', a: () => { this.hide(); this.g.newMatch(this.g.cfg); this.g.F[1].remote = true; this.g.F[0].name = 'P1 (나)'; this.g.F[1].name = 'P2'; } }, { t: '나가기', a: () => this.g.netEnd() }];
         return [{ t: '재대결', a: () => { this.hide(); this.g.newMatch(this.g.cfg); } }, { t: '메인 메뉴', a: () => this.g.startAttract() }];
       case 'help': return [{ t: '돌아가기', a: () => this.show(this.back || 'title') }];
-      case 'join': return Touch.on ? [{ t: '온라인 대전으로', a: () => this.show('online') }, { t: '취소', a: () => this.show('title') }] : [{ t: '취소', a: () => this.show('title') }];
+      case 'join': return Touch.on ? [this.onItem('온라인 대전으로'), { t: '취소', a: () => this.show('title') }] : [{ t: '취소', a: () => this.show('title') }];
     }
     return [];
   }
+  // 인터넷이 없으면(와이파이 끊김·비행기 모드) 온라인 대전은 흐리게 두고 누르면 안내만 한다. 같은 주소·앱으로 혼자 CPU 대전은 그대로 된다
+  onItem(t) { return navigator.onLine === false ? { t, off: 1, note: '인터넷 연결 필요', a: () => this.g.toast('인터넷에 연결되면 친구와 온라인 대전을 할 수 있어요. 지금은 CPU와 대전하세요') } : { t, a: () => this.show('online') }; }
   dev() { return this.lastDev || (Touch.on ? Touch.pad : Input.kb); }
   async hostRoom() {
+    if (navigator.onLine === false) { this.g.toast('인터넷 연결이 없어요'); return; }
     if (!Net.usable()) { this.g.toast('온라인 기능을 쓸 수 없어요 (아래 설명 참고)'); return; }
     Net.dev = this.dev(); let err;
     // P2P는 공개 신호 서버를 같이 쓰므로 번호가 이미 쓰이고 있으면 다른 번호로 다시
@@ -619,6 +622,7 @@ class Menu {
   invite() { return location.origin + location.pathname + location.search + '#r' + this.code; }
   async joinRoom() {
     if (!/^\d{4}$/.test(this.codeIn || '')) { this.g.toast('방 번호 4자리를 넣어 주세요'); return; }
+    if (navigator.onLine === false) { this.g.toast('인터넷 연결이 없어요'); return; }
     if (!Net.usable()) { this.g.toast('온라인 기능을 쓸 수 없어요'); return; }
     Net.dev = this.dev(); this.code = this.codeIn; this.show('onwait');
     const err = await Net.open('guest', this.code);
@@ -688,7 +692,8 @@ class Menu {
     if (this.scr === 'result') h += this.resultHTML();
     if (this.scr === 'help') h += HELP_HTML;
     if (this.scr === 'online') {
-      const st = Net.status === 'ok' && Net.mode === 'p2p' ? '<p class="sub">계정 없이 됩니다. 방을 만들고 초대 링크를 친구에게 보내면, 친구가 링크를 여는 순간 바로 붙습니다. 방 번호를 직접 넣어도 돼요. 방을 만든 쪽 기기가 경기를 계산하고, 들어온 쪽은 조작만 보냅니다.</p>'
+      const st = navigator.onLine === false ? '<p class="sub warn">인터넷에 연결되어 있지 않아요. 와이파이나 데이터를 켜면 친구와 온라인 대전을 할 수 있어요. 인터넷 없이는 메인 메뉴의 \'CPU와 대전\'을 하세요.</p>'
+        : Net.status === 'ok' && Net.mode === 'p2p' ? '<p class="sub">계정 없이 됩니다. 방을 만들고 초대 링크를 친구에게 보내면, 친구가 링크를 여는 순간 바로 붙습니다. 방 번호를 직접 넣어도 돼요. 방을 만든 쪽 기기가 경기를 계산하고, 들어온 쪽은 조작만 보냅니다.</p>'
         : Net.status === 'ok' ? '<p class="sub">각자 자기 기기에서 이 페이지를 열고, 한 명이 방을 만들면 다른 한 명이 방 번호로 들어옵니다. 방을 만든 쪽 기기가 경기를 계산하고, 들어온 쪽은 조작만 보냅니다.</p><p class="sub">친구가 claude.ai 계정이 없으면 GitHub Pages 주소로 둘 다 열어야 합니다(개발 일지 맨 위 참고).</p>'
         : Net.status === 'wait' ? '<p class="sub">온라인 연결을 확인하는 중…</p>'
         : '<p class="sub warn">지금 이 화면에서는 온라인을 쓸 수 없어요. claude.ai에 로그인한 상태로 이 아티팩트 링크를 열어야 하고, 상대도 이 아티팩트에 초대(공유)돼 있어야 합니다.</p>';
@@ -707,7 +712,7 @@ class Menu {
       h += `<h2>2P 로컬 대전</h2><p class="sub">${Touch.on ? '한 명은 아래 P1 칸을 눌러 터치로, 다른 한 명은 블루투스 패드의 A 버튼(키보드는 Enter)으로 참가합니다. 패드가 없으면 각자 기기로 온라인 대전을 하세요.' : '각자 패드의 A 버튼을 누르세요 (키보드는 Enter).'}</p><div class="slots">` +
         [0, 1].map(i => `<div class="slot p${i}"><b>P${i + 1}</b><span>${this.join[i] ? (this.join[i].kind === 'kb' ? '키보드' : this.join[i].kind === 'touch' ? '터치' : '패드 ' + (this.join[i].index + 1)) : '대기 중…'}</span></div>`).join('') + '</div>';
     }
-    h += '<ul>' + it.map((x, i) => `<li class="${i === this.sel ? 'sel' : ''}" data-i="${i}"><span>${x.t}</span>${x.v !== undefined ? `<em>‹ ${x.v} ›</em>` : ''}</li>`).join('') + '</ul>';
+    h += '<ul>' + it.map((x, i) => `<li class="${i === this.sel ? 'sel' : ''}${x.off ? ' off' : ''}" data-i="${i}"><span>${x.t}</span>${x.v !== undefined ? `<em>‹ ${x.v} ›</em>` : ''}${x.note ? `<em class="nt">${x.note}</em>` : ''}</li>`).join('') + '</ul>';
     if (this.scr === 'title') h += `<p id="pads" class="pads"></p>`;
     this.el.innerHTML = `<div class="panel ${this.scr}">${h}</div>`;
     this.el.querySelectorAll('li').forEach(li => li.onclick = () => { this.sel = +li.dataset.i; const x = this.items()[this.sel]; this.lastDev = Touch.on ? Touch.pad : this.lastDev || Input.kb; if (x.a) x.a(); else if (x.l) x.l(1); if (this.open) this.render(); });
@@ -773,3 +778,5 @@ requestAnimationFrame(loop);
   const m = /^#r(\d{4})$/.exec(location.hash);
   if (m && Net.mode === 'p2p') { history.replaceState(null, '', location.pathname + location.search); game.menu.codeIn = m[1]; game.menu.joinRoom(); }
 }
+// 와이파이가 끊기거나 다시 붙으면 열려 있는 메뉴를 다시 그려 온라인 대전 표시를 바꾼다
+for (const ev of ['online', 'offline']) addEventListener(ev, () => { if (game.menu.open) game.menu.render(); });
