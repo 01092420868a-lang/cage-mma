@@ -284,7 +284,7 @@ class Fighter {
   // ---- 태클 ----
   startShoot(kind) {
     if (this.stam < 10) return;
-    this.state = 'shoot'; this.strike = null; this.buf = null;
+    this.state = 'shoot'; this.dropStrike(); this.buf = null;
     this.sh = { kind, t: 0, id: ++SID, done: false };
     this.stam -= kind === 'double' ? 13 : 10; this.stats.tda++; SFX.whoosh(.8);
   }
@@ -303,13 +303,13 @@ class Fighter {
   sprawledBy(o) {
     this.sh.done = true; this.state = 'stuffed'; this.stuffT = .9; this.stam -= 8; this.sprw = true;
     if (this.pos.distanceTo(o.pos) < .9) this.vel.multiplyScalar(.2);
-    o.state = 'sprawl'; o.sprT = .55; o.strike = null;
+    o.state = 'sprawl'; o.sprT = .55; o.dropStrike();
     this.g.event(o, '스프롤!'); this.g.rs(o).score += 3; SFX.thud();
   }
   takeable() { return ['stand', 'stuffed', 'shoot', 'reach', 'sprawl'].includes(this.state); }
   startReach() {
     if (this.stam < 6) return;
-    this.state = 'reach'; this.rcT = 0; this.rcDone = false; this.stam -= 5; this.strike = null;
+    this.state = 'reach'; this.rcT = 0; this.rcDone = false; this.stam -= 5; this.dropStrike();
   }
   updateReach(dt, dist, o) {
     this.rcT += dt;
@@ -378,7 +378,7 @@ class Fighter {
     this.pad.rumble(clamp(pw / 15, .1, 1), .5, 90 + pw * 6); att.pad.rumble(.05, clamp(pw / 20, .1, .6), 50);
     // 휘청이는 채 가드만 올리고 맞고만 있는 것도 심판은 '방어 의사 없음'으로 본다
     if (blocked) { if (zone === 'head' && this.rockT > 0 && this.hurtHit(att, dir, .3, d)) return 'ko'; return 'block'; }
-    if (this.strike) this.strike = null;
+    this.dropStrike();
     if (d.lock) { this.lockT = Math.max(this.lockT, d.lock); if (this.state === 'stand') { const fw = fwdV(this.yaw, _f1), v = this.vel.dot(fw); if (v > 0) this.vel.addScaledVector(fw, -v); } } // 전진을 끊고 잠깐 굳는다
     if (this.state === 'shoot') { this.state = 'stuffed'; this.stuffT = .6; this.sprw = false; this.sh.done = true; }
     const imp = { pos: this.J[zone === 'head' ? J.HEAD : J.CHE].clone(), vec: dir.clone().multiplyScalar(2 + dmg * .18) };
@@ -453,6 +453,15 @@ class Fighter {
     SFX.thud(); this.g.finish(att, how, det);
     return 'ko';
   }
+  // 타격을 중간에 끊는다. 킥이면 공중의 발을 그 자리에서 스텝으로 내려 딛게 해 발이 순간이동하지 않게 한다
+  dropStrike() {
+    const st = this.strike; if (!st) return; this.strike = null;
+    if (st.d.limb !== 'f') return;
+    const i = st.li, f = this.ft[i], [lx, lz] = this.footLocal(i);
+    f.a.copy(this.J[FT_IDX[i]]); f.a.y = Math.max(.07, f.a.y); f.p.copy(f.a);
+    fl(this.pos.x, this.pos.z, this.yaw, lx, .07, lz, f.b);
+    f.t = 0; f.d = clamp(.14 + (f.a.y - .07) * .2, .14, .28);
+  }
   // ---- 발 스텝 ----
   updateFeet(dt) {
     const yaw = this.yaw, vx = this.vel.x, vz = this.vel.z, spd = Math.hypot(vx, vz);
@@ -461,7 +470,7 @@ class Fighter {
       const f = this.ft[i];
       if (this.strike && this.strike.d.limb === 'f' && this.strike.li === i) continue;
       if (f.t < 1) {
-        f.t = Math.min(1, f.t + dt / f.d); f.p.lerpVectors(f.a, f.b, sstep(f.t)); f.p.y = .07 + Math.sin(PI * f.t) * .07;
+        f.t = Math.min(1, f.t + dt / f.d); f.p.lerpVectors(f.a, f.b, sstep(f.t)); f.p.y = lerp(f.a.y, .07, sstep(f.t)) + Math.sin(PI * f.t) * .07; // 공중에서 시작한 스텝(끊긴 킥)은 그 높이에서 내려온다
         continue;
       }
       const [lx, lz] = this.footLocal(i);

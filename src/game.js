@@ -118,7 +118,7 @@ class Game {
     this.result = { w, method, detail, round: this.round, time: this.cfg.rtime - this.timer };
     const wasGr = !!this.gr;
     if (this.gr) { this.gr = null; for (const f of this.F) { f.gr = null; f.gs = null; } }
-    w.state = 'idle'; w.strike = null;
+    w.state = 'idle'; w.dropStrike();
     if (wasGr || w.state === 'grapple') { w.pos.set(w.J[0].x, 0, w.J[0].z); if (method === 'SUB') w.startJB(1.25, null, .4); else w.startJB(.7); w.initFeet(); } // 서브미션은 탭을 받고 0.5초쯤 기술을 붙잡았다가 풀고 일어난다
     if (method === 'SUB') l.state = 'tapped';
     if (method === 'KO') this.slowmo = 1.4;
@@ -129,7 +129,7 @@ class Game {
     this.phase = 'roundEnd'; this.phaseT = 0; SFX.bell();
     this.flash(`${this.round}라운드 종료`, 2);
     this.endGrapple();
-    for (const f of this.F) { if (f.state === 'down') f.getUp(); f.strike = null; if (f.state !== 'ko' && f.state !== 'tapped') f.state = 'idle'; }
+    for (const f of this.F) { if (f.state === 'down') f.getUp(); f.dropStrike(); if (f.state !== 'ko' && f.state !== 'tapped') f.state = 'idle'; }
   }
   nextRound() {
     this.round++;
