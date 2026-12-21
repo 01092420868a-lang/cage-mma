@@ -1,6 +1,6 @@
 'use strict';
 // ---------- 파이터: 스탠딩 이동, 타격, 태클, 데미지, 다운/KO ----------
-const STAND_H = .95;
+const STAND_H = .99;
 const UPPER_J = [J.CHE, J.HEAD, J.NOSE, J.SHL, J.SHR, J.ELL, J.ELR, J.HAL, J.HAR];
 // 차는 다리는 펀치처럼 즉시 따라가게 두면 단계가 바뀌는 순간(뻗기→회수) 꺾임이 그대로 보여서, 아주 빠른 스프링으로만 다듬는다
 let KICK_W = 95, KICK_SK = 6;
@@ -55,7 +55,7 @@ class Fighter {
   footLocal(i) { // 스탠스상 발 위치(로컬)
     const s = i === 0 ? 1 : -1, lead = s === this.stance;
     const k = .72 + .28 * clamp(this.hp.legs / 100, 0, 1); // 다리가 상하면 보폭이 줄어든다
-    return lead ? [s * .12, .24 * k] : [s * .14, -.22 * k];
+    return lead ? [s * .13, .26 * k] : [s * .18, -.25 * k]; // 발 사이: 옆 31cm(어깨너비쯤), 앞뒤 51cm
   }
   initFeet() {
     for (let i = 0; i < 2; i++) { const [x, z] = this.footLocal(i); fl(this.pos.x, this.pos.z, this.yaw, x, .07, z, this.ft[i].p); this.ft[i].t = 1; }
@@ -542,9 +542,12 @@ class Fighter {
       if (this.rockT > 0) gy -= .14; else if (this.stam < 20) gy -= .07;
       P.h[i].set(gx, gy, gz).applyQuaternion(cq).add(che);
       P.ep[i].set(lerp(s * .6, s * .1, gw), -1, lerp(-.2, .25, gw)).applyQuaternion(cq);
-      P.f[i].copy(this.ft[i].p);
-      flDir(yaw, s * .35, 0, 1, P.kp[i]);
-      fwdV(yaw - ls * (lead ? .25 : .85), P.td[i]).y = -.15;
+      // 실제 오소독스 스탠스: 무릎은 발끝 방향을 따라간다(앞무릎은 거의 정면, 45° 돌린 뒷발의 무릎은 그 사이쯤). 뒤꿈치는 뒷발만 살짝 든다(앞꿈치로 딛기)
+      // 뒤꿈치 높이는 스탠스를 바꿔도 튀지 않게 0.2초에 걸쳐 옮긴다
+      const hl = this.hl || (this.hl = [0, 0]); hl[i] += clamp((!lead && live ? 1 : 0) - hl[i], -5 * (this.g.dt || 1 / 60), 5 * (this.g.dt || 1 / 60));
+      P.f[i].copy(this.ft[i].p); P.f[i].y += .02 * hl[i];
+      flDir(yaw, s * (lead ? .05 : .5), 0, 1, P.kp[i]);
+      fwdV(yaw - ls * (lead ? .25 : .85), P.td[i]).y = -.15 - .3 * hl[i];
       if (chn) {
         if (i === chn.li) {
           // 뒷발: 앞꿈치를 축으로 뒤꿈치를 바깥으로 돌리며 들어 올린다(골반과 같은 방향)
