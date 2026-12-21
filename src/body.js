@@ -205,8 +205,12 @@ function limitSwivel(H, K, F, To, prev, has, maxA, AX, sd) {
           const e1 = _sp.subVectors(_sK, c).normalize(), e2 = _sx.crossVectors(a, e1);
           const A = e1.y, B = e2.y, R = Math.hypot(A, B), kk = R > 1e-6 && r > 1e-4 ? (KNEE_FLOOR - c.y) / (r * R) : 9;
           if (Math.abs(kk) <= 1) {
-            const ph = Math.atan2(B, A), dd = Math.acos(kk), w = x => Math.atan2(Math.sin(x), Math.cos(x)), t1 = w(ph + dd), t2 = w(ph - dd), t = Math.abs(t1) < Math.abs(t2) ? t1 : t2;
-            _sK.copy(c).addScaledVector(e1, r * Math.cos(t)).addScaledVector(e2, r * Math.sin(t));
+            const ph = Math.atan2(B, A), dd = Math.acos(kk), w = x => Math.atan2(Math.sin(x), Math.cos(x)), t1 = w(ph + dd), t2 = w(ph - dd);
+            let t = Math.abs(t1) < Math.abs(t2) ? t1 : t2;
+            // 그 점이 멀면(태클이 막혀 무릎을 꿇을 때 한 프레임 0.2m) 한 번에 가지 않는다: 1.2배 각속도까지만 돌고, 남는 바닥 밑 깊이는 8cm까지 들어 올려 메운다
+            const tm = 1.2 * maxA; let lift = 0;
+            if (Math.abs(t) > tm) { const tc = Math.sign(t) * tm, yc = c.y + r * (A * Math.cos(tc) + B * Math.sin(tc)); if (KNEE_FLOOR - yc <= .08) { t = tc; lift = Math.max(0, KNEE_FLOOR - yc); } }
+            _sK.copy(c).addScaledVector(e1, r * Math.cos(t)).addScaledVector(e2, r * Math.sin(t)); _sK.y += lift;
             // 발끝을 같이 돌릴 회전: 지금 무릎 방향 → 새 무릎 방향(축 a 둘레)
             const kn = _sk.subVectors(K, c).normalize(), nn = _sx.subVectors(_sK, c).normalize();
             _swq.setFromAxisAngle(a, Math.atan2(_sp.crossVectors(kn, nn).dot(a), kn.dot(nn)));
