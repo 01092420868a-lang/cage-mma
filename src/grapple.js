@@ -127,8 +127,8 @@ function subPose(gr, se, k) {
     _g1.subVectors(sh, so).setY(0); if (_g1.lengthSq() < 1e-4) _g1.set(1, 0, 0); _g1.normalize();
     _g2.copy(sh).addScaledVector(_g1, .14); _g2.y = .14; ap.pel.lerp(_g2, k);
     lieAlong(ap.pq, -_g1.x, -_g1.z, 0);
-    _g2.copy(so).addScaledVector(_g1, -.18); _g2.y = .12; ap.f[0].lerp(_g2, k);
-    _g2.copy(df.J[J.HEAD]).addScaledVector(_g1, -.3); _g2.y = .14; ap.f[1].lerp(_g2, k);
+    _g2.copy(so).addScaledVector(_g1, -.34); _g2.y = .12; ap.f[0].lerp(_g2, k);
+    _g2.copy(df.J[J.HEAD]).addScaledVector(_g1, -.46); _g2.y = .14; ap.f[1].lerp(_g2, k);
     ap.kp[0].lerp(_g3.set(0, 1, 0), k); ap.kp[1].lerp(_g3.set(0, 1, 0), k);
     ap.h[0].lerp(df.J[HA_IDX[ai]], k); ap.h[1].lerp(df.J[HA_IDX[ai]], k);
   } else if (pos === 'CLINCH' && n === '길로틴 초크') {
