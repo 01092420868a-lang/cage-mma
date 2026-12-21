@@ -14,7 +14,7 @@ const PERM = { head: .13, body: .25, legs: .25 }; // 맞은 양 중 영구 손�
 let SID = 0;
 // 부상 확률(드물게): oblBreak 오블리크 정타 1회당 무릎 꺾임(과부하가 쌓이면 최대 3.5배, 들어오는 체중이면 더),
 // subBreak 관절기 마무리 때 탭 대신 관절이 꺾일 확률(과부하에 비례해 커짐), subRate 깊게 걸린 관절기의 초당 과부하
-const INJ = { oblBreak: .004, subBreak: .06, subRate: 26 };
+const INJ = { oblBreak: .002, subBreak: .06, subRate: 26 };
 const ROCK_T = 4; // 휘청임 지속(초). 맞을 때마다 최소 1.2초로 다시 늘어난다
 const LIMB_J = [J.KNL, J.FTL, J.TOEL, J.KNR, J.FTR, J.TOER, J.ELL, J.HAL, J.ELR, J.HAR];
 const _f1 = new V3(), _f2 = new V3(), _f3 = new V3(), _f4 = new V3(), _fc = new V3(), _fc2 = new V3(), _fd = new V3();
