@@ -865,7 +865,8 @@ class Fighter {
     // 팔꿈치도 어깨-손 축 둘레로 같은 제한을 둔다(그라운드 자세 섞기가 끝나는 순간 팔꿈치가 반대편으로 뒤집히던 것)
     if (!this.swv) this.swv = [new V3(), new V3(), new V3(), new V3()], this.swh = [false, false, false, false];
     if (this.J[J.PEL].distanceTo(this.Jp[J.PEL]) > .3) this.swh.fill(false);
-    const mA = 15.7 * Math.min(dt || 1 / 60, 1 / 30);
+    // 그라운드에서는 다리가 많이 접혀(엉덩이-발목 0.2m대) 무릎이 축에서 멀다: 같은 각속도라도 무릎이 크게 휘둘리므로 더 느리게 돌린다
+    const mA = (this.state === 'grapple' ? 9 : 15.7) * Math.min(dt || 1 / 60, 1 / 30);
     { // 골반 축(X=왼쪽 엉덩이 쪽, Y=위, Z=앞): refitLeg와 같은 방식
       const Jn = this.J, X = _f1.subVectors(Jn[J.HIPL], Jn[J.HIPR]).normalize(), Y = _f2.addVectors(Jn[J.HIPL], Jn[J.HIPR]).multiplyScalar(-.5).add(Jn[J.PEL]);
       Y.addScaledVector(X, -Y.dot(X)).normalize(); const Z = _f3.crossVectors(X, Y), AX = [X, Y, Z];
