@@ -56,6 +56,8 @@ class Fighter {
     this.rtT = 9; this.ltT = 9; this.slipT = 9; this.prevLm = 0; this.dashCd = 0; this.lockT = 0; this.sprawlLock = 0; this.sprw = false;
     this.downT = 0; this.kdRound = 0; this.counterT = 0; this.unans = 0; this.unansT = 0; this.subDefLock = 0; this.riseT = 0; this.jb = null; this.tapAx = null; this.tapT = 0; this.tapLim = null;
     this.lean.x = this.lean.y = 0; for (const k in this.flk) this.flk[k] = 0;
+    // 무릎·팔꿈치·발끝 방향 기억도 지운다: 새 라운드가 같은 자리에서 시작되면 지난 자세의 방향이 남아 무릎을 0.3m 비틀었다
+    if (this.swh) this.swh.fill(false); if (this.tdh) this.tdh[0] = this.tdh[1] = false; this.rtdOn = false; this.sbT = 0;
     this.initFeet();
     this.buildStand(); this.pose.copy(this.tp); this.pv.zero(); solvePose(this.pose, this.J);
     for (let i = 0; i < NJ; i++) this.Jp[i].copy(this.J[i]);
@@ -146,14 +148,14 @@ class Fighter {
     if (act) this.readActions(p, dist, o);
     if (S === 'shoot') this.updateShoot(dt, dist, o);
     else if (S === 'stuffed') {
-      this.stuffT -= dt; if (this.stuffT <= 0) { this.state = 'stand'; this.sprw = false; }
+      this.stuffT -= dt; if (this.stuffT <= 0) { this.state = 'stand'; this.sprw = false; this.sbT = .35; }
       // 스프롤에 막혀도 들어오던 몸은 상대에게 닿을 때까지 미끄러져 들어간다(멀리서 스프롤하면 허공에 막히던 문제)
       else if (this.sprw && dist > .82) {
         const sp = Math.min(3.6, (dist - .82) * 7), k2 = kexp(14, dt);
         this.vel.x += (fw.x * sp - this.vel.x) * k2; this.vel.z += (fw.z * sp - this.vel.z) * k2;
       }
     }
-    else if (S === 'sprawl') { this.sprT -= dt; if (this.sprT <= 0) this.state = 'stand'; }
+    else if (S === 'sprawl') { this.sprT -= dt; if (this.sprT <= 0) { this.state = 'stand'; this.sbT = .35; } }
     else if (S === 'reach') this.updateReach(dt, dist, o);
     if (this.strike) this.updateStrike(dt, o);
     if (this.buf) { this.buf.t -= dt; if (this.buf.t <= 0) this.buf = null; else if (this.state === 'stand' && this.canChain()) { this.startStrike(this.buf.n); this.buf = null; } }
@@ -771,10 +773,21 @@ class Fighter {
           const u = _f1.subVectors(Fo, H).normalize(), c = _f2.copy(H).addScaledVector(u, _f3.subVectors(K, H).dot(u)), n = _f3.subVectors(K, c);
           if (n.lengthSq() > 1e-8) { n.normalize(); const tf = _f4.subVectors(To, Fo); Fo.copy(H).addScaledVector(u, 2 * DIM.th * Math.cos(.218)); K.copy(H).addScaledVector(u, DIM.th * Math.cos(.218)).addScaledVector(n, -DIM.th * Math.sin(.218)); To.copy(Fo).add(tf); }
         }
+        // 쓰러진 동안 래그돌 다리를 다시 맞추면 발목 각도·바닥 제한 때문에 발끝 방향이 프레임마다 뒤집혔다(한 프레임 0.4m).
+        // 보여 줄 발끝 방향은 초당 18의 속도로만 따라간다
+        const rt = this.rtd || (this.rtd = [new V3(), new V3()]);
+        _f1.subVectors(To, Fo);
+        if (this.rtdOn) rt[i].lerp(_f1, kexp(18, dt)); else rt[i].copy(_f1);
+        const rl = rt[i].length(); if (rl > 1e-5) { To.copy(Fo).addScaledVector(rt[i], DIM.toe / rl); if (To.y < .01) To.y = .01; }
       }
+      this.rtdOn = true;
     } else {
+      this.rtdOn = false;
       // 2차 스프링: 예전 1차 보간(초당 비율 r)과 반응 시간이 비슷하도록 고유진동수 w ≈ 2.15r
-      const w = 2.15 * (this.gr ? this.gr.blendK : this.state === 'tapped' ? 5 : (this.riseT > 0 ? 7 : 24)), wl = [w, w, w, w], sk = this.swm.sk;
+      // 태클 막힘·스프롤은 자세가 크게 바뀌어(발이 앞 0.3m → 뒤 0.45m) 보통 속도(약 0.02초)로 따라가면 무릎이 한 프레임에 0.3m씩 미끄러졌다.
+      // 그 자세와 거기서 일어서는 0.35초 동안은 약 0.2초에 걸쳐 따라간다
+      this.sbT = (this.sbT || 0) - dt; const soft = this.state === 'stuffed' || this.state === 'sprawl' || this.sbT > 0;
+      const w = 2.15 * (this.gr ? this.gr.blendK : this.state === 'tapped' ? 5 : (this.riseT > 0 ? 7 : soft ? 11 : 24)), wl = [w, w, w, w], sk = this.swm.sk;
       for (let i = 0; i < 4; i++) sk[i] = kexp(this.gr ? 12 : 16, dt);
       if (this.strike) { const h = this.strike.d.limb === 'h', i = h ? this.strike.li : 2 + this.strike.li; wl[i] = h ? Infinity : (this.strike.d.kw || KICK_W); sk[i] = kexp(h ? 40 : KICK_SK, dt); }
       if (this.gs) { const i = this.gs.li + (this.gs.leg ? 2 : 0); wl[i] = 69; sk[i] = kexp(40, dt); }
@@ -836,6 +849,23 @@ class Fighter {
       for (let i = 0; i < 2; i++) this.swh[i] = limitSwivel(Jn[HIP_IDX[i]], Jn[KN_IDX[i]], Jn[FT_IDX[i]], Jn[TOE_IDX[i]], this.swv[i], this.swh[i], mA, AX, i ? -1 : 1);
     }
     for (let i = 0; i < 2; i++) this.swh[2 + i] = limitSwivel(this.J[SH_IDX[i]], this.J[EL_IDX[i]], this.J[HA_IDX[i]], null, this.swv[2 + i], this.swh[2 + i], mA);
+    // 발끝 방향 돌림 속도 제한(초당 25rad): 발목 제한이 '정강이 뒤를 보는 발끝'을 한 번에 앞으로 뒤집어, 스프롤에서 일어설 때 발끝이 2프레임에 180° 돌았다.
+    // 쓰러진 상태는 위에서 따로 부드럽게 한다
+    if (!this.tdv) this.tdv = [new V3(), new V3()], this.tdh = [false, false];
+    if (this.state === 'down' || this.state === 'ko' || this.J[J.PEL].distanceTo(this.Jp[J.PEL]) > .3) this.tdh[0] = this.tdh[1] = false;
+    else for (let i = 0; i < 2; i++) {
+      const Fo = this.J[FT_IDX[i]], To = this.J[TOE_IDX[i]], d = _f4.subVectors(To, Fo), dl = d.length(); if (dl < 1e-5) continue; d.multiplyScalar(1 / dl);
+      const pv = this.tdv[i];
+      if (this.tdh[i]) {
+        const ang = Math.acos(clamp(pv.dot(d), -1, 1)), mx = 15 * Math.min(dt || 1 / 60, 1 / 30);
+        if (ang > mx) {
+          const ax = _f5.crossVectors(pv, d); if (ax.lengthSq() < 1e-8) ax.crossVectors(pv, _fv.subVectors(Fo, this.J[KN_IDX[i]])); if (ax.lengthSq() < 1e-8) ax.set(0, 1, 0);
+          d.copy(pv).applyQuaternion(_fq.setFromAxisAngle(ax.normalize(), mx)).normalize();
+          To.copy(Fo).addScaledVector(d, dl); if (To.y < .01) To.y = .01;
+        }
+      }
+      pv.copy(d); this.tdh[i] = true;
+    }
     this.mq.update(this.J); this.mq.setDamage(this.hp.head); this.mq.setInjury(this.inj);
   }
   // 그라운드·클린치에서 맞은 반동. 이 상태의 자세 보간은 느려서(초당 약 19rad) 0.1초짜리 반동을 지워 버리므로 관절에 직접 얹는다.

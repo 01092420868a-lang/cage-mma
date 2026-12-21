@@ -192,9 +192,27 @@ function limitSwivel(H, K, F, To, prev, has, maxA, AX, sd) {
         // (뼈 길이 오차 2cm 이하), 더 깊으면 돌리지 않는다
         let dip = Math.min(K.y, KNEE_FLOOR) - _sK.y;
         // 어느 쪽으로도 못 돌리면 목표로 바로 튀지 말고 직전 방향에 그대로 둔다(목표가 갈 수 있는 곳으로 오면 다시 따라간다)
+        let keep = false;
         if (dip >= .02) {
           prev.ot = 0; _swq.setFromAxisAngle(a, -ang); _sK.copy(K).sub(H).applyQuaternion(_swq).add(H);
-          dip = Math.min(K.y, KNEE_FLOOR) - _sK.y;
+          dip = Math.min(K.y, KNEE_FLOOR) - _sK.y; keep = true;
+        }
+        // 직전 방향을 지키려는데 그 자리가 바닥 밑 2cm를 넘으면 예전엔 포기하고 목표로 튀었다(가드 위에서 스윕당할 때, 마운트 아래에서
+        // 무릎이 한 프레임에 0.66~0.72m 반대편으로). 엉덩이-발목 거리가 줄어 무릎 원이 커지면 같은 방향이 바닥 밑으로 들어가기 때문이다.
+        // 이때는 새 원 위에서 바닥 높이이면서 직전 방향에 가장 가까운 점에 둔다(뼈 길이 그대로)
+        if (keep && dip >= .02) {
+          const c = _sT.copy(H).addScaledVector(a, _sp.subVectors(K, H).dot(a)), r = _sp.subVectors(K, c).length();
+          const e1 = _sp.subVectors(_sK, c).normalize(), e2 = _sx.crossVectors(a, e1);
+          const A = e1.y, B = e2.y, R = Math.hypot(A, B), kk = R > 1e-6 && r > 1e-4 ? (KNEE_FLOOR - c.y) / (r * R) : 9;
+          if (Math.abs(kk) <= 1) {
+            const ph = Math.atan2(B, A), dd = Math.acos(kk), w = x => Math.atan2(Math.sin(x), Math.cos(x)), t1 = w(ph + dd), t2 = w(ph - dd), t = Math.abs(t1) < Math.abs(t2) ? t1 : t2;
+            _sK.copy(c).addScaledVector(e1, r * Math.cos(t)).addScaledVector(e2, r * Math.sin(t));
+            // 발끝을 같이 돌릴 회전: 지금 무릎 방향 → 새 무릎 방향(축 a 둘레)
+            const kn = _sk.subVectors(K, c).normalize(), nn = _sx.subVectors(_sK, c).normalize();
+            _swq.setFromAxisAngle(a, Math.atan2(_sp.crossVectors(kn, nn).dot(a), kn.dot(nn)));
+            k.copy(kn);
+            dip = 0;
+          }
         }
         if (dip < .02) {
           if (dip > 0) _sK.y += dip;
