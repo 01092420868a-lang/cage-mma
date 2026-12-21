@@ -573,8 +573,13 @@ class Fighter {
           // 차는 쪽 팔: 아래·뒤로 내려 휘두르며 회전의 반작용을 잡는다(무에타이 코칭의 '팔을 뒤로 던져라')
           // 상체가 기울어도 손은 실제로 엉덩이 높이 뒤쪽으로 가야 하므로 골반 회전(pq)만 쓰고 높이는 월드 기준으로 정한다
           _f2.set(s * .3, 0, -.22).applyQuaternion(P.pq).add(P.pel); _f2.y = P.pel.y + .12;
-          P.h[i].lerp(_f2, (d.arm || 0) * ka);
-          _f2.set(s * .4, 0, -1).applyQuaternion(P.pq); P.ep[i].lerp(_f2, (d.arm || 0) * ka);
+          // 가드에서 곧장 엉덩이 뒤로 보간하면, 몸이 돌며 어깨가 앞으로 나오는 사이 손 목표가 어깨 7cm 앞까지 붙었다.
+          // 팔이 다 접혀 팔꿈치 방향이 정해지지 않고 어깨 위(1.53m)로 뒤집히며 4프레임에 30cm 튀었다.
+          // 손은 어깨 바깥·아래(가슴 옆)를 거쳐 곡선으로 내려간다
+          _fc5.set(s * .42, -.28, .04).applyQuaternion(cq).add(che);
+          bez(_fc6.copy(P.h[i]), _fc5, _f2, (d.arm || 0) * ka, P.h[i]);
+          // 팔꿈치 방향은 뒤·바깥에 아래를 섞는다
+          _f2.set(s * .45, -.75, -.7).applyQuaternion(P.pq); P.ep[i].lerp(_f2, (d.arm || 0) * ka);
         } else {
           // 디딤발: 골반과 함께 돌아 뒤꿈치가 상대 쪽을 향하고, 앞꿈치로 살짝 올라선다
           fwdV(yaw - ls * (lead ? .25 : .85) - kick.s * (d.turn || 0) * k, P.td[i]).y = -.15 - .5 * (d.rise || 0) * ka;
