@@ -819,6 +819,9 @@ class Fighter {
       this.sbT = (this.sbT || 0) - dt; const soft = this.state === 'stuffed' || this.state === 'sprawl' || this.sbT > 0;
       const w = 2.15 * (this.gr ? this.gr.blendK : this.state === 'tapped' ? 5 : (this.riseT > 0 ? 7 : soft ? 11 : 24)), wl = [w, w, w, w], sk = this.swm.sk;
       for (let i = 0; i < 4; i++) sk[i] = kexp(this.gr ? 12 : 16, dt);
+      // 태클·막힘·스프롤에서 손 목표는 어깨 0.28m 구 밖으로 밀려 있지만, 손이 느린 스프링(soft)으로 늦게 따라가면
+      // 빠르게 내려오는 어깨가 손을 덮쳐 어깨-손이 6cm까지 붙고 팔꿈치가 뒤집혔다. 손만 보통 속도로 따라가게 한다
+      if (!this.gr && (this.state === 'shoot' || this.state === 'stuffed' || this.state === 'sprawl')) wl[0] = wl[1] = 2.15 * 24;
       if (this.strike) { const h = this.strike.d.limb === 'h', i = h ? this.strike.li : 2 + this.strike.li; wl[i] = h ? Infinity : (this.strike.d.kw || KICK_W); sk[i] = kexp(h ? 40 : KICK_SK, dt); }
       if (this.gs) { const i = this.gs.li + (this.gs.leg ? 2 : 0); wl[i] = 69; sk[i] = kexp(40, dt); }
       if (this.wasRag) { this.pv.zero(); this.wasRag = false; }
