@@ -8,7 +8,8 @@ let KICK_W = 95, KICK_SK = 6;
 // 가드 없이 한 라운드에 머리 정타 59대를 맞고도 서 있었다. 실제로는 그 절반 전에 심판이 멈춘다
 const REGEN = { head: [1.4, 4], body: [.6, 4], legs: [.35, 3] };
 // 스태미나 시스템 켜기/끄기(사용자 요청으로 당분간 꺼 둔다. true로 바꾸면 예전처럼 지친다)
-let STAM_ON = false;
+// 스태미나: 최대치 120(전에는 100), 회복은 전보다 1.5배 빠르다. 100 이상이면 성능은 가득 찬 것과 같고, 남는 20은 여유분이다
+let STAM_ON = true; const STAM_MAX = 120, STAM_RG = 1.5;
 const PERM = { head: .13, body: .25, legs: .25 }; // 맞은 양 중 영구 손상 비율(라운드가 갈수록 맷집이 줄어든다)
 let SID = 0;
 // 부상 확률(드물게): oblBreak 오블리크 정타 1회당 무릎 꺾임(과부하가 쌓이면 최대 3.5배, 들어오는 체중이면 더),
@@ -37,11 +38,11 @@ class Fighter {
   }
   get opp() { return this.g.F[1 - this.idx]; }
   get stamF() { return clamp(this.stam / 100, 0, 1); }
-  // 스태미나(지침)는 STAM_ON으로 켜고 끈다. 끄면 소모·회복 코드는 그대로 돌지만 읽을 때는 늘 가득(100)이다
-  get stam() { return STAM_ON ? this._st : 100; } set stam(v) { this._st = v; }
-  get stamMax() { return STAM_ON ? this._sm : 100; } set stamMax(v) { this._sm = v; }
+  // 스태미나(지침)는 STAM_ON으로 켜고 끈다. 끄면 소모·회복 코드는 그대로 돌지만 읽을 때는 늘 가득(STAM_MAX)이다
+  get stam() { return STAM_ON ? this._st : STAM_MAX; } set stam(v) { this._st = v; }
+  get stamMax() { return STAM_ON ? this._sm : STAM_MAX; } set stamMax(v) { this._sm = v; }
   resetMatch() {
-    this.hp = { head: 100, body: 100, legs: 100 }; this.stamMax = 100; this.stam = 100;
+    this.hp = { head: 100, body: 100, legs: 100 }; this.stamMax = STAM_MAX; this.stam = STAM_MAX;
     this.cap = { head: 100, body: 100, legs: 100 }; this.lastHit = { head: 9, body: 9, legs: 9 };
     this.stats = { thr: 0, land: 0, lh: 0, lb: 0, ll: 0, dmg: 0, td: 0, tda: 0, kd: 0, sub: 0, sweep: 0 };
     this.weak = { neck: 0, arm: 0 }; this.stance = 1;
@@ -159,7 +160,7 @@ class Fighter {
     this.pos.addScaledVector(this.vel, dt); arenaClamp(this.pos, .35);
     const moving = Math.hypot(this.vel.x, this.vel.z) > .4;
     if (!this.strike && S === 'stand') {
-      let r = (moving ? 6 : 11) * (.5 + .5 * this.hp.body / 100); if (this.block) r = 3;
+      let r = STAM_RG * (moving ? 6 : 11) * (.5 + .5 * this.hp.body / 100); if (this.block) r = 3 * STAM_RG;
       this.stam = Math.min(this.stamMax, this.stam + r * dt);
     }
     this.stam = Math.max(0, this.stam);

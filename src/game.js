@@ -134,7 +134,7 @@ class Game {
     this.round++;
     for (const f of this.F) {
       for (const z of ['head', 'body', 'legs']) f.hp[z] = Math.min(f.cap[z], f.hp[z] + 25); // 라운드 사이 1분 휴식
-      f.stamMax = Math.max(60, f.stamMax - 6); f.stam = f.stamMax;
+      f.stamMax = Math.max(STAM_MAX * .6, f.stamMax - 6); f.stam = f.stamMax;
     }
     this.startRound();
   }
@@ -253,7 +253,7 @@ class Game {
         if (first) f.J[j].set(x, y, z); else f.J[j].lerp(_g1.set(x, y, z), k);
       }
       ['head', 'body', 'legs'].forEach((z, n) => { f.hp[z] = num(d.hp && d.hp[n], -50, 100); f.cap[z] = num(d.cap && d.cap[n], 0, 100); });
-      f.stam = num(d.st, 0, 100); f.stamMax = num(d.sm, 0, 100); f.state = String(d.s || 'stand'); f.rockT = d.rk ? 1 : 0;
+      f.stam = num(d.st, 0, STAM_MAX); f.stamMax = num(d.sm, 0, STAM_MAX); f.state = String(d.s || 'stand'); f.rockT = d.rk ? 1 : 0;
       f.yaw = num(d.y, -10, 10); if (Array.isArray(d.p)) f.pos.set(num(d.p[0], -2e4, 2e4) / 1000, 0, num(d.p[1], -2e4, 2e4) / 1000);
       if (Array.isArray(d.ij) && d.ij.length === 11) d.ij.forEach((v, n) => { if (n < 5) f.inj.br[n] = num(v, 0, 100); else f.inj.jt[n - 5] = num(v, 0, 100); });
       f.mq.update(f.J); f.mq.setDamage(f.hp.head); f.mq.setInjury(f.inj);
@@ -361,7 +361,7 @@ class Game {
       const z = el.querySelectorAll('.dm b');
       const cz = el.querySelectorAll('.dm s'); ['head', 'body', 'legs'].forEach((k, i) => cz[i].style.width = clamp(f.cap[k], 0, 100) + '%');
       z[0].style.width = clamp(f.hp.head, 0, 100) + '%'; z[1].style.width = clamp(f.hp.body, 0, 100) + '%'; z[2].style.width = clamp(f.hp.legs, 0, 100) + '%';
-      el.querySelector('.st b').style.width = clamp(f.stam, 0, 100) + '%';
+      el.querySelector('.st b').style.width = clamp(f.stam / STAM_MAX * 100, 0, 100) + '%';
       el.querySelector('.st i').style[f.idx ? 'right' : 'left'] = f.stamMax + '%';
       el.classList.toggle('rock', f.rockT > 0);
     }

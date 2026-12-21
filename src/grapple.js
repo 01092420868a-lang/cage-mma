@@ -223,7 +223,7 @@ class Grapple {
     if (g.gr !== this) return;
     for (const f of [this.top, this.bot]) {
       this.updateGS(f, dt); if (g.gr !== this) return;
-      if (!this.sub) f.stam = Math.min(f.stamMax, f.stam + (f.cover ? 2 : f === this.tr?.who ? 0 : 5) * (.5 + .5 * f.hp.body / 100) * dt);
+      if (!this.sub) f.stam = Math.min(f.stamMax, f.stam + STAM_RG * (f.cover ? 2 : f === this.tr?.who ? 0 : 5) * (.5 + .5 * f.hp.body / 100) * dt);
     }
     if (this.pos !== 'CLINCH' && this.pos !== 'GUARD') { g.rs(this.top).score += dt * .6; g.rs(this.top).ctrl += dt; }
     if (this.pos === 'CLINCH') {
