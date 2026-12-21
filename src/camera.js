@@ -6,6 +6,17 @@ class CamRig {
     this.cam = new THREE.PerspectiveCamera(fov, 1, .04, 200);
     this.pos = new V3(0, 2.2, 6); this.look = new V3(0, 1, 0); this.side = 1; this.init = false;
   }
+  // 두 가슴 사이 방향. 가슴이 겹치거나 엇갈리면 방향이 순간 뒤집혀 화면이 휙 돌아가므로,
+  // 가까울수록 천천히 따라가는 평활 방향을 쓴다
+  sdir(x, z, dt) {
+    const l = Math.hypot(x, z), d = this.sd || (this.sd = { x: 0, z: 1, ok: false });
+    if (l > 1e-4) {
+      x /= l; z /= l;
+      if (!d.ok || (l > .5 && d.x * x + d.z * z < -.3)) { d.x = x; d.z = z; d.ok = true; } // 처음이거나 시점 전환으로 기준이 뒤바뀐 경우
+      else { const k = kexp(8 * clamp((l - .1) / .4, 0, 1), dt); d.x += (x - d.x) * k; d.z += (z - d.z) * k; const m = Math.hypot(d.x, d.z) || 1; d.x /= m; d.z /= m; }
+    }
+    return [d.x, d.z];
+  }
   update(dt, mode, f, o, g) {
     const tp = _c1, tl = _c2; let k = 6;
     const gr = g.gr;
@@ -13,7 +24,7 @@ class CamRig {
     if (mode === 'broadcast' || !f) {
       const a = g.F[0].J[J.CHE], b = g.F[1].J[J.CHE];
       const m = _c3.addVectors(a, b).multiplyScalar(.5);
-      let dx = b.x - a.x, dz = b.z - a.z; const sep = Math.hypot(dx, dz) || 1; dx /= sep; dz /= sep;
+      const sep = Math.hypot(b.x - a.x, b.z - a.z), [dx, dz] = this.sdir(b.x - a.x, b.z - a.z, dt);
       let nx = -dz, nz = dx;
       if ((this.pos.x - m.x) * nx + (this.pos.z - m.z) * nz < 0) { nx = -nx; nz = -nz; }
       const low = gr && gr.pos !== 'CLINCH';
@@ -29,7 +40,7 @@ class CamRig {
       k = 22;
     } else { // shoulder
       const fc = f.J[J.CHE], oc = o.J[J.CHE];
-      let dx = oc.x - fc.x, dz = oc.z - fc.z; const sep = Math.hypot(dx, dz) || 1; dx /= sep; dz /= sep;
+      const [dx, dz] = this.sdir(oc.x - fc.x, oc.z - fc.z, dt);
       const rx = -dz, rz = dx; // 오른쪽
       if (gr && gr.pos !== 'CLINCH') {
         const ax = gr.A.x, az = gr.A.z;

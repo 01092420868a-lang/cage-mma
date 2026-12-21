@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 const DIFF_N = { easy: '쉬움', normal: '보통', hard: '어려움' };
 const CAM_N = { shoulder: '3인칭', fp: '1인칭', broadcast: '중계 시점', split: '분할 3인칭', splitfp: '분할 1인칭' };
 
+const SEP_J = [[J.CHE, .17], [J.HEAD, .11], [J.SHL, .07], [J.SHR, .07], [J.PEL, .15]];
 class Game {
   constructor() {
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -301,16 +302,43 @@ class Game {
     for (const f of F) if (f.state !== 'grapple') f.update(dt);
     // 몸 충돌
     const a = F[0], b = F[1];
-    if (!this.gr && a.state !== 'down' && b.state !== 'down' && a.state !== 'ko' && b.state !== 'ko') {
-      const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz), mn = .58;
-      if (d < mn && d > 1e-4) { const p = (mn - d) / 2 / d; a.pos.x -= dx * p; a.pos.z -= dz * p; b.pos.x += dx * p; b.pos.z += dz * p; }
-    }
+    if (!this.gr && a.state !== 'down' && b.state !== 'down' && a.state !== 'ko' && b.state !== 'ko') this.bodySep(a, b, dt);
+    else a.ctW = b.ctW = 0;
     for (const f of F) f.finalize(dt);
     this.checkHits();
     this.shake = Math.max(0, this.shake - dt * 3);
     for (const s of this.fx) if (s.t < 1) {
       s.t += dt / .18; const sc = .04 + s.t * (.12 + s.pw * .012);
       s.m.scale.setScalar(sc); s.m.material.opacity = (1 - s.t) * .85; if (s.t >= 1) s.m.visible = false;
+    }
+  }
+  // 서서 붙었을 때: 발 사이 최소 거리만 보면 앞으로 숙인 가슴·머리가 서로 파고든다.
+  // 지난 프레임 상체 관절(가슴·머리·어깨)의 수평 겹침만큼 몇 프레임에 걸쳐 부드럽게 떼어 놓고, 파고드는 속도는 깎는다.
+  bodySep(a, b, dt) {
+    const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz);
+    a.ctW = b.ctW = 0;
+    if (d < 1e-4 || d > 1.4) return;
+    const ux = dx / d, uz = dz / d;
+    let pen = -1;
+    // 태클·스프롤처럼 몸이 원래 맞닿는 동작은 발 사이 거리만 본다
+    if (a.state === 'stand' && b.state === 'stand') for (const [i, ri] of SEP_J) for (const [j, rj] of SEP_J) {
+      const A = a.J[i], B = b.J[j], rs = ri + rj, dy = A.y - B.y;
+      if (Math.abs(dy) >= rs) continue;
+      const rr = Math.sqrt(rs * rs - dy * dy), h = Math.hypot(B.x - A.x, B.z - A.z);
+      // 상대 쪽으로 넘어간 경우(뒤집힘)도 겹침으로 친다
+      const pj = (B.x - A.x) * ux + (B.z - A.z) * uz, e = pj < 0 ? rr + h : rr - h;
+      if (e > pen) pen = e;
+    }
+    // 닿기 직전부터 걸어 들어가는 의지를 꺾는다(fighter가 목표 속도에서 상대 쪽 성분을 뺀다)
+    const cw = Math.max(clamp((pen + .06) / .06, 0, 1), clamp((.76 - d) / .16, 0, 1)); a.ctW = b.ctW = cw;
+    const hard = Math.max(0, .58 - d), s = Math.max(hard, Math.min(Math.max(pen, 0) * kexp(30, dt), 1.5 * dt));
+    if (s <= 0) return;
+    a.pos.x -= ux * s / 2; a.pos.z -= uz * s / 2; b.pos.x += ux * s / 2; b.pos.z += uz * s / 2;
+    arenaClamp(a.pos, .35); arenaClamp(b.pos, .35);
+    if (pen > .01 || hard > 0) { // 걸어 들어가는 속도는 벽에 막힌 듯 줄인다(발이 제자리에서 헛걸음하지 않게)
+      const k = kexp(12, dt), va = a.vel.x * ux + a.vel.z * uz, vb = -(b.vel.x * ux + b.vel.z * uz);
+      if (va > 0) { a.vel.x -= ux * va * k; a.vel.z -= uz * va * k; }
+      if (vb > 0) { b.vel.x += ux * vb * k; b.vel.z += uz * vb * k; }
     }
   }
   checkHits() {
