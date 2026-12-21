@@ -4,8 +4,10 @@ const STAND_H = .99;
 const UPPER_J = [J.CHE, J.HEAD, J.NOSE, J.SHL, J.SHR, J.ELL, J.ELR, J.HAL, J.HAR];
 // 차는 다리는 펀치처럼 즉시 따라가게 두면 단계가 바뀌는 순간(뻗기→회수) 꺾임이 그대로 보여서, 아주 빠른 스프링으로만 다듬는다
 let KICK_W = 95, KICK_SK = 6;
-const REGEN = { head: [3.2, 2], body: [.7, 3], legs: [.35, 3] }; // [초당 회복량, 회복 시작까지 초]
-const PERM = { head: .08, body: .25, legs: .25 }; // 맞은 양 중 영구 손상 비율
+// [초당 회복량, 회복 시작까지 초]. 머리는 정신을 차리는 만큼만 천천히 돌아온다: 예전(3.2/s, 2초 뒤)에는 5초마다 정타를 맞아도 거의 다 회복해서
+// 가드 없이 한 라운드에 머리 정타 59대를 맞고도 서 있었다. 실제로는 그 절반 전에 심판이 멈춘다
+const REGEN = { head: [1.4, 4], body: [.6, 4], legs: [.35, 3] };
+const PERM = { head: .13, body: .25, legs: .25 }; // 맞은 양 중 영구 손상 비율(라운드가 갈수록 맷집이 줄어든다)
 let SID = 0;
 // 부상 확률(드물게): oblBreak 오블리크 정타 1회당 무릎 꺾임(과부하가 쌓이면 최대 3.5배, 들어오는 체중이면 더),
 // subBreak 관절기 마무리 때 탭 대신 관절이 꺾일 확률(과부하에 비례해 커짐), subRate 깊게 걸린 관절기의 초당 과부하
@@ -67,7 +69,7 @@ class Fighter {
     const p = this.pad;
     if (p.pressed(BTN.RT)) this.rtT = 0;
     if (p.pressed(BTN.LT)) this.ltT = 0;
-    this.stun = Math.max(0, this.stun - (this.rockT > 0 ? 4 : 9) * dt);
+    this.stun = Math.max(0, this.stun - (this.rockT > 0 ? 3 : 6) * (.5 + .5 * clamp(this.hp.head / 100, 0, 1)) * dt); // 머리가 상할수록 충격이 늦게 가신다
     // 자연 회복: 마지막 피격 후 잠시 뒤부터 회복. 영구 손상(cap)까지만 돌아온다
     for (const z in REGEN) {
       this.lastHit[z] += dt;
@@ -378,6 +380,8 @@ class Fighter {
       if (r < fk * .22) return this.ko(att, imp, 'KO', d.n);
       if (r < fk * .62) { this.applyDmg('head', 22); return this.knockdown(att, imp, 'head'); }
     }
+    // 휘청이는 상대에게 강타가 깨끗이 들어가면 버티지 못하고 쓰러진다(머리가 상했을수록 잘 쓰러진다)
+    if (zone === 'head' && this.rockT > 0 && d.dmg >= 8 && chance(.2 + .3 * (1 - clamp(this.hp.head / 60, 0, 1)))) return this.knockdown(att, imp, 'head');
     // 스탠딩 심판 스톱: 휘청이거나 머리가 많이 상한 채 받아치지 못하고 연달아 맞으면 심판이 멈춘다(실제 UFC TKO의 상당수)
     if (zone === 'head' && (this.rockT > 0 || this.hp.head < 30) && this.hurtHit(att, dir, dmg >= 8 ? 1 : .6, d)) return 'ko';
     // 실제 UFC 넉다운은 경기당 0.5회 안팎이라 문턱을 높게 둔다
@@ -520,10 +524,11 @@ class Fighter {
     pitch += iP; fwdOff -= live ? clamp(af * .005, -.035, .035) : 0;
     fl(this.pos.x, this.pos.z, yaw, -lat * .07 + rk * .3, ph, fwdOff, P.pel);
     P.pel.x += fk.px; P.pel.z += fk.pz;
-    qYaw(yaw - ls * .4 + pivot, P.pq); if (roll) P.pq.multiply(qEul(0, 0, roll * .6, _fq));
+    // 킥은 골반째 디딤발 쪽으로 더 기운다(실제 하이킥은 골반이 기울어 고관절이 열린다). 몸통 전체 기울기(골반+척추 = 1.6·roll)는 그대로
+    qYaw(yaw - ls * .4 + pivot, P.pq); if (roll) P.pq.multiply(qEul(0, 0, roll * (kick ? 1.1 : .6), _fq));
     // 스프롤은 골반째 앞으로 엎어진다(허리만 숙이면 뒤로 뺀 다리가 고관절 뒤쪽 한계 35°를 넘는다)
     if (S === 'sprawl') { const a = pitch * .95; P.pq.multiply(qEul(a, 0, 0, _fq)); pitch -= a; }
-    qEul(pitch, ls * .22 + twist, lat * .38 + roll + rk + iR * IR_SIGN, P.sp);
+    qEul(pitch, ls * .22 + twist, lat * .38 + roll * (kick ? .5 : 1) + rk + iR * IR_SIGN, P.sp);
     const cq = _fq2.copy(P.pq).multiply(P.sp);
     if (live || S === 'reach') this.balance(P, cq, st);
     // 크로스: 턱을 당겨 치는 쪽 어깨 뒤로 숨긴다(고개를 숙이고 앞손 쪽으로 살짝 기울인다)
@@ -690,6 +695,13 @@ class Fighter {
         const L = fl(px, pz, yaw, -s * .06, .07, .34, _fc2);
         bez(A, fl(px, pz, yaw, -s * .38, ch * .6, .38, _fc), L, 1 - st.fp, P.f[i]);
       } else bez(A, front ? P1 : fl(px, pz, yaw, s * lerp(.26, .55, hk), ch * lerp(.65, 1, hk), lerp(.14, -.15, hk), _fc), st.G, 1 - st.fp, P.f[i]);
+      // 라운드킥은 다리를 거의 편 채 정강이로 맞힌다. 베지어만 따르면 맞는 순간에도 발이 바깥 조절점(P2) 쪽에 28%쯤 남아
+      // 무릎이 110~130° 접힌 채 맞았다(접은 다리로 때리는 모양). 펴는 단계(kx)만큼 엉덩이에서 발까지를 다리 길이의 98%까지 밀어 낸다.
+      // 방향은 그대로라 발은 같은 궤적의 바깥 원을 돌고, 회수 때는 kx가 먼저 줄어 무릎이 다시 접힌다
+      if (!front && st.kx > 0) {
+        const H = this.J[HIP_IDX[i]], v = _f3.subVectors(P.f[i], H), L = v.length(), want = lerp(L, .89, st.kx);
+        if (L > 1e-4 && L < want) P.f[i].copy(H).addScaledVector(v, want / L);
+      }
       // 무릎 방향: 접을 때는 앞·위, 골반이 넘어가면(turn over) 무릎이 차는 방향(가로)을 향해 정강이가 수평으로 눕는다
       if (front) flDir(yaw, 0, 1, .6, P.kp[i]);
       else {
