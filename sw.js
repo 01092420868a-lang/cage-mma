@@ -10,12 +10,29 @@ const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-
   'src/ai.js', 'src/camera.js', 'src/touch.js', 'src/net.js', 'src/game.js', 'src/vendor/peerjs.min.js'];
 const STATIC_HOSTS = ['cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
+// 한글 글꼴은 글자 범위(unicode-range)별로 수백 개 파일로 나뉜다. 게임 파일(코드·화면)에 실제로 들어 있는 글자를 덮는 조각만 받아 둔다(약 90개, 600KB).
+// 전에는 화면에 나온 글자만 저장돼서, 온라인일 때 보지 못한 글자(예: '1라운드' 큰 글씨)가 오프라인에서 기본 글꼴로 나왔다
+async function cacheFonts(c) {
+  const r = await fetch(FONT_CSS, { mode: 'cors' }); if (!r.ok) return;
+  await c.put(FONT_CSS, r.clone()); const css = await r.text();
+  let txt = ''; for (const u of CORE) if (/\.(js|html)$/.test(u)) { const m = await c.match(u); if (m) txt += await m.text(); }
+  const cs = new Set(); for (const ch of txt) cs.add(ch.codePointAt(0)); const cl = [...cs];
+  const urls = [];
+  for (const b of css.match(/@font-face\s*{[^}]*}/g) || []) {
+    const u = /url\(([^)]+)\)/.exec(b), ur = /unicode-range:\s*([^;}]+)/.exec(b); if (!u) continue;
+    const rs = ur ? ur[1].split(',').map(x => x.trim().replace(/^U\+/i, '').split('-').map(h => parseInt(h, 16))) : [[0, 0x10ffff]];
+    if (cl.some(ch => rs.some(([a, z = a]) => ch >= a && ch <= z))) urls.push(u[1].replace(/['"]/g, ''));
+  }
+  await Promise.all(urls.map(u => c.match(u).then(h => h || fetch(u, { mode: 'cors' }).then(x => x.ok && c.put(u, x))).catch(() => {})));
+}
+
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => Promise.all([
+  e.waitUntil(caches.open(CACHE).then(async c => {
     // 한 파일이 실패해도 나머지는 저장한다(실패한 파일은 다음에 온라인으로 열 때 저장된다)
-    ...CORE.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {})),
-    ...[THREE_URL, FONT_CSS].map(u => fetch(u, { mode: 'cors' }).then(r => r.ok && c.put(u, r)).catch(() => {})) // 글꼴 파일은 처음 쓰일 때 저장된다(없으면 기본 글꼴)
-  ])).then(() => self.skipWaiting()));
+    await Promise.all([...CORE.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {})),
+      fetch(THREE_URL, { mode: 'cors' }).then(r => r.ok && c.put(THREE_URL, r)).catch(() => {})]);
+    await cacheFonts(c).catch(() => {});
+  }).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
