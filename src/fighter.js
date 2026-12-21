@@ -839,10 +839,18 @@ class Fighter {
       springPose(this.pose, this.pv, this.tp, w, wl, dt);
       // 목표만 어깨 구 밖에 두면, 가드(어깨 위)에서 상대 가슴(어깨 앞 아래)으로 내려가는 손의 이동 경로가 어깨 17cm까지 붙어 팔꿈치가 뒤집혔다.
       // 스프링을 거친 손에도 같은 제한(예측 어깨에서 0.26m, 앞·아래 고정 방향으로 밀기)을 건다
-      if (!this.gr && (this.state === 'shoot' || this.state === 'stuffed' || this.state === 'sprawl')) for (let i = 0; i < 2; i++) {
-        const shj = _f4.copy(this.J[SH_IDX[i]]).multiplyScalar(2).sub(this.Jp[SH_IDX[i]]), w = _f3.subVectors(this.pose.h[i], shj), c = w.lengthSq() - .26 * .26;
-        if (c < 0) { const u = fwdV(this.yaw, _f2); u.y = -.6; u.normalize(); const b = w.dot(u); this.pose.h[i].addScaledVector(u, -b + Math.sqrt(b * b - c)); }
-      }
+      // 다른 상태(그라운드 하위에서 자기 어깨 쪽으로 손을 끌어당길 때 등)도 손이 어깨 7cm까지 붙어 팔꿈치가 뒤집혔다:
+      // 0.18m 구 밖으로, 가슴 중심→어깨(바깥) 방향으로 민다. 이 방향은 누워 있어도 몸에 붙어 따라 돈다
+      { const tk = !this.gr && (this.state === 'shoot' || this.state === 'stuffed' || this.state === 'sprawl'), R = tk ? .26 : .18;
+        for (let i = 0; i < 2; i++) {
+          const shj = _f4.copy(this.J[SH_IDX[i]]).multiplyScalar(2).sub(this.Jp[SH_IDX[i]]), w = _f3.subVectors(this.pose.h[i], shj), c = w.lengthSq() - R * R;
+          if (c < 0 && tk) { const u = fwdV(this.yaw, _f2).setY(-.6).normalize(), b = w.dot(u); this.pose.h[i].addScaledVector(u, -b + Math.sqrt(b * b - c)); }
+          else if (c < 0) {
+            // 딱딱한 투영은 구에 들어가는 순간 손 속도가 꺾여(크로스·클린치에서 0.3 튐) 쓰지 않는다. 경계에서 0, 기울기도 0인 양(R(1-L/R)²)만큼 더한다
+            const u = _f2.subVectors(this.J[SH_IDX[i]], this.J[J.CHE]); if (u.lengthSq() < 1e-6) fwdV(this.yaw, u); u.normalize();
+            const q = 1 - Math.sqrt(w.lengthSq()) / R; this.pose.h[i].addScaledVector(u, R * q * q);
+          }
+        } }
       solvePose(this.pose, this.J, this.swm);
       if (this.state === 'grapple') this.grappleHitSnap();
       if (this.jb) {
