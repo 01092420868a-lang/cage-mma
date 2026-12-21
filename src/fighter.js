@@ -865,6 +865,11 @@ class Fighter {
       for (let i = 0; i < 4; i++) sk[i] = kexp(this.gr ? 12 : 16, dt);
       if (this.strike) { const h = this.strike.d.limb === 'h', i = h ? this.strike.li : 2 + this.strike.li; wl[i] = h ? Infinity : (this.strike.d.kw || KICK_W); sk[i] = kexp(h ? 40 : KICK_SK, dt); }
       if (this.gs) { const i = this.gs.li + (this.gs.leg ? 2 : 0); wl[i] = 69; sk[i] = kexp(40, dt); }
+      // 펀치는 손이 목표를 그대로 따라가다(스프링 없음) 끝나면 보통 스프링(약 0.02초)으로 넘어간다. 뻗는 도중 끊기면(맞거나 막혀서)
+      // 초속 5m로 나가던 손이 한 프레임에 되돌아와 0.2m씩 튀었다. 펀치가 끝난 손은 0.2초 동안 느린 스프링에서 보통 속도로 되돌린다
+      this.hsT = (this.hsT || 0) - dt;
+      if (this.strike && this.strike.d.limb === 'h') { this.hsI = this.strike.li; this.hsT = .2; }
+      else if (this.hsT > 0 && !this.gr) wl[this.hsI] = Math.min(wl[this.hsI], 2.15 * (10 + 14 * (1 - this.hsT / .2)));
       if (this.wasRag) { this.pv.zero(); this.wasRag = false; }
       springPose(this.pose, this.pv, this.tp, w, wl, dt);
       // 목표만 어깨 구 밖에 두면, 가드(어깨 위)에서 상대 가슴(어깨 앞 아래)으로 내려가는 손의 이동 경로가 어깨 17cm까지 붙어 팔꿈치가 뒤집혔다.
