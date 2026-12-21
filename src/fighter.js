@@ -160,7 +160,7 @@ class Fighter {
     else if (S === 'sprawl') { this.sprT -= dt; if (this.sprT <= 0) { this.state = 'stand'; this.sbT = .35; } }
     else if (S === 'reach') this.updateReach(dt, dist, o);
     if (this.strike) this.updateStrike(dt, o);
-    if (this.buf) { this.buf.t -= dt; if (this.buf.t <= 0) this.buf = null; else if (this.state === 'stand' && this.canChain()) { this.startStrike(this.buf.n); this.buf = null; } }
+    if (this.buf) { this.buf.t -= dt; if (this.buf.t <= 0) this.buf = null; else if (this.state === 'stand' && this.canChain(this.buf.n)) { this.startStrike(this.buf.n); this.buf = null; } }
     this.pos.addScaledVector(this.vel, dt); arenaClamp(this.pos, .35);
     const moving = Math.hypot(this.vel.x, this.vel.z) > .4;
     if (!this.strike && S === 'stand') {
@@ -184,7 +184,7 @@ class Fighter {
     }
     if (p.pressed(BTN.RS) && !this.strike) this.stance = -this.stance;
     const n = this.readStrike(p);
-    if (n) { if (this.canChain()) this.startStrike(n); else this.buf = { n, t: .22 }; }
+    if (n) { if (this.canChain(n)) this.startStrike(n); else this.buf = { n, t: .22 }; }
   }
   readStrike(p) {
     const lb = p.held(BTN.LB), rb = p.held(BTN.RB);
@@ -195,7 +195,16 @@ class Fighter {
     if (p.pressed(BTN.B)) return lb ? 'rhead' : rb ? 'rbody' : dn ? 'rknee' : 'rkick';
     return null;
   }
-  canChain() { const s = this.strike; return !s || (s.ph === 2 && s.r > (s.d.limb === 'f' ? .6 : .35)); }
+  canChain(n) {
+    const s = this.strike; if (s && !(s.ph === 2 && s.r > (s.d.limb === 'f' ? .6 : .35))) return false;
+    // 킥이 끊겨(맞음 등) 발이 공중에서 내려 딛는 중이면 같은 다리로 새 킥을 시작하지 않는다.
+    // 시작하면 새 킥이 그 공중 위치를 출발점으로 잡아, 초속 12m로 내려오던 발이 한 프레임에 멈췄다. 발이 닿을 때까지 입력은 버퍼에 남는다
+    const d = n && STR[n];
+    if (d && d.limb === 'f') { const li = (d.lead ? this.stance : -this.stance) > 0 ? 0 : 1, f = this.ft[li]; if (f.t < 1 && f.a.y > .12) return false;
+      // 같은 다리로 이어 차면 새 킥이 바닥 디딤점에서 출발해 아직 0.5m 떠 있던 발이 한 프레임에 바닥으로 떨어졌다. 앞 킥이 끝날 때까지 기다린다
+      if (s && s.d.limb === 'f' && s.li === li) return false; }
+    return true;
+  }
   startStrike(n) {
     const d = STR[n]; if (!d || this.stam < 2) return;
     const sm = .75 + .25 * this.stamF, s = d.lead ? this.stance : -this.stance;
@@ -459,6 +468,10 @@ class Fighter {
     if (st.d.limb !== 'f') return;
     const i = st.li, f = this.ft[i], [lx, lz] = this.footLocal(i);
     f.a.copy(this.J[FT_IDX[i]]); f.a.y = Math.max(.07, f.a.y); f.p.copy(f.a);
+    // 공중 발이 내려오는 길이 골반 옆을 스치면 다리 IK 최소 길이(0.24m) 구를 따라 발이 반대편으로 휙 넘어간다(0.4m 튐).
+    // 끊긴 순간의 골반→발 수평 방향을 기억해 두고, 내려오는 동안 그 방향으로만 밀어 골반과 거리를 둔다
+    const H = this.J[HIP_IDX[i]]; f.u = f.u || new V3(); f.u.set(f.a.x - H.x, 0, f.a.z - H.z);
+    if (f.u.lengthSq() < .0025) fwdV(this.yaw, f.u); f.u.normalize();
     fl(this.pos.x, this.pos.z, this.yaw, lx, .07, lz, f.b);
     f.t = 0; f.d = clamp(.14 + (f.a.y - .07) * .2, .14, .28);
   }
@@ -471,6 +484,7 @@ class Fighter {
       if (this.strike && this.strike.d.limb === 'f' && this.strike.li === i) continue;
       if (f.t < 1) {
         f.t = Math.min(1, f.t + dt / f.d); f.p.lerpVectors(f.a, f.b, sstep(f.t)); f.p.y = lerp(f.a.y, .07, sstep(f.t)) + Math.sin(PI * f.t) * .07; // 공중에서 시작한 스텝(끊긴 킥)은 그 높이에서 내려온다
+        if (f.a.y > .12 && f.u) { const H = this.J[HIP_IDX[i]], w = _f3.subVectors(f.p, H), c = w.lengthSq() - .32 * .32; if (c < 0) { const b = w.dot(f.u); f.p.addScaledVector(f.u, -b + Math.sqrt(b * b - c)); } }
         continue;
       }
       const [lx, lz] = this.footLocal(i);
@@ -819,13 +833,16 @@ class Fighter {
       this.sbT = (this.sbT || 0) - dt; const soft = this.state === 'stuffed' || this.state === 'sprawl' || this.sbT > 0;
       const w = 2.15 * (this.gr ? this.gr.blendK : this.state === 'tapped' ? 5 : (this.riseT > 0 ? 7 : soft ? 11 : 24)), wl = [w, w, w, w], sk = this.swm.sk;
       for (let i = 0; i < 4; i++) sk[i] = kexp(this.gr ? 12 : 16, dt);
-      // 태클·막힘·스프롤에서 손 목표는 어깨 0.28m 구 밖으로 밀려 있지만, 손이 느린 스프링(soft)으로 늦게 따라가면
-      // 빠르게 내려오는 어깨가 손을 덮쳐 어깨-손이 6cm까지 붙고 팔꿈치가 뒤집혔다. 손만 보통 속도로 따라가게 한다
-      if (!this.gr && (this.state === 'shoot' || this.state === 'stuffed' || this.state === 'sprawl')) wl[0] = wl[1] = 2.15 * 24;
       if (this.strike) { const h = this.strike.d.limb === 'h', i = h ? this.strike.li : 2 + this.strike.li; wl[i] = h ? Infinity : (this.strike.d.kw || KICK_W); sk[i] = kexp(h ? 40 : KICK_SK, dt); }
       if (this.gs) { const i = this.gs.li + (this.gs.leg ? 2 : 0); wl[i] = 69; sk[i] = kexp(40, dt); }
       if (this.wasRag) { this.pv.zero(); this.wasRag = false; }
       springPose(this.pose, this.pv, this.tp, w, wl, dt);
+      // 목표만 어깨 구 밖에 두면, 가드(어깨 위)에서 상대 가슴(어깨 앞 아래)으로 내려가는 손의 이동 경로가 어깨 17cm까지 붙어 팔꿈치가 뒤집혔다.
+      // 스프링을 거친 손에도 같은 제한(예측 어깨에서 0.26m, 앞·아래 고정 방향으로 밀기)을 건다
+      if (!this.gr && (this.state === 'shoot' || this.state === 'stuffed' || this.state === 'sprawl')) for (let i = 0; i < 2; i++) {
+        const shj = _f4.copy(this.J[SH_IDX[i]]).multiplyScalar(2).sub(this.Jp[SH_IDX[i]]), w = _f3.subVectors(this.pose.h[i], shj), c = w.lengthSq() - .26 * .26;
+        if (c < 0) { const u = fwdV(this.yaw, _f2); u.y = -.6; u.normalize(); const b = w.dot(u); this.pose.h[i].addScaledVector(u, -b + Math.sqrt(b * b - c)); }
+      }
       solvePose(this.pose, this.J, this.swm);
       if (this.state === 'grapple') this.grappleHitSnap();
       if (this.jb) {
