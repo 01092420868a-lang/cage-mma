@@ -447,8 +447,16 @@ function hipCone(P, h, k, sd, w) {
   const c = z / hz, s2 = x / hz, th = Math.acos(clamp(-y, -1, 1)) / D2R;
   const lim = (c > 0 ? HIP_LIM.f : HIP_LIM.b) * c * c + (s2 > 0 ? HIP_LIM.o : HIP_LIM.i) * s2 * s2;
   if (th <= lim) return;
-  const sn = Math.sin(lim * D2R), cs = Math.cos(lim * D2R);
-  t.copy(X).multiplyScalar(sd * sn * s2).addScaledVector(Y, -cs).addScaledVector(Z, sn * c).multiplyScalar(L).add(P[h]);
+  // 한계는 방위마다 크게 다르다(앞 125°, 안쪽 35°). 방위를 그대로 두고 각도만 줄이면 앞으로 크게 굽은 다리가
+  // 조금만 안쪽으로 틀어져도 35° 쪽으로 한 번에 끌려가 무릎이 반대편으로 튄다. 주변 방위까지 보고 지금 방향과 가장 가까운 허용 방향으로 옮긴다
+  const ph = Math.atan2(s2, c); let bx = 0, by = 0, bz = 0, bs = -2;
+  for (let q = -9; q <= 9; q++) {
+    const a = ph + q * .1745, cq = Math.cos(a), sq = Math.sin(a);
+    const lq = (cq > 0 ? HIP_LIM.f : HIP_LIM.b) * cq * cq + (sq > 0 ? HIP_LIM.o : HIP_LIM.i) * sq * sq, tq = Math.min(th, lq) * D2R;
+    const sn = Math.sin(tq), vx = sn * sq, vy = -Math.cos(tq), vz = sn * cq, sc = vx * x + vy * y + vz * z;
+    if (sc > bs) { bs = sc; bx = vx; by = vy; bz = vz; }
+  }
+  t.copy(X).multiplyScalar(sd * bx).addScaledVector(Y, by).addScaledVector(Z, bz).multiplyScalar(L).add(P[h]);
   P[k].lerp(t, w);
 }
 const RAG_VMAX = 6;
@@ -473,7 +481,8 @@ class Ragdoll {
   }
   step(dt) {
     this.t += dt;
-    const n = 3, h = dt / n, P = this.p, O = this.o, Vv = this.v;
+    const n = 3, h = dt / n, P = this.p, O = this.o, Vv = this.v, S0 = this.s0 || (this.s0 = P.map(v => v.clone()));
+    for (let i = 0; i < NJ; i++) S0[i].copy(P[i]);
     for (let s = 0; s < n; s++) {
       for (let i = 0; i < NJ; i++) { Vv[i].y -= 9.8 * h; Vv[i].multiplyScalar(.996); O[i].copy(P[i]); P[i].addScaledVector(Vv[i], h); }
       for (let it = 0; it < 6; it++) {
@@ -492,6 +501,10 @@ class Ragdoll {
         if (P[i].y <= RAG_R[i] + .003) { Vv[i].x *= .82; Vv[i].z *= .82; if (Vv[i].y < 0) Vv[i].y *= -.15; }
       }
     }
+    // 다리가 몸통 쪽으로 접혀 고관절 한계·바닥·뼈 길이가 서로 맞서면 한 프레임에 관절이 수십 cm 튄다.
+    // 프레임당 이동을 넘어지는 팔다리 속도 정도로 묶고, 남은 보정은 다음 프레임들이 나눠 맡는다
+    const mx = RAG_VMAX * 1.5 * dt;
+    for (let i = 0; i < NJ; i++) { const d = _a.subVectors(P[i], S0[i]), l = d.length(); if (l > mx) P[i].copy(S0[i]).addScaledVector(d, mx / l); }
   }
   _link(a, b, L, k, minOnly) {
     const P = this.p, d = _a.subVectors(P[b], P[a]), l = d.length();

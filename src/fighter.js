@@ -786,11 +786,22 @@ class Fighter {
           if (n.lengthSq() > 1e-8) { n.normalize(); const tf = _f4.subVectors(To, Fo); Fo.copy(H).addScaledVector(u, 2 * DIM.th * Math.cos(.218)); K.copy(H).addScaledVector(u, DIM.th * Math.cos(.218)).addScaledVector(n, -DIM.th * Math.sin(.218)); To.copy(Fo).add(tf); }
         }
         // 쓰러진 동안 래그돌 다리를 다시 맞추면 발목 각도·바닥 제한 때문에 발끝 방향이 프레임마다 뒤집혔다(한 프레임 0.4m).
-        // 보여 줄 발끝 방향은 초당 18의 속도로만 따라간다
+        // 보여 줄 발끝 방향은 회전 속도(초당 12rad)를 묶어 따라간다. 벡터 보간은 방향이 거의 뒤집힐 때 길이가 0을 지나며 한 번에 튀었다
         const rt = this.rtd || (this.rtd = [new V3(), new V3()]);
-        _f1.subVectors(To, Fo);
-        if (this.rtdOn) rt[i].lerp(_f1, kexp(18, dt)); else rt[i].copy(_f1);
-        const rl = rt[i].length(); if (rl > 1e-5) { To.copy(Fo).addScaledVector(rt[i], DIM.toe / rl); if (To.y < .01) To.y = .01; }
+        _f1.subVectors(To, Fo); const tl = _f1.length();
+        if (tl > 1e-5) {
+          _f1.multiplyScalar(1 / tl);
+          if (!this.rtdOn || rt[i].lengthSq() < .5) rt[i].copy(_f1);
+          else {
+            const ang = Math.acos(clamp(rt[i].dot(_f1), -1, 1)), mx = 12 * Math.min(dt || 1 / 60, 1 / 30);
+            if (ang <= mx) rt[i].copy(_f1);
+            else {
+              const ax = _f2.crossVectors(rt[i], _f1); if (ax.lengthSq() < 1e-8) ax.crossVectors(rt[i], _f3.subVectors(Fo, K)); if (ax.lengthSq() < 1e-8) ax.set(0, 1, 0);
+              rt[i].applyQuaternion(_fq.setFromAxisAngle(ax.normalize(), mx)).normalize();
+            }
+          }
+          To.copy(Fo).addScaledVector(rt[i], DIM.toe); if (To.y < .01) To.y = .01;
+        }
       }
       this.rtdOn = true;
     } else {
@@ -858,7 +869,9 @@ class Fighter {
     { // 골반 축(X=왼쪽 엉덩이 쪽, Y=위, Z=앞): refitLeg와 같은 방식
       const Jn = this.J, X = _f1.subVectors(Jn[J.HIPL], Jn[J.HIPR]).normalize(), Y = _f2.addVectors(Jn[J.HIPL], Jn[J.HIPR]).multiplyScalar(-.5).add(Jn[J.PEL]);
       Y.addScaledVector(X, -Y.dot(X)).normalize(); const Z = _f3.crossVectors(X, Y), AX = [X, Y, Z];
-      for (let i = 0; i < 2; i++) this.swh[i] = limitSwivel(Jn[HIP_IDX[i]], Jn[KN_IDX[i]], Jn[FT_IDX[i]], Jn[TOE_IDX[i]], this.swv[i], this.swh[i], mA, AX, i ? -1 : 1);
+      // 쓰러진 상태의 발끝은 위에서 따로 회전 속도를 묶었다: 무릎 돌림 제한이 발끝까지 같이 돌리면 그 제한이 깨져 발끝이 한 프레임에 150° 돌았다
+      const rg = this.state === 'down' || this.state === 'ko';
+      for (let i = 0; i < 2; i++) this.swh[i] = limitSwivel(Jn[HIP_IDX[i]], Jn[KN_IDX[i]], Jn[FT_IDX[i]], rg ? null : Jn[TOE_IDX[i]], this.swv[i], this.swh[i], mA, AX, i ? -1 : 1);
     }
     for (let i = 0; i < 2; i++) this.swh[2 + i] = limitSwivel(this.J[SH_IDX[i]], this.J[EL_IDX[i]], this.J[HA_IDX[i]], null, this.swv[2 + i], this.swh[2 + i], mA);
     // 발끝 방향 돌림 속도 제한(초당 25rad): 발목 제한이 '정강이 뒤를 보는 발끝'을 한 번에 앞으로 뒤집어, 스프롤에서 일어설 때 발끝이 2프레임에 180° 돌았다.
