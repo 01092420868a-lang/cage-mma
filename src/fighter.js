@@ -767,7 +767,9 @@ class Fighter {
           const dt = Math.max(0, st.t - (st.xeT || 0)); st.xeT = st.t;
           st.xe = Math.min(st.kx, (st.xe || 0) + 6 * dt); // 내려갈 때는 kx를 바로 따른다(늦으면 킥이 끝나는 순간 남은 펴기가 사라지며 발이 튄다)
           // 회수 중에는 맞힌 순간의 방향 조건을 그대로 쓴다(발이 돌아오며 방향이 바뀌어도 펴기가 갑자기 꺼지지 않게)
-          if (st.ph < 2) st.xg = sstep((al - .3) / .55);
+          // 발이 골반 가까이(수평 0.25m)를 돌 때는 방향 조건이 한 프레임에 0 → 1로 넘어가 펴기가 한꺼번에 들어가며 무릎이 튀었다(미들킥 0.24).
+          // 오를 때만 초당 15(4프레임)까지로 묶는다(10/s 이하로 늦추면 하이킥이 머리에 닿기 전에 덜 펴져 몸통에 맞았다)
+          if (st.ph < 2) { const tg = sstep((al - .3) / .55); st.xg = tg > (st.xg || 0) ? Math.min(tg, (st.xg || 0) + 15 * dt) : tg; }
           const ex = st.xe * (st.xg || 0), want = lerp(L, .89, ex);
           if (L < want) {
             // 수평 펴기: 수평 거리가 짧으면 방향이 불안정하니 0으로 줄인다
