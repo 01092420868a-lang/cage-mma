@@ -873,6 +873,11 @@ class Fighter {
       this.hsT = (this.hsT || 0) - dt;
       if (this.strike && this.strike.d.limb === 'h') { this.hsI = this.strike.li; this.hsT = .2; }
       else if (this.hsT > 0 && !this.gr) wl[this.hsI] = Math.min(wl[this.hsI], 2.15 * (10 + 14 * (1 - this.hsT / .2)));
+      // 잡으려고 뻗은 팔(reach)이 끝날 때도 같은 일이 있었다(멈춰 있던 손이 두 프레임 만에 0.13m씩 움직여 팔꿈치가 0.17m 튐): 두 손 모두 0.2초 서서히
+      this.hbT = (this.hbT || 0) - dt; if (this.pst === 'reach' && this.state !== 'reach') this.hbT = .2; this.pst = this.state;
+      // 킥이 끝날 때도 균형을 잡으려 뻗었던 뒷팔이 가드로 바로 돌아가며 팔꿈치가 0.15m 튀었다
+      { const kk = !!(this.strike && this.strike.d.limb === 'f'); if (this.pkk && !kk) this.hbT = .2; this.pkk = kk; }
+      if (this.hbT > 0 && !this.gr) for (let i = 0; i < 2; i++) if (!(this.strike && this.strike.d.limb === 'h' && this.strike.li === i)) wl[i] = Math.min(wl[i], 2.15 * (10 + 14 * (1 - this.hbT / .2)));
       if (this.wasRag) { this.pv.zero(); this.wasRag = false; }
       springPose(this.pose, this.pv, this.tp, w, wl, dt);
       // 목표만 어깨 구 밖에 두면, 가드(어깨 위)에서 상대 가슴(어깨 앞 아래)으로 내려가는 손의 이동 경로가 어깨 17cm까지 붙어 팔꿈치가 뒤집혔다.
