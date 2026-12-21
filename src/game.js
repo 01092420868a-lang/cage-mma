@@ -265,9 +265,7 @@ class Game {
         tr: g.tr && RSDIR[g.tr.d] ? { who: P(g.tr.w), dir: g.tr.d, def: { n: String(g.tr.n) }, t: num(g.tr.t, 0, 9) } : null,
         subE: g.se ? { atk: P(g.se.a), d: { n: String(g.se.n) } } : null,
         sub: g.sb ? { kind: g.sb.k === 'tr' ? 'tr' : 'sub', atk: P(g.sb.a), def: P(g.sb.a).opp, d: { n: String(g.sb.n) }, x: num(g.sb.x, -1, 1), prog: Math.max(0, num(g.sb.x, -1, 1)), esc: Math.max(0, -num(g.sb.x, -1, 1)), caught: num(g.sb.x, -1, 1) > 0, na: num(g.sb.na, 0, 1e6) | 0, nd: num(g.sb.nd, 0, 1e6) | 0,
-          pa: num(g.sb.pa, 0, 1), pd: num(g.sb.pd, 0, 1), wa: num(g.sb.wa, 0, 1), wd: num(g.sb.wd, 0, 1), ov: !!g.sb.ov, bt: num(g.sb.bt, 0, 2) * RPS_BEAT, nb: num(g.sb.nb, 0, 1e6) | 0,
-          last: RPS_N[g.sb.la] && RPS_N[g.sb.ld] ? { a: g.sb.la, d: g.sb.ld, dx: num(g.sb.ldx, -3, 3), n: num(g.sb.nb, 0, 1e6) | 0 } : null,
-          mc: RPS_N[g.sb.mc] ? g.sb.mc : '' } : null };
+          pa: num(g.sb.pa, 0, 1), pd: num(g.sb.pd, 0, 1), wa: num(g.sb.wa, 0, 1), wd: num(g.sb.wd, 0, 1), ov: !!g.sb.ov } : null };
     } else this.gr = null;
     // 소리·글자·타격 이펙트 재생
     for (const e of Array.isArray(s.e) ? s.e : []) {
@@ -401,8 +399,7 @@ class Game {
       const sg = gr.struggle();
       if (sg) {
         const at = sg.atk === f; c.t = sg.d.n + (sg.kind === 'sub' ? (at ? ' 잠그는 중' : ' 방어 중') : (at ? ' 시도 중' : ' 막는 중'));
-        if (sg.kind === 'sub') c.alert = '왼쪽 스틱 좌우로 막대 이동 · ' + (at ? '상대 막대를 덮어라' : '상대 막대에서 빠져나가라');
-        else { c.face.X = ['밀기', true]; c.face.A = ['버티기', true]; c.face.B = ['숨 고르기', true]; c.alert = '밀기 > 숨 고르기 > 버티기 > 밀기'; }
+        c.alert = '왼쪽 스틱 좌우로 막대 이동 · ' + (at ? '상대 막대를 감싸라' : '상대 막대에서 빠져나가라');
         return c;
       }
       c.t = POS_NAME[pos] + (pos === 'CLINCH' ? (role === 'top' ? ' (주도)' : ' (수비)') : role === 'top' ? (pos === 'BACK' ? ' (백 잡음)' : ' (위)') : ' (아래)');
@@ -471,12 +468,8 @@ class Game {
       const sg = gr.struggle();
       if (sg) {
         const at = sg.atk === f; L.id += 'sg' + sg.kind + at; L.t = sg.d.n + (sg.kind === 'sub' ? (at ? ' 잠그는 중' : ' 방어 중') : (at ? ' 시도 중' : ' 막는 중'));
-        // 서브미션: 화면 어디든 대고 좌우로 끌면 막대가 움직인다. 전환: 행동 버튼 셋(고른 것이 유지된다)
-        if (sg.kind === 'sub') { L.alert = '화면을 좌우로 끌어 ' + (at ? '상대 막대를 덮으세요' : '상대 막대에서 빠져나가세요'); L.mash = 1; return L; }
-        L.alert = '밀기 > 숨 고르기 > 버티기 > 밀기';
-        const my = at ? sg.ca : sg.cd;
-        L.rows.push([B('밀기', 'X', 'p', true, { big: 1, s: '숨 고르기에 이김', sel: my === 'P' }), B('버티기', 'A', 'd', true, { big: 1, s: '밀기에 이김', sel: my === 'H' }), B('숨 고르기', 'B', 'w', true, { big: 1, s: '버티기에 이김 · 회복', sel: my === 'R' })]);
-        return L;
+        // 서브미션·전환 모두: 화면 어디든 대고 좌우로 끌면 막대가 움직인다
+        L.alert = '화면을 좌우로 끌어 ' + (at ? '상대 막대를 감싸세요' : '상대 막대에서 빠져나가세요'); L.mash = 1; return L;
       }
       if (gr.subE && gr.subE.atk === o) { L.id += 'stuff'; L.alert = gr.subE.d.n + '!'; L.al = B('차단!', 'LT', 'a'); }
       const tr = GT[pos][role] || {}, sb = (SUBS[pos] || {})[role] || {}, dm = GS_DMG[pos][role] || {};
@@ -522,8 +515,8 @@ class Game {
     // 화면 앞의 사람이 한 명일 때만 그 사람 기준 안내와 선택을 보여 준다(같은 기기 2인은 서로 선택을 숨긴다)
     const hum = this.F.filter(f => !f.ai && !f.remote), me = this.netMode === 'guest' ? this.F[1] : hum.length === 1 ? hum[0] : null;
     const role = me === s.atk ? 'atk' : me === s.def ? 'def' : null;
-    const now = performance.now(), F = this._sbf || (this._sbf = { na: s.na, nb: s.nb, ta: 0, tb: 0 });
-    if (s.na !== F.na) { F.na = s.na; F.ta = now; } if (s.nb !== F.nb) { F.nb = s.nb; F.tb = now; }
+    const now = performance.now(), F = this._sbf || (this._sbf = { na: s.na, ta: 0 });
+    if (s.na !== F.na) { F.na = s.na; F.ta = now; }
     c.clearRect(0, 0, W, H);
     const bw = W * .84, x0 = cx - bw / 2, txt = (t, x, y, sz, al = 'center', col = '#fff', w = 600) => { c.font = `${w} ${sz * u}px system-ui, sans-serif`; c.textAlign = al; c.fillStyle = col; c.fillText(t, x, y); };
     c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(x0 - 8 * u, cy - 58 * u, bw + 16 * u, 122 * u);
@@ -537,8 +530,8 @@ class Game {
       txt(s.kind === 'tr' ? '막는 쪽' : '탈출', x0, y + h + 13 * u, 11, 'left', 'rgba(255,255,255,.8)', 400);
       txt(s.kind === 'tr' ? '거는 쪽' : '탭', x0 + bw, y + h + 13 * u, 11, 'right', 'rgba(255,255,255,.8)', 400);
     };
-    if (s.kind === 'sub') {
-      // 게이지: 넓은 막대 = 거는 쪽, 좁은 막대 = 막는 쪽. 겹치면 테두리가 금색으로 번쩍인다
+    {
+      // 게이지(서브미션·전환 공용): 넓은 막대 = 거는 쪽, 좁은 막대 = 막는 쪽. 겹치면 테두리가 금색으로 번쩍인다
       const ty = cy - 24 * u, th = 26 * u, X = v => x0 + v * bw;
       c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(x0, ty, bw, th);
       c.globalAlpha = .8; c.fillStyle = s.atk.css; c.fillRect(X(s.pa - s.wa / 2), ty + 3 * u, s.wa * bw, th - 6 * u); c.globalAlpha = 1;
@@ -547,21 +540,8 @@ class Game {
       const fl = Math.max(0, 1 - (now - F.ta) / 250);
       c.strokeStyle = s.ov ? `rgba(240,195,60,${.7 + .3 * fl})` : 'rgba(255,255,255,.35)'; c.lineWidth = (s.ov ? 3 : 1.5) * u; c.strokeRect(x0, ty, bw, th);
       meter(cy + 14 * u, 8 * u);
-      txt(role === 'atk' ? '좌우로 끌어 상대 막대를 덮어라' : role === 'def' ? '좌우로 끌어 막대를 빼내라' : '거는 쪽은 덮고, 막는 쪽은 빠져나간다', cx, cy + 52 * u, 13, 'center', '#fff', 700);
-      return;
+      txt(role === 'atk' ? '좌우로 끌어 상대 막대를 감싸라' : role === 'def' ? '좌우로 끌어 막대를 빼내라' : '거는 쪽은 감싸고, 막는 쪽은 빠져나간다', cx, cy + 52 * u, 13, 'center', '#fff', 700);
     }
-    // 심리전: 박자 원이 줄어들어 닫히는 순간 서로의 선택을 맞춰 본다
-    meter(cy - 24 * u, 22 * u);
-    const bt = clamp((s.bt || 0) / RPS_BEAT, 0, 1), rx = x0 + bw - 12 * u, ry = cy - 40 * u;
-    c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = 2 * u; c.beginPath(); c.arc(rx, ry, 9 * u, 0, Math.PI * 2); c.stroke();
-    c.strokeStyle = '#f0c33c'; c.beginPath(); c.arc(rx, ry, 9 * u, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * bt); c.stroke();
-    const L = s.last, fl = Math.max(0, 1 - (now - F.tb) / 500);
-    if (L) {
-      const res = L.dx > .15 ? '거는 쪽 우세' : L.dx < -.15 ? '막는 쪽 우세' : '팽팽';
-      txt(`${RPS_N[L.a]}  vs  ${RPS_N[L.d]}  →  ${res}`, cx, cy + 30 * u, 13 + 3 * fl, 'center', fl > 0 ? '#f0c33c' : '#fff', 700);
-    } else txt('박자가 닫힐 때 서로의 선택을 맞춰 본다', cx, cy + 30 * u, 12, 'center', 'rgba(255,255,255,.8)', 400);
-    const my = role === 'atk' ? s.ca : role === 'def' ? s.cd : '', mc = this.netMode === 'guest' ? s.mc : my;
-    txt(mc ? `내 선택: ${RPS_N[mc]}` : '밀기 > 숨 고르기 > 버티기 > 밀기', cx, cy + 50 * u, mc ? 13 : 11, 'center', mc ? '#fff' : 'rgba(255,255,255,.85)', mc ? 700 : 500);
   }
 }
 
@@ -740,9 +720,9 @@ const HELP_HTML = `<h2>조작법</h2><div class="help">
 <p><kbd>LT</kbd>+<kbd>A</kbd> 더블렉 · <kbd>LT</kbd>+<kbd>X</kbd> 싱글렉 · <kbd>LT</kbd>+<kbd>Y</kbd> 클린치 · 상대 태클 순간 <kbd>LT</kbd> = 스프롤 · 다운된 상대에게 <kbd>LT</kbd> = 추격</p>
 <h3>클린치·그라운드</h3><p><kbd>RS</kbd> 튕기기 = 포지션 전환. 상대가 전환할 때 같은 방향으로 튕기면 막는다 (틀리면 잠깐 묶임)</p>
 <p><kbd>X</kbd>/<kbd>Y</kbd> 펀치 · <kbd>LB</kbd>+X/Y 엘보 · <kbd>A</kbd>/<kbd>B</kbd> 니킥(클린치) · <kbd>RT</kbd> 커버</p>
-<p><kbd>LT</kbd>+버튼 = 서브미션. 상대가 걸어올 때 <kbd>LT</kbd>를 눌러 차단.</p><p>서브미션 힘겨루기는 게이지 겹치기다. 왼쪽 스틱(터치는 화면 아무 데나 대고 좌우로 끌기)으로 자기 막대를 움직인다. 거는 쪽은 넓은 막대로 상대의 좁은 막대를 덮고 있으면 잠기고, 막는 쪽은 막대를 빼내 있으면 풀린다. 진행 막대가 끝까지 가면 탭 또는 탈출이다. 거는 쪽 막대 폭은 기술 난이도, 상대의 대미지와 스태미나에 따라 넓어진다. 막는 쪽 막대는 지칠수록 느리고, 덮인 동안에는 더 둔해진다. 구석에 몰리면 상대 막대를 뚫고 반대쪽으로 빠져나가야 한다. 서브미션은 진입 동작이 끝나도 그립·각도가 안 나오면 그대로 실패한다(쉬운 기술일수록, 상대가 지치거나 흔들렸을수록 잘 잠긴다). 메뉴의 '서브미션 걸기'로 거는 난이도를 바꾼다.</p><p>패스·가드 회복·스윕·탈출·테이크다운 힘겨루기는 심리전이다. 밀기(X·Y), 버티기(A), 숨 고르기(B) 중 하나를 고르면 바꿀 때까지 유지되고, 약 0.8초마다 박자 원이 닫히며 서로의 선택을 맞춰 본다. 밀기는 숨 고르기에 크게 이기고, 버티기는 밀기를 막아 내고, 숨 고르기는 버티기보다 유리하면서 스태미나를 채운다. 밀기끼리 부딪히면 힘(우세도·스태미나)이 센 쪽이 민다. 밀기는 스태미나가 많이 든다.</p>
+<p><kbd>LT</kbd>+버튼 = 서브미션. 상대가 걸어올 때 <kbd>LT</kbd>를 눌러 차단.</p><p>서브미션 힘겨루기는 게이지 겹치기다. 왼쪽 스틱(터치는 화면 아무 데나 대고 좌우로 끌기)으로 자기 막대를 움직인다. 거는 쪽은 넓은 막대로 상대의 좁은 막대를 덮고 있으면 잠기고, 막는 쪽은 막대를 빼내 있으면 풀린다. 진행 막대가 끝까지 가면 탭 또는 탈출이다. 거는 쪽 막대 폭은 기술 난이도, 상대의 대미지와 스태미나에 따라 넓어진다. 막는 쪽 막대는 지칠수록 느리고, 덮인 동안에는 더 둔해진다. 구석에 몰리면 상대 막대를 뚫고 반대쪽으로 빠져나가야 한다. 서브미션은 진입 동작이 끝나도 그립·각도가 안 나오면 그대로 실패한다(쉬운 기술일수록, 상대가 지치거나 흔들렸을수록 잘 잠긴다). 메뉴의 '서브미션 걸기'로 거는 난이도를 바꾼다.</p><p>패스·가드 회복·스윕·탈출·테이크다운 힘겨루기도 같은 게이지다. 거는 쪽이 상대 막대를 감싸고 있으면 전환이 진행되고, 막는 쪽이 빠져나와 있으면 막힌다. 거는 쪽이 조금 앞선 채로 시작한다.</p>
 <h3>기타</h3><p><kbd>BACK</kbd> 시점 전환 · <kbd>START</kbd> 일시정지</p>
-<h3>터치 (태블릿)</h3><p>왼손 엄지: 왼쪽 아무 데나 대고 끌면 이동, 두 번 톡 치면 대시.</p><p>스탠딩, 오른손 엄지: 왼손·오른손·왼발·오른발 네 버튼. 톡 치면 기본기(잽, 크로스, 카프킥, 로킥), 옆으로 밀면 훅·팁킥·미들킥, 위로 밀면 어퍼·하이킥·헤드킥, 손 버튼을 아래로 밀면 바디 펀치, 왼발을 아래로 밀면 오블리크 킥(상대 앞무릎을 밟아 전진을 끊는다), 오른발을 아래로 밀면 니킥(태클로 들어오는 상대에게 카운터로 크게 들어간다). 가드는 누르고 있는 동안 막고, 누른 채 밀면 머리를 빼서 피한다. 잡기는 톡 = 클린치, 아래로 = 더블렉, 옆으로 = 싱글렉. 기술이 나가면 버튼 위에 이름이 잠깐 뜬다.</p><p>그라운드·클린치: 포지션, 서브미션, 타격, 커버 네 버튼. 포지션과 서브미션은 누르면 지금 쓸 수 있는 것만 펼쳐지고(서브미션에는 난이도가 적힌다), 고르거나 3초가 지나면 닫힌다. 타격은 톡 = 펀치(좌우 번갈아), 위로 = 엘보, 아래로 = 니킥. 스프롤·서브미션 차단처럼 노란 버튼이 뜨면 바로 누른다. 서브미션 힘겨루기 중에는 화면을 좌우로 끌고, 전환 힘겨루기 중에는 밀기·버티기·숨 고르기 버튼을 고른다. 위의 "시점"·"일시정지"는 길게 누른다.</p>
+<h3>터치 (태블릿)</h3><p>왼손 엄지: 왼쪽 아무 데나 대고 끌면 이동, 두 번 톡 치면 대시.</p><p>스탠딩, 오른손 엄지: 왼손·오른손·왼발·오른발 네 버튼. 톡 치면 기본기(잽, 크로스, 카프킥, 로킥), 옆으로 밀면 훅·팁킥·미들킥, 위로 밀면 어퍼·하이킥·헤드킥, 손 버튼을 아래로 밀면 바디 펀치, 왼발을 아래로 밀면 오블리크 킥(상대 앞무릎을 밟아 전진을 끊는다), 오른발을 아래로 밀면 니킥(태클로 들어오는 상대에게 카운터로 크게 들어간다). 가드는 누르고 있는 동안 막고, 누른 채 밀면 머리를 빼서 피한다. 잡기는 톡 = 클린치, 아래로 = 더블렉, 옆으로 = 싱글렉. 기술이 나가면 버튼 위에 이름이 잠깐 뜬다.</p><p>그라운드·클린치: 포지션, 서브미션, 타격, 커버 네 버튼. 포지션과 서브미션은 누르면 지금 쓸 수 있는 것만 펼쳐지고(서브미션에는 난이도가 적힌다), 고르거나 3초가 지나면 닫힌다. 타격은 톡 = 펀치(좌우 번갈아), 위로 = 엘보, 아래로 = 니킥. 스프롤·서브미션 차단처럼 노란 버튼이 뜨면 바로 누른다. 서브미션 힘겨루기(서브미션·전환) 중에는 화면을 좌우로 끌어 막대를 움직인다. 위의 "시점"·"일시정지"는 길게 누른다.</p>
 <h3>부상</h3><p>맞은 부위에 멍이 들고, 킥과 관절기를 받으면 무릎·팔꿈치·어깨에 부담이 쌓인다(관절이 붉게 붓는다). 많이 쌓이면 절뚝이거나 그 팔다리가 느리고 약해진다. 체중이 실린 앞다리에 오블리크 킥이 제대로 들어가면 드물게 무릎이 꺾여 TKO(무릎 부상)로 끝나고, 관절기에 탭이 늦으면 드물게 관절이 꺾인다(테크니컬 서브미션).</p>
 <h3>규칙 (UFC)</h3><p>5분 5라운드, 라운드 사이 1분 휴식. 부심 3명이 10점 필수제로 채점(만장일치·스플릿·다수결). 3넉다운 룰 없음, 대신 심판이 위험하다고 보면 멈춘다. 쓰러진 상대 머리에 니킥 금지. 공방 없이 버티면 심판이 클린치를 떼거나 스탠드업시킨다.</p>
 <p class="kb">키보드: WASD 이동 · 방향키 RS · J/I/K/L = X/Y/A/B · U/O = LB/RB · Shift = LT · Space = RT · Q/E = 스틱 클릭 · C = BACK · Esc = START</p></div>`;

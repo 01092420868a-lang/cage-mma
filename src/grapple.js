@@ -1,12 +1,13 @@
 'use strict';
 // ---------- 그래플링: 클린치/그라운드 포지션, 전환 경쟁, 그라운드 타격, 서브미션 ----------
 // 힘겨루기 밸런스: pr 거는 쪽 힘 배율, er 막는 쪽 힘 배율, hw 기본 우세도(스태미나·대미지·난이도로 바뀜)
-const STR_K = { sub: { pr: 1, er: 1, hw: .43 }, tr: { pr: 1, er: 1, hw: .56 } };
+// 전환은 서브미션보다 빨리 끝나도록 진행·탈출 속도를 1.7배로, 대신 거는 쪽 막대를 좁게(AI끼리 성공 약 57%, 3~5초)
+const STR_K = { sub: { pr: 1, er: 1, hw: .43 }, tr: { pr: 1.7, er: 1.7, hw: .28 } };
 // 서브미션 게이지: 거는 쪽 막대(폭 = 우세도)가 막는 쪽 막대(좁음)를 덮고 있는 동안 잠기고, 벗어나 있는 동안 풀린다.
 // vA·vD 막대 속도(트랙 길이/초), slow 겹쳐 있을 때 막는 쪽 속도 배율, nD 거는 쪽이 비틀어 막는 쪽 막대가 저절로 흔들리는 세기, wD 막는 쪽 막대 폭, rA·rD 초당 진행량
 const GA = { vA: .65, vD: .75, slow: .8, nD: .5, wD: .11, rA: .6, rD: .4 };
-// 전환 심리전(x0: 거는 쪽이 먼저 자세를 잡고 시작하는 만큼): BEAT초마다 양쪽이 고른 행동(밀기 P·버티기 H·숨 고르기 R)을 맞춰 본다. 밀기 > 숨 고르기 > 버티기 > 밀기
-const RPS = { pp: .6, win: 1.2, stuff: .5, tie: 0, rest: .35, x0: .1 }, RPS_BEAT = .8, RPS_N = { P: '밀기', H: '버티기', R: '숨 고르기' }, RPS_BEATS = { P: 'R', R: 'H', H: 'P' };
+// 포지션 전환도 같은 게이지로 겨룬다. TR_X0: 거는 쪽이 먼저 자세를 잡고 시작하는 만큼
+const TR_X0 = .1;
 // 서브미션 난이도(사람이 거는 쪽에만 적용): hw 우세도 보너스, pr 진행 배율, stuff CPU가 진입을 차단할 확률 배율. thw/tpr은 전환 힘겨루기
 const SUBD = { easy: { hw: .05, pr: 1.1, stuff: .5, lock: 1.3, thw: .04, tpr: 1.06 }, normal: { hw: 0, pr: 1, stuff: .85, lock: 1, thw: .01, tpr: 1.01 }, hard: { hw: -.04, pr: .92, stuff: 1.1, lock: .85, thw: -.02, tpr: .97 } };
 const _g1 = new V3(), _g2 = new V3(), _g3 = new V3(), _g4 = new V3(), _gq = new QT(), _gq2 = new QT();
@@ -335,9 +336,8 @@ class Grapple {
   struggle() { return this.sub || (this.tr && this.tr.st) || null; }
   mkStruggle(atk, kind, n, k) {
     const sd = Math.random() < .5 ? -1 : 1;
-    return { kind, atk, def: this.other(atk), d: { n }, x: kind === 'tr' ? RPS.x0 : 0, prog: 0, esc: 0, t: 0, caught: false, hw: k.hw, k, na: 0, nd: 0,
-      pa: .5, pd: .5 + sd * .14, wa: .26, wd: GA.wD, ov: false, // 게이지
-      ca: 'H', cd: 'H', bt: RPS_BEAT + .3, nb: 0, last: null }; // 심리전
+    return { kind, atk, def: this.other(atk), d: { n }, x: kind === 'tr' ? TR_X0 : 0, prog: 0, esc: 0, t: 0, caught: false, hw: k.hw, k, na: 0, nd: 0,
+      pa: .5, pd: .5 + sd * .14, wa: .26, wd: GA.wD, ov: false }; // 게이지
   }
   struggleHW(s) {
     const A = s.atk, D = s.def, k = s.k;
@@ -346,13 +346,13 @@ class Grapple {
     if (!A.ai) hw += SUBD[this.g.opts.subDiff || 'normal'][s.kind === 'sub' ? 'hw' : 'thw'];
     return clamp(hw, .3, 1.15);
   }
-  // 힘겨루기: x가 +1이면 거는 쪽, -1이면 막는 쪽 승리. 서브미션은 게이지 겹치기, 포지션 전환은 심리전.
-  // 사람·CPU·온라인 상대 모두 패드 입력(왼쪽 스틱 좌우, X·Y/A/B)으로 같은 규칙을 탄다.
+  // 힘겨루기: x가 +1이면 거는 쪽, -1이면 막는 쪽 승리. 서브미션과 포지션 전환 모두 게이지 겹치기
+  // (거는 쪽 막대가 막는 쪽 막대를 감싸는 동안 진행). 사람·CPU·온라인 상대 모두 왼쪽 스틱 좌우로 같은 규칙을 탄다.
   stepStruggle(s, dt) {
     const A = s.atk, D = s.def, g = this.g, live = g.canAct(); s.t += dt;
     s.hw = this.struggleHW(s);
     const bonus = !A.ai ? SUBD[g.opts.subDiff || 'normal'][s.kind === 'sub' ? 'pr' : 'tpr'] : 1;
-    if (s.kind === 'sub') this.stepGauge(s, dt, live, bonus); else this.stepRPS(s, dt, live, bonus);
+    this.stepGauge(s, dt, live, bonus);
     s.x = Math.min(1, Math.max(-1, s.x));
     s.prog = Math.max(0, s.x); s.esc = Math.max(0, -s.x); s.caught = s.x > 0;
     if (s.kind === 'sub') { A.stam = Math.max(0, A.stam - dt * 1.3); D.stam = Math.max(0, D.stam - dt * (s.ov ? 2.2 : 1.3)); }
@@ -380,34 +380,6 @@ class Grapple {
     if (!live) return;
     if (ov) s.x += dt * GA.rA * s.k.pr * bonus * (.85 + .15 * A.stamF);
     else s.x -= dt * GA.rD * s.k.er * (.85 + .15 * D.stamF) * (s.t > 6 ? 1.3 : 1);
-  }
-  // 심리전: 고른 행동은 바꿀 때까지 유지된다. 박자마다 서로 맞춰 본다.
-  // 밀기는 크게 밀지만 스태미나가 들고 버티기에 막힌다. 버티기는 밀기를 받아내지만 숨 고르기에 밀린다.
-  // 숨 고르기는 스태미나를 채우지만 밀기에 크게 밀린다.
-  stepRPS(s, dt, live, bonus) {
-    const A = s.atk, D = s.def;
-    if (!live) return;
-    for (const [f, key] of [[A, 'ca'], [D, 'cd']]) {
-      const p = f.pad;
-      if (p.pressed(BTN.X) || p.pressed(BTN.Y)) s[key] = 'P'; else if (p.pressed(BTN.A)) s[key] = 'H'; else if (p.pressed(BTN.B)) s[key] = 'R';
-    }
-    if ((s.bt -= dt) > 0) return;
-    s.bt = RPS_BEAT; s.nb++;
-    const a = s.ca, d = s.cd;
-    const pw = (f, m) => m * (.55 + .45 * f.stamF) * (f.stam < 5 ? .5 : 1);
-    const aP = pw(A, s.hw / .56 * s.k.pr * bonus), dP = pw(D, s.k.er);
-    let dx;
-    if (a === 'P' && d === 'P') dx = RPS.pp * (aP - dP) + rnd(-.12, .12);
-    else if (a === 'P') dx = d === 'R' ? RPS.win * aP : -RPS.stuff;
-    else if (d === 'P') dx = a === 'R' ? -RPS.win * dP : RPS.stuff;
-    else if (a === d) dx = -RPS.tie;
-    else dx = a === 'R' ? RPS.rest : -RPS.rest; // 숨 고르기 > 버티기
-    if (s.t > 8) dx -= .06; // 오래 끌면 막는 쪽으로
-    const cost = { P: 2.2, H: 1, R: -2.5 }; // 박자당. 밀기만 하면 예전 연타(초당 약 2.6)와 비슷하게 닳는다
-    for (const [f, c, o] of [[A, a, d], [D, d, a]]) f.stam = clamp(f.stam - cost[c] - (c === 'P' && o === 'H' ? 1.5 : 0), 0, f.stamMax);
-    s.x += dx; s.last = { a, d, dx, n: s.nb }; s.lastT = s.t;
-    if (dx > .15) D.pad.rumble(.2, .35, 80); else if (dx < -.15) A.pad.rumble(.2, .35, 80);
-    if (Math.abs(dx) > .15) SFX.block();
   }
   complete(tr) {
     const def = tr.def, f = tr.who, g = this.g;
@@ -557,9 +529,7 @@ class Grapple {
   // 막는 쪽이 앞서면 손으로 상대를 밀어내며 빠져나가려 한다. 둘 다 힘을 주니 미세하게 떨린다.
   strugglePose(sg) {
     const A = sg.atk, D = sg.def, t = this.g.time, ap = A.tp, dp = D.tp;
-    // 심리전 박자가 닫힌 직후 0.4초 동안은 그 결과만큼 몸이 크게 쏠린다(막힌 밀기는 튕겨 나가고, 통한 밀기는 확 밀고 들어간다)
-    const imp = sg.kind === 'tr' && sg.last && sg.lastT != null ? sg.last.dx * 1.4 * Math.max(0, 1 - (sg.t - sg.lastT) / .4) : 0;
-    const x = clamp(sg.x + imp, -1, 1);
+    const x = clamp(sg.x, -1, 1);
     _g1.subVectors(ap.pel, dp.pel).setY(0);
     if (_g1.lengthSq() < 1e-4) fwdV(D.yaw, _g1); _g1.normalize();
     const win = Math.max(0, x), lose = Math.max(0, -x);

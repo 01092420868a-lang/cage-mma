@@ -24,7 +24,7 @@ class AI {
       tr: gr && gr.tr && gr.tr.who === o ? { id: gr.tr.id, dir: gr.tr.dir } : null,
       se: gr && gr.subE && gr.subE.atk === o ? gr.subE.id : 0, gs: !!o.gs,
       aD: gr && gr.sub ? (gr.sub.atk === o ? gr.sub.aA : gr.sub.aD) : 0,
-      gp: (sb => sb && sb.kind === 'sub' ? (sb.atk === o ? sb.pa : sb.pd) : -1)(gr && gr.struggle())
+      gp: (sb => sb ? (sb.atk === o ? sb.pa : sb.pd) : -1)(gr && gr.struggle())
     };
   }
   seen1(id) { if (!id || this.seen.has(id)) return false; this.seen.add(id); if (this.seen.size > 200) this.seen.clear(); return true; }
@@ -118,38 +118,13 @@ class AI {
     }
     this.stick('L', lx * amp, 0);
   }
-  // 심리전: 박자마다 한 번, 박자 중간쯤 고른다. 지치면 숨을 고르고, 가끔 상대가 자주 고르던 행동을 읽어 받아친다
-  rps(dt, sb) {
-    const f = this.f, p = this.p, atk = sb.atk === f;
-    if (this.rpsN !== sb.nb) {
-      this.rpsN = sb.nb; this.rpsT = rnd(.1, RPS_BEAT * .7);
-      if (sb.last) { this.oh.push(atk ? sb.last.d : sb.last.a); if (this.oh.length > 4) this.oh.shift(); }
-    }
-    if (this.rpsT === null || (this.rpsT -= dt) > 0) return;
-    this.rpsT = null;
-    let c;
-    // 상대가 같은 행동만 되풀이하면 그만큼 더 자주 읽는다(한 가지만 누르는 전략이 통하지 않게)
-    const cnt = {}; for (const x of this.oh) cnt[x] = (cnt[x] || 0) + 1;
-    const rep = this.oh.length >= 3 ? Math.max(...Object.values(cnt)) / this.oh.length : 0;
-    if (this.oh.length >= 2 && chance(Math.min(.85, p.read + (rep >= 1 ? .35 : rep >= .75 ? .15 : 0)))) {
-      const m = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
-      c = Object.keys(RPS_BEATS).find(k => RPS_BEATS[k] === m);
-    } else {
-      const w = atk ? { P: .45, H: .3, R: .25 } : { P: .38, H: .37, R: .25 };
-      if (f.stamF < .3) { w.R += .3; w.P -= .15; }
-      if (f.stam < 5) w.P = .03;
-      const lose = atk ? sb.x < -.5 : sb.x > .5; if (lose) w.P += .2;
-      let r = Math.random() * (w.P + w.H + w.R); c = r < w.P ? 'P' : r < w.P + w.H ? 'H' : 'R';
-    }
-    this.press(c === 'P' ? 'X' : c === 'H' ? 'A' : 'B');
-  }
   grapple(dt, s, gr) {
     const f = this.f, p = this.p, role = gr.role(f), pos = gr.pos, o = gr.other(f);
     // 힘겨루기: 서브미션은 게이지 막대를 쫓거나 피하고, 전환은 박자마다 행동을 고른다
     const sb = gr.struggle();
     if (sb && (sb.atk === f || sb.def === f)) {
-      if (this.sbId !== sb) { this.sbId = sb; this.jk = 0; this.rpsN = -1; this.oh = []; this.sbM = rnd(.8, 1.1); }
-      if (sb.kind === 'sub') this.gauge(dt, s, sb); else this.rps(dt, sb);
+      if (this.sbId !== sb) { this.sbId = sb; this.jk = 0; this.sbM = rnd(.8, 1.1); }
+      this.gauge(dt, s, sb);
       return;
     }
     // 반응: 전환 막기 / 서브 차단 / 커버
