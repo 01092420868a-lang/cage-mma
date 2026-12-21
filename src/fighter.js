@@ -628,6 +628,13 @@ class Fighter {
         _f2.copy(o.J[J.HEAD]); _f2.y -= .12; _f2.addScaledVector(leftV(o.yaw, _f3), -s * .07);
         P.h[i].lerp(_f2, sstep(this.rcT / .2));
       }
+      // 태클로 숙이면 어깨가 손 목표 쪽으로 내려와 어깨-손이 7cm까지 붙었다. 그러면 팔꿈치 방향을 정할 축이 사라져 팔꿈치가 한 프레임에 반대편으로 튄다.
+      // 어깨에서 0.28m 구 밖으로, 앞·아래 고정 방향으로 민다(손 목표 위치에 대해 연속)
+      if (S === 'shoot' || S === 'stuffed' || S === 'sprawl') {
+        // 어깨는 빠르게 내려오는 중이라 지난 프레임 위치에 이번 프레임 이동만큼 더해 예측한다
+        const shj = _f4.copy(this.J[SH_IDX[i]]).multiplyScalar(2).sub(this.Jp[SH_IDX[i]]), w = _f3.subVectors(P.h[i], shj), c = w.lengthSq() - .28 * .28;
+        if (c < 0) { const u = fwdV(yaw, _f2); u.y = -.6; u.normalize(); const b = w.dot(u); P.h[i].addScaledVector(u, -b + Math.sqrt(b * b - c)); }
+      }
     }
     if (st) this.strikePose(P, duck);
   }
