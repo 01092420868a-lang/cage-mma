@@ -710,7 +710,7 @@ class Fighter {
       // 무릎 방향: 접을 때는 앞·위, 골반이 넘어가면(turn over) 무릎이 차는 방향(가로)을 향해 정강이가 수평으로 눕는다
       if (front) flDir(yaw, 0, 1, .6, P.kp[i]);
       else {
-        const tov = clamp(.35 + (d.roll || 0) * 1.4, 0, 1) * Math.min(1, st.kr);
+        const tov = clamp(.35 + (d.roll || 0) * 1.4, 0, 1) * Math.min(1, st.kx); // 접어 올릴 때는 무릎이 앞·위, 펼 때 가로로 눕는다(골반 회전 kr에 맞추면 무릎이 일찍 옆으로 누워 발만 뒤로 튀어 올랐다)
         P.kp[i].copy(flDir(yaw, -s * .2, .6, 1, _f3).normalize().multiplyScalar(1 - tov)).add(flDir(yaw, -s, .35, .2, _f2).normalize().multiplyScalar(tov));
       }
       // 발끝: 라운드킥은 발등을 펴서 정강이 연장선, 팁킥은 발끝을 세워 발바닥(앞꿈치)으로 민다
