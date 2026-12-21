@@ -463,7 +463,7 @@ function hipCone(P, h, k, sd, w) {
   t.copy(X).multiplyScalar(sd * bx).addScaledVector(Y, by).addScaledVector(Z, bz).multiplyScalar(L).add(P[h]);
   P[k].lerp(t, w);
 }
-const RAG_VMAX = 6;
+const RAG_VMAX = 6, RAG_AMAX = 300; // 프레임 사이 이동 변화 한계(m/s²): 60fps에서 한 프레임 0.083m
 class Ragdoll {
   constructor() {
     this.p = []; this.o = []; this.v = []; this.c = [];
@@ -482,6 +482,7 @@ class Ragdoll {
       this.v[i].addScaledVector(imp.vec, w);
     }
     this.c = RAG_LINKS.map(([a, b, k]) => [a, b, Jc[a].distanceTo(Jc[b]), k]);
+    this.dp = this.v.map(v => v.clone().multiplyScalar(Math.max(dt, 1 / 120)));
   }
   step(dt) {
     this.t += dt;
@@ -509,6 +510,14 @@ class Ragdoll {
     // 프레임당 이동을 넘어지는 팔다리 속도 정도로 묶고, 남은 보정은 다음 프레임들이 나눠 맡는다
     const mx = RAG_VMAX * 1.5 * dt;
     for (let i = 0; i < NJ; i++) { const d = _a.subVectors(P[i], S0[i]), l = d.length(); if (l > mx) P[i].copy(S0[i]).addScaledVector(d, mx / l); }
+    // 이동 한계만 두면 멈춰 있던 무릎이 다음 프레임에 그 한계(0.15m)만큼 한 번에 움직였다. 프레임 사이 이동량의 변화(가속)도 묶어
+    // 바닥에 걸린 다리가 풀릴 때 몇 프레임에 걸쳐 속도를 붙인다. 바닥 아래로는 내려가지 않게 한다
+    const DP = this.dp || (this.dp = P.map(() => new V3())), am = RAG_AMAX * dt * dt;
+    for (let i = 0; i < NJ; i++) {
+      const d = _a.subVectors(P[i], S0[i]), e = _b.subVectors(d, DP[i]), l = e.length();
+      if (l > am) { d.copy(DP[i]).addScaledVector(e, am / l); P[i].copy(S0[i]).add(d); if (P[i].y < RAG_R[i]) P[i].y = RAG_R[i]; }
+      DP[i].subVectors(P[i], S0[i]);
+    }
   }
   _link(a, b, L, k, minOnly) {
     const P = this.p, d = _a.subVectors(P[b], P[a]), l = d.length();
