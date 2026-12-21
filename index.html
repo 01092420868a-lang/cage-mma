@@ -193,5 +193,17 @@ body.strug #touch .tinfo{display:none}
 <script src="src/touch.js"></script>
 <script src="src/net.js"></script>
 <script src="src/game.js"></script>
+<script>
+// GitHub Pages 판(과 로컬 시험 서버)에서만: 홈 화면에 추가할 수 있게 하고, 한 번 열면 인터넷 없이도 CPU 대전이 되도록 파일을 기기에 저장한다(sw.js)
+if ('serviceWorker' in navigator && (/\.github\.io$/.test(location.hostname) || location.hostname === 'localhost')) {
+  const ln = document.createElement('link'); ln.rel = 'manifest'; ln.href = 'manifest.webmanifest'; document.head.appendChild(ln);
+  const tc = document.createElement('meta'); tc.name = 'theme-color'; tc.content = '#16181d'; document.head.appendChild(tc);
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  // 첫 방문에는 페이지가 서비스 워커보다 먼저 글꼴 파일을 받아 저장되지 않는다. 넘겨받는 순간 같은 파일을 다시 요청해 저장해 둔다
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    for (const e of performance.getEntriesByType('resource')) if (/fonts\.(gstatic|googleapis)\.com/.test(e.name)) fetch(e.name, { mode: 'no-cors' }).catch(() => {});
+  });
+}
+</script>
 </body>
 </html>

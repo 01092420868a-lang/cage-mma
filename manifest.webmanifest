@@ -1,0 +1,17 @@
+{
+  "name": "CAGE MMA",
+  "short_name": "CAGE MMA",
+  "description": "3D 종합격투기 게임. 한 번 열어 두면 인터넷 없이도 CPU 대전을 할 수 있다.",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#16181d",
+  "theme_color": "#16181d",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
