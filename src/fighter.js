@@ -258,7 +258,8 @@ class Fighter {
     } else if (st.ph === 1) { st.kc = st.kr = st.kx = 1; st.fp = .88 + .12 * clamp((T - st.st) / st.ac, 0, 1); }
     else {
       // 회수: 무릎을 먼저 다시 접고, 골반은 조금 늦게 풀리며, 마지막에 발을 내려놓는다
-      const r = st.r; st.kx = 1 - sstep(r / .6); st.kr = 1 - sstep((r - .08) / .8); st.kc = 1 - sstep((r - .3) / .7);
+      // 다 편 다리를 접는 데 조금 더 걸린다(0.6이면 무릎이 한 프레임에 40° 접혔다)
+      const r = st.r; st.kx = 1 - sstep(r / .8); st.kr = 1 - sstep((r - .08) / .8); st.kc = 1 - sstep((r - .3) / .7);
       if (st.spin) st.kr = 1 - sstep((r - .45) / .55) + .4 * Math.sin(PI * clamp(r / .75, 0, 1));
       st.fp = .4 * st.kc + .6 * st.kx;
     }
@@ -703,9 +704,34 @@ class Fighter {
       // 라운드킥은 다리를 거의 편 채 정강이로 맞힌다. 베지어만 따르면 맞는 순간에도 발이 바깥 조절점(P2) 쪽에 28%쯤 남아
       // 무릎이 110~130° 접힌 채 맞았다(접은 다리로 때리는 모양). 펴는 단계(kx)만큼 엉덩이에서 발까지를 다리 길이의 98%까지 밀어 낸다.
       // 방향은 그대로라 발은 같은 궤적의 바깥 원을 돌고, 회수 때는 kx가 먼저 줄어 무릎이 다시 접힌다
+      // 발이 아직 몸 옆·뒤에 있을 때 밀면 다리가 뒤로 쭉 뻗었다가 180° 넘게 휘돌아 '늘어나는' 것처럼 보였다:
+      // 엉덩이→발 방향이 목표 쪽을 향한 만큼만 편다(무릎이 목표를 겨눈 뒤 정강이가 뻗는 실제 순서)
       if (!front && st.kx > 0) {
-        const H = this.J[HIP_IDX[i]], v = _f3.subVectors(P.f[i], H), L = v.length(), want = lerp(L, .89, st.kx);
-        if (L > 1e-4 && L < want) P.f[i].copy(H).addScaledVector(v, want / L);
+        // 높이는 그대로 두고 수평으로만 편다: 엉덩이→발 방향으로 밀면 하이킥 발이 머리 위(1.77m)로 솟아 다리가 장대처럼 섰다.
+        // 실제 하이킥은 다리가 비스듬히(수평 위 40°쯤) 머리 옆을 감아 돈다
+        const H = this.J[HIP_IDX[i]], v = _f3.subVectors(P.f[i], H), L = v.length(), hz = Math.hypot(v.x, v.z);
+        if (L > 1e-4 && hz > 1e-3) {
+          _f2.subVectors(st.aim, H).setY(0);
+          const al = (v.x * _f2.x + v.z * _f2.z) / (hz * (_f2.length() || 1));
+          // 펴는 정도(kx)는 초당 6까지만 오른다. 포즈가 한 프레임에 여러 번 계산될 수 있어 타격 시간(st.t)으로 잰다.
+          const dt = Math.max(0, st.t - (st.xeT || 0)); st.xeT = st.t;
+          st.xe = Math.min(st.kx, (st.xe || 0) + 6 * dt); // 내려갈 때는 kx를 바로 따른다(늦으면 킥이 끝나는 순간 남은 펴기가 사라지며 발이 튄다)
+          // 회수 중에는 맞힌 순간의 방향 조건을 그대로 쓴다(발이 돌아오며 방향이 바뀌어도 펴기가 갑자기 꺼지지 않게)
+          if (st.ph < 2) st.xg = sstep((al - .3) / .55);
+          const ex = st.xe * (st.xg || 0), want = lerp(L, .89, ex);
+          if (L < want) {
+            // 수평 펴기: 수평 거리가 짧으면 방향이 불안정하니 0으로 줄인다
+            const eh = sstep((hz - .04) / .2), wh = lerp(L, want, eh);
+            const kh = Math.abs(v.y) < wh ? Math.sqrt(wh * wh - v.y * v.y) / hz : 1;
+            P.f[i].set(H.x + v.x * kh, P.f[i].y, H.z + v.z * kh);
+          }
+        }
+      }
+      // 회수 때 하이킥 발이 몸 앞을 가로질러 돌아오며 엉덩이 24cm 옆까지 붙어 지나가 다리가 다 접히고 무릎이 한 프레임에 30cm 튀었다.
+      // 엉덩이와 발 사이를 최소 0.5m로 지킨다(엉덩이→발 방향으로만 밀어 위치에 대해 연속이다)
+      if (!front && st.ph === 2) {
+        const H = this.J[HIP_IDX[i]], v = _f3.subVectors(P.f[i], H), L = v.length(), m = .5 * Math.min(1, st.kc * 1.5);
+        if (L > 1e-3 && L < m) P.f[i].copy(H).addScaledVector(v, m / L);
       }
       // 무릎 방향: 접을 때는 앞·위, 골반이 넘어가면(turn over) 무릎이 차는 방향(가로)을 향해 정강이가 수평으로 눕는다
       if (front) flDir(yaw, 0, 1, .6, P.kp[i]);
