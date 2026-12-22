@@ -1160,8 +1160,23 @@ class Fighter {
             }
           }
           jbArmRel(this.J, jb.from, 0);
+          // 발 디딤: 바닥에 있던 발이 바닥의 다른 곳으로 가야 하면 위치를 곧장 섞어서 발이 바닥을 미끄러졌다(바닥에서 일어설 때 1.1m를 0.5초에 4m/s로).
+          // 멀리 가야 하는 발부터 한 발씩 들어 옮겨 딛는다(앞 발은 섞기 5~60%, 뒤 발은 40~95%에 걸쳐)
+          const st = !rise ? (this.jbSt || (this.jbSt = [new V3(), new V3(), new V3(), new V3()])) : null;
+          if (st) for (let i = 0; i < 2; i++) { st[i * 2].copy(this.J[FT_IDX[i]]); st[i * 2 + 1].copy(this.J[TOE_IDX[i]]); }
           if (rise) for (let i = 0; i < NJ; i++) { const a0 = (1 - w) * (1 - w), a1 = 2 * (1 - w) * w, a2 = w * w; this.J[i].multiplyScalar(a2).addScaledVector(jb.from[i], a0).addScaledVector(_FF[i], a1); }
           else for (let i = 0; i < NJ; i++) this.J[i].lerpVectors(jb.from[i], this.J[i], w);
+          if (st) {
+            const ww = clamp(h ? (u - h) / (1 - h) : u, 0, 1);
+            // 디딜 발과 순서는 섞기 첫 프레임에 정해 둔다(매 프레임 다시 재면 거리가 문턱을 오가며 발이 디딤과 섞기 사이를 건너뛰었다, 0.21m)
+            if (!jb.stp) { const D = [0, 1].map(i => { const A = jb.from[FT_IDX[i]], B = st[i * 2]; return A.y < .12 && B.y < .12 ? Math.hypot(B.x - A.x, B.z - A.z) : 0; });
+              jb.stp = D.map((d, i) => d < .15 ? -1 : d >= D[1 - i] ? .05 : .4); jb.stD = D; }
+            for (let i = 0; i < 2; i++) {
+              const s0 = jb.stp[i]; if (s0 < 0) continue;
+              const ws = sstep((ww - s0) / .55), lift = Math.sin(PI * ws) * Math.min(.12, .05 + .06 * jb.stD[i]);
+              for (let k = 0; k < 2; k++) { const j = k ? TOE_IDX[i] : FT_IDX[i]; this.J[j].lerpVectors(jb.from[j], st[i * 2 + k], ws); this.J[j].y += lift; }
+            }
+          }
           jbArmRel(this.J, jb.from, 1, w);
           // 붙잡고 있는 동안 손을 서서히 놓는다: 손이 가슴 쪽으로 20%까지(팔꿈치는 절반) 당겨진다
           if (h && u < h) { const r = .2 * u / h; for (const j of [J.HAL, J.HAR]) this.J[j].lerp(jb.from[J.CHE], r); for (const j of [J.ELL, J.ELR]) this.J[j].lerp(jb.from[J.CHE], r * .5); }
