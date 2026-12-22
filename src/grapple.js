@@ -507,6 +507,9 @@ class Grapple {
         for (let i = 0; i < 2; i++) { const s = i ? -1 : 1; P.h[i].copy(f.J[J.HEAD]).addScaledVector(_g1, .14).addScaledVector(_g2.subVectors(f.J[J.SHL], f.J[J.SHR]).normalize(), s * .07); }
       }
     }
+    // 손이 상대 머리·몸통 속에 들어가지 않게 표면에서 멈춘다(파운딩 목표가 상대 머리 관절 중심이라 주먹이 머리를 뚫었고,
+    // 마운트 아래 선수 손은 위 선수 골반 속 10cm에 있었다). 서브미션(목 조르기 등) 손은 아래에서 따로 덮어쓴다
+    for (const f of [T, B]) { const o = this.other(f); for (let i = 0; i < 2; i++) softContact(f.tp.h[i], f.J[SH_IDX[i]], o.J, 1); }
     // 맞은 반동(머리·몸통)은 보간이 느려 묻히므로 Fighter.grappleHitSnap에서 관절에 직접 얹는다
     const se = this.subE || this.sub;
     if (se) {

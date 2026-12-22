@@ -25,6 +25,24 @@ const _f1 = new V3(), _f2 = new V3(), _f3 = new V3(), _f4 = new V3(), _fc = new 
 const _fb1 = new V3(), _fb2 = new V3(), _fb3 = new V3(), _fb4 = new V3(), _fb5 = new V3(), _fb6 = new V3(), _fb7 = new V3(), _fb8 = new V3();
 // p에서 선분 ab 위 가장 가까운 점을 out에 넣는다
 function segClosest(p, a, b, out) { out.subVectors(b, a); const L2 = out.lengthSq(), t = L2 > 1e-9 ? clamp(_fb6.subVectors(p, a).dot(out) / L2, 0, 1) : 0; return out.multiplyScalar(t).add(a); }
+// 손 목표 h를 상대 관절 oj의 머리(중심에서 .19)·몸통(골반→가슴 선분에서 .21) 표면 밖으로 민다(sh: 자기 어깨, kw: 거는 정도 0~1).
+// 들어선 깊이만큼 미는 방향을 바깥(법선)에서 어깨 쪽으로 기울여, 들어서는 순간 위치가 이어지고(옆에서 들어오면 표면을 따라 미끄러진다)
+// 정중앙을 겨눈 손은 얼굴 앞에서 멈춘다. 깊이 din은 6cm·tanh(din/6cm)만큼 허용해 몇 cm에 걸쳐 눌리며 멈춘다(딱딱한 벽이면
+// 초속 8m 글러브가 한 프레임에 멈춰 팔꿈치가 0.25m 튀었다). 머리·몸통 밀어냄은 원래 점 기준으로 각각 구해 더한다(차례로 하면 번갈아 밀어 떨렸다)
+function softContact(h, sh, oj, kw) {
+  if (kw <= 0) return h;
+  const u = _fb4.subVectors(h, sh), ul = u.length(); if (ul < 1e-4) return h;
+  u.multiplyScalar(1 / ul);
+  const H0 = _fb7.copy(h), w = _fb5, dsum = _fb8.set(0, 0, 0);
+  for (let z = 0; z < 2; z++) {
+    const c = z ? segClosest(H0, _fb1.lerpVectors(oj[J.PEL], oj[J.CHE], .1), _fb2.lerpVectors(oj[J.PEL], oj[J.CHE], .95), _fb3) : oj[J.HEAD], R = z ? .21 : .19;
+    w.subVectors(H0, c); const wl = w.length(); if (wl >= R) continue;
+    const din = R - wl; w.addScaledVector(u, -.5 * din); const nl = w.length();
+    if (nl < 1e-5) continue;
+    dsum.add(w.multiplyScalar((R - .06 * Math.tanh(din / .06)) / nl).add(c).sub(H0));
+  }
+  return h.copy(H0).addScaledVector(dsum, kw);
+}
 const _fq = new QT(), _fq2 = new QT(), _fq3 = new QT(), _fq4 = new QT(), _fv = new V3();
 const mkJ = () => Array.from({ length: NJ }, () => new V3());
 const _FT = mkJ(), _FF = mkJ(), _fc3 = new V3(), _fc4 = new V3(), _fc5 = new V3(), _fc6 = new V3(), _fdr = new V3();
@@ -722,30 +740,10 @@ class Fighter {
       if (d.chain) { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(P.h[i], sh), L = v.length();
         if (st.L0 == null) st.L0 = this.J[HA_IDX[i]].distanceTo(sh);
         const Lm = Math.max(.24 + .38 * st.e, st.L0 * (1 - sstep(Math.min(1, st.e / .5)))); if (L > Lm) P.h[i].copy(sh).addScaledVector(v, Lm / L); }
-      // 접촉: 글러브가 상대 얼굴·몸통 속으로 파고들지 않게 한다(전에는 잽·크로스가 머리 속 16cm까지 들어갔다).
-      // 표면(머리 .19, 몸통 선분 .21) 밖으로 미는데, 들어선 깊이만큼 미는 방향을 바깥(법선)에서 어깨 쪽(-u)으로 기울인다:
-      // 들어서는 순간은 법선이라 위치가 이어지고(옆에서 들어오는 훅은 표면을 따라 미끄러진다), 정중앙을 겨눈 스트레이트는 얼굴 앞에서 멈춘다.
-      // 딱딱한 벽이면 초속 8m로 나가던 글러브가 한 프레임에 멈춰 팔꿈치가 0.25m 튀었다: 들어선 깊이 din을 6cm·tanh(din/6cm)만큼은 허용해
-      // 몇 cm에 걸쳐 눌리며 멈춘다. 판정 거리(머리 .185, 몸통 .225)보다 안쪽까지 들어가므로 적중은 그대로 잡힌다.
-      // 타격 시작·끝(진행도 e가 0 근처)에는 서서히 건다: 붙어 있을 때 가드 자리부터 제약 안이면 첫 프레임에 손이 튀었다
+      // 접촉: 글러브가 상대 얼굴·몸통 속으로 파고들지 않게 한다(전에는 잽·크로스가 머리 속 16cm까지 들어갔다). 판정 거리(머리 .185, 몸통 .225)보다
+      // 안쪽까지는 눌려 들어가므로 적중은 그대로 잡힌다. 타격 시작·끝(e가 0 근처)에는 서서히 건다(붙어 있을 때 첫 프레임에 손이 튀었다)
       const o = this.opp;
-      if (o && o.state !== 'down' && o.state !== 'ko') {
-        const sh = this.J[SH_IDX[i]], u = _fb4.subVectors(P.h[i], sh), ul = u.length();
-        if (ul > 1e-4) {
-          u.multiplyScalar(1 / ul);
-          const oj = o.J, w = _fb5, kw = sstep(Math.min(1, st.e / .4)), H0 = _fb7.copy(P.h[i]);
-          // 머리·몸통 각각 원래 목표점 기준으로 민 양을 더한다(차례로 적용하면 둘이 번갈아 밀어 손이 프레임마다 10cm씩 떨렸다)
-          const dsum = _fb8.set(0, 0, 0);
-          for (let z = 0; z < 2; z++) {
-            const c = z ? segClosest(H0, _fb1.lerpVectors(oj[J.PEL], oj[J.CHE], .1), _fb2.lerpVectors(oj[J.PEL], oj[J.CHE], .95), _fb3) : oj[J.HEAD], R = z ? .21 : .19;
-            w.subVectors(H0, c); const wl = w.length(); if (wl >= R) continue;
-            const din = R - wl; w.addScaledVector(u, -.5 * din); const nl = w.length();
-            if (nl < 1e-5) continue;
-            dsum.add(w.multiplyScalar((R - .06 * Math.tanh(din / .06)) / nl).add(c).sub(H0));
-          }
-          P.h[i].copy(H0).addScaledVector(dsum, kw);
-        }
-      }
+      if (o && o.state !== 'down' && o.state !== 'ko') softContact(P.h[i], this.J[SH_IDX[i]], o.J, sstep(Math.min(1, st.e / .4)));
       if (d.path === 'hook') flDir(yaw, st.s, .35, -.2, P.ep[i]);
       else if (d.path === 'upp') flDir(yaw, st.s * .4, -1, -.3, P.ep[i]);
       else flDir(yaw, st.s * .5, -1, -.1, P.ep[i]);
