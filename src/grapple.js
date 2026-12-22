@@ -534,6 +534,23 @@ class Grapple {
     if (_g1.lengthSq() < 1e-4) fwdV(D.yaw, _g1); _g1.normalize();
     const win = Math.max(0, x), lose = Math.max(0, -x);
     const sh = Math.sin(t * 23) * .012 * (.4 + Math.abs(x));
+    // 애쓰는 몸짓: 자기 막대를 움직이는 세기(스틱)와, 잡거나(거는 쪽) 빠져나가는(막는 쪽) 순간의 힘주기를 1초 남짓한 주기로 들썩이게 한다.
+    // 전에는 힘겨루기가 몇 초씩 이어지는 동안 두 선수 자세가 거의 그대로라 멈춘 장면처럼 보였다. 목표가 튀지 않게 모두 서서히 따라간다
+    const dt = this.g.dt || 1 / 60, ke = Math.min(1, dt * 8), dk = Math.exp(-dt / .25);
+    if (sg._na !== sg.na) { if (sg._na != null) sg._qa = 1; sg._na = sg.na; }
+    if (sg._nd !== sg.nd) { if (sg._nd != null) sg._qd = 1; sg._nd = sg.nd; }
+    sg._qa = (sg._qa || 0) * dk; sg._qd = (sg._qd || 0) * dk;
+    sg._ea = lerp(sg._ea || 0, Math.min(1.3, Math.abs(A.pad.lx || 0) + sg._qa), ke);
+    sg._ed = lerp(sg._ed || 0, Math.min(1.3, Math.abs(D.pad.lx || 0) + sg._qd), ke);
+    const ea = sg._ea * (.5 + .5 * Math.sin(t * 7.3)), ed = sg._ed * (.5 + .5 * Math.sin(t * 6.1 + 1.7));
+    if (sg.kind === 'tr') {
+      // 전환: 거는 쪽은 상대 쪽으로 밀어붙이고(아래에서는 엉덩이를 들고), 막는 쪽은 맞받아 밀며 몸을 앞으로 싣는다
+      ap.pel.addScaledVector(_g1, -.08 * ea); dp.pel.addScaledVector(_g1, .06 * ed); dp.sp.multiply(QX(.12 * ed));
+      if (this.role(A) === 'bot' && this.pos !== 'CLINCH') ap.pel.y += .07 * ea;
+    } else {
+      // 서브미션: 거는 쪽은 젖히며 조이고, 막는 쪽은 몸을 빼며 비튼다
+      ap.sp.multiply(QX(-.14 * ea)); dp.pel.addScaledVector(_g1, -.05 * ed); dp.sp.multiply(QY(.14 * ed));
+    }
     if (sg.kind === 'tr') {
       // 전환: 이기는 쪽이 상대 쪽으로 밀고 들어가고, 지는 쪽은 밀려난다
       ap.pel.addScaledVector(_g1, -.1 * win + .12 * lose + sh);
