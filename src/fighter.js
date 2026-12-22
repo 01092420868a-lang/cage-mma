@@ -519,7 +519,8 @@ class Fighter {
     if (this.downT > 2.3 && this.g.phase === 'fight') this.getUp();
   }
   getUp() {
-    const from = this.rag.p.map(v => v.clone());
+    // 섞기 시작점은 화면에 보이던 관절이다. 래그돌 원래 점(rag.p)에서 시작하면 쓰러진 동안 다시 맞춘 무릎·발끝과 달라 일어서는 첫 프레임에 그 차이만큼 튈 수 있다
+    const from = this.J.map(v => v.clone());
     const o = this.opp; this.pos.set(this.rag.p[0].x, 0, this.rag.p[0].z); arenaClamp(this.pos, .5);
     this.yaw = Math.atan2(o.pos.x - this.pos.x, o.pos.z - this.pos.z);
     this.state = 'stand'; this.vel.set(0, 0, 0); this.initFeet(); this.buildStand(); this.pose.copy(this.tp); this.pv.zero();
