@@ -716,7 +716,8 @@ class Fighter {
       let gx, gy, gz;
       if (lead) { gx = s * .1; gy = .04 + .08 * cl; gz = .31 - .12 * cl; } else { gx = s * .12; gy = .07; gz = .17; }
       if (gw > 0) { gx = lerp(gx, s * .085, gw); gy = lerp(gy, .17, gw); gz = lerp(gz, .2, gw); }
-      if (this.rockT > 0) gy -= .14; else if (this.stam < 20) gy -= .07;
+      // 휘청일 때 손을 0.14m 내리기만 하면 뒷손 가드가 어깨 11cm까지 붙어, 크로스를 거두며 숙였던 몸이 돌아올 때 팔꿈치가 한 프레임에 0.27m 뒤집혔다: 앞으로도 0.08m 내민다
+      if (this.rockT > 0) { gy -= .14; gz += .08; } else if (this.stam < 20) gy -= .07;
       P.h[i].set(gx, gy, gz).applyQuaternion(cq).add(che);
       P.ep[i].set(lerp(s * .6, s * .1, gw), -1, lerp(-.2, .25, gw)).applyQuaternion(cq);
       // 실제 오소독스 스탠스: 무릎은 발끝 방향을 따라간다(앞무릎은 거의 정면, 45° 돌린 뒷발의 무릎은 그 사이쯤). 뒤꿈치는 뒷발만 살짝 든다(앞꿈치로 딛기)
