@@ -1110,9 +1110,11 @@ class Fighter {
       // 태클이 막혀 꿇는 동안 발 목표는 엉덩이가 내려오는 만큼 앞으로 당겨지는데(무릎이 앞 바닥에 꿇을 자리), 느린 스프링으로 따라가는 발이
       // 0.25m 뒤처져 무릎이 앞으로 못 꿇고 옆으로 0.47m 벌어졌다가 0.5초 동안 바닥을 미끄러져 모였다. 스프링을 거친 발에도 같은 한계를 건다.
       // 엉덩이가 이미 낮을 때 막히면 한계가 처음부터 걸려 발이 한 프레임에 당겨지므로 막힌 뒤 0.16초에 걸쳐 건다
+      // 한계는 지금 엉덩이 높이가 아니라 다 내려왔을 때 높이(목표 골반 높이)로 잡는다: 지금 높이로 잡으면 무릎이 엉덩이 밑 바닥에 먼저 닿은 뒤
+      // 엉덩이가 내려오는 만큼 바닥을 0.3~0.5m 미끄러져 앞으로 나갔다. 처음부터 꿇을 자리로 발을 옮겨 무릎이 그 자리로 내려앉게 한다
       this.skT = this.state === 'stuffed' ? (this.skT || 0) + (dt || 1 / 60) : 0;
       if (this.state === 'stuffed') for (let i = 0; i < 2; i++) {
-        const H = this.J[HIP_IDX[i]], fw = fwdV(this.yaw, _f2), a = Math.sqrt(Math.max(0, DIM.th * DIM.th - Math.pow(Math.max(0, H.y - .07), 2))), f = this.pose.f[i];
+        const H = this.J[HIP_IDX[i]], fw = fwdV(this.yaw, _f2), hy = Math.min(H.y, this.tp.pel.y + H.y - this.J[J.PEL].y), a = Math.sqrt(Math.max(0, DIM.th * DIM.th - Math.pow(Math.max(0, hy - .07), 2))), f = this.pose.f[i];
         const rel = (f.x - H.x) * fw.x + (f.z - H.z) * fw.z, mn = a - DIM.sh * .96; if (rel < mn) { f.addScaledVector(fw, (mn - rel) * sstep(this.skT / .16)); const v = this.pv.f[i], vr = v.dot(fw); if (vr < 0) v.addScaledVector(fw, -vr); }
       }
       // 목표만 어깨 구 밖에 두면, 가드(어깨 위)에서 상대 가슴(어깨 앞 아래)으로 내려가는 손의 이동 경로가 어깨 17cm까지 붙어 팔꿈치가 뒤집혔다.
