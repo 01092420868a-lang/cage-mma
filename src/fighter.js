@@ -913,18 +913,21 @@ class Fighter {
       // 하이킥은 높은 목표에서 곧장 내려오면 발이 자기 엉덩이 관절 15cm 옆을 지나 다리가 다 접혀도 못 닿고 무릎이 뒤집힌다:
       // 목표가 높을수록 당기는 점을 더 바깥·뒤·위로 둬서 발이 엉덩이를 비켜 돌아오게 한다
       const hk = clamp((h - .8) / .25, 0, 1);
+      // 회수 당김점은 지금 골반 수평 위치를 기준으로 잡는다. 킥을 차면 골반이 디딤발 위로 0.5m 가까이 나가는데 당김점을 몸 기준점(pos)에서 잡으면
+      // 발이 실제 엉덩이 0.2m 옆을 지나 다리가 다 접히고 무릎이 한 프레임에 0.54m 튀었다(하이킥이 맞은 뒤). 골반은 부드럽게 움직여 경로도 연속이다
+      const qx = this.J[J.PEL].x, qz = this.J[J.PEL].z;
       if (st.ph < 2) bez3(st.G, P1, P2, A, st.fp, P.f[i]);
       else if (st.spin) {
         // 스핀 스루: 다리가 몸 앞을 가로질러 계속 돌다가 반대쪽 앞에 떨어진다. 디딤 뒤에는 스텝으로 자세를 되찾는다
         const L = fl(px, pz, yaw, -s * .06, .07, .34, _fc2);
         bez(A, fl(px, pz, yaw, -s * .38, ch * .6, .38, _fc), L, 1 - st.fp, P.f[i]);
-      } else if (front || hk <= 0) bez(A, front ? P1 : fl(px, pz, yaw, s * .26, ch * .65, .14, _fc), st.G, 1 - st.fp, P.f[i]);
+      } else if (front || hk <= 0) bez(A, front ? P1 : fl(qx, qz, yaw, s * .26, ch * .65, .14, _fc), st.G, 1 - st.fp, P.f[i]);
       else {
         // 하이킥 회수: 목표(몸 앞 반대쪽)에서 당김점(엉덩이 뒤 옆)으로 곧장 가면 발이 골반 수평 0.33m 옆을 직선으로 스쳐
         // 골반 둘레를 한 프레임에 58°씩 돌았다(무릎 0.25 튐). 차고 들어온 바깥 호(P2 쪽)를 먼저 되짚어 큰 반지름으로 돌아온다.
         // 2차 곡선(A, Pp, G)을 3차로 올린 것과 hk만큼 섞어 미들킥 쪽은 예전 경로와 같다
-        const Pp = fl(px, pz, yaw, s * lerp(.26, .55, hk), ch * lerp(.65, 1, hk), lerp(.14, -.15, hk), _fc);
-        const Q = fl(px, pz, yaw, s * (d.wide || .68) * .9, h * .95, .3, _f2);
+        const Pp = fl(qx, qz, yaw, s * lerp(.26, .55, hk), ch * lerp(.65, 1, hk), lerp(.14, -.15, hk), _fc);
+        const Q = fl(qx, qz, yaw, s * (d.wide || .68) * .9, h * .95, .3, _f2);
         const C1 = _f1.copy(A).add(Pp).add(Pp).multiplyScalar(1 / 3).lerp(Q, hk);
         const C2 = Q.copy(Pp).multiplyScalar(2).add(st.G).multiplyScalar(1 / 3);
         bez3(A, C1, C2, st.G, 1 - st.fp, P.f[i]);
@@ -966,8 +969,10 @@ class Fighter {
       // 엉덩이와 발 사이를 최소 0.5m로 지킨다(엉덩이→발 방향으로만 밀어 위치에 대해 연속이다)
       // 차는 중(ph0~1)에도 지킨다(0.4m): 가까이(0.6~0.7m)서 미들킥을 차면 발 경로가 엉덩이 16cm 옆을 지나 다리가 다 접히고
       // 무릎이 한 프레임에 0.27~0.28m 뒤집혔다. 회수 때(0.5m)와 같은 방식으로 밀어낸다
-      if (!front) {
-        const H = this.J[HIP_IDX[i]], v = _f3.subVectors(P.f[i], H), L = v.length(), m = (st.ph === 2 ? .5 : .4) * Math.min(1, st.kc * 1.5);
+      // 팁킥은 회수 때만 지킨다: 상대가 가까우면(0.7m) 발이 엉덩이 앞 0.2m에서 내려오며 다리가 다 접혀 무릎이 0.4m 튀었다(걸으며 스탠스를 바꾸고 바로 찰 때).
+      // 차는 중(접어 올리기)에는 원래 발이 엉덩이 가까이 오는 동작이라 밀면 오히려 무릎이 튀었다(0.25)
+      {
+        const H = this.J[HIP_IDX[i]], v = _f3.subVectors(P.f[i], H), L = v.length(), m = (st.ph === 2 ? .5 : front ? 0 : .4) * Math.min(1, st.kc * 1.5);
         // 엉덩이→발 방향으로만 밀면 발 경로가 엉덩이 바로 옆(0.12m)을 지날 때 미는 방향이 한 프레임에 앞→아래로 바뀌어 발 목표가 0.55m 건너뛰고
         // 무릎이 0.37m 튀었다. 회수 시작 때 엉덩이→목표 수평 방향(ru)을 정해 두고, 안쪽 깊이 들어올수록 미는 방향을 그쪽으로 기울인다(경계에서는 원래 방향이라 연속)
         if (!st.ru) { st.ru = new V3(st.aim.x - H.x, 0, st.aim.z - H.z); if (st.ru.lengthSq() < 1e-4) fwdV(yaw, st.ru); st.ru.normalize(); }
@@ -1194,29 +1199,6 @@ class Fighter {
       }
       pv.copy(d); this.tdh[i] = true;
     }
-    // 보이는 무릎의 프레임 사이 이동 변화(가속)를 묶는다(60fps에서 0.07m). 엉덩이·발목 사이 원 위로 다시 올려 뼈 길이를 지킨다.
-    // 쓰러진 상태: 래그돌 다리를 다시 맞출 때 굽는 방향을 새로 골라 무릎이 0.15~0.25m 넘어갔다.
-    // 그라운드 자세 섞기(jb): 끝 무렵 보정 전 자세로 되돌리며 무릎 돌림 방향이 바뀌어 하프 아래 무릎이 0.17m 튀었다.
-    // 서서 차는 킥은 무릎이 실제로 이보다 빨리 가속하므로 건드리지 않는다
-    { const kd = this.kdp || (this.kdp = [new V3(), new V3()]), on = this.kdOk && (this.jb || this.state === 'grapple' || this.state === 'down' || this.state === 'ko');
-      const am = 250 * (dt || 1 / 60) * (dt || 1 / 60);
-      for (let i = 0; i < 2; i++) {
-        const K = this.J[KN_IDX[i]], Kp = this.Jp[KN_IDX[i]], H = this.J[HIP_IDX[i]], Fo = this.J[FT_IDX[i]];
-        if (on) {
-          const e = _f1.subVectors(K, Kp).sub(kd[i]), el = e.length();
-          if (el > am) {
-            const want = _f2.copy(Kp).add(kd[i]).addScaledVector(e, am / el), u = _f3.subVectors(Fo, H), d = u.length();
-            if (d > 1e-4 && d < 2 * DIM.th) {
-              u.multiplyScalar(1 / d); const x = d / 2, r = Math.sqrt(Math.max(0, DIM.th * DIM.th - x * x)), c = _f4.copy(H).addScaledVector(u, x);
-              want.sub(c); want.addScaledVector(u, -want.dot(u));
-              if (want.lengthSq() > 1e-8) { want.setLength(r).add(c); if (want.y >= KNEE_FLOOR - .01) K.copy(want); }
-            }
-          }
-        }
-        kd[i].subVectors(K, Kp);
-      }
-      this.kdOk = this.J[J.PEL].distanceTo(this.Jp[J.PEL]) < .3;
-    }
     // 관성 보간: 타격이 중간에 끊기면(맞음·태클 전환 등) 자세 목표가 한 프레임에 바뀌어 팔꿈치가 0.17m 튀었다.
     // 끊긴 다음 프레임에 '지난 두 프레임 속도로 이어 간 위치'와 새 자세의 차이 x0, 그때의 속도 v0를 구해 두고,
     // 임계 감쇠 곡선 (x0 + (v0 + ωx0)t)e^(-ωt)로 줄이며 더한다(위치·속도가 이어진다). 무릎·발은 걸음·공중 스텝이 따로 잇는다.
@@ -1250,6 +1232,31 @@ class Fighter {
           _fc2.copy(Jn[HA_IDX[i]]); twoBone(Jn[SH_IDX[i]], _fc2, DIM.up, DIM.fo, _fv, Jn[EL_IDX[i]], Jn[HA_IDX[i]]);
         }
       }
+    }
+    // 보이는 무릎의 프레임 사이 이동 변화(가속)를 묶는다(60fps에서 0.07m). 엉덩이·발목 사이 원 위로 다시 올려 뼈 길이를 지킨다.
+    // 쓰러진 상태: 래그돌 다리를 다시 맞출 때 굽는 방향을 새로 골라 무릎이 0.15~0.25m 넘어갔다.
+    // 그라운드 자세 섞기(jb): 끝 무렵 보정 전 자세로 되돌리며 무릎 돌림 방향이 바뀌어 하프 아래 무릎이 0.17m 튀었다.
+    // 서서 차는 킥은 무릎이 실제로 이보다 빨리 가속하므로 건드리지 않는다. 끊긴 킥 다리가 공중 스텝으로 내려오는 동안과 디딘 뒤 0.2초는 그 다리에도 건다:
+    // 관성 보간 뒤 다리를 다시 맞출 때 고관절 범위가 무릎을 아래로 돌려 두다가 풀리는 프레임에 무릎이 0.7m 뒤집혔다. 그래서 관성 보간 다음에 둔다
+    { const kd = this.kdp || (this.kdp = [new V3(), new V3()]), on = this.kdOk && (this.jb || this.state === 'grapple' || this.state === 'down' || this.state === 'ko');
+      const am = 250 * (dt || 1 / 60) * (dt || 1 / 60);
+      for (let i = 0; i < 2; i++) {
+        const K = this.J[KN_IDX[i]], Kp = this.Jp[KN_IDX[i]], H = this.J[HIP_IDX[i]], Fo = this.J[FT_IDX[i]];
+        const ka = this.kaT || (this.kaT = [0, 0]); ka[i] = this.ft[i].air && !this.strike ? .2 : Math.max(0, ka[i] - (dt || 1 / 60));
+        if (on || (ka[i] > 0 && !this.strike)) {
+          const e = _f1.subVectors(K, Kp).sub(kd[i]), el = e.length();
+          if (el > am) {
+            const want = _f2.copy(Kp).add(kd[i]).addScaledVector(e, am / el), u = _f3.subVectors(Fo, H), d = u.length();
+            if (d > 1e-4 && d < 2 * DIM.th) {
+              u.multiplyScalar(1 / d); const x = d / 2, r = Math.sqrt(Math.max(0, DIM.th * DIM.th - x * x)), c = _f4.copy(H).addScaledVector(u, x);
+              want.sub(c); want.addScaledVector(u, -want.dot(u));
+              if (want.lengthSq() > 1e-8) { want.setLength(r).add(c); if (want.y >= KNEE_FLOOR - .01) K.copy(want); }
+            }
+          }
+        }
+        kd[i].subVectors(K, Kp);
+      }
+      this.kdOk = this.J[J.PEL].distanceTo(this.Jp[J.PEL]) < .3;
     }
     this.mq.update(this.J); this.mq.setDamage(this.hp.head); this.mq.setInjury(this.inj);
   }
