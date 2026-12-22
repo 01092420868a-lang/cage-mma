@@ -828,6 +828,10 @@ class Fighter {
       const front = d.path === 'front', s = st.s, ch = d.ch || .5;
       const A = _f4.copy(st.aim).addScaledVector(leftV(yaw, _f3), front ? 0 : -s * .28);
       if (front) A.addScaledVector(fwdV(yaw, _f3), .12);
+      // 상대가 2m 넘게 떨어져 있으면 목표가 다리 닿는 거리 밖이라 발이 짧은 시간에 먼 길을 갔다가(초속 19m) 끝에서 세 프레임 만에 멈춰
+      // 발·무릎이 0.23m 튀었다. 엉덩이에서 목표까지를 R0(1.1m)부터 부드럽게 줄여 R1(1.35m)을 넘지 않게 한다(닿는 거리 안의 킥은 그대로. 1.0m부터 줄이면 0.8m 헤드킥 무릎이 0.04 → 0.07로 커졌다)
+      { const H = this.J[HIP_IDX[i]], v = _f3.subVectors(A, H), L = v.length(), R0 = 1.1, R1 = 1.35;
+        if (L > R0) A.copy(H).addScaledVector(v, (R0 + (R1 - R0) * Math.tanh((L - R0) / (R1 - R0))) / L); }
       st.dir.subVectors(A, st.G).normalize();
       // 3차 베지어: 발을 엉덩이 옆으로 접어 올린 뒤(P1), 옆으로 크게 돌아(P2) 목표를 가로지른다. 팁킥은 무릎을 가슴 앞으로 올렸다가 곧게 민다
       const h = st.tgt === 'head' ? 1.05 : st.tgt === 'body' ? .8 : st.tgt === 'calf' ? .38 : .55;
