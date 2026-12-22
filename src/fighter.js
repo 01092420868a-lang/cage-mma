@@ -88,7 +88,9 @@ function jbArmRel(Jn, F, k, w) {
       a.multiplyScalar(1 / la); _jbB.copy(r).multiplyScalar(1 / lb);
       // 거의 반대 방향이면 돌 축이 정해지지 않아 위치 보간을 쓴다. 경계에서 한 번에 바꾸면 손이 0.25m 튀어서(사이드 아래 섞기)
       // -0.98부터 -0.83까지 위치 보간 → 구면 보간으로 서서히 넘어간다
-      const dt = a.dot(_jbB), c = sstep((dt + .98) / .15); if (c <= 0) continue;
+      // 한쪽 팔이 거의 다 접혀 손이 어깨 0.1m 안에 있으면 그 방향이 손의 작은 움직임에도 크게 돌아, 구면 보간한 손이 한 프레임에 0.4m 튀었다
+      // (테이크다운으로 넘어지며 사이드 위로 섞일 때). 어깨-손 거리 0.08~0.25m에서 위치 보간으로 서서히 넘어간다
+      const dt = a.dot(_jbB), c = sstep((dt + .98) / .15) * sstep((Math.min(la, lb) - .08) / .17); if (c <= 0) continue;
       _jbQ.setFromUnitVectors(a, _jbB); _jbQ.slerp(_jbI, 1 - w);
       _jbA2.copy(a.applyQuaternion(_jbQ)).multiplyScalar(la + (lb - la) * w).add(Jn[S]); Jn[j].lerp(_jbA2, c);
     }
