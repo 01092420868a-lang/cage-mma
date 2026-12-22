@@ -1206,7 +1206,11 @@ class Fighter {
           refitLeg(Jn[HIP_IDX[i]], Jn[KN_IDX[i]], Jn[FT_IDX[i]], Jn[TOE_IDX[i]], Jn, i ? -1 : 1);
           _fv.addVectors(Jn[SH_IDX[i]], Jn[HA_IDX[i]]).multiplyScalar(.5).negate().add(Jn[EL_IDX[i]]);
           if (_fv.lengthSq() < 1e-8) _fv.set(0, -1, 0);
-          _fc2.copy(Jn[HA_IDX[i]]); twoBone(Jn[SH_IDX[i]], _fc2, DIM.up, DIM.fo, _fv, Jn[EL_IDX[i]], Jn[HA_IDX[i]]);
+          _fc2.copy(Jn[HA_IDX[i]]);
+          // 섞는 동안 손이 자기 어깨 바로 앞을 지나가면(백에서 일어설 때 3cm) 다 접힌 팔의 팔꿈치가 한 프레임에 뒤집혔다(가속 0.36).
+          // 어깨 0.3m 안에서는 손을 아래팔 방향(섞인 팔꿈치→손, 매끄럽게 움직인다)으로 부드럽게 밀어낸다
+          { const q = Math.max(0, 1 - _fc2.distanceTo(Jn[SH_IDX[i]]) / .3); if (q > 0) { const d = _fc3.subVectors(_fc2, Jn[EL_IDX[i]]); if (d.lengthSq() > 1e-6) _fc2.addScaledVector(d.normalize(), .3 * q * q); } }
+          twoBone(Jn[SH_IDX[i]], _fc2, DIM.up, DIM.fo, _fv, Jn[EL_IDX[i]], Jn[HA_IDX[i]]);
         } };
         refit();
         // 되돌린 위치를 목표·폴로 한 번 더 맞춰 뼈 길이를 지킨다(u=1이면 보정 전 자세 그대로가 된다)

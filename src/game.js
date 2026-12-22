@@ -103,6 +103,9 @@ class Game {
     const T = gr.top, B = gr.bot; this.gr = null;
     for (const [f, p] of [[T, tp], [B, bp]]) {
       f.gr = null; f.state = 'stand'; f.gs = null; f.cover = false; f.startJB(cl ? .3 : .5);
+      // 누워 있던 아래 선수를 선 자세로 곧장 섞으면 발이 엉덩이 바로 밑을 지나며 다 접힌 다리의 무릎이 0.4m 뒤집혔다(사이드·마운트에서 일어날 때 14m/s).
+      // 다운에서 일어설 때처럼 웅크린 자세를 거쳐 섞는다
+      if (!cl && f === B) f.jb.rise = true;
       // 클린치가 풀릴 때 자리를 0.6m씩 순간 옮기면 섞는 0.5초 동안 네 발이 한꺼번에 0.33m 미끄러졌다: 제자리에서 서로 밀어내 걸음으로 물러나게 하고,
       // 자세 차이가 작으니 섞기도 0.3초로 줄인다(디딘 발 미끄러짐 합계 7.96 → 2.11m, 10번)
       if (cl) { f.pos.set(f.J[0].x, 0, f.J[0].z); _c2.subVectors(p, f.pos).setY(0); const l = _c2.length(); f.vel.copy(_c2).multiplyScalar(l > 1e-4 ? Math.min(3.2, l * 9) / l : 0); }
