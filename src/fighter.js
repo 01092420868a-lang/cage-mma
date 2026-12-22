@@ -1105,6 +1105,16 @@ class Fighter {
         refit();
         // 되돌린 위치를 목표·폴로 한 번 더 맞춰 뼈 길이를 지킨다(u=1이면 보정 전 자세 그대로가 된다)
         if (rb > 0) { for (const j of LIMB_J) Jn[j].lerp(_FT[j], rb); refit(); }
+        // 다리를 다시 맞추면 발목 각도·바닥 제한 때문에 발끝 방향이 한 프레임에 뒤집힐 수 있다(쓰러졌다 일어서는 첫 프레임 발끝 0.21).
+        // 쓰러진 동안처럼 지난 프레임 발끝 방향에서 초당 12rad까지만 돌린다
+        for (let i = 0; i < 2; i++) {
+          const Fo = Jn[FT_IDX[i]], To = Jn[TOE_IDX[i]], p = _f1.subVectors(this.Jp[TOE_IDX[i]], this.Jp[FT_IDX[i]]), c = _f2.subVectors(To, Fo), lp = p.length(), lc = c.length();
+          if (lp < 1e-5 || lc < 1e-5) continue; p.multiplyScalar(1 / lp); c.multiplyScalar(1 / lc);
+          const ang = Math.acos(clamp(p.dot(c), -1, 1)), mx = 12 * Math.min(dt || 1 / 60, 1 / 30);
+          if (ang <= mx) continue;
+          const ax = _f3.crossVectors(p, c); if (ax.lengthSq() < 1e-8) ax.crossVectors(p, _f4.subVectors(Fo, Jn[KN_IDX[i]])); if (ax.lengthSq() < 1e-8) ax.set(0, 1, 0);
+          p.applyQuaternion(_fq.setFromAxisAngle(ax.normalize(), mx)); To.copy(Fo).addScaledVector(p, DIM.toe); if (To.y < .01) To.y = .01;
+        }
         if (this.jb.t >= this.jb.dur) this.jb = null;
       }
     }
