@@ -1119,7 +1119,8 @@ class Fighter {
       // 스프링을 거친 손에도 같은 제한(예측 어깨에서 0.26m, 앞·아래 고정 방향으로 밀기)을 건다
       // 다른 상태(그라운드 하위에서 자기 어깨 쪽으로 손을 끌어당길 때 등)도 손이 어깨 7cm까지 붙어 팔꿈치가 뒤집혔다:
       // 0.18m 구 밖으로, 가슴 중심→어깨(바깥) 방향으로 민다. 이 방향은 누워 있어도 몸에 붙어 따라 돈다
-      { const tk = !this.gr && (this.state === 'shoot' || this.state === 'stuffed' || this.state === 'sprawl'), R = tk ? .26 : .18;
+      // 킥을 찰 때는 균형을 잡으려 휘두르는 뒷손이 어깨 앞을 지나며 팔이 다 접혀 팔꿈치가 튀었다(리어 킥): 0.25m로 넓힌다(펀치에 쓰면 크로스 회수가 나빠졌다)
+      { const tk = !this.gr && (this.state === 'shoot' || this.state === 'stuffed' || this.state === 'sprawl'), R = tk ? .26 : (this.state === 'stand' && this.strike && this.strike.d.limb === 'f' ? .25 : .18);
         for (let i = 0; i < 2; i++) {
           const shj = _f4.copy(this.J[SH_IDX[i]]).multiplyScalar(2).sub(this.Jp[SH_IDX[i]]), w = _f3.subVectors(this.pose.h[i], shj), c = w.lengthSq() - R * R;
           if (c < 0 && tk) { const u = fwdV(this.yaw, _f2).setY(-.6).normalize(), b = w.dot(u); this.pose.h[i].addScaledVector(u, -b + Math.sqrt(b * b - c)); }
