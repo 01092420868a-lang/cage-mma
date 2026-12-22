@@ -57,7 +57,7 @@ class Fighter {
     this.downT = 0; this.kdRound = 0; this.counterT = 0; this.unans = 0; this.unansT = 0; this.subDefLock = 0; this.riseT = 0; this.jb = null; this.tapAx = null; this.tapT = 0; this.tapLim = null;
     this.lean.x = this.lean.y = 0; for (const k in this.flk) this.flk[k] = 0;
     // 무릎·팔꿈치·발끝 방향 기억도 지운다: 새 라운드가 같은 자리에서 시작되면 지난 자세의 방향이 남아 무릎을 0.3m 비틀었다
-    if (this.swh) this.swh.fill(false); if (this.tdh) this.tdh[0] = this.tdh[1] = false; this.rtdOn = false; this.sbT = 0;
+    if (this.swh) this.swh.fill(false); if (this.tdh) this.tdh[0] = this.tdh[1] = false; this.rtdOn = false; this.sbT = 0; this.kdOk = false;
     this.initFeet();
     this.buildStand(); this.pose.copy(this.tp); this.pv.zero(); solvePose(this.pose, this.J);
     for (let i = 0; i < NJ; i++) this.Jp[i].copy(this.J[i]);
@@ -820,22 +820,6 @@ class Fighter {
           const u = _f1.subVectors(Fo, H).normalize(), c = _f2.copy(H).addScaledVector(u, _f3.subVectors(K, H).dot(u)), n = _f3.subVectors(K, c);
           if (n.lengthSq() > 1e-8) { n.normalize(); const tf = _f4.subVectors(To, Fo); Fo.copy(H).addScaledVector(u, 2 * DIM.th * Math.cos(.218)); K.copy(H).addScaledVector(u, DIM.th * Math.cos(.218)).addScaledVector(n, -DIM.th * Math.sin(.218)); To.copy(Fo).add(tf); }
         }
-        // 래그돌 다리를 다시 맞출 때 무릎이 굽는 방향을 새로 고르면 무릎이 한 프레임에 0.15~0.25m 넘어갔다.
-        // 보이는 무릎은 프레임 사이 이동 변화를 묶고(60fps에서 0.07m), 엉덩이·발목 사이 원 위로 다시 올려 뼈 길이를 지킨다
-        { const kd = this.kdp || (this.kdp = [new V3(), new V3()]), Kp = this.Jp[KN_IDX[i]];
-          if (this.wasRagK) {
-            const am = 250 * (dt || 1 / 60) * (dt || 1 / 60), e = _f1.subVectors(K, Kp).sub(kd[i]), el = e.length();
-            if (el > am) {
-              const want = _f2.copy(Kp).add(kd[i]).addScaledVector(e, am / el), u = _f3.subVectors(Fo, H), d = u.length();
-              if (d > 1e-4 && d < 2 * DIM.th) {
-                u.multiplyScalar(1 / d); const x = d / 2, r = Math.sqrt(Math.max(0, DIM.th * DIM.th - x * x)), c = _f4.copy(H).addScaledVector(u, x);
-                want.sub(c); want.addScaledVector(u, -want.dot(u));
-                if (want.lengthSq() > 1e-8) { want.setLength(r).add(c); if (want.y >= KNEE_FLOOR - .01) K.copy(want); }
-              }
-            }
-          }
-          kd[i].subVectors(K, Kp);
-        }
         // 쓰러진 동안 래그돌 다리를 다시 맞추면 발목 각도·바닥 제한 때문에 발끝 방향이 프레임마다 뒤집혔다(한 프레임 0.4m).
         // 보여 줄 발끝 방향은 회전 속도(초당 12rad)를 묶어 따라간다. 벡터 보간은 방향이 거의 뒤집힐 때 길이가 0을 지나며 한 번에 튀었다
         const rt = this.rtd || (this.rtd = [new V3(), new V3()]);
@@ -854,9 +838,9 @@ class Fighter {
           To.copy(Fo).addScaledVector(rt[i], DIM.toe); if (To.y < .01) To.y = .01;
         }
       }
-      this.rtdOn = true; this.wasRagK = true;
+      this.rtdOn = true;
     } else {
-      this.rtdOn = false; this.wasRagK = false;
+      this.rtdOn = false;
       // 2차 스프링: 예전 1차 보간(초당 비율 r)과 반응 시간이 비슷하도록 고유진동수 w ≈ 2.15r
       // 태클 막힘·스프롤은 자세가 크게 바뀌어(발이 앞 0.3m → 뒤 0.45m) 보통 속도(약 0.02초)로 따라가면 무릎이 한 프레임에 0.3m씩 미끄러졌다.
       // 그 자세와 거기서 일어서는 0.35초 동안은 약 0.2초에 걸쳐 따라간다
@@ -969,6 +953,29 @@ class Fighter {
         }
       }
       pv.copy(d); this.tdh[i] = true;
+    }
+    // 보이는 무릎의 프레임 사이 이동 변화(가속)를 묶는다(60fps에서 0.07m). 엉덩이·발목 사이 원 위로 다시 올려 뼈 길이를 지킨다.
+    // 쓰러진 상태: 래그돌 다리를 다시 맞출 때 굽는 방향을 새로 골라 무릎이 0.15~0.25m 넘어갔다.
+    // 그라운드 자세 섞기(jb): 끝 무렵 보정 전 자세로 되돌리며 무릎 돌림 방향이 바뀌어 하프 아래 무릎이 0.17m 튀었다.
+    // 서서 차는 킥은 무릎이 실제로 이보다 빨리 가속하므로 건드리지 않는다
+    { const kd = this.kdp || (this.kdp = [new V3(), new V3()]), on = this.kdOk && (this.jb || this.state === 'grapple' || this.state === 'down' || this.state === 'ko');
+      const am = 250 * (dt || 1 / 60) * (dt || 1 / 60);
+      for (let i = 0; i < 2; i++) {
+        const K = this.J[KN_IDX[i]], Kp = this.Jp[KN_IDX[i]], H = this.J[HIP_IDX[i]], Fo = this.J[FT_IDX[i]];
+        if (on) {
+          const e = _f1.subVectors(K, Kp).sub(kd[i]), el = e.length();
+          if (el > am) {
+            const want = _f2.copy(Kp).add(kd[i]).addScaledVector(e, am / el), u = _f3.subVectors(Fo, H), d = u.length();
+            if (d > 1e-4 && d < 2 * DIM.th) {
+              u.multiplyScalar(1 / d); const x = d / 2, r = Math.sqrt(Math.max(0, DIM.th * DIM.th - x * x)), c = _f4.copy(H).addScaledVector(u, x);
+              want.sub(c); want.addScaledVector(u, -want.dot(u));
+              if (want.lengthSq() > 1e-8) { want.setLength(r).add(c); if (want.y >= KNEE_FLOOR - .01) K.copy(want); }
+            }
+          }
+        }
+        kd[i].subVectors(K, Kp);
+      }
+      this.kdOk = this.J[J.PEL].distanceTo(this.Jp[J.PEL]) < .3;
     }
     this.mq.update(this.J); this.mq.setDamage(this.hp.head); this.mq.setInjury(this.inj);
   }
