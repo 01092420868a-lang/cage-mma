@@ -223,7 +223,9 @@ class Fighter {
       this.vel.x += ddx * 3.3; this.vel.z += ddz * 3.3; this.stam -= 6; this.dashCd = .5;
     }
     if (this.pnT > 0) { this.pnT -= dt; if (o.state !== 'down' || S !== 'stand' || this.g.gr) this.pnT = 0; else if (dist < PN_D) { this.pnT = 0; this.g.pounce(this, o); } }
-    if (act) this.readActions(p, dist, o);
+    // 바로 위에서 덮치기(pounce)로 그라운드에 들어갔으면 이번 프레임 입력은 읽지 않는다: 읽으면 그라운드에 들어간 뒤에 킥이 시작돼
+    // 그라운드 내내 그 다리를 킥이 붙잡고 있다가 자세가 바뀔 때 무릎이 0.57m 튀었다
+    if (act && this.state === S) this.readActions(p, dist, o);
     if (S === 'shoot') this.updateShoot(dt, dist, o);
     // 막힌 태클·스프롤에서 일어설 때는 낮게 꿇은 자세에서 선 자세로 한 번에 목표가 바뀌어 무릎이 0.15m 튀었다: 섞기(jb)로 일어선다
     else if (S === 'stuffed') {
