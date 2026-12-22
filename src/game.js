@@ -694,7 +694,7 @@ class Menu {
     if (this.scr === 'title') h += `<h1>CAGE <em>MMA</em></h1><p class="sub">타격, 레슬링, 서브미션. 패드 하나로 다 한다.</p>`;
     if (this.scr === 'pause') h += `<h2>일시정지</h2>`;
     if (this.scr === 'result') h += this.resultHTML();
-    if (this.scr === 'help') h += HELP_HTML;
+    if (this.scr === 'help') h += document.body.classList.contains('touch') ? HELP_TOUCH : HELP_HTML;
     if (this.scr === 'online') {
       const st = navigator.onLine === false ? '<p class="sub warn">인터넷에 연결되어 있지 않아요. 와이파이나 데이터를 켜면 친구와 온라인 대전을 할 수 있어요. 인터넷 없이는 메인 메뉴의 \'CPU와 대전\'을 하세요.</p>'
         : Net.status === 'ok' && Net.mode === 'p2p' ? '<p class="sub">계정 없이 됩니다. 방을 만들고 초대 링크를 친구에게 보내면, 친구가 링크를 여는 순간 바로 붙습니다. 방 번호를 직접 넣어도 돼요. 방을 만든 쪽 기기가 경기를 계산하고, 들어온 쪽은 조작만 보냅니다.</p>'
@@ -766,6 +766,8 @@ const HELP_HTML = `<h2>조작법</h2><div class="help">
 <h3>규칙 (UFC)</h3><p>5분 5라운드, 라운드 사이 1분 휴식. 부심 3명이 10점 필수제로 채점(만장일치·스플릿·다수결). 3넉다운 룰 없음, 대신 심판이 위험하다고 보면 멈춘다. 쓰러진 상대 머리에 니킥 금지. 공방 없이 버티면 심판이 클린치를 떼거나 스탠드업시킨다.</p>
 <p class="kb">키보드: WASD 이동 · 방향키 RS · J/I/K/L = X/Y/A/B · U/O = LB/RB · Shift = LT · Space = RT · Q/E = 스틱 클릭 · C = BACK · Esc = START</p></div>`;
 
+// 태블릿·휴대폰(터치)에서는 패드 설명이 길어 맨 아래 터치 설명까지 스크롤해야 했다: 터치 설명을 맨 위로 올린다
+const HELP_TOUCH = (() => { const m = HELP_HTML.match(/<h3>터치 \(태블릿\)<\/h3>[\s\S]*?(?=<h3>)/); return m ? HELP_HTML.replace(m[0], '').replace('<div class="help">', '<div class="help">' + m[0]) : HELP_HTML; })();
 // ---------- 시작 ----------
 Input.init(); Touch.init(); Net.init();
 const game = new Game();
