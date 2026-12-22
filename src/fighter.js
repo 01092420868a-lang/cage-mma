@@ -553,7 +553,10 @@ class Fighter {
     }
     if (worst >= 0 && this.ft[1 - worst].t >= 1 && !(this.strike && this.strike.d.limb === 'f') && !(this.state !== 'stand' && this.state !== 'idle' && this.state !== 'grapple')) {
       const f = this.ft[worst], [lx, lz] = this.footLocal(worst);
-      f.a.copy(f.p); fl(this.pos.x + vx * .2, this.pos.z + vz * .2, yaw, lx, .07, lz, f.b);
+      f.a.copy(f.p);
+      // 태클·스터프·스프롤처럼 발을 자세로 직접 놓는 상태에서는 디딤점 기록(p)이 갱신되지 않는다. 그 사이 몸이 멀리 가면
+      // 서기로 돌아와 첫 걸음을 2m 넘게 떨어진 옛 자리에서 시작해 발이 한 프레임에 0.5m 튀었다: 실제 발과 15cm 넘게 다르면 실제 발에서 출발한다
+      { const Fj = this.J[FT_IDX[worst]]; if (_f3.set(Fj.x - f.p.x, 0, Fj.z - f.p.z).lengthSq() > .0225) f.a.set(Fj.x, Math.max(.07, Math.min(Fj.y, .3)), Fj.z); } fl(this.pos.x + vx * .2, this.pos.z + vz * .2, yaw, lx, .07, lz, f.b);
       f.t = 0; f.air = false; f.d = clamp(.2 - spd * .025, .11, .2) * (1 + (1 - clamp(this.hp.legs / 100, 0, 1)) * .8);
     }
   }
@@ -699,7 +702,10 @@ class Fighter {
           const hy = yaw - ls * .85 * Math.max(0, 1 - 2 * k), pa = lerp(.149, 2.95, k), cp = Math.cos(pa);
           P.td[i].set(Math.sin(hy) * cp, -Math.sin(pa), Math.cos(hy) * cp);
           // 발끝이 아래를 향하는 동안은 발끝으로 서서 뒤꿈치(발목)가 발 길이만큼 들린다. 안 그러면 발끝이 바닥을 뚫고 앞뒤로 뒤집힌다
-          fl(this.pos.x, this.pos.z, yaw, s * .15, Math.max(.07, .014 + DIM.toe * Math.sin(pa)), -.5, P.f[i]); }
+          fl(this.pos.x, this.pos.z, yaw, s * .15, Math.max(.07, .014 + DIM.toe * Math.sin(pa)), -.5, P.f[i]);
+          // 뒷발도 시작 위치에서 0.18초에 걸쳐 옮긴다(스탠스를 바꾸는 중이거나 움직이던 발이 첫 프레임에 0.2~0.5m 순간이동했다)
+          const sh = this.sh; if (!sh.tf0) sh.tf0 = this.J[FT_IDX[i]].clone();
+          const ut = clamp(sh.t / .18, 0, 1); if (ut < 1) { const yt = P.f[i].y; P.f[i].lerpVectors(sh.tf0, P.f[i], sstep(ut)); P.f[i].y = lerp(Math.max(.07, sh.tf0.y), yt, sstep(ut)) + Math.sin(PI * ut) * .05; } }
       } else if (S === 'stuffed') {
         fl(this.pos.x, this.pos.z, yaw, s * .22, .06, .42, P.h[i]);
         fl(this.pos.x, this.pos.z, yaw, s * .15, .07, -.45, P.f[i]); flDir(yaw, 0, -1, .6, P.kp[i]); flDir(yaw, 0, -.2, -1, P.td[i]);
