@@ -319,7 +319,7 @@ class Grapple {
     // 짧고 싼 전환(사이드로, 스탠드업, 후퇴)은 바로 되고, 나머지(패스·가드 회복·스윕·탈출·테이크다운)는 힘겨루기로 겨룬다
     if (!(def.dur <= .55 || (def.to === 'STAND' && this.role(f) === 'top' && this.pos !== 'CLINCH'))) {
       const k = STR_K.tr;
-      this.tr.st = this.mkStruggle(f, 'tr', def.n, { pr: k.pr, er: k.er, hw: k.hw + (def.hw || 0) }); // 백 테이크처럼 어려운 전환은 def.hw로 더 깎는다
+      this.tr.st = this.mkStruggle(f, 'tr', def.n, { pr: k.pr, er: k.er, hw: k.hw + (def.hw || 0), ds: def.ds || 1.2 }); // 백 테이크처럼 어려운 전환은 def.hw로 더 깎는다
       this.g.event(o, def.n + ' 막아라!', 1);
     }
     f.stam -= def.c; f.unans = Math.max(0, f.unans - 1);
@@ -363,7 +363,7 @@ class Grapple {
     s.x = Math.min(1, Math.max(-1, s.x));
     s.prog = Math.max(0, s.x); s.esc = Math.max(0, -s.x); s.caught = s.x > 0;
     if (s.kind === 'sub') { A.stam = Math.max(0, A.stam - dt * 1.3); D.stam = Math.max(0, D.stam - dt * (s.ov ? 2.2 : 1.3)); }
-    else { A.stam = Math.max(0, A.stam - dt * 1.2); D.stam = Math.max(0, D.stam - dt * 1.2); } // 맞잡고 버티는 것만으로도 지친다(예전 연타와 비슷한 총소모)
+    else { A.stam = Math.max(0, A.stam - dt * (s.k.ds || 1.2)); D.stam = Math.max(0, D.stam - dt * 1.2); } // 마운트 밑에서 브릿지·엘보 탈출은 온몸으로 밀어 올려 거는 쪽이 훨씬 지친다(def.ds) // 맞잡고 버티는 것만으로도 지친다(예전 연타와 비슷한 총소모)
     return s.x >= 1 ? 'atk' : s.x <= -1 ? 'def' : null;
   }
   // 게이지 겹치기: 왼쪽 스틱(터치는 화면을 좌우로 끌기)으로 자기 막대를 움직인다.

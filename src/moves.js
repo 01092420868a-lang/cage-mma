@@ -56,7 +56,7 @@ const GT = {
   },
   MOUNT: {
     top: { right: { to: 'BACK', n: '백 테이크', dur: .8, c: 8, hw: -.03 }, left: { to: 'SIDE', n: '사이드로', dur: .5, c: 3 }, up: { to: 'STAND', n: '스탠드업', dur: .5, c: 4 } },
-    bot: { right: { to: 'HALF', n: '엘보-니 탈출', dur: 1.0, c: 11 }, left: { to: 'GUARD', swap: 1, n: '브릿지 스윕', dur: 1.1, c: 12, sweep: 1 } }
+    bot: { right: { to: 'HALF', n: '엘보-니 탈출', dur: 1.0, c: 18, ds: 2.5 }, left: { to: 'GUARD', swap: 1, n: '브릿지 스윕', dur: 1.1, c: 22, ds: 3, sweep: 1 } }
   },
   BACK: {
     top: { right: { to: 'MOUNT', n: '마운트로', dur: .8, c: 8 }, up: { to: 'STAND', n: '스탠드업', dur: .6, c: 5 } },
