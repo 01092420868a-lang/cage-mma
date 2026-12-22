@@ -1205,6 +1205,11 @@ class Fighter {
         const Jn = this.J, rb = jb.fall ? 0 : sstep(clamp((u - .7) / .3, 0, 1));
         if (rb > 0) for (const j of LIMB_J) _FT[j].copy(Jn[j]);
         const refit = () => { for (let i = 0; i < 2; i++) {
+          // 무릎 꿇은 자세에서 넘어가면 무릎·발이 바닥 밑으로 돌아가 바닥 높이로 잘리며 다리가 바닥에 짓눌리고, 발이 엉덩이 5~20cm까지 붙었다.
+          // 엉덩이→발 축이 너무 짧아 방향이 돌고, 다 접힌 무릎이 그 축을 따라 돌다 한 프레임에 0.42m 뒤집혔다(싱글렉 하프).
+          // 넘어질 때는 엉덩이에서 0.25m 구 안의 발을, 처음 자세의 엉덩이→발 바닥 방향(섞는 동안 바뀌지 않음)으로 부드럽게(R·q²) 밀어낸다
+          if (jb.fall) { const Fo = Jn[FT_IDX[i]], q = Math.max(0, 1 - Fo.distanceTo(Jn[HIP_IDX[i]]) / .25);
+            if (q > 0) { const d = _fc3.subVectors(jb.from[FT_IDX[i]], jb.from[HIP_IDX[i]]).setY(0); if (d.lengthSq() < 1e-4) fwdV(this.yaw, d); d.normalize().multiplyScalar(.25 * q * q); Fo.add(d); Jn[TOE_IDX[i]].add(d); } }
           refitLeg(Jn[HIP_IDX[i]], Jn[KN_IDX[i]], Jn[FT_IDX[i]], Jn[TOE_IDX[i]], Jn, i ? -1 : 1);
           _fv.addVectors(Jn[SH_IDX[i]], Jn[HA_IDX[i]]).multiplyScalar(.5).negate().add(Jn[EL_IDX[i]]);
           if (_fv.lengthSq() < 1e-8) _fv.set(0, -1, 0);
