@@ -6,6 +6,8 @@ const UPPER_J = [J.CHE, J.HEAD, J.NOSE, J.SHL, J.SHR, J.ELL, J.ELR, J.HAL, J.HAR
 const TD_UP_J = [J.PEL, J.HIPL, J.HIPR, ...UPPER_J];
 // 차는 다리는 펀치처럼 즉시 따라가게 두면 단계가 바뀌는 순간(뻗기→회수) 꺾임이 그대로 보여서, 아주 빠른 스프링으로만 다듬는다
 let KICK_W = 95, KICK_SK = 6;
+// 회수 중 발 스프링: 판정이 없는 구간이라 조금 늦게 따라가도 된다. 95 그대로면 하이킥 회수 때 발이 초속 14m로 몸 앞을 가로질러 무릎이 튀었다
+let KICK_W_RC = 40;
 // [초당 회복량, 회복 시작까지 초]. 머리는 정신을 차리는 만큼만 천천히 돌아온다: 예전(3.2/s, 2초 뒤)에는 5초마다 정타를 맞아도 거의 다 회복해서
 // 가드 없이 한 라운드에 머리 정타 59대를 맞고도 서 있었다. 실제로는 그 절반 전에 심판이 멈춘다
 const REGEN = { head: [1.4, 4], body: [.6, 4], legs: [.35, 3] };
@@ -862,7 +864,7 @@ class Fighter {
       const rise = !crouch && this.sbT > 0 ? .45 + .55 * clamp((.35 - this.sbT) / .15, 0, 1) : 1;
       const w = 2.15 * (this.gr ? this.gr.blendK : this.state === 'tapped' ? 5 : (this.riseT > 0 ? 7 : soft ? 11 * rise : 24)), wl = [w, w, w, w], sk = this.swm.sk;
       for (let i = 0; i < 4; i++) sk[i] = kexp(this.gr ? 12 : 16, dt);
-      if (this.strike) { const h = this.strike.d.limb === 'h', i = h ? this.strike.li : 2 + this.strike.li; wl[i] = h ? Infinity : (this.strike.d.kw || KICK_W); sk[i] = kexp(h ? 40 : KICK_SK, dt); }
+      if (this.strike) { const h = this.strike.d.limb === 'h', i = h ? this.strike.li : 2 + this.strike.li; wl[i] = h ? Infinity : this.strike.ph === 2 ? Math.min(this.strike.d.kw || KICK_W, KICK_W_RC) : (this.strike.d.kw || KICK_W); sk[i] = kexp(h ? 40 : KICK_SK, dt); }
       if (this.gs) { const i = this.gs.li + (this.gs.leg ? 2 : 0); wl[i] = 69; sk[i] = kexp(40, dt); }
       // 펀치는 손이 목표를 그대로 따라가다(스프링 없음) 끝나면 보통 스프링(약 0.02초)으로 넘어간다. 뻗는 도중 끊기면(맞거나 막혀서)
       // 초속 5m로 나가던 손이 한 프레임에 되돌아와 0.2m씩 튀었다. 펀치가 끝난 손은 0.2초 동안 느린 스프링에서 보통 속도로 되돌린다
