@@ -156,6 +156,8 @@ body.touch .ctx,body.touch #posl{display:none}
 #touch .ttop .dn{background:rgba(255,255,255,.3)}
 #touch .tinfo{position:absolute;left:50%;top:calc(96px + env(safe-area-inset-top));transform:translateX(-50%);text-align:center;pointer-events:none;white-space:nowrap}
 body.strug #touch .tinfo{display:none}
+/* 게이지 판이 떠 있으면 같은 기술 이름을 보여 주는 위쪽 안내(전환 방향)는 판 제목과 겹쳐서 숨긴다 */
+body.strug #tele{display:none}
 #touch .tinfo b{display:block;font-size:15px;text-shadow:0 1px 4px #000}
 #touch .tinfo i{display:inline-block;margin-top:4px;font-style:normal;color:#111;background:var(--gold);font-weight:700;padding:3px 12px;border-radius:4px;animation:blink .35s steps(2) infinite}
 @media(orientation:portrait){#touch .tz.L{height:40vh}#touch .tpanel{flex-wrap:wrap;justify-content:flex-end;max-width:96vw}#touch{--u:clamp(46px,11vmin,76px)}}
