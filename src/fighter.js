@@ -67,6 +67,8 @@ function softContact(h, sh, oj, kw, tl = .5) {
 }
 const _fq = new QT(), _fq2 = new QT(), _fq3 = new QT(), _fq4 = new QT(), _fv = new V3();
 const mkJ = () => Array.from({ length: NJ }, () => new V3());
+// 관성 보간을 거는 관절(팔꿈치·손)과 그 기준 어깨
+const IN_J = [J.ELL, J.HAL, J.ELR, J.HAR], IN_S = [J.SHL, J.SHL, J.SHR, J.SHR];
 const _FT = mkJ(), _FF = mkJ(), _fc3 = new V3(), _fc4 = new V3(), _fc5 = new V3(), _fc6 = new V3(), _fdr = new V3();
 
 class Fighter {
@@ -262,6 +264,8 @@ class Fighter {
     const d = STR[n]; if (!d || this.stam < 2) return;
     // 킥 회수 중(r>0.6)에 다음 타격으로 이으면 차던 다리가 공중(무릎 높이)에서 한 프레임에 디딤 자리로 떨어졌다(무릎 0.17m 튐): 공중 스텝으로 내려 딛게 넘긴다
     if (this.strike && this.strike.d.limb === 'f') this.dropStrike();
+    // 새 타격은 실제 손 위치에서 출발해 스스로 이어진다: 앞 타격이 끊겨 걸어 둔 관성 보간을 끈다(남겨 두면 뻗는 손을 끌어당겨 팔꿈치가 0.38m 튀었다)
+    this.inNew = false; this.inE = this.inD = 0;
     const sm = .75 + .25 * this.stamF, s = d.lead ? this.stance : -this.stance;
     let tgt = d.tgt; if (d.path === 'knee' && (this.opp.state === 'shoot' || this.opp.J[J.HEAD].y < 1.3)) tgt = 'head'; // 숙인 머리·태클로 들어오는 머리
     if (d.limb === 'h' && (this.lean.y < -.45 || (this.pad && this.pad.ry < -.6))) tgt = 'body'; // 숙이는 중이거나 스틱을 막 내린 순간
@@ -520,6 +524,7 @@ class Fighter {
   // 타격을 중간에 끊는다. 킥이면 공중의 발을 그 자리에서 스텝으로 내려 딛게 해 발이 순간이동하지 않게 한다
   dropStrike() {
     const st = this.strike; if (!st) return; this.strike = null;
+    if (st.d.limb === 'f' && !(st.ph === 2 && st.r > .85)) { this.inNew = true; this.inD = .25; }
     if (st.d.limb !== 'f') return;
     const i = st.li, f = this.ft[i], [lx, lz] = this.footLocal(i);
     f.a.copy(this.J[FT_IDX[i]]); f.a.y = Math.max(.07, f.a.y); f.p.copy(f.a);
@@ -908,7 +913,8 @@ class Fighter {
   }
   // ---- 최종 포즈 → 관절 → 메쉬 ----
   finalize(dt) {
-    for (let i = 0; i < NJ; i++) this.Jp[i].copy(this.J[i]);
+    if (!this.Jpp) this.Jpp = mkJ();
+    for (let i = 0; i < NJ; i++) { this.Jpp[i].copy(this.Jp[i]); this.Jp[i].copy(this.J[i]); }
     if (this.state === 'down' || this.state === 'ko') {
       for (let i = 0; i < NJ; i++) this.J[i].copy(this.rag.p[i]); this.wasRag = true;
       // 래그돌은 점과 막대뿐이라 무릎이 반대로 꺾일 수 있다: 보여 줄 관절만 무릎 경첩·고관절 범위에 다시 맞춘다
@@ -1076,6 +1082,40 @@ class Fighter {
         kd[i].subVectors(K, Kp);
       }
       this.kdOk = this.J[J.PEL].distanceTo(this.Jp[J.PEL]) < .3;
+    }
+    // 관성 보간: 타격이 중간에 끊기면(맞음·태클 전환 등) 자세 목표가 한 프레임에 바뀌어 팔꿈치가 0.17m 튀었다.
+    // 끊긴 다음 프레임에 '지난 두 프레임 속도로 이어 간 위치'와 새 자세의 차이 x0, 그때의 속도 v0를 구해 두고,
+    // 임계 감쇠 곡선 (x0 + (v0 + ωx0)t)e^(-ωt)로 줄이며 더한다(위치·속도가 이어진다). 무릎·발은 걸음·공중 스텝이 따로 잇는다.
+    // 더한 뒤 팔다리 뼈 길이를 다시 맞춘다
+    if (this.inNew || this.inE < this.inD) {
+      const Jn = this.J, st = this.state, X = this.inX || (this.inX = mkJ()), Vv = this.inV || (this.inV = mkJ());
+      if (st !== 'stand' && st !== 'idle' && st !== 'shoot' && st !== 'stuffed' && st !== 'sprawl' && st !== 'reach') { this.inNew = false; this.inE = this.inD = 0; }
+      else {
+        const ddt = dt || 1 / 60, om = 28;
+        // 어깨 기준 상대 위치로 다룬다(몸통 관절에 따로 더하면 척추·어깨 폭이 18cm까지 늘었다)
+        const N1 = this.inN || (this.inN = mkJ()), R = (A, k) => _f1.subVectors(A[IN_J[k]], A[IN_S[k]]);
+        if (this.inNew) {
+          // 첫 프레임: 지난 속도 그대로 이어 간 위치에 둔다. 새 자세의 속도는 다음 프레임에야 알 수 있다
+          this.inNew = false; this.inE = -1;
+          for (let k = 0; k < 4; k++) { N1[k].copy(R(Jn, k)); _fv.copy(R(this.Jp, k)).multiplyScalar(2).sub(R(this.Jpp, k)); if (_fv.distanceTo(N1[k]) < .3) Jn[IN_J[k]].copy(Jn[IN_S[k]]).add(_fv); }
+        } else {
+          if (this.inE < 0) {
+            // 둘째 프레임: 위치 차이 x0 = (첫 프레임 위치 + 그 속도) - 새 자세, 속도 차이 v0 = 지난 속도 - 새 자세 속도
+            this.inE = 0;
+            for (let k = 0; k < 4; k++) { const vo = _fv.copy(R(this.Jp, k)).sub(R(this.Jpp, k)), p1 = _fc2.copy(R(this.Jp, k)), nw = R(Jn, k);
+              X[k].copy(p1).add(vo).sub(nw); Vv[k].copy(vo).sub(nw).add(N1[k]).multiplyScalar(1 / ddt);
+              if (X[k].lengthSq() > .09) X[k].setLength(.3); if (Vv[k].lengthSq() > 64) Vv[k].setLength(8); }
+          }
+          const t = this.inE, ex = Math.exp(-om * t);
+          for (let k = 0; k < 4; k++) Jn[IN_J[k]].addScaledVector(X[k], (1 + om * t) * ex).addScaledVector(Vv[k], t * ex);
+          this.inE += ddt;
+        }
+        for (let i = 0; i < 2; i++) {
+          refitLeg(Jn[HIP_IDX[i]], Jn[KN_IDX[i]], Jn[FT_IDX[i]], Jn[TOE_IDX[i]], Jn, i ? -1 : 1);
+          _fv.addVectors(Jn[SH_IDX[i]], Jn[HA_IDX[i]]).multiplyScalar(.5).negate().add(Jn[EL_IDX[i]]); if (_fv.lengthSq() < 1e-8) _fv.set(0, -1, 0);
+          _fc2.copy(Jn[HA_IDX[i]]); twoBone(Jn[SH_IDX[i]], _fc2, DIM.up, DIM.fo, _fv, Jn[EL_IDX[i]], Jn[HA_IDX[i]]);
+        }
+      }
     }
     this.mq.update(this.J); this.mq.setDamage(this.hp.head); this.mq.setInjury(this.inj);
   }
