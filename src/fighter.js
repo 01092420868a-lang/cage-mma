@@ -1,6 +1,7 @@
 'use strict';
 // ---------- 파이터: 스탠딩 이동, 타격, 태클, 데미지, 다운/KO ----------
 const STAND_H = .99;
+const KICK_PEN = -.17; // 다리 킥 펴기 상한 여유(m): 목표 표면에서 멈춘다
 const UPPER_J = [J.CHE, J.HEAD, J.NOSE, J.SHL, J.SHR, J.ELL, J.ELR, J.HAL, J.HAR];
 const TD_UP_J = [J.PEL, J.HIPL, J.HIPR, ...UPPER_J];
 // 차는 다리는 펀치처럼 즉시 따라가게 두면 단계가 바뀌는 순간(뻗기→회수) 꺾임이 그대로 보여서, 아주 빠른 스프링으로만 다듬는다
@@ -786,7 +787,10 @@ class Fighter {
             // 수평 펴기: 수평 거리가 짧으면 방향이 불안정하니 0으로 줄인다
             const eh = sstep((hz - .04) / .2), wh = lerp(L, want, eh);
             const kh = Math.abs(v.y) < wh ? Math.sqrt(wh * wh - v.y * v.y) / hz : 1;
-            P.f[i].set(H.x + v.x * kh, P.f[i].y, H.z + v.z * kh);
+            // 가까이서 차면 다리 길이만큼 펴는 것이 발을 목표 너머 40cm까지 밀어 정강이가 상대 다리·몸을 뚫었다.
+            // 다리 킥은 엉덩이→목표 방향으로 본 발의 거리가 목표 거리 + 여유(음수, 표면에서 멈춤)를 넘지 않게 펴기를 줄인다(하이·미들킥은 무릎이 튀어 그대로 둔다)
+            const lk = st.tgt === 'leg' || st.tgt === 'calf', kc = lk ? Math.max(1, (_f2.length() + KICK_PEN) / Math.max(al, .3) / hz) : kh;
+            P.f[i].set(H.x + v.x * Math.min(kh, kc), P.f[i].y, H.z + v.z * Math.min(kh, kc));
           }
         }
       }
