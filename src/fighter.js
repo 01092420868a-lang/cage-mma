@@ -1153,7 +1153,21 @@ class Fighter {
             const q = 1 - Math.sqrt(w.lengthSq()) / R; this.pose.h[i].addScaledVector(u, R * q * q);
           }
         } }
+      // 발도 같다: 그라운드 하위에서 스프링을 거친 발이 자기 엉덩이 0.1m까지 붙어 지나가자 다리가 다 접혀 무릎이 한 프레임에 0.45m 돌았다.
+      // 예측 엉덩이에서 0.25m 구 밖으로, 엉덩이→발(지름) 방향에 골반→엉덩이(바깥) 방향을 조금 더해 민다
+      if (this.state === 'grapple') for (let i = 0; i < 2; i++) {
+        const R = .25, hj = _f4.copy(this.J[HIP_IDX[i]]).multiplyScalar(2).sub(this.Jp[HIP_IDX[i]]), w = _f3.subVectors(this.pose.f[i], hj);
+        if (w.lengthSq() >= R * R) continue;
+        const u = _f2.subVectors(this.J[HIP_IDX[i]], this.J[J.PEL]); if (u.lengthSq() < 1e-6) u.set(0, -1, 0); u.normalize().multiplyScalar(.05).add(w).normalize();
+        const q = 1 - Math.sqrt(w.lengthSq()) / R; this.pose.f[i].addScaledVector(u, R * q * q);
+      }
+      // 그라운드·클린치에서는 발이 스프링 목표를 그대로 따라가 바닥을 미끄러졌다(포지션 전환이 끝난 뒤 남은 0.3m를 끌려가며 발 3m/s, 무릎 5m/s).
+      // 바닥에 닿은 발은 그 자리에 둔다. 몸이 움직여 원래 가야 할 곳과 12cm 넘게 벌어지면(다른 발이 딛는 중이면 25cm) 0.2초에 걸쳐 들었다 내려 딛는다.
+      // 스프링 상태는 건드리지 않고 자세를 풀 때만 바꿔 넣는다(덮어쓰면 스프링 속도가 쌓였다가 딛는 순간 튄다)
+      const fp = this.state === 'grapple' && !this.jb ? this.footPlant(dt) : null;
+      if (!fp && this.fpS) for (const st of this.fpS) { st.on = false; st.s = -1; } // 넘어지는 동안 묵은 디딘 자리가 남아 있으면 끝나는 순간 발이 넘어지기 전 자리로 1.4m 튀었다
       solvePose(this.pose, this.J, this.swm);
+      if (fp) for (let i = 0; i < 2; i++) this.pose.f[i].copy(fp[i]);
       if (this.state === 'grapple') this.grappleHitSnap();
       if (this.jb) {
         const jb = this.jb; jb.t += dt; const u = jb.t / jb.dur;
@@ -1416,6 +1430,31 @@ class Fighter {
   // 태클로 넘어뜨리는 동안 거는 쪽은 선 자세를 그대로 돌려 밀고 들어가서, 머리와 가슴이 상대 몸통 한가운데로 0.3초쯤 파묻혔다(몸통 축까지 0.07m).
   // 몸통(골반-가슴 선, 반지름 0.15)과 머리(0.12)가 상대 몸통·머리에 파고든 만큼 거는 쪽 윗몸(손·팔꿈치 빼고)을 밀어낸다.
   // 닿는 순간 밀기가 갑자기 시작되지 않도록 파고든 깊이 x를 x²/(2s) (x<s), x − s/2 로 부드럽게 바꾼다. 다리·팔 길이는 섞은 뒤 다시 맞춘다
+  footPlant(dt) {
+    const S = this.fpS || (this.fpS = [0, 1].map(() => ({ on: false, p: new V3(), a: new V3(), L: new V3(), q: new V3(), lift: false, s: -1 }))), keep = this.fpK || (this.fpK = [new V3(), new V3()]);
+    for (let i = 0; i < 2; i++) {
+      const F = this.pose.f[i], st = S[i]; keep[i].copy(F);
+      const v = _tdp5.subVectors(F, st.q).multiplyScalar(1 / Math.max(dt, 1e-3)); st.q.copy(F);
+      if (this.gs && this.gs.leg && this.gs.li === i) { st.on = false; st.s = -1; continue; }
+      if (!st.on) { if (F.y <= .09 && Math.hypot(v.x, v.z) < .4) { st.on = true; st.s = -1; st.p.copy(F); } continue; } // 움직이는 발을 바로 세우면 한 프레임에 멈춰 튄다: 목표가 느려졌을 때 디딘다
+      if (st.s < 0) {
+        // 디딘 발을 자세가 들어 올리면(0.09m 위로) 곧장 놓지 않고 딛기처럼 옮겨 간다(바로 놓으면 한 프레임에 0.2m 튀었다)
+        // 붙잡아 둔 발 위로 엉덩이가 지나가면(엉덩이-발 0.3m 안) 다리가 다 접혀 무릎이 뒤집혔다(0.41): 그때도 목표를 쫓아가 놓는다
+        const d = Math.hypot(F.x - st.p.x, F.z - st.p.z), busy = S[1 - i].s >= 0 && S[1 - i].s < .6, nh = this.J[HIP_IDX[i]].distanceTo(_tdp4.set(st.p.x, F.y, st.p.z)) < .3 || Math.hypot(v.x, v.z) > 1.2; // 목표 발이 빨리(1.2m/s 넘게) 움직이면 자세가 일부러 다리를 옮기는 중이다
+        if (F.y > .09 || nh || d > (busy ? .25 : .12)) {
+          st.s = 0; st.a.copy(st.p); st.lift = F.y > .09 || nh || d > .35; // 자세 자체가 다리를 크게 옮기면(0.35m 넘게, 마운트로 넘어가며 3m/s) 딛기로는 못 따라가 0.8m를 한 번에 딛다가 엉덩이 밑을 지나며 무릎이 뒤집혔다: 목표를 쫓아가 놓는다
+          // 내려 딛는 발은 디딜 자리를 처음에 정한다(목표를 계속 쫓으면 내려앉는 순간 그 속도가 한 프레임에 0이 되어 0.1 튀었다): 지금 목표 + 0.15초 앞
+          if (!st.lift) { v.y = 0; if (v.lengthSq() > 1.78) v.setLength(1.333); st.L.copy(F).addScaledVector(v, .15); }
+        } else { F.x = st.p.x; F.z = st.p.z; continue; }
+      }
+      st.s += dt / .2; const k = sstep(Math.min(1, st.s));
+      if (st.lift) F.lerpVectors(st.a, keep[i], k);
+      else { F.x = st.a.x + (st.L.x - st.a.x) * k; F.z = st.a.z + (st.L.z - st.a.z) * k; }
+      F.y += Math.sin(PI * k) * .05;
+      if (st.s >= 1) { st.s = -1; if (st.lift) st.on = false; else st.p.set(st.L.x, 0, st.L.z); }
+    }
+    return keep;
+  }
   tdPush(o, u) {
     const T = _FT, oJ = o.J, P = _tdp1.set(0, 0, 0), s = .06;
     for (let k = 0; k < 2; k++) for (const [j1, j2, r] of [[J.PEL, J.CHE, .15], [J.HEAD, J.HEAD, .12]]) for (const [A, B, R] of [[oJ[J.PEL], oJ[J.CHE], .15], [oJ[J.HEAD], oJ[J.HEAD], .12]]) {
