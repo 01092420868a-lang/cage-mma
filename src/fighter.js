@@ -2,6 +2,7 @@
 // ---------- 파이터: 스탠딩 이동, 타격, 태클, 데미지, 다운/KO ----------
 const STAND_H = .99;
 const UPPER_J = [J.CHE, J.HEAD, J.NOSE, J.SHL, J.SHR, J.ELL, J.ELR, J.HAL, J.HAR];
+const TD_UP_J = [J.PEL, J.HIPL, J.HIPR, ...UPPER_J];
 // 차는 다리는 펀치처럼 즉시 따라가게 두면 단계가 바뀌는 순간(뻗기→회수) 꺾임이 그대로 보여서, 아주 빠른 스프링으로만 다듬는다
 let KICK_W = 95, KICK_SK = 6;
 // [초당 회복량, 회복 시작까지 초]. 머리는 정신을 차리는 만큼만 천천히 돌아온다: 예전(3.2/s, 2초 뒤)에는 5초마다 정타를 맞아도 거의 다 회복해서
@@ -1034,6 +1035,18 @@ class Fighter {
       // IK 결과를 m만큼만 섞는다(시작 프레임에 무릎 방향이 바뀌며 튀지 않게)
       twoBone(_FF[HIP_IDX[k]], _fv, DIM.th, DIM.sh, _fc3.copy(td.dir).negate().addScaledVector(UPV, .3), _fc4, _fc5);
       _FF[KN_IDX[k]].lerp(_fc4, m); _FF[ft].lerp(_fc5, m);
+    }
+    // 무릎이 꺾이며 엉덩이가 뒤로 빠진다: 선 자세 그대로 발목을 축으로 넘어가면 판자처럼 뻣뻣해 보였다.
+    // 상체·골반을 최대 0.2m 내리고 0.08m 뒤로 뺀 뒤, 두 다리를 거는 쪽으로 굽혀 다시 맞춘다(잡힌 다리는 위에서 이미 맞춤)
+    const c = sstep(Math.min(1, u / .45));
+    if (c > 0) {
+      for (const j of TD_UP_J) { _FF[j].y -= .2 * c; _FF[j].addScaledVector(td.dir, .08 * c); }
+      for (let k = 0; k < 2; k++) {
+        // IK 결과는 c만큼만 섞는다(시작 프레임에 무릎 방향이 바뀌며 튀지 않게). 뼈 길이는 섞기 뒤 refit이 다시 맞춘다
+        const ft = FT_IDX[k];
+        twoBone(_FF[HIP_IDX[k]], _fc5.copy(_FF[ft]), DIM.th, DIM.sh, _fc3.copy(td.dir).negate().addScaledVector(UPV, .3), _fc4, _fc5);
+        _FF[KN_IDX[k]].lerp(_fc4, c); _fc2.subVectors(_fc5, _FF[ft]).multiplyScalar(c); _FF[ft].add(_fc2); _FF[TOE_IDX[k]].add(_fc2);
+      }
     }
     return _FF;
   }
