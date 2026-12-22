@@ -75,7 +75,7 @@ const _FT = mkJ(), _FF = mkJ(), _fc3 = new V3(), _fc4 = new V3(), _fc5 = new V3(
 
 // 자세 섞기(jb)에서 팔(팔꿈치·손)은 어깨 기준 상대 위치로 섞는다. 위치로 따로 섞으면 넘어지며 어깨가 손 위를 지나갈 때
 // 어깨-손이 0.1m까지 붙어 팔꿈치 방향이 한 프레임에 뒤집혔다(하프 위 0.135). k=0: 섞기 전 목표 자세의 어깨 기준 팔을 기억, k=1: 섞은 어깨에 다시 붙인다
-const _jbR = [new V3(), new V3(), new V3(), new V3()], _jbA = new V3(), _jbB = new V3(), _jbQ = new THREE.Quaternion(), _jbI = new THREE.Quaternion();
+const _jbA2 = new V3(), _jbR = [new V3(), new V3(), new V3(), new V3()], _jbA = new V3(), _jbB = new V3(), _jbQ = new THREE.Quaternion(), _jbI = new THREE.Quaternion();
 function jbArmRel(Jn, F, k, w) {
   for (let i = 0; i < 2; i++) {
     const S = SH_IDX[i], E = EL_IDX[i], H = HA_IDX[i];
@@ -85,9 +85,11 @@ function jbArmRel(Jn, F, k, w) {
       const a = _jbA.subVectors(F[j], F[S]), la = a.length(), lb = r.length();
       if (la < 1e-4 || lb < 1e-4) continue;
       a.multiplyScalar(1 / la); _jbB.copy(r).multiplyScalar(1 / lb);
-      if (a.dot(_jbB) < -.98) continue; // 거의 반대 방향이면 돌 축이 정해지지 않는다: 위치 보간 그대로 둔다
+      // 거의 반대 방향이면 돌 축이 정해지지 않아 위치 보간을 쓴다. 경계에서 한 번에 바꾸면 손이 0.25m 튀어서(사이드 아래 섞기)
+      // -0.98부터 -0.83까지 위치 보간 → 구면 보간으로 서서히 넘어간다
+      const dt = a.dot(_jbB), c = sstep((dt + .98) / .15); if (c <= 0) continue;
       _jbQ.setFromUnitVectors(a, _jbB); _jbQ.slerp(_jbI, 1 - w);
-      Jn[j].copy(a.applyQuaternion(_jbQ)).multiplyScalar(la + (lb - la) * w).add(Jn[S]);
+      _jbA2.copy(a.applyQuaternion(_jbQ)).multiplyScalar(la + (lb - la) * w).add(Jn[S]); Jn[j].lerp(_jbA2, c);
     }
   }
 }
@@ -291,6 +293,13 @@ class Fighter {
     // 이때는 팔에 관성 보간을 새로 건다: 지난 속도로 조금 더 가다가 0.2초 안에 새 궤적으로 붙는다
     // 다른 팔로 이어 치면(잽 → 크로스) 회수하던 팔은 가드 자세로 스프링이 잇는다: 그 팔까지 걸면 외삽한 팔꿈치가 0.26 튀었다
     if (this.strike && this.strike.d.limb === 'h' && d.limb === 'h' && this.strike.li === ((d.lead ? this.stance : -this.stance) > 0 ? 0 : 1)) { this.inNew = true; this.inD = .2; this.inArm = this.strike.li; }
+    // 일어서는 섞기(jb) 중에 펀치를 내면 섞기가 '섞기 전 자세(from)'와 새 펀치 시작 자세를 다시 섞어, 실제 손 위치에서 출발한 펀치가
+    // 한 프레임에 0.27m 끌려갔다(일어서며 크로스). 치는 팔의 from을 지금 보이는 팔(어깨 기준)로 바꿔 거기서 이어지게 한다
+    if (this.jb && !this.jb.fall && d.limb === 'h') {
+      const li = (d.lead ? this.stance : -this.stance) > 0 ? 0 : 1, F = this.jb.from, S = SH_IDX[li];
+      for (const j of [EL_IDX[li], HA_IDX[li]]) F[j].subVectors(this.J[j], this.J[S]).add(F[S]);
+      this.inNew = true; this.inD = .2; this.inArm = li; // 그래도 남는 어긋남은 관성 보간으로 잇는다(지난 속도로 조금 더 가다가 0.2초 안에 붙는다)
+    }
     const sm = .75 + .25 * this.stamF, s = d.lead ? this.stance : -this.stance;
     let tgt = d.tgt; if (d.path === 'knee' && (this.opp.state === 'shoot' || this.opp.J[J.HEAD].y < 1.3)) tgt = 'head'; // 숙인 머리·태클로 들어오는 머리
     if (d.limb === 'h' && (this.lean.y < -.45 || (this.pad && this.pad.ry < -.6))) tgt = 'body'; // 숙이는 중이거나 스틱을 막 내린 순간
@@ -946,8 +955,10 @@ class Fighter {
       }
       // 회수 때 하이킥 발이 몸 앞을 가로질러 돌아오며 엉덩이 24cm 옆까지 붙어 지나가 다리가 다 접히고 무릎이 한 프레임에 30cm 튀었다.
       // 엉덩이와 발 사이를 최소 0.5m로 지킨다(엉덩이→발 방향으로만 밀어 위치에 대해 연속이다)
-      if (!front && st.ph === 2) {
-        const H = this.J[HIP_IDX[i]], v = _f3.subVectors(P.f[i], H), L = v.length(), m = .5 * Math.min(1, st.kc * 1.5);
+      // 차는 중(ph0~1)에도 지킨다(0.4m): 가까이(0.6~0.7m)서 미들킥을 차면 발 경로가 엉덩이 16cm 옆을 지나 다리가 다 접히고
+      // 무릎이 한 프레임에 0.27~0.28m 뒤집혔다. 회수 때(0.5m)와 같은 방식으로 밀어낸다
+      if (!front) {
+        const H = this.J[HIP_IDX[i]], v = _f3.subVectors(P.f[i], H), L = v.length(), m = (st.ph === 2 ? .5 : .4) * Math.min(1, st.kc * 1.5);
         // 엉덩이→발 방향으로만 밀면 발 경로가 엉덩이 바로 옆(0.12m)을 지날 때 미는 방향이 한 프레임에 앞→아래로 바뀌어 발 목표가 0.55m 건너뛰고
         // 무릎이 0.37m 튀었다. 회수 시작 때 엉덩이→목표 수평 방향(ru)을 정해 두고, 안쪽 깊이 들어올수록 미는 방향을 그쪽으로 기울인다(경계에서는 원래 방향이라 연속)
         if (!st.ru) { st.ru = new V3(st.aim.x - H.x, 0, st.aim.z - H.z); if (st.ru.lengthSq() < 1e-4) fwdV(yaw, st.ru); st.ru.normalize(); }
