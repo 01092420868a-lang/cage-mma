@@ -873,6 +873,10 @@ class Fighter {
       // 훅은 팔꿈치를 90~105도로 굽힌 채 옆에서 돌아 들어가야 한다(다 펴면 크로스처럼 보였다): 어깨-손 거리를 팔 길이의 66~80%로 묶는다
       if (d.path === 'upp' || d.path === 'hook') { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(P.h[i], sh), L = v.length(), AL = DIM.up + DIM.fo, hk = d.path === 'hook', R0 = AL * (hk ? .66 : .85), R1 = AL * (hk ? .8 : 1);
         if (L > R0) P.h[i].copy(sh).addScaledVector(v, (R0 + (R1 - R0) * Math.tanh((L - R0) / (R1 - R0))) / L); }
+      // 잽·크로스도 목표가 팔 길이 밖이면 손이 초속 10m로 뻗다가 팔 길이에서 한 프레임에 멈췄다(팁킥 뒤 바로 낸 잽은 어깨가 뒤에 남아 팔꿈치 0.12 튐).
+      // 어깨-손 거리를 팔 길이의 65%부터 부드럽게 줄여 끝에서 미리 감속한다(먼 목표는 그대로 팔 끝까지 뻗는다. 맞는 거리는 1cm 안팎, 가장 먼 거리 판정이 1프레임 늦다)
+      else { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(P.h[i], sh), L = v.length(), AL = DIM.up + DIM.fo, R0 = AL * .65, R1 = AL;
+        if (L > R0) P.h[i].copy(sh).addScaledVector(v, (R0 + (R1 - R0) * Math.tanh((L - R0) / (R1 - R0))) / L); }
       // 몸 전체 펀치: 목표가 팔 길이보다 멀어도 팔이 처음부터 다 펴지지 않게, 어깨-손 거리를 진행도(e)만큼만 허용한다.
       // 그래야 골반·어깨가 먼저 돌고 팔은 마지막에 뻗는다
       // 시작할 때 팔이 이미 뻗어 있었으면(잡으러 뻗은 팔 등) 그 길이에서 서서히 줄인다: 0.24m로 바로 묶으면 손이 한 프레임에 0.37m 끌려왔다
@@ -1430,7 +1434,11 @@ class Fighter {
       const ft = FT_IDX[k], sd = td.side.dot(_fc2.subVectors(F[HIP_IDX[k]], P)) > 0 ? 1 : -1;
       _fv.set(P.x, F[ft].y, P.z).addScaledVector(td.side, sd * .1).addScaledVector(td.dir, td.kind === 'single' ? -.3 : -.1);
       // 잡힌 다리는 거는 쪽 허리 높이로 끌려 들린다(싱글렉). 0.25m만 들면 더블렉과 구별되지 않았다
-      if (td.kind === 'single') _fv.y += .42;
+      // 웅크린 자세(엉덩이 0.3m)에서 잡히면 0.42m 든 발이 엉덩이보다 높아 다리가 다 접히고, 무릎이 접힌 다리 축을 따라 한 프레임에 0.37m 뒤집혔다(하프 가드에서 바로 싱글렉).
+      // 드는 높이를 엉덩이 높이에 맞춰 줄이고(선 자세 0.8m 이상이면 그대로), 엉덩이에서 0.55m 안으로 들어온 목표는 수평으로 밀어낸다
+      if (td.kind === 'single') { const H = F[HIP_IDX[k]]; _fv.y += .42 * sstep((H.y - .4) / .4);
+        const hx = _fv.x - H.x, hz = _fv.z - H.z, hy = _fv.y - H.y, hl = Math.hypot(hx, hz), Lm = .55;
+        if (hx * hx + hy * hy + hz * hz < Lm * Lm) { const need = Math.sqrt(Math.max(0, Lm * Lm - hy * hy)); if (hl > 1e-3) { _fv.x = H.x + hx * need / hl; _fv.z = H.z + hz * need / hl; } else _fv.addScaledVector(td.dir, -need); } }
       _fv.lerpVectors(F[ft], _fv, m);
       const dT = _fc2.subVectors(_fv, F[ft]);
       _FF[TOE_IDX[k]].add(dT);
