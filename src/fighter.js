@@ -30,6 +30,27 @@ function segClosest(p, a, b, out) { out.subVectors(b, a); const L2 = out.lengthS
 // 정중앙을 겨눈 손은 얼굴 앞에서 멈춘다. 깊이 din은 6cm·tanh(din/6cm)만큼 허용해 몇 cm에 걸쳐 눌리며 멈춘다(딱딱한 벽이면
 // 초속 8m 글러브가 한 프레임에 멈춰 팔꿈치가 0.25m 튀었다). 머리·몸통 밀어냄은 원래 점 기준으로 각각 구해 더한다(차례로 하면 번갈아 밀어 떨렸다)
 // tl: 어깨(엉덩이) 쪽 기울임 비율. 킥은 1: 가까이서 찬 미들킥 발이 몸통 축을 넘어서며 미는 방향이 뒤집혀 0.25m 튀었다
+// 정강이(무릎→발)가 상대 머리·몸통을 뚫고 지나가지 않게 발 목표 f를 민다(k: 지난 프레임 무릎). 발 끝점은 softContact가 맡으므로
+// 정강이 가운데 쪽 몇 점만 본다. 그 점이 들어간 깊이를 발까지의 지렛대(1/t)만큼 키워 바깥으로 민다(한 프레임 최대 15cm, 8cm에 걸쳐 눌리며 멈춤: 더 딱딱하게 막으면 발이 튄다). 헤드킥 발이 머리 뒤까지 넘어가
+// 정강이가 얼굴을 관통하던 것(발은 표면에서 멈춰도 정강이는 검사하지 않았다)
+// 빠른 킥은 한 프레임에 정강이가 머리 중심을 넘어가 버린다(초속 10m면 프레임당 17cm): 미는 방향은 지난 프레임 정강이(k→f0)가 있던 쪽으로 잡고,
+// 그쪽 방향으로 잰 거리로 깊이를 구한다(넘어간 경우 R보다 깊다)
+function shinContact(f, k, f0, oj, kw) {
+  if (kw <= 0) return f;
+  let best = 0; const n = _fb7.set(0, 0, 0), m = _fb8;
+  for (const t of [.35, .5, .65, .8]) {
+    const p = _fb5.lerpVectors(k, f, t);
+    for (let z = 0; z < 2; z++) {
+      const c = z ? segClosest(p, _fb1.lerpVectors(oj[J.PEL], oj[J.CHE], .1), _fb2.lerpVectors(oj[J.PEL], oj[J.CHE], .95), _fb3) : oj[J.HEAD], R = z ? .19 : .17;
+      const w = _fb4.subVectors(p, c); if (w.lengthSq() >= R * R) continue;
+      m.lerpVectors(k, f0, t).sub(c); const ml = m.length(); if (ml < 1e-4) continue; m.multiplyScalar(1 / ml);
+      const din = R - w.dot(m); if (din <= 0) continue;
+      const q = Math.min(.15, (din - .08 * Math.tanh(din / .08)) / t);
+      if (q > best) { best = q; n.copy(m); }
+    }
+  }
+  return best > 0 ? f.addScaledVector(n, best * kw) : f;
+}
 function softContact(h, sh, oj, kw, tl = .5) {
   if (kw <= 0) return h;
   const u = _fb4.subVectors(h, sh), ul = u.length(); if (ul < 1e-4) return h;
@@ -854,6 +875,7 @@ class Fighter {
       // 몸통·머리 킥 발이 상대 몸 속으로 들어가지 않게 표면에서 멈춘다(미들킥 발이 몸통 축 7cm까지 들어갔다). 다리 킥은 위에서 펴기를 줄여 따로 막는다.
       // 차고 들어갈 때(kx)만 건다: 회수는 이미 빠져나오는 길이다
       if ((st.tgt === 'body' || st.tgt === 'head') && st.ph < 2) { const o = this.opp; if (o && o.state !== 'down' && o.state !== 'ko') softContact(P.f[i], this.J[HIP_IDX[i]], o.J, Math.min(1, st.kx), 1); }
+      if (st.tgt === 'body' || st.tgt === 'head') { const o = this.opp; if (o && o.state !== 'down' && o.state !== 'ko') shinContact(P.f[i], this.J[KN_IDX[i]], this.J[FT_IDX[i]], o.J, st.ph < 2 ? 1 : st.kc); }
       // 무릎 방향: 접을 때는 앞·위, 골반이 넘어가면(turn over) 무릎이 차는 방향(가로)을 향해 정강이가 수평으로 눕는다
       if (front) flDir(yaw, 0, 1, .6, P.kp[i]);
       else {
