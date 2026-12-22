@@ -1171,9 +1171,14 @@ class Fighter {
       // 0.18m 구 밖으로, 가슴 중심→어깨(바깥) 방향으로 민다. 이 방향은 누워 있어도 몸에 붙어 따라 돈다
       // 킥을 찰 때는 균형을 잡으려 휘두르는 뒷손이 어깨 앞을 지나며 팔이 다 접혀 팔꿈치가 튀었다(리어 킥): 0.25m로 넓힌다(펀치에 쓰면 크로스 회수가 나빠졌다)
       { const tk = !this.gr && (this.state === 'shoot' || this.state === 'stuffed' || this.state === 'sprawl'), R = tk ? .26 : (this.state === 'stand' && this.strike && this.strike.d.limb === 'f' ? .25 : .18);
+        const tkP = this.tkOn; this.tkOn = tk;
         for (let i = 0; i < 2; i++) {
           const shj = _f4.copy(this.J[SH_IDX[i]]).multiplyScalar(2).sub(this.Jp[SH_IDX[i]]), w = _f3.subVectors(this.pose.h[i], shj), c = w.lengthSq() - R * R;
-          if (c < 0 && tk) { const u = fwdV(this.yaw, _f2).setY(-.6).normalize(), b = w.dot(u); this.pose.h[i].addScaledVector(u, -b + Math.sqrt(b * b - c)); }
+          if (c < 0 && tk) { const u = fwdV(this.yaw, _f2).setY(-.6).normalize(), b = w.dot(u); this.pose.h[i].addScaledVector(u, -b + Math.sqrt(b * b - c));
+            // 가드 자세로 어깨 위에 있던 손은 이 투영으로 구를 관통해 앞·아래로 한 프레임에 0.19m 넘어갔다(스프롤 팔꿈치 0.18): 어깨 기준 손 위치의 변화를 초속 5m로 묶는다
+            const hp = this.tkH || (this.tkH = [new V3(), new V3()]), mx = 4 * Math.min(dt || 1 / 60, 1 / 30);
+            if (tkP) { const dv = _f3.subVectors(this.pose.h[i], shj).sub(hp[i]), dl = dv.length(); if (dl > mx) this.pose.h[i].sub(dv.multiplyScalar(1 - mx / dl)); } }
+          if (tk) _f5.subVectors(this.pose.h[i], shj), (this.tkH || (this.tkH = [new V3(), new V3()]))[i].copy(_f5);
           else if (c < 0) {
             // 딱딱한 투영은 구에 들어가는 순간 손 속도가 꺾여(크로스·클린치에서 0.3 튐) 쓰지 않는다. 경계에서 0, 기울기도 0인 양(R(1-L/R)²)만큼 더한다
             const u = _f2.subVectors(this.J[SH_IDX[i]], this.J[J.CHE]); if (u.lengthSq() < 1e-6) fwdV(this.yaw, u); u.normalize();
