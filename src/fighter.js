@@ -629,7 +629,8 @@ class Fighter {
     else if (S === 'stuffed') { if (this.sprw) { ph = .34; pitch = 1.45; } else { ph = .45; pitch = 1.15; } }
     // 스프롤: 다리를 뒤로 쭉 빼고 골반을 바닥 쪽으로 떨어뜨려, 가슴으로 상대 등(어깻죽지)을 위에서 누른다
     else if (S === 'sprawl') {
-      const oc = o.J[J.CHE], cy = oc.y + .19; ph = .3;
+      // 골반은 다리를 뒤로 던지는 0.2초 동안 천천히 내린다: 처음부터 0.3m로 떨어뜨리면 발이 아직 엉덩이 가까이 있을 때 무릎이 바닥에 닿아 옆으로 0.12m 밀렸다
+      const oc = o.J[J.CHE], cy = oc.y + .19, su = clamp((.55 - this.sprT) / .2, 0, 1); ph = .3 + .22 * (1 - sstep(su));
       pitch = Math.acos(clamp((cy - ph) / DIM.spine, .2, .95));
       fwdOff = clamp(_f5.subVectors(oc, this.pos).dot(fwdV(yaw, _f4)) - Math.sin(pitch) * DIM.spine + .13, -.9, .6);
       this.sprO = fwdOff;
