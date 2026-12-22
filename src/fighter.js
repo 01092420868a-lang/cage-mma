@@ -238,6 +238,8 @@ class Fighter {
   }
   startStrike(n) {
     const d = STR[n]; if (!d || this.stam < 2) return;
+    // 킥 회수 중(r>0.6)에 다음 타격으로 이으면 차던 다리가 공중(무릎 높이)에서 한 프레임에 디딤 자리로 떨어졌다(무릎 0.17m 튐): 공중 스텝으로 내려 딛게 넘긴다
+    if (this.strike && this.strike.d.limb === 'f') this.dropStrike();
     const sm = .75 + .25 * this.stamF, s = d.lead ? this.stance : -this.stance;
     let tgt = d.tgt; if (d.path === 'knee' && (this.opp.state === 'shoot' || this.opp.J[J.HEAD].y < 1.3)) tgt = 'head'; // 숙인 머리·태클로 들어오는 머리
     if (d.limb === 'h' && (this.lean.y < -.45 || (this.pad && this.pad.ry < -.6))) tgt = 'body'; // 숙이는 중이거나 스틱을 막 내린 순간
@@ -856,6 +858,12 @@ class Fighter {
       else {
         const tov = clamp(.35 + (d.roll || 0) * 1.4, 0, 1) * Math.min(1, st.ph === 2 ? Math.max(st.kx, st.kc) : st.kx); // 회수 때는 kx(r 0.3~0.5에서 가장 빨리 줄어 발이 몸 앞을 지나는 순간과 겹친다) 대신 더 늦게 줄어드는 kc를 따라 무릎을 천천히 세운다 // 접어 올릴 때는 무릎이 앞·위, 펼 때 가로로 눕는다(골반 회전 kr에 맞추면 무릎이 일찍 옆으로 누워 발만 뒤로 튀어 올랐다)
         P.kp[i].copy(flDir(yaw, -s * .2, .6, 1, _f3).normalize().multiplyScalar(1 - tov)).add(flDir(yaw, -s, .35, .2, _f2).normalize().multiplyScalar(tov));
+        // 회수 중 발이 내려오며 엉덩이-발 축이 무릎 폴 방향을 지나가면 무릎 목표가 축 반대편으로 뒤집혀, 무릎이 회전 속도 상한으로 휙 돌았다(헤드킥 적중 뒤 0.19m 튐).
+        // 지금 무릎이 있는 쪽을 폴에 섞어(kc만큼) 무릎이 원래 쪽에서 내려오게 한다. kc가 0에 가까워지면 원래 폴로 돌아간다
+        if (st.ph === 2) {
+          const Jn = this.J, ax = _fb1.subVectors(Jn[FT_IDX[i]], Jn[HIP_IDX[i]]), al = ax.length();
+          if (al > 1e-4) { ax.multiplyScalar(1 / al); const c = _fb2.subVectors(Jn[KN_IDX[i]], Jn[HIP_IDX[i]]); c.addScaledVector(ax, -c.dot(ax)); const cl = c.length(); if (cl > 1e-3) P.kp[i].addScaledVector(c, 4 * st.kc / cl); }
+        }
       }
       // 발끝: 라운드킥은 발등을 펴서 정강이 연장선, 팁킥은 발끝을 세워 발바닥(앞꿈치)으로 민다
       if (front) P.td[i].copy(flDir(yaw, 0, .25 + .75 * st.kx, 1 - .6 * st.kx, _f3));
