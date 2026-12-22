@@ -767,6 +767,8 @@ class Fighter {
         const H = Jn[HIP_IDX[i]], K = _f4.subVectors(st.aim, H), hz = Math.hypot(K.x, K.z) || 1e-3;
         const el = clamp(Math.atan2(K.y, hz), -.9, .44), L = DIM.th * .97;
         K.set(K.x / hz * Math.cos(el), Math.sin(el), K.z / hz * Math.cos(el)).multiplyScalar(L).add(H);
+        // 무릎이 상대 몸통·머리 속으로 들어가지 않게 무릎 목표를 표면에서 멈추고, 발은 그 무릎에서 다시 잡는다(전에는 몸통 축 1.5cm까지 들어갔다)
+        { const o = this.opp; if (o && o.state !== 'down' && o.state !== 'ko' && st.ph < 2) softContact(K, H, o.J, Math.min(1, st.kc)); }
         const F = _f3.copy(K).addScaledVector(fw, -.16); F.y -= .42; F.sub(K).setLength(DIM.sh * .98).add(K);
         const P1 = fl(px, pz, yaw, s * .12, .25, -.12, _fc), P2 = fl(px, pz, yaw, s * .08, .45, .1, _fc2);
         st.dir.subVectors(K, st.G).normalize();
