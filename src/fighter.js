@@ -4,6 +4,7 @@ const STAND_H = .99;
 const KICK_PEN = -.17; // 다리 킥 펴기 상한 여유(m): 목표 표면에서 멈춘다
 const UPPER_J = [J.CHE, J.HEAD, J.NOSE, J.SHL, J.SHR, J.ELL, J.ELR, J.HAL, J.HAR];
 const TD_UP_J = [J.PEL, J.HIPL, J.HIPR, ...UPPER_J];
+const _tdp1 = new V3(), _tdp2 = new V3(), _tdp3 = new V3(), _tdp4 = new V3(), _tdp5 = new V3();
 // 차는 다리는 펀치처럼 즉시 따라가게 두면 단계가 바뀌는 순간(뻗기→회수) 꺾임이 그대로 보여서, 아주 빠른 스프링으로만 다듬는다
 let KICK_W = 95, KICK_SK = 6;
 // 회수 중 발 스프링: 판정이 없는 구간이라 조금 늦게 따라가도 된다. 95 그대로면 하이킥 회수 때 발이 초속 14m로 몸 앞을 가로질러 무릎이 튀었다
@@ -1174,6 +1175,7 @@ class Fighter {
             _FT[i].copy(_fv);
           }
           if (fa.td) this.tdHands(fa, u);
+          if (fa.td && fa.td.att) this.tdPush(fa.td.o, u);
           jbArmRel(this.J, _FT, 0);
           for (let i = 0; i < NJ; i++) this.J[i].lerpVectors(_FT[i], this.J[i], w);
           jbArmRel(this.J, _FT, 1, w);
@@ -1410,6 +1412,25 @@ class Fighter {
       }
     }
     return _FF;
+  }
+  // 태클로 넘어뜨리는 동안 거는 쪽은 선 자세를 그대로 돌려 밀고 들어가서, 머리와 가슴이 상대 몸통 한가운데로 0.3초쯤 파묻혔다(몸통 축까지 0.07m).
+  // 몸통(골반-가슴 선, 반지름 0.15)과 머리(0.12)가 상대 몸통·머리에 파고든 만큼 거는 쪽 윗몸(손·팔꿈치 빼고)을 밀어낸다.
+  // 닿는 순간 밀기가 갑자기 시작되지 않도록 파고든 깊이 x를 x²/(2s) (x<s), x − s/2 로 부드럽게 바꾼다. 다리·팔 길이는 섞은 뒤 다시 맞춘다
+  tdPush(o, u) {
+    const T = _FT, oJ = o.J, P = _tdp1.set(0, 0, 0), s = .06;
+    for (let k = 0; k < 2; k++) for (const [j1, j2, r] of [[J.PEL, J.CHE, .15], [J.HEAD, J.HEAD, .12]]) for (const [A, B, R] of [[oJ[J.PEL], oJ[J.CHE], .15], [oJ[J.HEAD], oJ[J.HEAD], .12]]) {
+      const dl = segDist(_tdp2.addVectors(T[j1], P), _tdp3.addVectors(T[j2], P), A, B), x = r + R - dl;
+      if (x <= 0 || dl < 1e-4) continue;
+      const m = (x < s ? x * x / (2 * s) : x - s / 2) * .5; // 두 번 돌며 반씩 민다
+      P.addScaledVector(_tdp4.subVectors(_sd.c1, _sd.c2), m / dl);
+    }
+    if (P.y < 0) P.y = 0; // 아래로는 밀지 않는다(골반이 바닥으로 눌려 발이 엉덩이 밑에 깔리며 무릎이 뒤집혔다, 0.32)
+    if (P.lengthSq() > .0625) P.setLength(.25);
+    P.multiplyScalar(sstep(Math.min(1, u / .25)));
+    // 상대 관절이 튀거나 미는 방향이 바뀌면 밀기도 한 프레임에 0.13m 튀었다: 프레임당 1.5cm까지만 바꾼다
+    const Q = this.tdPv || (this.tdPv = new V3()); if (u < .05) Q.set(0, 0, 0);
+    const dq = _tdp2.subVectors(P, Q), ml = .015; if (dq.lengthSq() > ml * ml) dq.setLength(ml); P.copy(Q.add(dq)); // 태클 자세에서 이미 겹쳐 있으면 첫 프레임에 한꺼번에 밀려 엉덩이가 튀었다(0.17): 넘어지기 시작하며 서서히 민다
+    for (const j of TD_UP_J) if (j !== J.HAL && j !== J.HAR && j !== J.ELL && j !== J.ELR) T[j].add(P);
   }
   // 거는 쪽 손은 상대 무릎 뒤를 감고, 당하는 쪽 손은 거는 쪽 어깨를 누른다. 끝으로 갈수록 그래플 자세(w)가 덮는다
   tdHands(fa, u) {
