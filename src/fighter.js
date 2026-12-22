@@ -639,8 +639,16 @@ class Fighter {
         // 어깨에서 손까지 거리를 팔 길이(.62)의 97% 안쪽으로 부드럽게 눌러 둔다
         const shj = this.J[SH_IDX[i]], hv = _f3.subVectors(P.h[i], shj), hd = hv.length(), R0 = .45, RM = .6;
         if (hd > R0) P.h[i].copy(shj).addScaledVector(hv, (R0 + (RM - R0) * Math.tanh((hd - R0) / (RM - R0))) / hd);
-        if (lead) fl(this.pos.x, this.pos.z, yaw, s * .15, .07, .32, P.f[i]);
-        else { flDir(yaw, 0, -1, .6, P.kp[i]); // 뒷무릎을 꿇으면 발등이 바닥에 눕는다(발끝은 뒤로).
+        if (lead) {
+          // 앞발은 몸과 함께 미끄러지지 않고 깊게 한 걸음 내딛는다(페네트레이션 스텝): 시작 위치에서 0.22초에 걸쳐
+          // 출발점 앞 0.89m(테이크다운 순간 몸 앞 0.32m가 되는 곳)로 들어 옮겨 딛고, 그 뒤로는 바닥에 붙어 있다.
+          // 전에는 발이 골반을 따라 초속 4m로 바닥을 미끄러졌다. 몸이 덜 나가면 몸 앞 0.6m를 넘지 않게 당긴다
+          const sh = this.sh;
+          if (!sh.lf) { sh.lf0 = this.J[FT_IDX[i]].clone(); sh.lf = fl(this.pos.x, this.pos.z, yaw, s * .15, .07, .89, new V3()); }
+          const u = clamp(sh.t / .22, 0, 1), e = sstep(u), fw = fwdV(yaw, _f3);
+          P.f[i].lerpVectors(sh.lf0, sh.lf, e); P.f[i].y = lerp(Math.max(.07, sh.lf0.y), .07, e) + Math.sin(PI * u) * .08;
+          const rel = (P.f[i].x - this.pos.x) * fw.x + (P.f[i].z - this.pos.z) * fw.z; if (rel > .6) P.f[i].addScaledVector(fw, .6 - rel);
+        } else { flDir(yaw, 0, -1, .6, P.kp[i]); // 뒷무릎을 꿇으면 발등이 바닥에 눕는다(발끝은 뒤로).
           // 바깥으로 돌아간 발끝을 뒤쪽으로 곧장 보간하면 중간에 발끝이 옆을 봐서 무릎-발끝이 어긋난다.
           // 그래서 먼저 발끝을 앞으로 돌리고(k 0~0.5), 뒤꿈치를 들어 발끝이 앞 → 아래 → 뒤로 무릎이 굽는 면 안에서 돌게 한다
           const hy = yaw - ls * .85 * Math.max(0, 1 - 2 * k), pa = lerp(.149, 2.95, k), cp = Math.cos(pa);
