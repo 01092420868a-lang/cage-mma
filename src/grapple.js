@@ -483,10 +483,10 @@ class Grapple {
       tr.who.tp.pel.y += w;
     }
     for (const f of [T, B]) {
-      const o = this.other(f), gs = f.gs, P = f.tp;
+      const o = this.other(f), gs = f.gs, P = f.tp; let gsExt = 0;
       if (gs) {
         const st = gs.d.st / (.8 + .2 * f.stamF);
-        const ext = gs.t < st ? sstep(gs.t / st) : 1 - sstep((gs.t - st) / gs.d.rc);
+        const ext = gs.t < st ? sstep(gs.t / st) : 1 - sstep((gs.t - st) / gs.d.rc); gsExt = ext;
         if (gs.leg) {
           const fw = fwdV(f.yaw, _g1);
           _g2.copy(P.pel).addScaledVector(fw, .3 * ext); _g2.y = lerp(P.f[gs.li].y, P.pel.y - .2 + (gs.n === 'hknee' ? .25 : 0), ext);
@@ -505,9 +505,13 @@ class Grapple {
           P.pel.y -= .035 * ext; P.sp.multiply(_gq.setFromAxisAngle(XV, .2 * ext));
         }
       }
-      if (f.cover && !gs) { // 커버: 손을 얼굴 앞으로
-        _g1.copy(f.J[J.NOSE]).sub(f.J[J.HEAD]).normalize();
-        for (let i = 0; i < 2; i++) { const s = i ? -1 : 1; P.h[i].copy(f.J[J.HEAD]).addScaledVector(_g1, .14).addScaledVector(_g2.subVectors(f.J[J.SHL], f.J[J.SHR]).normalize(), s * .07); }
+      // 커버: 손을 얼굴 앞으로. 켜고 끄는 것을 0.12초에 걸쳐 섞는다. 전에는 커버 중 타격을 시작하면 두 손 모두 커버에서 한 프레임에 풀려
+      // 손 목표가 0.5~0.6m 건너뛰었다(손 0.20 튐). 치는 손은 뻗는 만큼(ext) 커버에서 빠지고, 다른 손은 커버를 유지한다
+      f.cvW = clamp((f.cvW || 0) + ((f.cover ? 1 : -1) * (this.g.dt || 1 / 60)) / .12, 0, 1);
+      if (f.cvW > 0) {
+        _g1.copy(f.J[J.NOSE]).sub(f.J[J.HEAD]).normalize(); _g2.subVectors(f.J[J.SHL], f.J[J.SHR]).normalize();
+        for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, w = sstep(f.cvW) * (gs && !gs.leg && i === gs.li ? 1 - gsExt : 1);
+          if (w > 0) P.h[i].lerp(_g3.copy(f.J[J.HEAD]).addScaledVector(_g1, .14).addScaledVector(_g2, s * .07), w); }
       }
     }
     // 손이 상대 머리·몸통 속에 들어가지 않게 표면에서 멈춘다(파운딩 목표가 상대 머리 관절 중심이라 주먹이 머리를 뚫었고,
