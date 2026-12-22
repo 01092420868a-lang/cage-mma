@@ -39,6 +39,7 @@ function segClosest(p, a, b, out) { out.subVectors(b, a); const L2 = out.lengthS
 // 정강이가 얼굴을 관통하던 것(발은 표면에서 멈춰도 정강이는 검사하지 않았다)
 // 빠른 킥은 한 프레임에 정강이가 머리 중심을 넘어가 버린다(초속 10m면 프레임당 17cm): 미는 방향은 지난 프레임 정강이(k→f0)가 있던 쪽으로 잡고,
 // 그쪽 방향으로 잰 거리로 깊이를 구한다(넘어간 경우 R보다 깊다)
+const _lw1 = new V3(), _lw2 = new V3(), _lw3 = new V3(), _lw4 = new V3(); // 킥 다리가 상대 몸통을 뚫지 않게 돌리는 계산용(strikePose)
 function shinContact(f, k, f0, oj, kw) {
   if (kw <= 0) return f;
   let best = 0; const n = _fb7.set(0, 0, 0), m = _fb8;
@@ -390,6 +391,13 @@ class Fighter {
       const r = st.r; st.kx = 1 - sstep(r / .8); st.kr = 1 - sstep((r - .08) / .8); st.kc = 1 - sstep((r - .3) / .7);
       if (st.spin) st.kr = 1 - sstep((r - .45) / .55) + .4 * Math.sin(PI * clamp(r / .75, 0, 1));
       st.fp = .4 * st.kc + .6 * st.kx;
+      if (st.fpH != null) st.kx *= st.kxE; // 맞고 멈춘 킥: 멈춘 만큼 편 다리에서 접기 시작한다
+    }
+    // 몸통·머리 킥이 맞으면 거기서 멈춘다: 안 그러면 빗나간 킥처럼 궤적 끝(목표 너머 0.28m)까지 그대로 가서 정강이가 상대 몸통 한가운데를 지나
+    // 반대편으로 빠졌다(맞는 거리 1.1m에서도 다리 축이 몸통 축 0.01m까지). 맞은 뒤 진행(fp)과 펴기(kx)는 4~5%만 더 가고 0.03초에 걸쳐 멈춘다
+    if (st.ph < 2 && st.hit && st.d.path === 'kick' && (st.tgt === 'body' || st.tgt === 'head')) {
+      if (st.fpH == null) { st.fpH = st.fp; st.kxH = st.kx; st.tH = T; }
+      const c = 1 - Math.exp(-(T - st.tH) / .03); st.fp = Math.min(st.fp, st.fpH + .04 * c); st.kx = Math.min(st.kx, st.kxH + .05 * c); st.kxE = st.kx;
     }
   }
   // 타격 판정용 선분
@@ -949,7 +957,8 @@ class Fighter {
       // 회수 당김점은 지금 골반 수평 위치를 기준으로 잡는다. 킥을 차면 골반이 디딤발 위로 0.5m 가까이 나가는데 당김점을 몸 기준점(pos)에서 잡으면
       // 발이 실제 엉덩이 0.2m 옆을 지나 다리가 다 접히고 무릎이 한 프레임에 0.54m 튀었다(하이킥이 맞은 뒤). 골반은 부드럽게 움직여 경로도 연속이다
       const qx = this.J[J.PEL].x, qz = this.J[J.PEL].z;
-      if (st.ph < 2) bez3(st.G, P1, P2, A, st.fp, P.f[i]);
+      if (st.ph === 2 && st.Fp) A.copy(st.Fp); // 맞고 멈춘 킥은 멈춘 자리에서 회수한다
+      if (st.ph < 2) { bez3(st.G, P1, P2, A, st.fp, P.f[i]); if (st.fpH != null) (st.Fp || (st.Fp = new V3())).copy(P.f[i]); }
       else if (st.spin) {
         // 스핀 스루: 다리가 몸 앞을 가로질러 계속 돌다가 반대쪽 앞에 떨어진다. 디딤 뒤에는 스텝으로 자세를 되찾는다
         const L = fl(px, pz, yaw, -s * .06, .07, .34, _fc2);
@@ -980,6 +989,7 @@ class Fighter {
           // 펴는 정도(kx)는 초당 6까지만 오른다. 포즈가 한 프레임에 여러 번 계산될 수 있어 타격 시간(st.t)으로 잰다.
           const dt = Math.max(0, st.t - (st.xeT || 0)); st.xeT = st.t;
           st.xe = Math.min(st.kx, (st.xe || 0) + 6 * dt); // 내려갈 때는 kx를 바로 따른다(늦으면 킥이 끝나는 순간 남은 펴기가 사라지며 발이 튄다)
+          if (st.fpH != null) { if (st.xeH == null) st.xeH = st.xe; st.xe = Math.min(st.xe, st.xeH + .05); } // 맞고 멈춘 킥은 더 펴지 않는다(편 다리가 몸 반대편으로 빠지지 않게)
           // 회수 중에는 맞힌 순간의 방향 조건을 그대로 쓴다(발이 돌아오며 방향이 바뀌어도 펴기가 갑자기 꺼지지 않게)
           // 발이 골반 가까이(수평 0.25m)를 돌 때는 방향 조건이 한 프레임에 0 → 1로 넘어가 펴기가 한꺼번에 들어가며 무릎이 튀었다(미들킥 0.24).
           // 오를 때만 초당 15(4프레임)까지로 묶는다(10/s 이하로 늦추면 하이킥이 머리에 닿기 전에 덜 펴져 몸통에 맞았다)
@@ -1021,6 +1031,21 @@ class Fighter {
       // 차고 들어갈 때(kx)만 건다: 회수는 이미 빠져나오는 길이다
       if (st.tgt === 'body' || st.tgt === 'head') { const o = this.opp; if (o && o.state !== 'down' && o.state !== 'ko') {
         const f0 = _fcH.copy(P.f[i]);
+        // 정강이(무릎~발)가 상대 몸통 앞을 가로질러 반대편으로 빠졌다(정강이가 몸통 축 1~5cm까지, 발이 등 뒤로 0.6m). 정강이는 발·무릎 방향으로 정해지니
+        // 지난 프레임 정강이(한 프레임 앞으로 내다본 위치)가 몸통에 파고든 만큼 다리 전체(발 목표·무릎 방향)를 엉덩이 수직축으로 돌려 몸 옆면에 걸치게 한다.
+        // 돌린 각은 이어서 쌓고(되먹임, 초당 12rad까지), 안 닿으면 천천히 푼다. 도는 방향은 처음 닿을 때 정한다(축 한가운데서 뒤집히지 않게)
+        {
+          const H = this.J[HIP_IDX[i]], K = this.J[KN_IDX[i]], dtk = Math.max(0, st.t - (st.wkT ?? st.t)); st.wkT = st.t;
+          // 빨리 들어오는 다리라 한 프레임 앞(지금 + 지난 프레임 변화)을 보고 판단한다
+          const K2 = _lw3.copy(K).multiplyScalar(2).sub(this.Jp[KN_IDX[i]]), F2 = _lw4.copy(this.J[FT_IDX[i]]).multiplyScalar(2).sub(this.Jp[FT_IDX[i]]);
+          const dk = segDist(K2, F2, _lw1.lerpVectors(o.J[J.PEL], o.J[J.CHE], .1), _lw2.lerpVectors(o.J[J.PEL], o.J[J.CHE], .95)), x = .2 - dk, lv = Math.hypot(_sd.c1.x - H.x, _sd.c1.z - H.z);
+          let want = st.wk || 0;
+          if (x > 0 && lv > .1) { if (!st.wsg) { const c = _sd.c2, F = F2; st.wsg = (F.x - H.x) * (c.z - H.z) - (F.z - H.z) * (c.x - H.x) > 0 ? -1 : 1; } want = Math.min(.9, Math.abs(want) + (x < .04 ? x * x / .08 : x - .02) / lv) * st.wsg; }
+          else want *= Math.exp(-dtk * 5);
+          if (dtk > 0) { const vw = clamp((want - (st.wk || 0)) / dtk, -12, 12), av = 300 * dtk; st.wkv = (st.wkv || 0) + clamp(vw - (st.wkv || 0), -av, av); // 도는 속도도 갑자기 붙지 않게(첫 닿는 프레임에 무릎이 튀었다)
+            st.wk = (st.wk || 0) + st.wkv * dtk; if ((want - st.wk) * st.wkv < 0 && Math.abs(want - st.wk) < Math.abs(st.wkv * dtk)) { st.wk = want; st.wkv = 0; } }
+          if (st.wk) { const th = st.wk, c = Math.cos(th), sn = Math.sin(th), vx = P.f[i].x - H.x, vz = P.f[i].z - H.z; P.f[i].x = H.x + vx * c - vz * sn; P.f[i].z = H.z + vx * sn + vz * c; st.wkC = c; st.wkS = sn; } else st.wkC = null;
+        }
         if (st.ph < 2) softContact(P.f[i], this.J[HIP_IDX[i]], o.J, Math.min(1, st.kx), 1);
         shinContact(P.f[i], this.J[KN_IDX[i]], this.J[FT_IDX[i]], o.J, st.ph < 2 ? 1 : st.kc);
         // 펀치처럼, 맞은 상대 머리·몸통이 빠져도 눌려 있던 발이 한 프레임에 튀어 나가지 않게 밀어낸 양을 프레임마다 25%씩만 줄인다
@@ -1039,6 +1064,7 @@ class Fighter {
           const Jn = this.J, ax = _fb1.subVectors(Jn[FT_IDX[i]], Jn[HIP_IDX[i]]), al = ax.length();
           if (kw > 0 && al > 1e-4) { ax.multiplyScalar(1 / al); const c = _fb2.subVectors(Jn[KN_IDX[i]], Jn[HIP_IDX[i]]); c.addScaledVector(ax, -c.dot(ax)); const cl = c.length(); if (cl > 1e-3) P.kp[i].addScaledVector(c, kw / cl); }
         }
+        if (st.wkC != null) { const k = P.kp[i], x = k.x; k.x = x * st.wkC - k.z * st.wkS; k.z = x * st.wkS + k.z * st.wkC; } // 무릎을 몸 밖으로 돌린 만큼 무릎 방향도 같이 돈다
       }
       // 발끝: 라운드킥은 발등을 펴서 정강이 연장선, 팁킥은 발끝을 세워 발바닥(앞꿈치)으로 민다
       if (front) P.td[i].copy(flDir(yaw, 0, .25 + .75 * st.kx, 1 - .6 * st.kx, _f3));
