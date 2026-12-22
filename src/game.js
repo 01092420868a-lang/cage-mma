@@ -102,8 +102,12 @@ class Game {
     const tp = fl(A.x, A.z, A.yaw, 0, 0, cl ? -.6 : .8), bp = fl(A.x, A.z, A.yaw, 0, 0, cl ? .6 : -.5);
     const T = gr.top, B = gr.bot; this.gr = null;
     for (const [f, p] of [[T, tp], [B, bp]]) {
-      f.gr = null; f.state = 'stand'; f.gs = null; f.cover = false; f.startJB(.5);
-      f.pos.copy(p); arenaClamp(f.pos, .4); f.vel.set(0, 0, 0); f.lockT = .35;
+      f.gr = null; f.state = 'stand'; f.gs = null; f.cover = false; f.startJB(cl ? .3 : .5);
+      // 클린치가 풀릴 때 자리를 0.6m씩 순간 옮기면 섞는 0.5초 동안 네 발이 한꺼번에 0.33m 미끄러졌다: 제자리에서 서로 밀어내 걸음으로 물러나게 하고,
+      // 자세 차이가 작으니 섞기도 0.3초로 줄인다(디딘 발 미끄러짐 합계 7.96 → 2.11m, 10번)
+      if (cl) { f.pos.set(f.J[0].x, 0, f.J[0].z); _c2.subVectors(p, f.pos).setY(0); const l = _c2.length(); f.vel.copy(_c2).multiplyScalar(l > 1e-4 ? Math.min(3.2, l * 9) / l : 0); }
+      else { f.pos.copy(p); f.vel.set(0, 0, 0); }
+      arenaClamp(f.pos, .4); f.lockT = .35;
     }
     for (const f of [T, B]) { f.yaw = Math.atan2(f.opp.pos.x - f.pos.x, f.opp.pos.z - f.pos.z); f.initFeet(); f.buildStand(); f.pose.copy(f.tp); f.pv.zero(); }
     this.event(gr.top, name);
