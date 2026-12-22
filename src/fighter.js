@@ -1097,9 +1097,12 @@ class Fighter {
       if (this.gs) { const i = this.gs.li + (this.gs.leg ? 2 : 0); wl[i] = 69; sk[i] = kexp(40, dt); }
       // 펀치는 손이 목표를 그대로 따라가다(스프링 없음) 끝나면 보통 스프링(약 0.02초)으로 넘어간다. 뻗는 도중 끊기면(맞거나 막혀서)
       // 초속 5m로 나가던 손이 한 프레임에 되돌아와 0.2m씩 튀었다. 펀치가 끝난 손은 0.2초 동안 느린 스프링에서 보통 속도로 되돌린다
-      this.hsT = (this.hsT || 0) - dt;
-      if (this.strike && this.strike.d.limb === 'h') { this.hsI = this.strike.li; this.hsT = .2; }
-      else if (this.hsT > 0 && !this.gr) wl[this.hsI] = Math.min(wl[this.hsI], 2.15 * (10 + 14 * (1 - this.hsT / .2)));
+      // 손마다 따로 센다: 크로스를 거두는 중에 리드 훅으로 이어 치면 거두던 오른손이 보통 스프링으로 가드(0.6m 떨어진)로 끌려가 0.12 튀었다
+      const hs = this.hsA || (this.hsA = [0, 0]), sI = this.strike && this.strike.d.limb === 'h' ? this.strike.li : -1;
+      for (let i = 0; i < 2; i++) {
+        hs[i] -= dt; if (i === sI) { hs[i] = .2; continue; }
+        if (hs[i] > 0 && !this.gr) wl[i] = Math.min(wl[i], 2.15 * (10 + 14 * (1 - hs[i] / .2)));
+      }
       // 잡으려고 뻗은 팔(reach)이 끝날 때도 같은 일이 있었다(멈춰 있던 손이 두 프레임 만에 0.13m씩 움직여 팔꿈치가 0.17m 튐): 두 손 모두 0.2초 서서히
       this.hbT = (this.hbT || 0) - dt; if (this.pst === 'reach' && this.state !== 'reach') this.hbT = .2; this.pst = this.state;
       // 킥이 끝날 때도 균형을 잡으려 뻗었던 뒷팔이 가드로 바로 돌아가며 팔꿈치가 0.15m 튀었다
