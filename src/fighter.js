@@ -316,7 +316,10 @@ class Fighter {
     { const w = d.limb === 'f' ? this.legW(st.li) : this.armW(st.li); if (w > 0) { st.st *= 1 + .25 * w; st.rc *= 1 + .2 * w; } } // 다친 팔다리는 느리다
     if (this.slipT < .5) st.bonus = Math.max(st.bonus, 1.25);
     if (d.limb === 'f') {
-      st.G.copy(this.ft[st.li].p); this.ft[st.li].t = 1;
+      // 킥 경로는 지금 발이 실제로 있는 곳(스프링을 거친 자세의 발)에서 시작한다. 걸음 중인 발은 스프링 때문에 걸음 경로보다 0.2~0.3m 뒤처져 있어,
+      // 걸음 위치에서 시작하면 첫 프레임에 발이 그만큼 끌려가 튀었다(옆걸음하며 스탠스를 바꾸고 바로 앞발 킥 0.17). 움직이던 속도로 0.02초 더 간 곳에서
+      // 시작한다(속도가 이어지게). 디딘 발은 걸음 위치 그대로다
+      if (this.ft[st.li].t < 1) { st.G.copy(this.pose.f[st.li]).addScaledVector(this.pv.f[st.li], .02); if (st.G.y < .07) st.G.y = .07; } else st.G.copy(this.ft[st.li].p); this.ft[st.li].t = 1;
       // 뒷발 킥: 앞발을 바깥 사선 앞으로 먼저 내딛어 골반이 열리고 무게중심이 디딤발 위로 온다(코칭 글의 '스텝 앤 피벗')
       const sp = this.ft[1 - st.li];
       // 0.9m보다 가까우면 라운드킥(뒷발)을 찰 공간이 없어 발이 자기 엉덩이 옆을 지나며 다리가 다 접히고 무릎이 뒤집혔다(0.6m 0.23).
