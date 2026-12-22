@@ -539,6 +539,11 @@ class Grapple {
       ap.pel.addScaledVector(_g1, -.1 * win + .12 * lose + sh);
       dp.pel.addScaledVector(_g1, -.07 * win + .04 * lose - sh);
       if (win > 0) ap.sp.multiply(QX(.3 * win));
+      if (win > 0 && this.role(A) === 'bot' && this.pos !== 'CLINCH') {
+        // 아래에서 이기고 있으면 엉덩이를 쓴다: 스윕은 브리지로 위 선수를 띄우고, 탈출·회복은 엉덩이를 옆으로 뺀다(새우빼기)
+        if (/스윕/.test(sg.d.n)) { ap.pel.y += .09 * win; dp.pel.y += .07 * win; }
+        else { _g2.set(-_g1.z, 0, _g1.x); ap.pel.addScaledVector(_g2, (this.tr && this.tr.dir === 'left' ? -.1 : .1) * win); ap.pel.y += .03 * win; }
+      }
       if (lose > 0) { ap.sp.multiply(QX(-.25 * lose)); _g2.copy(A.J[J.CHE]); _g2.y = Math.max(_g2.y, .15); for (let i = 0; i < 2; i++) dp.h[i].lerp(_g2, .5 * lose); }
       return;
     }
