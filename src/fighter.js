@@ -173,6 +173,9 @@ class Fighter {
     }
     this.stam = Math.max(0, this.stam);
     this.updateFeet(dt);
+    // 제자리 바운스 세기: 서서 치지도 막지도 않고 거의 서 있을 때만 0.5초쯤에 걸쳐 들어오고, 무언가 하면 0.15초쯤에 빠진다. 지칠수록 작다
+    { const want = S === 'stand' && !this.strike && !this.block && this.rockT <= 0 && Math.hypot(this.vel.x, this.vel.z) < .6 ? .4 + .6 * this.stamF : 0;
+      this.bnc = lerp(this.bnc || 0, want, Math.min(1, dt * (want > (this.bnc || 0) ? 2 : 7))); }
     this.buildStand();
   }
   readActions(p, dist, o) {
@@ -553,8 +556,10 @@ class Fighter {
     const rk = ra * (Math.sin(tm * 3.1) * .11 + Math.sin(tm * 5.3 + 1) * .06), kb = ra * (.05 + .05 * Math.max(0, Math.sin(tm * 2.3)));
     // 절뚝임: 다친 무릎에 체중이 실릴 때마다 골반이 툭 떨어진다(걸을수록 크게)
     const lw = Math.max(this.legW(0), this.legW(1)), limp = lw > 0 && (S === 'stand' || S === 'idle') ? lw * clamp(Math.hypot(this.vel.x, this.vel.z) / 1.2, .25, 1) * Math.max(0, Math.sin(this.g.time * 8.5)) : 0;
-    let ph = STAND_H - duck * .2 - drop - (this.stam < 15 ? .03 : 0) - kb - .045 * limp;
-    let pitch = .12 + duck * .5 - sway * .35 + leanF + fk.sp + kb * 1.5, fwdOff = lunge - sway * .08, k = 0;
+    // 제자리 바운스: 두 발을 딛은 채 무릎으로 초당 1.7번 1.8cm쯤 오르내리고 어깨가 살짝 따라 숙는다(사람마다 박자가 다르다)
+    const bn = (this.bnc || 0) * (.5 + .5 * Math.sin(tm * 10.7 + this.idx * 2.1));
+    let ph = STAND_H - duck * .2 - drop - (this.stam < 15 ? .03 : 0) - kb - .045 * limp - .018 * bn;
+    let pitch = .12 + duck * .5 - sway * .35 + leanF + fk.sp + kb * 1.5 + .025 * bn, fwdOff = lunge - sway * .08, k = 0;
     if (S === 'shoot') { k = sstep(this.sh.t / .26); ph = lerp(ph, .52, k); pitch = lerp(pitch, 1.0, k); fwdOff += k * .12; }
     else if (S === 'stuffed') { if (this.sprw) { ph = .34; pitch = 1.45; } else { ph = .45; pitch = 1.15; } }
     // 스프롤: 다리를 뒤로 쭉 빼고 골반을 바닥 쪽으로 떨어뜨려, 가슴으로 상대 등(어깻죽지)을 위에서 누른다
