@@ -5,6 +5,13 @@ class CamRig {
   constructor(fov) {
     this.cam = new THREE.PerspectiveCamera(fov, 1, .04, 200);
     this.pos = new V3(0, 2.2, 6); this.look = new V3(0, 1, 0); this.side = 1; this.init = false;
+    this.vp = new V3(); this.vl = new V3();
+  }
+  // 임계 감쇠 스프링(정확해, 어떤 dt에도 안정): 목표가 한 번에 바뀌어도 속도는 이어진다.
+  // 예전 1차 지연(lerp)은 목표가 바뀌는 순간 카메라가 그 쪽으로 '툭' 출발했다(스탠딩↔그라운드 전환 때 위치 2차 차분 0.24m)
+  static spr(x, v, t, w, dt) {
+    const e = Math.exp(-w * dt);
+    for (const c of ['x', 'y', 'z']) { const y = x[c] - t[c], q = v[c] + w * y; x[c] = t[c] + (y + q * dt) * e; v[c] = (v[c] - w * q * dt) * e; }
   }
   // 두 가슴 사이 방향. 가슴이 겹치거나 엇갈리면 방향이 순간 뒤집혀 화면이 휙 돌아가므로,
   // 가까울수록 천천히 따라가는 평활 방향을 쓴다
@@ -56,8 +63,10 @@ class CamRig {
       }
     }
     _c4.set(tp.x, 0, tp.z); arenaClamp(_c4, -1.2); tp.x = _c4.x; tp.z = _c4.z;
-    if (!this.init) { this.pos.copy(tp); this.look.copy(tl); this.init = true; }
-    const a = kexp(k, dt); this.pos.lerp(tp, a); this.look.lerp(tl, a);
+    if (!this.init) { this.pos.copy(tp); this.look.copy(tl); this.vp.set(0, 0, 0); this.vl.set(0, 0, 0); this.init = true; }
+    // 1인칭은 머리에 붙어 있어야 해서 그대로 바짝 따라간다. 나머지는 스프링(고유진동수 2k: 일정 속도로 따라갈 때 지연이 예전 lerp와 같다)
+    if (mode === 'fp') { const a = kexp(k, dt); this.pos.lerp(tp, a); this.look.lerp(tl, a); this.vp.set(0, 0, 0); this.vl.set(0, 0, 0); }
+    else { CamRig.spr(this.pos, this.vp, tp, 2 * k, dt); CamRig.spr(this.look, this.vl, tl, 2 * k, dt); }
     const sh = g.shake;
     this.cam.position.copy(this.pos);
     if (sh > 0) this.cam.position.add(_c3.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(sh * .04));
