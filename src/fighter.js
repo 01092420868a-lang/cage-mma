@@ -269,6 +269,10 @@ class Fighter {
     if (this.strike && this.strike.d.limb === 'f') this.dropStrike();
     // 새 타격은 실제 손 위치에서 출발해 스스로 이어진다: 앞 타격이 끊겨 걸어 둔 관성 보간을 끈다(남겨 두면 뻗는 손을 끌어당겨 팔꿈치가 0.38m 튀었다)
     this.inNew = false; this.inE = this.inD = 0;
+    // 펀치를 회수하는 도중(팔꿈치 초속 10m)에 펀치를 이어 치면 새 타격이 지금 손 위치에서 속도 0으로 출발해 팔꿈치가 한 프레임에 멈췄다(0.18 튐).
+    // 이때는 팔에 관성 보간을 새로 건다: 지난 속도로 조금 더 가다가 0.2초 안에 새 궤적으로 붙는다
+    // 다른 팔로 이어 치면(잽 → 크로스) 회수하던 팔은 가드 자세로 스프링이 잇는다: 그 팔까지 걸면 외삽한 팔꿈치가 0.26 튀었다
+    if (this.strike && this.strike.d.limb === 'h' && d.limb === 'h' && this.strike.li === ((d.lead ? this.stance : -this.stance) > 0 ? 0 : 1)) { this.inNew = true; this.inD = .2; this.inArm = this.strike.li; }
     const sm = .75 + .25 * this.stamF, s = d.lead ? this.stance : -this.stance;
     let tgt = d.tgt; if (d.path === 'knee' && (this.opp.state === 'shoot' || this.opp.J[J.HEAD].y < 1.3)) tgt = 'head'; // 숙인 머리·태클로 들어오는 머리
     if (d.limb === 'h' && (this.lean.y < -.45 || (this.pad && this.pad.ry < -.6))) tgt = 'body'; // 숙이는 중이거나 스틱을 막 내린 순간
@@ -532,7 +536,7 @@ class Fighter {
   // 타격을 중간에 끊는다. 킥이면 공중의 발을 그 자리에서 스텝으로 내려 딛게 해 발이 순간이동하지 않게 한다
   dropStrike() {
     const st = this.strike; if (!st) return; this.strike = null;
-    if (st.d.limb === 'f' && !(st.ph === 2 && st.r > .85)) { this.inNew = true; this.inD = .25; }
+    if (st.d.limb === 'f' && !(st.ph === 2 && st.r > .85)) { this.inNew = true; this.inD = .25; this.inArm = -1; }
     if (st.d.limb !== 'f') return;
     const i = st.li, f = this.ft[i], [lx, lz] = this.footLocal(i);
     f.a.copy(this.J[FT_IDX[i]]); f.a.y = Math.max(.07, f.a.y); f.p.copy(f.a);
@@ -1138,17 +1142,17 @@ class Fighter {
         if (this.inNew) {
           // 첫 프레임: 지난 속도 그대로 이어 간 위치에 둔다. 새 자세의 속도는 다음 프레임에야 알 수 있다
           this.inNew = false; this.inE = -1;
-          for (let k = 0; k < 4; k++) { N1[k].copy(R(Jn, k)); _fv.copy(R(this.Jp, k)).multiplyScalar(2).sub(R(this.Jpp, k)); if (_fv.distanceTo(N1[k]) < .3) Jn[IN_J[k]].copy(Jn[IN_S[k]]).add(_fv); }
+          for (let k = 0; k < 4; k++) if (this.inArm < 0 || (k >> 1) === this.inArm) { N1[k].copy(R(Jn, k)); _fv.copy(R(this.Jp, k)).multiplyScalar(2).sub(R(this.Jpp, k)); if (_fv.distanceTo(N1[k]) < .3) Jn[IN_J[k]].copy(Jn[IN_S[k]]).add(_fv); }
         } else {
           if (this.inE < 0) {
             // 둘째 프레임: 위치 차이 x0 = (첫 프레임 위치 + 그 속도) - 새 자세, 속도 차이 v0 = 지난 속도 - 새 자세 속도
             this.inE = 0;
-            for (let k = 0; k < 4; k++) { const vo = _fv.copy(R(this.Jp, k)).sub(R(this.Jpp, k)), p1 = _fc2.copy(R(this.Jp, k)), nw = R(Jn, k);
+            for (let k = 0; k < 4; k++) if (this.inArm < 0 || (k >> 1) === this.inArm) { const vo = _fv.copy(R(this.Jp, k)).sub(R(this.Jpp, k)), p1 = _fc2.copy(R(this.Jp, k)), nw = R(Jn, k);
               X[k].copy(p1).add(vo).sub(nw); Vv[k].copy(vo).sub(nw).add(N1[k]).multiplyScalar(1 / ddt);
               if (X[k].lengthSq() > .09) X[k].setLength(.3); if (Vv[k].lengthSq() > 64) Vv[k].setLength(8); }
           }
           const t = this.inE, ex = Math.exp(-om * t);
-          for (let k = 0; k < 4; k++) Jn[IN_J[k]].addScaledVector(X[k], (1 + om * t) * ex).addScaledVector(Vv[k], t * ex);
+          for (let k = 0; k < 4; k++) if (this.inArm < 0 || (k >> 1) === this.inArm) Jn[IN_J[k]].addScaledVector(X[k], (1 + om * t) * ex).addScaledVector(Vv[k], t * ex);
           this.inE += ddt;
         }
         for (let i = 0; i < 2; i++) {
