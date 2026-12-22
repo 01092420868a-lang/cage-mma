@@ -227,14 +227,14 @@ class Fighter {
     if (S === 'shoot') this.updateShoot(dt, dist, o);
     // 막힌 태클·스프롤에서 일어설 때는 낮게 꿇은 자세에서 선 자세로 한 번에 목표가 바뀌어 무릎이 0.15m 튀었다: 섞기(jb)로 일어선다
     else if (S === 'stuffed') {
-      this.stuffT -= dt; if (this.stuffT <= 0) { this.state = 'stand'; this.sprw = false; this.sbT = .35; this.startJB(.5); }
+      this.stuffT -= dt; if (this.stuffT <= 0) { this.state = 'stand'; this.sprw = false; this.sbT = .35; this.startJB(.5); this.ftFromPose(); }
       // 스프롤에 막혀도 들어오던 몸은 상대에게 닿을 때까지 미끄러져 들어간다(멀리서 스프롤하면 허공에 막히던 문제)
       else if (this.sprw && dist > .82) {
         const sp = Math.min(3.6, (dist - .82) * 7), k2 = kexp(14, dt);
         this.vel.x += (fw.x * sp - this.vel.x) * k2; this.vel.z += (fw.z * sp - this.vel.z) * k2;
       }
     }
-    else if (S === 'sprawl') { this.sprT -= dt; if (this.sprT <= 0) { this.state = 'stand'; this.sbT = .35; this.startJB(.4); } }
+    else if (S === 'sprawl') { this.sprT -= dt; if (this.sprT <= 0) { this.state = 'stand'; this.sbT = .35; this.startJB(.4); this.ftFromPose(); } }
     else if (S === 'reach') this.updateReach(dt, dist, o);
     if (this.strike) this.updateStrike(dt, o);
     if (this.shB) { this.shB.t -= dt; if (this.shB.t <= 0 || this.state !== 'stand') this.shB = null; else if (!this.kickUp()) this.startShoot(this.shB.kind); }
@@ -1316,6 +1316,9 @@ class Fighter {
     const lo = .11 - Jn[J.HEAD].y; if (lo > 0) { Jn[J.HEAD].y += lo; Jn[J.NOSE].y += lo; } // 매트를 뚫지 않게
   }
   // hold: 처음 이 비율만큼은 원래 자세를 붙잡고 있다가(기술을 풀기 전 잠깐 버팀) 남은 시간에 일어선다
+  // 스프롤·스터프에서 설 때: 디딤점을 지금 발이 실제로 있는 곳(바닥)으로 옮긴다. 옛 디딤점에 두면 자세 스프링이 발을 그쪽으로 바닥 위로 끌고 가
+  // 발이 4m/s로 미끄러졌다. 실제 발에서 시작하면 제자리가 먼 발은 걸음(updateFeet)으로 들어 옮겨 딛는다
+  ftFromPose() { for (let i = 0; i < 2; i++) { const F = this.J[FT_IDX[i]], f = this.ft[i]; if (F.y > .15) continue; f.p.set(F.x, .07, F.z); f.t = 1; f.air = false; } }
   startJB(dur, fall, hold) { this.jb = { from: this.J.map(v => v.clone()), t: 0, dur, fall, hold: hold || 0 }; }
   // 넘어지는 방향 dir(수평 단위 벡터)으로 ang만큼 기울며 mv만큼 밀린다
   // hip: 골반을 축으로 돌며 엉덩이가 바닥으로 떨어진다(다리가 들리는 더블렉). 아니면 발을 축으로 앞으로 덮친다
