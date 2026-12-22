@@ -39,15 +39,16 @@ const _lk = { u: new V3(), c: new V3(), e1: new V3(), e2: new V3(), t: new V3() 
 // 무릎이 바닥(관절 반지름) 아래로 들어가면, 엉덩이-발목 축을 중심으로 무릎을 돌려(스위블) 가장 가까운 바닥 위 위치로 옮긴다.
 // 뼈 길이와 발 위치는 그대로다. 원 전체가 바닥 아래면 가장 높은 곳에 둔다
 // 두 후보가 비슷하게 가까우면(무릎이 바로 아래로 처진 경우) 매 프레임 번갈아 뒤집히므로, out(바깥 방향)이 있으면 바깥으로 벌어지는 쪽을 더 쳐준다
-function liftKnee(H, K, F, out) {
-  if (K.y >= KNEE_FLOOR) return;
+function liftKnee(H, K, F, out, fl) {
+  const KF = fl || KNEE_FLOOR;
+  if (K.y >= KF) return;
   const { u, c, e1, e2 } = _lk;
   u.subVectors(F, H); const L = u.length(); if (L < 1e-5) return; u.multiplyScalar(1 / L);
   c.copy(H).addScaledVector(u, _lk.t.subVectors(K, H).dot(u));
   e1.subVectors(K, c); const r = e1.length(); if (r < 1e-4) return; e1.multiplyScalar(1 / r);
   e2.crossVectors(u, e1);
   const A = e1.y, B = e2.y, R = Math.hypot(A, B); if (R < 1e-6) return;
-  const ph = Math.atan2(B, A), k = (KNEE_FLOOR - c.y) / (r * R);
+  const ph = Math.atan2(B, A), k = (KF - c.y) / (r * R);
   let th;
   if (k >= 1) th = ph; else { const dd = Math.acos(Math.max(-1, k)), t1 = ph + dd, t2 = ph - dd; const w = x => Math.abs(Math.atan2(Math.sin(x), Math.cos(x))); let c1 = w(t1), c2 = w(t2);
     if (out) { const o = (t) => (e1.dot(out) * Math.cos(t) + e2.dot(out) * Math.sin(t)); const bw = .8 * Math.max(0, 1 - Math.abs(c1 - c2) / .6); c1 -= bw * o(t1); c2 -= bw * o(t2); }

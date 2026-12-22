@@ -1196,8 +1196,13 @@ class Fighter {
       // 스프링 상태는 건드리지 않고 자세를 풀 때만 바꿔 넣는다(덮어쓰면 스프링 속도가 쌓였다가 딛는 순간 튄다)
       const fp = this.state === 'grapple' && !this.jb ? this.footPlant(dt) : null;
       if (!fp && this.fpS) for (const st of this.fpS) { st.on = false; st.s = -1; } // 넘어지는 동안 묵은 디딘 자리가 남아 있으면 끝나는 순간 발이 넘어지기 전 자리로 1.4m 튀었다
+      // 꿇은 무릎도 바닥을 쓸고 다녔다(전환 뒤 1.8초에 무릎마다 0.5m 남짓). 바닥에 닿은 무릎은 무릎이 꺾이는 방향을 디딘 자리 쪽으로 돌려
+      // 뼈 길이 때문에 어쩔 수 없는 만큼만 움직이게 한다(엉덩이가 옆으로 움직이면 무릎을 축으로 돈다). 자세가 무릎을 크게 다른 쪽으로 보내려 하면 놓는다
+      const kpk = this.state === 'grapple' && !this.jb ? this.kneePlant(dt) : null;
+      if (!kpk && this.kpS) for (const st of this.kpS) st.on = false;
       solvePose(this.pose, this.J, this.swm);
       if (fp) for (let i = 0; i < 2; i++) this.pose.f[i].copy(fp[i]);
+      if (kpk) this.kneePlantPost(kpk, dt);
       if (this.state === 'grapple') this.grappleHitSnap();
       if (this.jb) {
         const jb = this.jb; jb.t += dt; const u = jb.t / jb.dur;
@@ -1469,11 +1474,35 @@ class Fighter {
   // 태클로 넘어뜨리는 동안 거는 쪽은 선 자세를 그대로 돌려 밀고 들어가서, 머리와 가슴이 상대 몸통 한가운데로 0.3초쯤 파묻혔다(몸통 축까지 0.07m).
   // 몸통(골반-가슴 선, 반지름 0.15)과 머리(0.12)가 상대 몸통·머리에 파고든 만큼 거는 쪽 윗몸(손·팔꿈치 빼고)을 밀어낸다.
   // 닿는 순간 밀기가 갑자기 시작되지 않도록 파고든 깊이 x를 x²/(2s) (x<s), x − s/2 로 부드럽게 바꾼다. 다리·팔 길이는 섞은 뒤 다시 맞춘다
+  kneePlant(dt) {
+    const S = this.kpS || (this.kpS = [0, 1].map(() => ({ on: false, p: new V3(), off: 0, lw: 0 }))), keep = this.kpK || (this.kpK = [new V3(), new V3()]);
+    for (let i = 0; i < 2; i++) {
+      const st = S[i], o = this.pose.kp[i]; keep[i].copy(o);
+      // 발을 옮겨 딛는 동안에는 무릎도 바닥에서 든다(꿇은 채 발만 옮기면 무릎이 바닥에 눌린 채 0.5m를 쓸고 갔다)
+      // 발이 끌려가는 동안(딛기를 마친 뒤 목표를 쫓아가는 중도)에도 계속 들고, 들기 세기는 0.07초 시간상수로 바뀐다(딛기 끝에 무릎이 한 프레임에 9cm 떨어졌다)
+      const fs = this.fpS && this.fpS[i], mv = fs && (fs.s >= 0 || (!fs.on && fs.vh > .4)) && this.J[KN_IDX[i]].y < .25;
+      st.lw += ((mv ? 1 : 0) - st.lw) * (1 - Math.exp(-dt / .07));
+      if (mv) { st.on = false; st.off = .1; continue; }
+      if (!st.on) continue;
+      const d = _f5.subVectors(st.p, this.J[HIP_IDX[i]]), L = d.length(), ol = o.length();
+      if (L < 1e-4 || ol < 1e-4) continue; d.multiplyScalar(1 / L);
+      if (o.dot(d) < ol * .5) { st.on = false; st.off = .3; continue; } // 자세가 무릎을 60° 넘게 다른 쪽으로 보내면 놓아 준다(옮겨 딛기)
+      o.copy(d);
+    }
+    return keep;
+  }
+  kneePlantPost(keep, dt) {
+    for (let i = 0; i < 2; i++) {
+      const st = this.kpS[i], K = this.J[KN_IDX[i]]; this.pose.kp[i].copy(keep[i]); st.off -= dt;
+      if (st.lw > .02) liftKnee(this.J[HIP_IDX[i]], K, this.J[FT_IDX[i]], null, KNEE_FLOOR + .09 * st.lw); // 엉덩이-발목 축으로 무릎을 돌려 바닥에서 최대 9cm 든다
+      if (K.y < .09 && st.off <= 0) { st.on = true; st.p.copy(K); } else st.on = false;
+    }
+  }
   footPlant(dt) {
     const S = this.fpS || (this.fpS = [0, 1].map(() => ({ on: false, p: new V3(), a: new V3(), L: new V3(), q: new V3(), lift: false, s: -1 }))), keep = this.fpK || (this.fpK = [new V3(), new V3()]);
     for (let i = 0; i < 2; i++) {
       const F = this.pose.f[i], st = S[i]; keep[i].copy(F);
-      const v = _tdp5.subVectors(F, st.q).multiplyScalar(1 / Math.max(dt, 1e-3)); st.q.copy(F);
+      const v = _tdp5.subVectors(F, st.q).multiplyScalar(1 / Math.max(dt, 1e-3)); st.q.copy(F); st.vh = Math.hypot(v.x, v.z);
       if (this.gs && this.gs.leg && this.gs.li === i) { st.on = false; st.s = -1; continue; }
       if (!st.on) { if (F.y <= .09 && Math.hypot(v.x, v.z) < .4) { st.on = true; st.s = -1; st.p.copy(F); } continue; } // 움직이는 발을 바로 세우면 한 프레임에 멈춰 튄다: 목표가 느려졌을 때 디딘다
       if (st.s < 0) {
