@@ -680,7 +680,10 @@ class Fighter {
       // 연타에서 다음 펀치가 시작될 때 손은 앞 펀치를 거두는 중이라 가드 자리에 없다. 펀치 중엔 손에 스프링이 없어(wl=∞)
       // 가드 자리에서 궤적을 시작하면 첫 프레임에 손이 순간이동한다(초속 15m). 시작 순간의 실제 손 위치와 가드의 차이를 기억해
       // 출발점에 더하고, 진행도 e가 0.6이 될 때까지 0으로 줄인다
-      if (!st.h0) st.h0 = this.pose.h[i].clone().sub(G);
+      if (!st.h0) { st.h0 = this.pose.h[i].clone().sub(G); st.pg = G.clone().sub(_f2.set(px, 0, pz)); }
+      // 펀치가 시작되며 가드 목표 자체가 한 프레임에 크게 바뀌면(커버를 풀 때 등) 손이 그만큼 튀었다(잽 시작 0.15m).
+      // 몸 기준 가드 목표가 한 프레임에 2cm보다 크게 움직이면 넘친 몫을 오프셋에서 빼 상쇄한다(몸이 돌며 생기는 보통 움직임은 그대로 따른다)
+      { const dg = _f2.set(px, 0, pz).sub(G).add(st.pg).negate(), L = dg.length(); if (L > .02) st.h0.addScaledVector(dg, -(1 - .02 / L)); st.pg.copy(G).sub(_f2.set(px, 0, pz)); }
       if (st.ph < 2) G.addScaledVector(st.h0, 1 - sstep(Math.min(1, st.e / .6)));
       st.dir.subVectors(st.aim, G).normalize();
       const A = _f4.copy(st.aim).addScaledVector(st.dir, d.over || .08);
