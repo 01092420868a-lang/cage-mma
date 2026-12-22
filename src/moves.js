@@ -15,8 +15,8 @@
 const STR = {
   jab:   { n: '잽', limb: 'h', lead: 1, path: 'str', tgt: 'head', st: .12, ac: .07, rc: .17, dmg: 4, stam: 2.5, stun: 3, lunge: 0.27, twist: .15, lean: .1, over: .09 },
   cross: { n: '크로스', limb: 'h', lead: 0, path: 'str', tgt: 'head', st: .17, ac: .08, rc: .22, dmg: 8, stam: 4.5, stun: 8, lunge: 0.22, pivot: .5, twist: .38, lean: .15, over: .09, chain: 1 },
-  lhook: { n: '리드 훅', limb: 'h', lead: 1, path: 'hook', tgt: 'head', st: .19, ac: .08, rc: .27, dmg: 9, stam: 5.5, stun: 10, lunge: 0.1, twist: .5, lean: .05, over: .06 },
-  rhook: { n: '리어 훅', limb: 'h', lead: 0, path: 'hook', tgt: 'head', st: .23, ac: .08, rc: .3, dmg: 11, stam: 6.5, stun: 12, lunge: 0.12, twist: .7, lean: .05, over: .06 },
+  lhook: { n: '리드 훅', limb: 'h', lead: 1, path: 'hook', tgt: 'head', st: .19, ac: .08, rc: .27, dmg: 9, stam: 5.5, stun: 10, lunge: 0.2, twist: .5, lean: .05, over: .06 },
+  rhook: { n: '리어 훅', limb: 'h', lead: 0, path: 'hook', tgt: 'head', st: .23, ac: .08, rc: .3, dmg: 11, stam: 6.5, stun: 12, lunge: 0.24, twist: .7, lean: .05, over: .06 },
   lupp:  { n: '리드 어퍼', limb: 'h', lead: 1, path: 'upp', tgt: 'head', st: .19, ac: .08, rc: .27, dmg: 8, stam: 5, stun: 10, lunge: 0.1, twist: .3, lean: -.05, drop: .06, over: .07 },
   rupp:  { n: '리어 어퍼', limb: 'h', lead: 0, path: 'upp', tgt: 'head', st: .22, ac: .08, rc: .3, dmg: 10, stam: 6, stun: 12, lunge: 0.12, twist: .5, lean: -.05, drop: .08, over: .07 },
   lkick: { n: '카프킥', limb: 'f', lead: 1, path: 'kick', tgt: 'calf', st: .19, ac: .08, rc: .24, dmg: 6, legx: 1.35, stam: 4.5, pivot: .3, roll: 0, lunge: 0.03, turn: .25, arm: .15, bk: 0, ch: .2, rise: 0, hwin: .6, kw: 190, wide: .6 },

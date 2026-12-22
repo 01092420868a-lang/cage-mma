@@ -850,7 +850,8 @@ class Fighter {
       } else P.h[i].lerpVectors(G, A, st.e);
       // 훅·어퍼는 팔을 굽힌 채 친다: 상대가 조금 멀면 손이 팔 길이 끝까지 뻗으며, 굽어 있던 팔꿈치가 어깨-손 직선 위로
       // 한 프레임에 0.18m 솟았다(리드 어퍼 0.14). 어깨-손 거리를 팔 길이의 85%부터 부드럽게 줄여 끝까지 펴지지 않게 한다(닿는 거리는 거의 그대로)
-      if (d.path === 'upp' || d.path === 'hook') { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(P.h[i], sh), L = v.length(), AL = DIM.up + DIM.fo, R0 = AL * .85, R1 = AL;
+      // 훅은 팔꿈치를 90~105도로 굽힌 채 옆에서 돌아 들어가야 한다(다 펴면 크로스처럼 보였다): 어깨-손 거리를 팔 길이의 66~80%로 묶는다
+      if (d.path === 'upp' || d.path === 'hook') { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(P.h[i], sh), L = v.length(), AL = DIM.up + DIM.fo, hk = d.path === 'hook', R0 = AL * (hk ? .66 : .85), R1 = AL * (hk ? .8 : 1);
         if (L > R0) P.h[i].copy(sh).addScaledVector(v, (R0 + (R1 - R0) * Math.tanh((L - R0) / (R1 - R0))) / L); }
       // 몸 전체 펀치: 목표가 팔 길이보다 멀어도 팔이 처음부터 다 펴지지 않게, 어깨-손 거리를 진행도(e)만큼만 허용한다.
       // 그래야 골반·어깨가 먼저 돌고 팔은 마지막에 뻗는다
