@@ -803,8 +803,13 @@ class Fighter {
       // 상대가 멀면 목표가 팔 닿는 거리(0.62m) 밖 몇 m라, 손이 초속 9m로 뻗다가 팔 길이에서 한 프레임에 멈췄다(잽 팔꿈치 0.15 튐).
       // 어깨에서 목표까지를 R0(0.95m, 닿는 거리의 펀치는 그대로)부터 부드럽게 줄여 R1(1.15m)을 넘지 않게 한다
       // 훅·어퍼는 뺀다: 몸통과 함께 크게 도는 어깨를 매 프레임 기준으로 삼으면 목표도 같이 흔들려 잽 → 훅 연타 팔꿈치가 0.058 → 0.127로 커졌다
-      if (d.path !== 'hook' && d.path !== 'upp') { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(A, sh), L = v.length(), R0 = .95, R1 = 1.15;
-        if (L > R0) A.copy(sh).addScaledVector(v, (R0 + (R1 - R0) * Math.tanh((L - R0) / (R1 - R0))) / L); }
+      // 거둘 때(ph2)는 뻗기 끝의 목표에 고정한다: 거두며 돌아가는 어깨를 따라 목표가 움직여 회수 경로가 바뀌고, 이어 치는 훅 팔꿈치가 0.058 → 0.095로 커졌다
+      if (d.path !== 'hook' && d.path !== 'upp') {
+        if (st.ph === 2 && st.Ac) A.copy(st.Ac);
+        else { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(A, sh), L = v.length(), R0 = .95, R1 = 1.15;
+          if (L > R0) A.copy(sh).addScaledVector(v, (R0 + (R1 - R0) * Math.tanh((L - R0) / (R1 - R0))) / L);
+          (st.Ac || (st.Ac = new V3())).copy(A); }
+      }
       if (st.ph < 2) {
         let C;
         if (d.path === 'hook') C = fl(px, pz, yaw, st.s * .5, 1.36 - duck * .2, .36, _fc);
