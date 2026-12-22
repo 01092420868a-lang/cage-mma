@@ -55,6 +55,8 @@ class CamRig {
         // 사이드 컨트롤은 위 선수가 깔린 선수와 직각으로 엎드려 옆에서 보면 위 선수 엉덩이가 다 가린다: 축을 45° 돌린 대각선에서 본다
         const ay = gr.A.yaw + (gr.pos === 'SIDE' ? PI / 4 : 0), ax = gr.A.x, az = gr.A.z, sx = Math.sin(ay), sz = Math.cos(ay);
         let nx = -sz, nz = sx; if ((this.pos.x - ax) * nx + (this.pos.z - az) * nz < 0) { nx = -nx; nz = -nz; }
+        // 사이드 컨트롤에서 위 선수 엉덩이 쪽 대각선에 서면 엉덩이·다리가 화면 앞을 다 막는다(머리가 가린 시간 50%): 엉덩이가 카메라 쪽으로 0.1m 넘게 나와 있으면 반대쪽으로 옮긴다
+        if (gr.pos === 'SIDE' && gr.top) { const P = gr.top.J[J.PEL]; if ((P.x - ax) * nx + (P.z - az) * nz > .1) { nx = -nx; nz = -nz; } }
         tp.set(ax + nx * 2.2 - dx * .9, 2.25, az + nz * 2.2 - dz * .9);
         tl.set(ax, .35, az); k = 3.5;
       } else {
