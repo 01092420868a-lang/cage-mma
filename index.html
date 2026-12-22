@@ -161,6 +161,10 @@ body.strug #tele{display:none}
 #touch .tinfo b{display:block;font-size:15px;text-shadow:0 1px 4px #000}
 #touch .tinfo i{display:inline-block;margin-top:4px;font-style:normal;color:#111;background:var(--gold);font-weight:700;padding:3px 12px;border-radius:4px;animation:blink .35s steps(2) infinite}
 /* 세로 화면(휴대폰): 버튼 판이 화면 폭을 다 차지해 아래쪽 이동 영역(폭 156px)을 거의 덮었다. 이동 영역을 버튼 판 위로 올리고 넓힌다 */
+/* 터치 화면 왼쪽 위의 '시점·일시정지' 버튼(102~142px)과 사건 글자(118px)가 겹쳤다: 사건 글자를 그 아래로 내린다.
+   세로 화면에서는 가운데 포지션 이름도 버튼과 겹쳐 내리고, 게이지 판(약 145~245px)이 떠 있으면 사건 글자를 판 아래로 내린다 */
+body.touch .ev{top:calc(152px + env(safe-area-inset-top))}
+@media(orientation:portrait){#touch .tinfo{top:calc(148px + env(safe-area-inset-top))}body.touch .ev{top:calc(186px + env(safe-area-inset-top))}body.touch.strug .ev{top:calc(256px + env(safe-area-inset-top))}}
 @media(orientation:portrait){#touch .tz.L{height:34vh;width:60vw;bottom:calc(var(--u)*2.9 + 20px)}#touch .tpanel{flex-wrap:wrap;justify-content:flex-end;max-width:96vw}#touch{--u:clamp(46px,11vmin,76px)}}
 @media(max-height:500px){#menu{padding:2vh 4vw}.panel{max-height:96vh}.panel h1{font-size:44px}.panel h2{font-size:28px}.panel .sub{margin:2px 0 8px;font-size:13px}.panel li{min-height:36px;font-size:15px;padding:3px 12px;margin:2px 0}.pads{margin-top:6px}}
 @media(max-height:420px){.pbar{top:6px}.pbar .nm{font-size:15px}#touch .ttop{top:88px}}
