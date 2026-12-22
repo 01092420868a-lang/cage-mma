@@ -700,10 +700,13 @@ class Fighter {
     // 가드: 올리고 내리는 목표를 0.08초에 걸쳐 부드럽게 옮긴다. 목표가 한 프레임에 뛰면 스프링을 거쳐도 손이 튄다. 막기 판정(this.block)은 그대로 즉시다
     this.gk = clamp((this.gk || 0) + (this.block ? 1 : -1) * (this.g.dt || 1 / 60) / .08, 0, 1);
     const gw = sstep(this.gk);
+    // 서로 붙어 있으면(발 사이 0.7~0.95m) 두 선수 앞손이 각자 가슴 앞 0.31m에 나와 있어 가운데서 글러브와 팔뚝이 겹쳤다.
+    // 가까울수록 앞손을 얼굴 앞으로 당긴다(목표는 거리에 연속)
+    const cd = live && o ? Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z) : 9, cl = sstep((.95 - cd) / .25);
     for (let i = 0; i < 2; i++) {
       const s = i === 0 ? 1 : -1, lead = s === ls;
       let gx, gy, gz;
-      if (lead) { gx = s * .1; gy = .04; gz = .31; } else { gx = s * .12; gy = .07; gz = .17; }
+      if (lead) { gx = s * .1; gy = .04 + .08 * cl; gz = .31 - .12 * cl; } else { gx = s * .12; gy = .07; gz = .17; }
       if (gw > 0) { gx = lerp(gx, s * .085, gw); gy = lerp(gy, .17, gw); gz = lerp(gz, .2, gw); }
       if (this.rockT > 0) gy -= .14; else if (this.stam < 20) gy -= .07;
       P.h[i].set(gx, gy, gz).applyQuaternion(cq).add(che);

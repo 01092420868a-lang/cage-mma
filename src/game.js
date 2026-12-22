@@ -335,11 +335,14 @@ class Game {
       if (e > pen) pen = e;
     }
     // 닿기 직전부터 걸어 들어가는 의지를 꺾는다(fighter가 목표 속도에서 상대 쪽 성분을 뺀다)
-    const cw = Math.max(clamp((pen + .06) / .06, 0, 1), clamp((.76 - d) / .16, 0, 1)); a.ctW = b.ctW = cw;
+    // 둘 다 서 있을 때는 발 사이 0.7m까지만 붙는다. 0.58m(클린치 거리)까지 붙으면 가슴 사이가 0.46m라 두 선수의 가드(팔꿈치가 가슴 앞 0.25~0.3m)가
+    // 들어갈 자리가 없어 팔뚝이 X자로 서로를 뚫었다. 가장 짧은 타격(니킥 0.9m)보다 가깝다. 밀어내기는 부드럽게(초속 1.5m까지) 건다
+    const ss = a.state === 'stand' && b.state === 'stand', SM = ss ? .7 : .58;
+    const cw = Math.max(clamp((pen + .06) / .06, 0, 1), clamp((SM + .18 - d) / .16, 0, 1)); a.ctW = b.ctW = cw;
     // 그라운드에서 일어선 직후에는 서로 밀어내며 0.78m까지 벌어진다(0.5초, 초속 1.3m까지). 전에는 0.58m(클린치 거리)에 붙은 채
     // 가슴이 0.4m까지 겹쳐 서 있었다. 0.95m까지 벌리면 다시 붙어 싸우는 일이 줄어 판정승이 34% → 56%로 늘었다(CPU전 32경기)
     let sp = 0; if (a.sepT > 0 || b.sepT > 0) { a.sepT = Math.max(0, (a.sepT || 0) - dt); b.sepT = Math.max(0, (b.sepT || 0) - dt); sp = Math.min(Math.max(0, .78 - d), 1.3 * dt); }
-    const hard = Math.max(0, .58 - d), s = Math.max(hard, sp, Math.min(Math.max(pen, 0) * kexp(30, dt), 1.5 * dt));
+    const hard = Math.max(0, .58 - d), s = Math.max(hard, sp, Math.min(Math.max(pen, 0) * kexp(30, dt), 1.5 * dt), ss ? Math.min(Math.max(0, SM - d) * kexp(20, dt), 1.5 * dt) : 0);
     if (s <= 0) return;
     a.pos.x -= ux * s / 2; a.pos.z -= uz * s / 2; b.pos.x += ux * s / 2; b.pos.z += uz * s / 2;
     arenaClamp(a.pos, .35); arenaClamp(b.pos, .35);
