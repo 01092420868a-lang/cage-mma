@@ -160,7 +160,8 @@ body.strug #touch .tinfo{display:none}
 body.strug #tele{display:none}
 #touch .tinfo b{display:block;font-size:15px;text-shadow:0 1px 4px #000}
 #touch .tinfo i{display:inline-block;margin-top:4px;font-style:normal;color:#111;background:var(--gold);font-weight:700;padding:3px 12px;border-radius:4px;animation:blink .35s steps(2) infinite}
-@media(orientation:portrait){#touch .tz.L{height:40vh}#touch .tpanel{flex-wrap:wrap;justify-content:flex-end;max-width:96vw}#touch{--u:clamp(46px,11vmin,76px)}}
+/* 세로 화면(휴대폰): 버튼 판이 화면 폭을 다 차지해 아래쪽 이동 영역(폭 156px)을 거의 덮었다. 이동 영역을 버튼 판 위로 올리고 넓힌다 */
+@media(orientation:portrait){#touch .tz.L{height:34vh;width:60vw;bottom:calc(var(--u)*2.9 + 20px)}#touch .tpanel{flex-wrap:wrap;justify-content:flex-end;max-width:96vw}#touch{--u:clamp(46px,11vmin,76px)}}
 @media(max-height:500px){#menu{padding:2vh 4vw}.panel{max-height:96vh}.panel h1{font-size:44px}.panel h2{font-size:28px}.panel .sub{margin:2px 0 8px;font-size:13px}.panel li{min-height:36px;font-size:15px;padding:3px 12px;margin:2px 0}.pads{margin-top:6px}}
 @media(max-height:420px){.pbar{top:6px}.pbar .nm{font-size:15px}#touch .ttop{top:88px}}
 @media(prefers-reduced-motion:reduce){#flash.show,.ev.show,#toast.show{animation-duration:.01s!important}}
