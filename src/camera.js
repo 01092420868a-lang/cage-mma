@@ -70,7 +70,12 @@ class CamRig {
         tl.set(lerp(fc.x, oc.x, .75), 1.15, lerp(fc.z, oc.z, .75)); k = 5;
       }
     }
+    const bpx = tp.x, bpz = tp.z;
     _c4.set(tp.x, 0, tp.z); arenaClamp(_c4, -1.2); tp.x = _c4.x; tp.z = _c4.z;
+    // 중계 시점: 선수들이 카메라 쪽 철장 가까이 있으면 카메라가 철장 밖 한계에 막혀 1.8m까지 다가와 발이 화면 아래로 잘렸다.
+    // 막혀 줄어든 비율만큼 카메라를 올리고 보는 점을 낮춰 내려다보게 한다(3.9m → 1.8m면 높이 1.65 → 2.5m)
+    if (mode === 'broadcast' || !f) { const d0 = Math.hypot(bpx - tl.x, bpz - tl.z), d1 = Math.hypot(tp.x - tl.x, tp.z - tl.z);
+      if (d0 > .5 && d1 < d0) { const q = 1 - d1 / d0; tp.y += q * 1.6; if (tl.y > .6) tl.y -= q * .5; } }
     if (!this.init) { this.pos.copy(tp); this.look.copy(tl); this.vp.set(0, 0, 0); this.vl.set(0, 0, 0); this.init = true; (this.tpf || (this.tpf = new V3())).copy(tp); (this.tlf || (this.tlf = new V3())).copy(tl); }
     // 목표가 한 번에 바뀌면(가드→사이드에서 내려다보는 축이 45° 돎) 스프링이 첫 프레임에 바로 큰 가속으로 출발해 화면이 툭 움직였다.
     // 목표를 짧게(시간상수 1/(4k)) 한 번 더 걸러 가속이 0에서부터 붙게 한다
