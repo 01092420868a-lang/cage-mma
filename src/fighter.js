@@ -73,6 +73,24 @@ const mkJ = () => Array.from({ length: NJ }, () => new V3());
 const IN_J = [J.ELL, J.HAL, J.ELR, J.HAR], IN_S = [J.SHL, J.SHL, J.SHR, J.SHR];
 const _FT = mkJ(), _FF = mkJ(), _fc3 = new V3(), _fc4 = new V3(), _fc5 = new V3(), _fc6 = new V3(), _fdr = new V3();
 
+// 자세 섞기(jb)에서 팔(팔꿈치·손)은 어깨 기준 상대 위치로 섞는다. 위치로 따로 섞으면 넘어지며 어깨가 손 위를 지나갈 때
+// 어깨-손이 0.1m까지 붙어 팔꿈치 방향이 한 프레임에 뒤집혔다(하프 위 0.135). k=0: 섞기 전 목표 자세의 어깨 기준 팔을 기억, k=1: 섞은 어깨에 다시 붙인다
+const _jbR = [new V3(), new V3(), new V3(), new V3()], _jbA = new V3(), _jbB = new V3(), _jbQ = new THREE.Quaternion(), _jbI = new THREE.Quaternion();
+function jbArmRel(Jn, F, k, w) {
+  for (let i = 0; i < 2; i++) {
+    const S = SH_IDX[i], E = EL_IDX[i], H = HA_IDX[i];
+    if (k === 0) { _jbR[i * 2].subVectors(Jn[E], Jn[S]); _jbR[i * 2 + 1].subVectors(Jn[H], Jn[S]); }
+    else for (const [j, r] of [[E, _jbR[i * 2]], [H, _jbR[i * 2 + 1]]]) {
+      // 방향은 구면 보간, 길이는 선형: 그냥 섞으면(위치 보간과 같다) 두 방향이 크게 다를 때 길이가 줄어 팔이 접혔다
+      const a = _jbA.subVectors(F[j], F[S]), la = a.length(), lb = r.length();
+      if (la < 1e-4 || lb < 1e-4) continue;
+      a.multiplyScalar(1 / la); _jbB.copy(r).multiplyScalar(1 / lb);
+      if (a.dot(_jbB) < -.98) continue; // 거의 반대 방향이면 돌 축이 정해지지 않는다: 위치 보간 그대로 둔다
+      _jbQ.setFromUnitVectors(a, _jbB); _jbQ.slerp(_jbI, 1 - w);
+      Jn[j].copy(a.applyQuaternion(_jbQ)).multiplyScalar(la + (lb - la) * w).add(Jn[S]);
+    }
+  }
+}
 class Fighter {
   constructor(g, idx, o) {
     this.g = g; this.idx = idx; this.name = o.name; this.col = o.col; this.css = o.css;
@@ -1063,10 +1081,14 @@ class Fighter {
             _FT[i].copy(_fv);
           }
           if (fa.td) this.tdHands(fa, u);
+          jbArmRel(this.J, _FT, 0);
           for (let i = 0; i < NJ; i++) this.J[i].lerpVectors(_FT[i], this.J[i], w);
+          jbArmRel(this.J, _FT, 1, w);
         } else {
           const h = jb.hold, w = sstep(h ? (u - h) / (1 - h) : u);
+          jbArmRel(this.J, jb.from, 0);
           for (let i = 0; i < NJ; i++) this.J[i].lerpVectors(jb.from[i], this.J[i], w);
+          jbArmRel(this.J, jb.from, 1, w);
           // 붙잡고 있는 동안 손을 서서히 놓는다: 손이 가슴 쪽으로 20%까지(팔꿈치는 절반) 당겨진다
           if (h && u < h) { const r = .2 * u / h; for (const j of [J.HAL, J.HAR]) this.J[j].lerp(jb.from[J.CHE], r); for (const j of [J.ELL, J.ELR]) this.J[j].lerp(jb.from[J.CHE], r * .5); }
         }
