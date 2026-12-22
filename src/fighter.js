@@ -211,6 +211,7 @@ class Fighter {
     else if (S === 'sprawl') { this.sprT -= dt; if (this.sprT <= 0) { this.state = 'stand'; this.sbT = .35; } }
     else if (S === 'reach') this.updateReach(dt, dist, o);
     if (this.strike) this.updateStrike(dt, o);
+    if (this.shB) { this.shB.t -= dt; if (this.shB.t <= 0 || this.state !== 'stand') this.shB = null; else if (!this.kickUp()) this.startShoot(this.shB.kind); }
     if (this.buf) { this.buf.t -= dt; if (this.buf.t <= 0) this.buf = null; else if (this.state === 'stand' && this.canChain(this.buf.n)) { this.startStrike(this.buf.n); this.buf = null; } }
     this.pos.addScaledVector(this.vel, dt); arenaClamp(this.pos, .35);
     const moving = Math.hypot(this.vel.x, this.vel.z) > .4;
@@ -227,8 +228,8 @@ class Fighter {
   }
   readActions(p, dist, o) {
     if (p.held(BTN.LT)) {
-      if (p.pressed(BTN.A)) return this.startShoot('double');
-      if (p.pressed(BTN.X)) return this.startShoot('single');
+      if (p.pressed(BTN.A)) return this.tryShoot('double');
+      if (p.pressed(BTN.X)) return this.tryShoot('single');
       if (p.pressed(BTN.Y)) return this.startReach();
       if (p.pressed(BTN.LT)) {
         if (o.state === 'down' && dist < 2) return this.g.pounce(this, o);
@@ -352,7 +353,12 @@ class Fighter {
     return [_f3.copy(Jn[KN_IDX[i]]), Jn[TOE_IDX[i]], .075];
   }
   // ---- 태클 ----
+  // 차는 발이 아직 떠 있으면(0.3m 위) 태클을 바로 걸지 않고 발이 내려올 때까지(최대 0.4초) 미뤄 둔다.
+  // 킥 도중 태클로 넘어가면 가슴 높이에 있던 발이 몇 프레임 만에 바닥으로 끌려 내려오며 무릎이 반대쪽으로 뒤집혔다(무릎 초속 33~43m)
+  kickUp() { const st = this.strike; return !!(st && st.d.limb === 'f' && this.J[FT_IDX[st.li]].y > .3); }
+  tryShoot(kind) { if (this.kickUp()) { this.shB = { kind, t: .4 }; return; } this.startShoot(kind); }
   startShoot(kind) {
+    this.shB = null;
     if (this.stam < 10) return;
     this.state = 'shoot'; this.dropStrike(); this.buf = null;
     this.sh = { kind, t: 0, id: ++SID, done: false };
