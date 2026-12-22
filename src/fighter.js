@@ -313,8 +313,11 @@ class Fighter {
       st.G.copy(this.ft[st.li].p); this.ft[st.li].t = 1;
       // 뒷발 킥: 앞발을 바깥 사선 앞으로 먼저 내딛어 골반이 열리고 무게중심이 디딤발 위로 온다(코칭 글의 '스텝 앤 피벗')
       const sp = this.ft[1 - st.li];
+      // 0.9m보다 가까우면 라운드킥(뒷발)을 찰 공간이 없어 발이 자기 엉덩이 옆을 지나며 다리가 다 접히고 무릎이 뒤집혔다(0.6m 0.23).
+      // 실제처럼 디딤발을 그만큼 뒤로 딛고, 무릎을 접어 올리는 동안(st의 70%) 몸도 뒤로 빼서 거리를 만든다(최대 0.3m)
+      { const o = this.opp, dd = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); st.bk = d.path === 'kick' && d.stepz ? clamp(.9 - dd, 0, .3) : 0; st.bkU = 0; }
       if (d.stepz && sp.t >= 1) {
-        sp.a.copy(sp.p); fl(sp.p.x, sp.p.z, this.yaw, -s * d.stepx, .07, d.stepz, sp.b); sp.t = 0; sp.air = false; sp.d = st.st * .42; st.kd = .36;
+        sp.a.copy(sp.p); fl(sp.p.x, sp.p.z, this.yaw, -s * d.stepx, .07, d.stepz - st.bk, sp.b); sp.t = 0; sp.air = false; sp.d = st.st * .42; st.kd = .36;
       }
     }
     this.aimAt(st, this.opp);
@@ -333,6 +336,7 @@ class Fighter {
     const st = this.strike; st.t += dt;
     if (st.t < st.st * .6) this.aimAt(st, o);
     const T = st.t;
+    if (st.bk > 0) { const u = sstep(Math.min(1, T / (st.st * .7))), du = u - st.bkU; st.bkU = u; const fw = fwdV(this.yaw, _f1); this.pos.x -= fw.x * st.bk * du; this.pos.z -= fw.z * st.bk * du; }
     if (T < st.st) { st.ph = 0; st.e = .88 * easeIn(T / st.st); }
     else if (T < st.st + st.ac) { st.ph = 1; st.e = .88 + .12 * ((T - st.st) / st.ac); }
     else {
