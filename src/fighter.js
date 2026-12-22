@@ -556,7 +556,7 @@ class Fighter {
     const o = this.opp; this.pos.set(this.rag.p[0].x, 0, this.rag.p[0].z); arenaClamp(this.pos, .5);
     this.yaw = Math.atan2(o.pos.x - this.pos.x, o.pos.z - this.pos.z);
     this.state = 'stand'; this.vel.set(0, 0, 0); this.initFeet(); this.buildStand(); this.pose.copy(this.tp); this.pv.zero();
-    this.jb = { from, t: 0, dur: 1.0 }; this.lockT = 1.0; this.rockT = 1.8;
+    this.jb = { from, t: 0, dur: 1.0, rise: true }; this.lockT = 1.0; this.rockT = 1.8;
   }
   ko(att, imp, how, det) {
     if (this.state === 'ko') return 'ko';
@@ -1115,8 +1115,20 @@ class Fighter {
           jbArmRel(this.J, _FT, 1, w);
         } else {
           const h = jb.hold, w = sstep(h ? (u - h) / (1 - h) : u);
+          // 넉다운에서 일어설 때: 누운 자세와 선 자세를 곧장 섞으면 몸이 뒤로 누운 채 공중으로 떠오르고 다리 하나가 막대처럼 섰다.
+          // 웅크린 자세(골반을 0.35m 낮추고 상체를 26° 앞으로 숙인 선 자세)를 거쳐 가는 2차 베지어로 섞는다
+          const rise = jb.rise;
+          if (rise) {
+            const S = this.J, P = _f5.copy(S[J.PEL]), fw = fwdV(this.yaw, _f3), q = _fq.setFromAxisAngle(_f4.set(fw.z, 0, -fw.x), .45), dy = .35;
+            for (let i = 0; i < NJ; i++) {
+              const C = _FF[i], leg = (i > J.HIPL && i <= J.TOEL) || i > J.HIPR;
+              if (leg) C.addVectors(S[i], jb.from[i]).multiplyScalar(.5); // 다리는 곧게 섞는다(웅크린 무릎을 거치게 하면 다리를 다시 맞출 때 무릎이 0.2m씩 튀었다)
+              else C.subVectors(S[i], P).applyQuaternion(q).add(P).addScaledVector(fw, -.1).y -= dy;
+            }
+          }
           jbArmRel(this.J, jb.from, 0);
-          for (let i = 0; i < NJ; i++) this.J[i].lerpVectors(jb.from[i], this.J[i], w);
+          if (rise) for (let i = 0; i < NJ; i++) { const a0 = (1 - w) * (1 - w), a1 = 2 * (1 - w) * w, a2 = w * w; this.J[i].multiplyScalar(a2).addScaledVector(jb.from[i], a0).addScaledVector(_FF[i], a1); }
+          else for (let i = 0; i < NJ; i++) this.J[i].lerpVectors(jb.from[i], this.J[i], w);
           jbArmRel(this.J, jb.from, 1, w);
           // 붙잡고 있는 동안 손을 서서히 놓는다: 손이 가슴 쪽으로 20%까지(팔꿈치는 절반) 당겨진다
           if (h && u < h) { const r = .2 * u / h; for (const j of [J.HAL, J.HAR]) this.J[j].lerp(jb.from[J.CHE], r); for (const j of [J.ELL, J.ELR]) this.J[j].lerp(jb.from[J.CHE], r * .5); }
