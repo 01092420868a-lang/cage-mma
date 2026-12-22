@@ -71,7 +71,10 @@ class CamRig {
       }
     }
     _c4.set(tp.x, 0, tp.z); arenaClamp(_c4, -1.2); tp.x = _c4.x; tp.z = _c4.z;
-    if (!this.init) { this.pos.copy(tp); this.look.copy(tl); this.vp.set(0, 0, 0); this.vl.set(0, 0, 0); this.init = true; }
+    if (!this.init) { this.pos.copy(tp); this.look.copy(tl); this.vp.set(0, 0, 0); this.vl.set(0, 0, 0); this.init = true; (this.tpf || (this.tpf = new V3())).copy(tp); (this.tlf || (this.tlf = new V3())).copy(tl); }
+    // 목표가 한 번에 바뀌면(가드→사이드에서 내려다보는 축이 45° 돎) 스프링이 첫 프레임에 바로 큰 가속으로 출발해 화면이 툭 움직였다.
+    // 목표를 짧게(시간상수 1/(4k)) 한 번 더 걸러 가속이 0에서부터 붙게 한다
+    if (mode !== 'fp') { const a = kexp(4 * k, dt); tp.copy(this.tpf.lerp(tp, a)); tl.copy(this.tlf.lerp(tl, a)); } else { this.tpf.copy(tp); this.tlf.copy(tl); }
     // 1인칭은 머리에 붙어 있어야 해서 그대로 바짝 따라간다. 나머지는 스프링(고유진동수 2k: 일정 속도로 따라갈 때 지연이 예전 lerp와 같다)
     if (mode === 'fp') { const a = kexp(k, dt); this.pos.lerp(tp, a); this.look.lerp(tl, a); this.vp.set(0, 0, 0); this.vl.set(0, 0, 0); }
     else { CamRig.spr(this.pos, this.vp, tp, 2 * k, dt); CamRig.spr(this.look, this.vl, tl, 2 * k, dt); }
