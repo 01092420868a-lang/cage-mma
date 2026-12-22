@@ -68,7 +68,7 @@ class Fighter {
     return lead ? [s * .13, .26 * k] : [s * .18, -.25 * k]; // 발 사이: 옆 31cm(어깨너비쯤), 앞뒤 51cm
   }
   initFeet() {
-    for (let i = 0; i < 2; i++) { const [x, z] = this.footLocal(i); fl(this.pos.x, this.pos.z, this.yaw, x, .07, z, this.ft[i].p); this.ft[i].t = 1; }
+    for (let i = 0; i < 2; i++) { const [x, z] = this.footLocal(i); fl(this.pos.x, this.pos.z, this.yaw, x, .07, z, this.ft[i].p); this.ft[i].t = 1; this.ft[i].air = false; }
   }
   tick(dt) {
     this.rtT += dt; this.ltT += dt; this.slipT += dt; this.dashCd -= dt; this.lockT -= dt; this.sprawlLock -= dt; this.counterT -= dt;
@@ -223,7 +223,7 @@ class Fighter {
       // 뒷발 킥: 앞발을 바깥 사선 앞으로 먼저 내딛어 골반이 열리고 무게중심이 디딤발 위로 온다(코칭 글의 '스텝 앤 피벗')
       const sp = this.ft[1 - st.li];
       if (d.stepz && sp.t >= 1) {
-        sp.a.copy(sp.p); fl(sp.p.x, sp.p.z, this.yaw, -s * d.stepx, .07, d.stepz, sp.b); sp.t = 0; sp.d = st.st * .42; st.kd = .36;
+        sp.a.copy(sp.p); fl(sp.p.x, sp.p.z, this.yaw, -s * d.stepx, .07, d.stepz, sp.b); sp.t = 0; sp.air = false; sp.d = st.st * .42; st.kd = .36;
       }
     }
     this.aimAt(st, this.opp);
@@ -477,6 +477,9 @@ class Fighter {
     if (f.u.lengthSq() < .0025) fwdV(this.yaw, f.u); f.u.normalize();
     fl(this.pos.x, this.pos.z, this.yaw, lx, .07, lz, f.b);
     f.t = 0; f.d = clamp(.14 + (f.a.y - .07) * .2, .14, .28);
+    // 끊긴 순간 발이 움직이던 속도를 이어받는다: 공중 스텝이 정지 상태에서 출발하면 회수하던 하이킥 발이 한 프레임에 멈춰 무릎이 0.16m 튀었다
+    const ddt = Math.max(this.g.dt || 1 / 60, 1 / 120); f.v0 = f.v0 || new V3(); f.v0.subVectors(this.J[FT_IDX[i]], this.Jp[FT_IDX[i]]).multiplyScalar(1 / ddt);
+    if (f.v0.lengthSq() > 64) f.v0.setLength(8); f.air = true; f.te = 0;
   }
   // ---- 발 스텝 ----
   updateFeet(dt) {
@@ -487,6 +490,7 @@ class Fighter {
       if (this.strike && this.strike.d.limb === 'f' && this.strike.li === i) continue;
       if (f.t < 1) {
         f.t = Math.min(1, f.t + dt / f.d); f.p.lerpVectors(f.a, f.b, sstep(f.t)); f.p.y = lerp(f.a.y, .07, sstep(f.t)) + Math.sin(PI * f.t) * .07; // 공중에서 시작한 스텝(끊긴 킥)은 그 높이에서 내려온다
+        if (f.air) { f.te += dt; f.p.addScaledVector(f.v0, .05 * (1 - Math.exp(-f.te / .05)) * (1 - sstep(f.t))); if (f.p.y < .07) f.p.y = .07; if (f.t >= 1) f.air = false; }
         if (f.a.y > .12 && f.u) { const H = this.J[HIP_IDX[i]], w = _f3.subVectors(f.p, H), c = w.lengthSq() - .32 * .32; if (c < 0) { const b = w.dot(f.u); f.p.addScaledVector(f.u, -b + Math.sqrt(b * b - c)); } }
         continue;
       }
@@ -498,7 +502,7 @@ class Fighter {
     if (worst >= 0 && this.ft[1 - worst].t >= 1 && !(this.strike && this.strike.d.limb === 'f') && !(this.state !== 'stand' && this.state !== 'idle' && this.state !== 'grapple')) {
       const f = this.ft[worst], [lx, lz] = this.footLocal(worst);
       f.a.copy(f.p); fl(this.pos.x + vx * .2, this.pos.z + vz * .2, yaw, lx, .07, lz, f.b);
-      f.t = 0; f.d = clamp(.2 - spd * .025, .11, .2) * (1 + (1 - clamp(this.hp.legs / 100, 0, 1)) * .8);
+      f.t = 0; f.air = false; f.d = clamp(.2 - spd * .025, .11, .2) * (1 + (1 - clamp(this.hp.legs / 100, 0, 1)) * .8);
     }
   }
   // ---- 탭아웃 뒤 ----
