@@ -22,6 +22,9 @@ const INJ = { oblBreak: .002, subBreak: .06, subRate: 26 };
 const ROCK_T = 4; // 휘청임 지속(초). 맞을 때마다 최소 1.2초로 다시 늘어난다
 const LIMB_J = [J.KNL, J.FTL, J.TOEL, J.KNR, J.FTR, J.TOER, J.ELL, J.HAL, J.ELR, J.HAR];
 const _f1 = new V3(), _f2 = new V3(), _f3 = new V3(), _f4 = new V3(), _fc = new V3(), _fc2 = new V3(), _fd = new V3();
+const _fb1 = new V3(), _fb2 = new V3(), _fb3 = new V3(), _fb4 = new V3(), _fb5 = new V3(), _fb6 = new V3(), _fb7 = new V3(), _fb8 = new V3();
+// p에서 선분 ab 위 가장 가까운 점을 out에 넣는다
+function segClosest(p, a, b, out) { out.subVectors(b, a); const L2 = out.lengthSq(), t = L2 > 1e-9 ? clamp(_fb6.subVectors(p, a).dot(out) / L2, 0, 1) : 0; return out.multiplyScalar(t).add(a); }
 const _fq = new QT(), _fq2 = new QT(), _fq3 = new QT(), _fq4 = new QT(), _fv = new V3();
 const mkJ = () => Array.from({ length: NJ }, () => new V3());
 const _FT = mkJ(), _FF = mkJ(), _fc3 = new V3(), _fc4 = new V3(), _fc5 = new V3(), _fc6 = new V3(), _fdr = new V3();
@@ -698,7 +701,8 @@ class Fighter {
       // 연타에서 다음 펀치가 시작될 때 손은 앞 펀치를 거두는 중이라 가드 자리에 없다. 펀치 중엔 손에 스프링이 없어(wl=∞)
       // 가드 자리에서 궤적을 시작하면 첫 프레임에 손이 순간이동한다(초속 15m). 시작 순간의 실제 손 위치와 가드의 차이를 기억해
       // 출발점에 더하고, 진행도 e가 0.6이 될 때까지 0으로 줄인다
-      if (!st.h0) { st.h0 = this.pose.h[i].clone().sub(G); st.pg = G.clone().sub(_f2.set(px, 0, pz)); }
+      if (!st.h0) { st.h0 = this.J[HA_IDX[i]].clone().sub(G); // 실제 손 위치에서 출발(잡으러 뻗은 팔은 포즈 목표가 팔 길이 밖이라 손이 0.37m 튀었다)
+        st.pg = G.clone().sub(_f2.set(px, 0, pz)); }
       // 펀치가 시작되며 가드 목표 자체가 한 프레임에 크게 바뀌면(커버를 풀 때 등) 손이 그만큼 튀었다(잽 시작 0.15m).
       // 몸 기준 가드 목표가 한 프레임에 2cm보다 크게 움직이면 넘친 몫을 오프셋에서 빼 상쇄한다(몸이 돌며 생기는 보통 움직임은 그대로 따른다)
       { const dg = _f2.set(px, 0, pz).sub(G).add(st.pg).negate(), L = dg.length(); if (L > .02) st.h0.addScaledVector(dg, -(1 - .02 / L)); st.pg.copy(G).sub(_f2.set(px, 0, pz)); }
@@ -714,7 +718,34 @@ class Fighter {
       } else P.h[i].lerpVectors(G, A, st.e);
       // 몸 전체 펀치: 목표가 팔 길이보다 멀어도 팔이 처음부터 다 펴지지 않게, 어깨-손 거리를 진행도(e)만큼만 허용한다.
       // 그래야 골반·어깨가 먼저 돌고 팔은 마지막에 뻗는다
-      if (d.chain) { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(P.h[i], sh), L = v.length(), Lm = .24 + .38 * st.e; if (L > Lm) P.h[i].copy(sh).addScaledVector(v, Lm / L); }
+      // 시작할 때 팔이 이미 뻗어 있었으면(잡으러 뻗은 팔 등) 그 길이에서 서서히 줄인다: 0.24m로 바로 묶으면 손이 한 프레임에 0.37m 끌려왔다
+      if (d.chain) { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(P.h[i], sh), L = v.length();
+        if (st.L0 == null) st.L0 = this.J[HA_IDX[i]].distanceTo(sh);
+        const Lm = Math.max(.24 + .38 * st.e, st.L0 * (1 - sstep(Math.min(1, st.e / .5)))); if (L > Lm) P.h[i].copy(sh).addScaledVector(v, Lm / L); }
+      // 접촉: 글러브가 상대 얼굴·몸통 속으로 파고들지 않게 한다(전에는 잽·크로스가 머리 속 16cm까지 들어갔다).
+      // 표면(머리 .19, 몸통 선분 .21) 밖으로 미는데, 들어선 깊이만큼 미는 방향을 바깥(법선)에서 어깨 쪽(-u)으로 기울인다:
+      // 들어서는 순간은 법선이라 위치가 이어지고(옆에서 들어오는 훅은 표면을 따라 미끄러진다), 정중앙을 겨눈 스트레이트는 얼굴 앞에서 멈춘다.
+      // 딱딱한 벽이면 초속 8m로 나가던 글러브가 한 프레임에 멈춰 팔꿈치가 0.25m 튀었다: 들어선 깊이 din을 6cm·tanh(din/6cm)만큼은 허용해
+      // 몇 cm에 걸쳐 눌리며 멈춘다. 판정 거리(머리 .185, 몸통 .225)보다 안쪽까지 들어가므로 적중은 그대로 잡힌다.
+      // 타격 시작·끝(진행도 e가 0 근처)에는 서서히 건다: 붙어 있을 때 가드 자리부터 제약 안이면 첫 프레임에 손이 튀었다
+      const o = this.opp;
+      if (o && o.state !== 'down' && o.state !== 'ko') {
+        const sh = this.J[SH_IDX[i]], u = _fb4.subVectors(P.h[i], sh), ul = u.length();
+        if (ul > 1e-4) {
+          u.multiplyScalar(1 / ul);
+          const oj = o.J, w = _fb5, kw = sstep(Math.min(1, st.e / .4)), H0 = _fb7.copy(P.h[i]);
+          // 머리·몸통 각각 원래 목표점 기준으로 민 양을 더한다(차례로 적용하면 둘이 번갈아 밀어 손이 프레임마다 10cm씩 떨렸다)
+          const dsum = _fb8.set(0, 0, 0);
+          for (let z = 0; z < 2; z++) {
+            const c = z ? segClosest(H0, _fb1.lerpVectors(oj[J.PEL], oj[J.CHE], .1), _fb2.lerpVectors(oj[J.PEL], oj[J.CHE], .95), _fb3) : oj[J.HEAD], R = z ? .21 : .19;
+            w.subVectors(H0, c); const wl = w.length(); if (wl >= R) continue;
+            const din = R - wl; w.addScaledVector(u, -.5 * din); const nl = w.length();
+            if (nl < 1e-5) continue;
+            dsum.add(w.multiplyScalar((R - .06 * Math.tanh(din / .06)) / nl).add(c).sub(H0));
+          }
+          P.h[i].copy(H0).addScaledVector(dsum, kw);
+        }
+      }
       if (d.path === 'hook') flDir(yaw, st.s, .35, -.2, P.ep[i]);
       else if (d.path === 'upp') flDir(yaw, st.s * .4, -1, -.3, P.ep[i]);
       else flDir(yaw, st.s * .5, -1, -.1, P.ep[i]);
