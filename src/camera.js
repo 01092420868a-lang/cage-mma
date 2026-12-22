@@ -43,9 +43,13 @@ class CamRig {
       const [dx, dz] = this.sdir(oc.x - fc.x, oc.z - fc.z, dt);
       const rx = -dz, rz = dx; // 오른쪽
       if (gr && gr.pos !== 'CLINCH') {
-        const ax = gr.A.x, az = gr.A.z;
-        tp.set(ax - dx * 2.2 + rx * 1.4, 2.0, az - dz * 2.2 + rz * 1.4);
-        tl.set(ax, .4, az); k = 3.5;
+        // 그라운드: 깔린 선수 몸이 놓인 축(A.yaw)의 옆에서 비스듬히 내려다본다(중계 화면처럼). 전에는 내 선수 등 뒤 2m 높이라
+        // 마운트·가드 위에서 내 몸이 상대를 거의 다 가렸다. 지금 카메라가 있는 쪽을 유지하고, 내 쪽(등 뒤)으로 조금 치우친다
+        // 사이드 컨트롤은 위 선수가 깔린 선수와 직각으로 엎드려 옆에서 보면 위 선수 엉덩이가 다 가린다: 축을 45° 돌린 대각선에서 본다
+        const ay = gr.A.yaw + (gr.pos === 'SIDE' ? PI / 4 : 0), ax = gr.A.x, az = gr.A.z, sx = Math.sin(ay), sz = Math.cos(ay);
+        let nx = -sz, nz = sx; if ((this.pos.x - ax) * nx + (this.pos.z - az) * nz < 0) { nx = -nx; nz = -nz; }
+        tp.set(ax + nx * 2.2 - dx * .9, 2.25, az + nz * 2.2 - dz * .9);
+        tl.set(ax, .35, az); k = 3.5;
       } else {
         tp.set(fc.x - dx * 2.7 + rx * .95, 1.8, fc.z - dz * 2.7 + rz * .95);
         tl.set(lerp(fc.x, oc.x, .75), 1.15, lerp(fc.z, oc.z, .75)); k = 5;
