@@ -1099,6 +1099,9 @@ class Fighter {
           else if (c < 0) {
             // 딱딱한 투영은 구에 들어가는 순간 손 속도가 꺾여(크로스·클린치에서 0.3 튐) 쓰지 않는다. 경계에서 0, 기울기도 0인 양(R(1-L/R)²)만큼 더한다
             const u = _f2.subVectors(this.J[SH_IDX[i]], this.J[J.CHE]); if (u.lengthSq() < 1e-6) fwdV(this.yaw, u); u.normalize();
+            // 미는 방향은 어깨→손(지름 방향)에 바깥 방향(u)을 조금 더한 것. u로만 밀면 손이 가슴 쪽에서 어깨로 다가올 때 어깨 바로 옆까지 끌려와
+            // 팔이 다 접히고 팔꿈치가 한 프레임에 0.4m 뒤집혔다(하프 아래 손). 지름 방향이 정해지지 않는 어깨 바로 위에서만 u가 이긴다
+            u.multiplyScalar(.05).add(w).normalize();
             const q = 1 - Math.sqrt(w.lengthSq()) / R; this.pose.h[i].addScaledVector(u, R * q * q);
           }
         } }
