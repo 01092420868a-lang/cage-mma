@@ -378,8 +378,10 @@ class Game {
       const asp = W / H; rig.f0 = rig.f0 || rig.cam.fov;
       rig.cam.fov = asp < 1.4 ? Math.min(100, 2 * Math.atan(Math.tan(rig.f0 * Math.PI / 360) * 1.4 / asp) * 180 / Math.PI) : rig.f0;
       rig.cam.aspect = asp;
-      // 타이틀 메뉴 뒤 데모 경기: 가로 화면에서는 메뉴 목록(왼쪽 45%)이 선수를 가렸다. 화면을 오른쪽으로 18% 밀어 선수를 메뉴 옆에 둔다
-      if (this.menu.open && this.cfg.mode === 'attract' && asp > 1.2) rig.cam.setViewOffset(W, H, -W * .18, 0, W, H); else if (rig.cam.view && rig.cam.view.enabled) rig.cam.clearViewOffset();
+      // 타이틀 메뉴 뒤 데모 경기와 결과 화면: 가로 화면에서는 왼쪽 메뉴 판(45%)이 선수를 가렸다. 화면을 오른쪽으로 18% 밀어 선수를 판 옆에 둔다(0.4초에 걸쳐)
+      { const want = this.menu.open && (this.cfg.mode === 'attract' || this.menu.scr === 'result') && asp > 1.2 ? .18 : 0;
+        this.vo = (this.vo || 0) + (want - (this.vo || 0)) * kexp(8, rdt);
+        if (this.vo > .002) rig.cam.setViewOffset(W, H, -W * this.vo, 0, W, H); else { this.vo = 0; if (rig.cam.view && rig.cam.view.enabled) rig.cam.clearViewOffset(); } }
       rig.cam.updateProjectionMatrix();
       r.setViewport(0, 0, W, H); r.render(this.scene, rig.cam);
     }
