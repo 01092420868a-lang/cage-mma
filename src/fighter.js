@@ -1410,6 +1410,10 @@ class Fighter {
           _fv.copy(o.J[kn]).addScaledVector(td.dir, .09).addScaledVector(td.side, td.kind === 'single' ? sd * .05 : 0);
         }
       } else _fv.copy(o.J[td.pk[i].j]).addScaledVector(UPV, .07);
+      // 몸이 겹치며 넘어가면 잡을 곳이 자기 어깨 5cm 안까지 들어와 접힌 팔의 팔꿈치 방향이 정해지지 않고 위아래로 뒤집혔다(0.18 튐).
+      // 어깨에서 0.3m 안으로 들어오면 넘어가는 방향(td.dir)으로 부드럽게 밀어낸다. 미는 쪽은 처음 0.3m 안에 들어온 프레임에 정해 두어 어깨를 지나쳐도 뒤집히지 않는다
+      { const q = Math.max(0, 1 - _fv.distanceTo(T[sh]) / .3), pk = td.pk[i];
+        if (q > 0) { if (pk.ps === undefined) pk.ps = _fc2.subVectors(_fv, T[sh]).dot(td.dir) >= 0 ? 1 : -1; _fv.addScaledVector(td.dir, pk.ps * .3 * q * q); } }
       _fc3.copy(T[el]); const hx = _fc4.copy(T[ha]);
       twoBone(T[sh], _fv, DIM.up, DIM.fo, _fc2.copy(td.side).multiplyScalar(sd).addScaledVector(UPV, -.4), _fc5, _fc6);
       T[el].lerpVectors(_fc3, _fc5, g); T[ha].lerpVectors(hx, _fc6, g);
