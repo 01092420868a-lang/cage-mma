@@ -860,7 +860,6 @@ class Fighter {
       // 하이킥은 높은 목표에서 곧장 내려오면 발이 자기 엉덩이 관절 15cm 옆을 지나 다리가 다 접혀도 못 닿고 무릎이 뒤집힌다:
       // 목표가 높을수록 당기는 점을 더 바깥·뒤·위로 둬서 발이 엉덩이를 비켜 돌아오게 한다
       const hk = clamp((h - .8) / .25, 0, 1);
-      st.dbg=[];const _q=(t)=>{(st.dbg||(st.dbg=[])).push(t+':'+P.f[i].x.toFixed(2)+','+P.f[i].y.toFixed(2)+','+P.f[i].z.toFixed(2));};/*TEMPDBG*/
       if (st.ph < 2) bez3(st.G, P1, P2, A, st.fp, P.f[i]);
       else if (st.spin) {
         // 스핀 스루: 다리가 몸 앞을 가로질러 계속 돌다가 반대쪽 앞에 떨어진다. 디딤 뒤에는 스텝으로 자세를 되찾는다
@@ -882,7 +881,6 @@ class Fighter {
       // 방향은 그대로라 발은 같은 궤적의 바깥 원을 돌고, 회수 때는 kx가 먼저 줄어 무릎이 다시 접힌다
       // 발이 아직 몸 옆·뒤에 있을 때 밀면 다리가 뒤로 쭉 뻗었다가 180° 넘게 휘돌아 '늘어나는' 것처럼 보였다:
       // 엉덩이→발 방향이 목표 쪽을 향한 만큼만 편다(무릎이 목표를 겨눈 뒤 정강이가 뻗는 실제 순서)
-      _q('bez');/*TEMPDBG*/
       if (!front && st.kx > 0) {
         // 높이는 그대로 두고 수평으로만 편다: 엉덩이→발 방향으로 밀면 하이킥 발이 머리 위(1.77m)로 솟아 다리가 장대처럼 섰다.
         // 실제 하이킥은 다리가 비스듬히(수평 위 40°쯤) 머리 옆을 감아 돈다
@@ -913,7 +911,6 @@ class Fighter {
       }
       // 회수 때 하이킥 발이 몸 앞을 가로질러 돌아오며 엉덩이 24cm 옆까지 붙어 지나가 다리가 다 접히고 무릎이 한 프레임에 30cm 튀었다.
       // 엉덩이와 발 사이를 최소 0.5m로 지킨다(엉덩이→발 방향으로만 밀어 위치에 대해 연속이다)
-      _q('ext');/*TEMPDBG*/
       if (!front && st.ph === 2) {
         const H = this.J[HIP_IDX[i]], v = _f3.subVectors(P.f[i], H), L = v.length(), m = .5 * Math.min(1, st.kc * 1.5);
         // 엉덩이→발 방향으로만 밀면 발 경로가 엉덩이 바로 옆(0.12m)을 지날 때 미는 방향이 한 프레임에 앞→아래로 바뀌어 발 목표가 0.55m 건너뛰고
@@ -927,7 +924,6 @@ class Fighter {
         { const mD = st.mD || (st.mD = new V3()), dtm = Math.max(0, st.t - (st.mT || st.t)); st.mT = st.t;
           const D = P.f[i].sub(f0); D.sub(mD); const lim = 6 * dtm, dl = D.length(); if (dl > lim) D.multiplyScalar(lim / dl); mD.add(D); P.f[i].copy(f0).add(mD); }
       }
-      _q('min');/*TEMPDBG*/
       // 몸통·머리 킥 발이 상대 몸 속으로 들어가지 않게 표면에서 멈춘다(미들킥 발이 몸통 축 7cm까지 들어갔다). 다리 킥은 위에서 펴기를 줄여 따로 막는다.
       // 차고 들어갈 때(kx)만 건다: 회수는 이미 빠져나오는 길이다
       if (st.tgt === 'body' || st.tgt === 'head') { const o = this.opp; if (o && o.state !== 'down' && o.state !== 'ko') {
@@ -937,7 +933,7 @@ class Fighter {
         // 펀치처럼, 맞은 상대 머리·몸통이 빠져도 눌려 있던 발이 한 프레임에 튀어 나가지 않게 밀어낸 양을 프레임마다 25%씩만 줄인다
         const D = P.f[i].sub(f0), cD = st.cD || (st.cD = new V3());
         if (cD.lengthSq() > D.lengthSq()) D.lerp(cD, .75);
-        cD.copy(D); P.f[i].add(f0); _q('con');/*TEMPDBG*/
+        cD.copy(D); P.f[i].add(f0);
       } }
       // 무릎 방향: 접을 때는 앞·위, 골반이 넘어가면(turn over) 무릎이 차는 방향(가로)을 향해 정강이가 수평으로 눕는다
       if (front) flDir(yaw, 0, 1, .6, P.kp[i]);
