@@ -859,9 +859,10 @@ class Fighter {
       // 몸 전체 펀치: 목표가 팔 길이보다 멀어도 팔이 처음부터 다 펴지지 않게, 어깨-손 거리를 진행도(e)만큼만 허용한다.
       // 그래야 골반·어깨가 먼저 돌고 팔은 마지막에 뻗는다
       // 시작할 때 팔이 이미 뻗어 있었으면(잡으러 뻗은 팔 등) 그 길이에서 서서히 줄인다: 0.24m로 바로 묶으면 손이 한 프레임에 0.37m 끌려왔다
+      // 그 길이를 끝까지(0.24m 쪽으로) 줄이면 커지는 허용 길이와 0.33m에서 만나 손이 0.12m 뒤로 끌려왔다가 다시 나갔다: 처음 길이의 20%까지만 줄인다
       if (d.chain) { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(P.h[i], sh), L = v.length();
         if (st.L0 == null) st.L0 = this.J[HA_IDX[i]].distanceTo(sh);
-        const Lm = Math.max(.24 + .38 * st.e, st.L0 * (1 - sstep(Math.min(1, st.e / .5)))); if (L > Lm) P.h[i].copy(sh).addScaledVector(v, Lm / L); }
+        const Lm = Math.max(.24 + .38 * st.e, st.L0 * (1 - .2 * sstep(Math.min(1, st.e / .5)))); if (L > Lm) P.h[i].copy(sh).addScaledVector(v, Lm / L); }
       // 접촉: 글러브가 상대 얼굴·몸통 속으로 파고들지 않게 한다(전에는 잽·크로스가 머리 속 16cm까지 들어갔다). 판정 거리(머리 .185, 몸통 .225)보다
       // 안쪽까지는 눌려 들어가므로 적중은 그대로 잡힌다. 타격 시작·끝(e가 0 근처)에는 서서히 건다(붙어 있을 때 첫 프레임에 손이 튀었다)
       const o = this.opp;
