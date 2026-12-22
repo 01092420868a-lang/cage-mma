@@ -377,7 +377,10 @@ class Game {
       // 세로 화면(휴대폰)에서는 가로 시야가 좁아지지 않게 세로 화각을 넓힌다
       const asp = W / H; rig.f0 = rig.f0 || rig.cam.fov;
       rig.cam.fov = asp < 1.4 ? Math.min(100, 2 * Math.atan(Math.tan(rig.f0 * Math.PI / 360) * 1.4 / asp) * 180 / Math.PI) : rig.f0;
-      rig.cam.aspect = asp; rig.cam.updateProjectionMatrix();
+      rig.cam.aspect = asp;
+      // 타이틀 메뉴 뒤 데모 경기: 가로 화면에서는 메뉴 목록(왼쪽 45%)이 선수를 가렸다. 화면을 오른쪽으로 18% 밀어 선수를 메뉴 옆에 둔다
+      if (this.menu.open && this.cfg.mode === 'attract' && asp > 1.2) rig.cam.setViewOffset(W, H, -W * .18, 0, W, H); else if (rig.cam.view && rig.cam.view.enabled) rig.cam.clearViewOffset();
+      rig.cam.updateProjectionMatrix();
       r.setViewport(0, 0, W, H); r.render(this.scene, rig.cam);
     }
     $('split').style.display = m === 'split' || m === 'splitfp' ? 'block' : 'none';
