@@ -546,8 +546,24 @@ class Grapple {
     dp.pel.addScaledVector(_g1, .04 * win - .07 * lose - sh);
     if (win > 0) ap.sp.multiply(QX(-.22 * win));
     if (lose > 0) {
-      _g2.copy(A.J[J.CHE]); _g2.y = Math.max(_g2.y, .15);
-      for (let i = 0; i < 2; i++) dp.h[i].lerp(_g2, .35 * lose);
+      // 막는 쪽이 앞서면 기술에 맞는 방어 손을 쓴다(온라인 게스트는 k가 없어 이름으로 정한다)
+      const n = sg.d.n, lim = (sg.k && sg.k.lim) || (/초크|^암 트라이앵글$/.test(n) ? 'neck' : 'arm');
+      if (lim === 'neck') {
+        // 목 조르기: 두 손으로 목을 감은 쪽 손목을 잡아 끌어내린다(핸드 파이팅)
+        const hd = D.J[J.HEAD], hi = A.J[J.HAL].distanceToSquared(hd) < A.J[J.HAR].distanceToSquared(hd) ? J.HAL : J.HAR;
+        _g2.copy(A.J[hi]); _g2.y = Math.max(.12, _g2.y - .05);
+        _g3.subVectors(D.J[J.SHR], D.J[J.SHL]).setY(0).normalize();
+        for (let i = 0; i < 2; i++) dp.h[i].lerp(_g4.copy(_g2).addScaledVector(_g3, i ? .04 : -.04), .6 * lose);
+      } else if (lim === 'arm') {
+        // 관절기: 잡힌 팔을 가슴 쪽으로 끌어 굽히고, 다른 손으로 그 손을 맞잡아 버틴다
+        _g2.addVectors(A.J[J.HAL], A.J[J.HAR]).multiplyScalar(.5);
+        const ti = D.J[J.HAL].distanceToSquared(_g2) < D.J[J.HAR].distanceToSquared(_g2) ? 0 : 1;
+        dp.h[ti].lerp(D.J[J.CHE], .3 * lose);
+        dp.h[1 - ti].lerp(dp.h[ti], .75 * lose);
+      } else {
+        _g2.copy(A.J[J.CHE]); _g2.y = Math.max(_g2.y, .15);
+        for (let i = 0; i < 2; i++) dp.h[i].lerp(_g2, .35 * lose);
+      }
       dp.sp.multiply(QX(-.18 * lose));
     }
   }
