@@ -1235,7 +1235,8 @@ class Fighter {
           this.inE += ddt;
         }
         for (let i = 0; i < 2; i++) {
-          refitLeg(Jn[HIP_IDX[i]], Jn[KN_IDX[i]], Jn[FT_IDX[i]], Jn[TOE_IDX[i]], Jn, i ? -1 : 1);
+          // 관성 보간은 팔만 건드리므로 다리는 다시 맞추지 않는다(전에는 여기서 고관절 범위를 다시 걸어, 무릎 돌림 속도 제한이 붙잡아 둔 무릎을
+          // 한 프레임에 반대편으로 옮겼다: 태클이 막혀 무릎을 꿇을 때 0.5m, 초속 33m)
           _fv.addVectors(Jn[SH_IDX[i]], Jn[HA_IDX[i]]).multiplyScalar(.5).negate().add(Jn[EL_IDX[i]]); if (_fv.lengthSq() < 1e-8) _fv.set(0, -1, 0);
           _fc2.copy(Jn[HA_IDX[i]]); twoBone(Jn[SH_IDX[i]], _fc2, DIM.up, DIM.fo, _fv, Jn[EL_IDX[i]], Jn[HA_IDX[i]]);
         }
