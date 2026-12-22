@@ -157,7 +157,10 @@ function subPose(gr, se, k) {
     } else if (n === '아메리카나') {
       // 가슴을 붙여 누르고, 상대 팔을 머리 옆 바닥에 ㄴ자로 눌러 손목을 들어 올린다
       ap.sp.slerp(_gq2.copy(qEul(1.15, 0, 0)), k); _g3.copy(ap.pel); _g3.y = Math.max(.28, ap.pel.y - .1); ap.pel.lerp(_g3, k);
-      toHand(.24, .06, .22);
+      // 손이 아직 멀면 목표를 바깥·위로 띄운다: 가슴 위 손이 곧장 머리 옆 바닥으로 가면 어깨 바로 위(0.12m)를 지나 팔꿈치가 한 프레임에 바닥으로 뒤집혔다(0.20).
+      // 서브미션이 바로 걸리면 k가 처음부터 1이라 진행도 대신 지금 손과 바닥 목표 사이 거리로 정한다
+      { _g4.copy(sh).addScaledVector(_g1, .24).addScaledVector(_g2, .22); _g4.y = .06;
+        const bl = sstep((df.J[HA_IDX[ai]].distanceTo(_g4) - .08) / .4); toHand(.24 + .14 * bl, .06 + .24 * bl, .22); }
       for (let i = 0; i < 2; i++) ap.h[i].lerp(_g3, k * (i ? .9 : 1));
       dp.ep[ai].lerp(_g4.copy(_g1).setY(-.3), k);
     } else if (n === '키무라') {
