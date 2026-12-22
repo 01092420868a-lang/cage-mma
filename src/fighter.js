@@ -20,6 +20,7 @@ let SID = 0;
 // subBreak 관절기 마무리 때 탭 대신 관절이 꺾일 확률(과부하에 비례해 커짐), subRate 깊게 걸린 관절기의 초당 과부하
 const INJ = { oblBreak: .002, subBreak: .06, subRate: 26 };
 const ROCK_T = 4; // 휘청임 지속(초). 맞을 때마다 최소 1.2초로 다시 늘어난다
+const PN_D = .75; // 쓰러진 상대를 바로 덮치는 거리(이보다 멀면 먼저 뛰어 들어간다)
 const LIMB_J = [J.KNL, J.FTL, J.TOEL, J.KNR, J.FTR, J.TOER, J.ELL, J.HAL, J.ELR, J.HAR];
 const _f1 = new V3(), _f2 = new V3(), _f3 = new V3(), _f4 = new V3(), _fc = new V3(), _fc2 = new V3(), _fd = new V3();
 const _fb1 = new V3(), _fb2 = new V3(), _fb3 = new V3(), _fb4 = new V3(), _fb5 = new V3(), _fb6 = new V3(), _fb7 = new V3(), _fb8 = new V3();
@@ -125,7 +126,7 @@ class Fighter {
     this.state = 'stand'; this.strike = null; this.buf = null; this.sh = null; this.gr = null; this.gs = null;
     this.stun = 0; this.rockT = 0; this.stumT = 0; this.stumX = 0; this.stumZ = 0; this.block = false; this.cover = false;
     this.rtT = 9; this.ltT = 9; this.slipT = 9; this.prevLm = 0; this.dashCd = 0; this.lockT = 0; this.sprawlLock = 0; this.sprw = false;
-    this.downT = 0; this.kdRound = 0; this.counterT = 0; this.unans = 0; this.unansT = 0; this.subDefLock = 0; this.riseT = 0; this.jb = null; this.tapAx = null; this.tapT = 0; this.tapLim = null;
+    this.downT = 0; this.kdRound = 0; this.counterT = 0; this.unans = 0; this.unansT = 0; this.subDefLock = 0; this.riseT = 0; this.pnT = 0; this.jb = null; this.tapAx = null; this.tapT = 0; this.tapLim = null;
     this.lean.x = this.lean.y = 0; for (const k in this.flk) this.flk[k] = 0;
     // 무릎·팔꿈치·발끝 방향 기억도 지운다: 새 라운드가 같은 자리에서 시작되면 지난 자세의 방향이 남아 무릎을 0.3m 비틀었다
     if (this.swh) this.swh.fill(false); if (this.tdh) this.tdh[0] = this.tdh[1] = false; this.rtdOn = false; this.sbT = 0; this.kdOk = false;
@@ -210,6 +211,7 @@ class Fighter {
       }
       // 상체가 상대에게 닿아 있으면 더 밀고 들어가지 못한다(제자리 헛걸음·몸 겹침 방지)
       if (this.ctW > 0 && S === 'stand') { const ux = o.pos.x - this.pos.x, uz = o.pos.z - this.pos.z, ul = Math.hypot(ux, uz) || 1, inn = (tvx * ux + tvz * uz) / ul; if (inn > 0) { tvx -= ux / ul * inn * this.ctW; tvz -= uz / ul * inn * this.ctW; } }
+      if (this.pnT > 0 && S === 'stand') { const ux = o.pos.x - this.pos.x, uz = o.pos.z - this.pos.z, ul = Math.hypot(ux, uz) || 1; tvx = ux / ul * 3; tvz = uz / ul * 3; }
       const ak = kexp(S === 'stand' || S === 'idle' ? 11 : 5, dt);
       this.vel.x += (tvx - this.vel.x) * ak; this.vel.z += (tvz - this.vel.z) * ak;
     }
@@ -218,6 +220,7 @@ class Fighter {
       if (m < .2) { ddx = -fw.x; ddz = -fw.z; } else { ddx /= m; ddz /= m; }
       this.vel.x += ddx * 3.3; this.vel.z += ddz * 3.3; this.stam -= 6; this.dashCd = .5;
     }
+    if (this.pnT > 0) { this.pnT -= dt; if (o.state !== 'down' || S !== 'stand' || this.g.gr) this.pnT = 0; else if (dist < PN_D) { this.pnT = 0; this.g.pounce(this, o); } }
     if (act) this.readActions(p, dist, o);
     if (S === 'shoot') this.updateShoot(dt, dist, o);
     // 막힌 태클·스프롤에서 일어설 때는 낮게 꿇은 자세에서 선 자세로 한 번에 목표가 바뀌어 무릎이 0.15m 튀었다: 섞기(jb)로 일어선다
@@ -253,7 +256,8 @@ class Fighter {
       if (p.pressed(BTN.X)) return this.tryShoot('single');
       if (p.pressed(BTN.Y)) return this.startReach();
       if (p.pressed(BTN.LT)) {
-        if (o.state === 'down' && dist < 2) return this.g.pounce(this, o);
+        // 쓰러진 상대에게 2m 밖에서 바로 덮치면 다리가 미끄러지며 0.45초에 2m를 날아갔다: 0.75m 안쪽이 아니면 먼저 뛰어 들어간 뒤 덮친다
+        if (o.state === 'down' && dist < 2) { if (dist < PN_D) return this.g.pounce(this, o); this.pnT = .8; return; }
         this.trySprawl(o);
       }
       return;
