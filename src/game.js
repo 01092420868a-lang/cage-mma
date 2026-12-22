@@ -768,7 +768,20 @@ Input.init(); Touch.init(); Net.init();
 const game = new Game();
 window.__mma = game;
 let _last = performance.now();
+// 화질 자동 조절: 화면이 초당 48프레임을 못 따라가면(평균 간격 21ms 초과가 3초 이어지면) 해상도 배율을 한 단계씩 낮춘다(2 → 1.5 → 1.25 → 1).
+// 태블릿에서 프레임이 끊기면 동작을 아무리 매끄럽게 만들어도 뚝뚝 끊겨 보인다. 백그라운드·일시 멈춤(간격 0.5초 이상)은 재지 않는다
+const PERF = { ema: 16.7, slow: 0, steps: [1.5, 1.25, 1] };
+function perfWatch(ms) {
+  if (document.hidden || ms > 500) return;
+  PERF.ema += (ms - PERF.ema) * .05;
+  PERF.slow = PERF.ema > 21 ? PERF.slow + ms : 0;
+  if (PERF.slow < 3000) return;
+  const r = game.renderer, nx = PERF.steps.find(s => s < r.getPixelRatio() - .01);
+  if (nx) { r.setPixelRatio(nx); r.setSize(innerWidth, innerHeight); }
+  PERF.slow = 0; PERF.ema = 16.7;
+}
 function loop(now) {
+  perfWatch(now - _last);
   const dt = Math.min(.05, (now - _last) / 1000); _last = now;
   Input.poll(); game.frame(dt); Input.endFrame();
   requestAnimationFrame(loop);
