@@ -557,6 +557,8 @@ class Fighter {
     const st = this.strike; if (!st) return; this.strike = null;
     if (st.d.limb === 'f' && !(st.ph === 2 && st.r > .85)) { this.inNew = true; this.inD = .25; this.inArm = -1; }
     if (st.d.limb !== 'f') return;
+    // 차던 중에 끊기면 킥 자세(몸 젖힘·골반 회전)가 한 프레임에 사라져 골반이 0.13m, 무릎이 0.15m 튀었다: 잠깐 몸 스프링을 무르게 해 따라가게 한다
+    if (!(st.ph === 2 && st.r > .85)) this.sbT = Math.max(this.sbT || 0, .25);
     const i = st.li, f = this.ft[i], [lx, lz] = this.footLocal(i);
     f.a.copy(this.J[FT_IDX[i]]); f.a.y = Math.max(.07, f.a.y); f.p.copy(f.a);
     // 공중 발이 내려오는 길이 골반 옆을 스치면 다리 IK 최소 길이(0.24m) 구를 따라 발이 반대편으로 휙 넘어간다(0.4m 튐).
