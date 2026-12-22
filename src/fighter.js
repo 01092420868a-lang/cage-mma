@@ -1088,6 +1088,14 @@ class Fighter {
       if (this.hbT > 0 && !this.gr) for (let i = 0; i < 2; i++) if (!(this.strike && this.strike.d.limb === 'h' && this.strike.li === i)) wl[i] = Math.min(wl[i], 2.15 * (10 + 14 * (1 - this.hbT / .2)));
       if (this.wasRag) { this.pv.zero(); this.wasRag = false; }
       springPose(this.pose, this.pv, this.tp, w, wl, dt);
+      // 태클이 막혀 꿇는 동안 발 목표는 엉덩이가 내려오는 만큼 앞으로 당겨지는데(무릎이 앞 바닥에 꿇을 자리), 느린 스프링으로 따라가는 발이
+      // 0.25m 뒤처져 무릎이 앞으로 못 꿇고 옆으로 0.47m 벌어졌다가 0.5초 동안 바닥을 미끄러져 모였다. 스프링을 거친 발에도 같은 한계를 건다.
+      // 엉덩이가 이미 낮을 때 막히면 한계가 처음부터 걸려 발이 한 프레임에 당겨지므로 막힌 뒤 0.16초에 걸쳐 건다
+      this.skT = this.state === 'stuffed' ? (this.skT || 0) + (dt || 1 / 60) : 0;
+      if (this.state === 'stuffed') for (let i = 0; i < 2; i++) {
+        const H = this.J[HIP_IDX[i]], fw = fwdV(this.yaw, _f2), a = Math.sqrt(Math.max(0, DIM.th * DIM.th - Math.pow(Math.max(0, H.y - .07), 2))), f = this.pose.f[i];
+        const rel = (f.x - H.x) * fw.x + (f.z - H.z) * fw.z, mn = a - DIM.sh * .96; if (rel < mn) { f.addScaledVector(fw, (mn - rel) * sstep(this.skT / .16)); const v = this.pv.f[i], vr = v.dot(fw); if (vr < 0) v.addScaledVector(fw, -vr); }
+      }
       // 목표만 어깨 구 밖에 두면, 가드(어깨 위)에서 상대 가슴(어깨 앞 아래)으로 내려가는 손의 이동 경로가 어깨 17cm까지 붙어 팔꿈치가 뒤집혔다.
       // 스프링을 거친 손에도 같은 제한(예측 어깨에서 0.26m, 앞·아래 고정 방향으로 밀기)을 건다
       // 다른 상태(그라운드 하위에서 자기 어깨 쪽으로 손을 끌어당길 때 등)도 손이 어깨 7cm까지 붙어 팔꿈치가 뒤집혔다:
