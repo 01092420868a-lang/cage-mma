@@ -5,6 +5,7 @@
 // 받은 데이터는 상대가 보낸 것이라 믿지 않는다: 글자는 textContent로만 넣고, 숫자는 범위를 자른다.
 // claude.ai 밖(GitHub Pages 등)에서 열면 room 대신 P2P(WebRTC, PeerJS)로 붙는다. 계정이 필요 없다.
 const NET_V = 1;
+const _netO = { J: null, p: null, ok: -1 }; // 게스트 보간 결과(선수 하나분)
 // ---- P2P 전송: room 핸들과 같은 모양(presence / onPeers / leave)으로 감싼다 ----
 // 신호 교환은 PeerJS 공개 서버(0.peerjs.com), 연결 후 데이터는 두 기기 사이로 직접 오간다.
 // 주소 뒤 ?peer=host:port 로 신호 서버를 바꿀 수 있다(시험용 로컬 서버).
@@ -81,7 +82,7 @@ const Net = {
   usable() { return this.mode === 'p2p' || !!this.room; },
   async open(role, code) {
     await this.leave();
-    this.role = role; this.code = code; this.other = null; this.snap = null; this.inp = null; this.inC = null; this.flC = 0; this.lastEv = 0; this.evq = []; this.evId = 0;
+    this.role = role; this.code = code; this.other = null; this.snap = null; this.sb = []; this.sOff = null; this.inp = null; this.inC = null; this.flC = 0; this.lastEv = 0; this.evq = []; this.evId = 0;
     try { this.r = this.mode === 'p2p' ? await P2P.join(code, role) : await this.room.join('mma-' + code); }
     catch (e) { this.role = null; return e && e.code || 'error'; }
     this.r.presence({ role, v: NET_V });
@@ -91,7 +92,7 @@ const Net = {
   async leave() {
     if (this.offP) { this.offP(); this.offP = null; }
     if (this.r) { const r = this.r; this.r = null; try { await r.leave(); } catch (e) { } }
-    this.role = null; this.other = null; this.snap = null;
+    this.role = null; this.other = null; this.snap = null; this.sb = []; this.sOff = null;
   },
   // 상대 찾기: 나와 다른 역할을 가진 첫 사람
   onPeers(ch) {
@@ -101,7 +102,7 @@ const Net = {
     if (p.presence.v !== NET_V) { game.toast('상대와 게임 버전이 달라요. 둘 다 새로고침하세요'); return; }
     const first = !this.other || this.other !== p.peer; this.other = p.peer;
     if (this.role === 'host') { this.inp = p.presence.in || null; if (first) game.netStart('host'); }
-    else { const s = p.presence.s; if (s && (!this.snap || s.q !== this.snap.q)) { this.snap = s; if (first || game.netMode !== 'guest') game.netStart('guest'); } }
+    else { const s = p.presence.s; if (s && (!this.snap || s.q !== this.snap.q)) { this.snap = s; this.pushSnap(s); if (first || game.netMode !== 'guest') game.netStart('guest'); } }
   },
   lost(why) {
     if (!this.role) return;
@@ -143,6 +144,44 @@ const Net = {
     if (k === this.lastK) return; this.lastK = k;
     this.r.presence({ in: { h, c: this.myC.slice(), a, f: this.myFl, fd: this.myFd || null, kind: dev.kind } }).catch(() => { });
   },
+  // --- 게스트: 받은 관절을 호스트 시각 기준으로 보간 ---
+  // 스냅샷은 초당 30번 오고 도착 간격이 들쭉날쭉하다. 가장 최근 것 쪽으로 지수 평활하면 새 것이 올 때마다 속도가 꺾여
+  // 관절 가속이 실제보다 40% 컸다(모의 시험). 보낸 시각(ht)으로 줄 세워, 지금보다 조금(D) 이전 시각을 Catmull-Rom으로 보간한다.
+  // D는 도착 지터만큼 스스로 늘고 준다. 다음 스냅샷이 아직 없으면 마지막 속도로 0.05초까지만 이어 간다
+  pushSnap(s) {
+    if (typeof s.ht !== 'number' || !Array.isArray(s.F)) return;
+    const now = performance.now() / 1000, ht = s.ht / 1000, sb = this.sb || (this.sb = []);
+    if (sb.length && ht < sb[sb.length - 1].ht - 5) sb.length = 0; // 호스트 시계가 되돌아감(재시작)
+    const F = s.F.slice(0, 2).map(d => d && Array.isArray(d.J) && d.J.length === NJ * 3 ? { J: d.J.map(v => clamp(+v || 0, -2e4, 2e4) / 1000), p: Array.isArray(d.p) ? [clamp(+d.p[0] || 0, -2e4, 2e4) / 1000, clamp(+d.p[1] || 0, -2e4, 2e4) / 1000] : null } : null);
+    let i = sb.length; while (i > 0 && sb[i - 1].ht > ht) i--; if (i > 0 && sb[i - 1].ht === ht) return;
+    sb.splice(i, 0, { ht, F }); if (sb.length > 12) sb.shift();
+    const d = ht - now; if (this.sOff === null || d > this.sOff) this.sOff = d; else this.sOff += (d - this.sOff) * .02;
+    this.sJit = Math.max((this.sJit || 0) * .995, this.sOff - d);
+    if (!(this.sD > 0)) this.sD = .08;
+  },
+  // i번 선수의 보간된 관절(54개 숫자)과 위치를 out에 넣는다. 못 하면 false
+  interp(i, out) {
+    const sb = this.sb; if (!sb || sb.length < 2 || this.sOff === null) return false;
+    if (i === 0) { const want = .035 + this.sJit + .02; this.sD += (want - this.sD) * (want > this.sD ? .2 : .01); }
+    const rt = performance.now() / 1000 + this.sOff - this.sD;
+    let k = 0; while (k < sb.length && sb[k].ht <= rt) k++;
+    const G = n => sb[Math.max(0, Math.min(sb.length - 1, n))].F[i];
+    if (k === 0) { const a = G(0); if (!a) return false; out.J = a.J; out.p = a.p; return true; }
+    if (k >= sb.length) { // 다음 것이 아직 없다: 마지막 두 개의 속도로 조금만 이어 간다
+      const b = sb[sb.length - 1], a = sb[sb.length - 2], B = b.F[i], A = a.F[i]; if (!B) return false; if (!A) { out.J = B.J; out.p = B.p; return true; }
+      const e = Math.min(rt - b.ht, .05) / Math.max(1e-3, b.ht - a.ht);
+      out.J = B.J.map((v, j) => v + (v - A.J[j]) * e); out.p = B.p && A.p ? [B.p[0] + (B.p[0] - A.p[0]) * e, B.p[1] + (B.p[1] - A.p[1]) * e] : B.p; return true;
+    }
+    const s1 = sb[k - 1], s2 = sb[k], s0 = sb[Math.max(0, k - 2)], s3 = sb[Math.min(sb.length - 1, k + 1)];
+    const P0 = s0.F[i], P1 = s1.F[i], P2 = s2.F[i], P3 = s3.F[i]; if (!P1 || !P2 || !P0 || !P3) return false;
+    const h = s2.ht - s1.ht, u = clamp((rt - s1.ht) / Math.max(1e-3, h), 0, 1), u2 = u * u, u3 = u2 * u;
+    const c1 = 2 * u3 - 3 * u2 + 1, c2 = u3 - 2 * u2 + u, c3 = -2 * u3 + 3 * u2, c4 = u3 - u2;
+    const t02 = h / Math.max(1e-3, s2.ht - s0.ht), t13 = h / Math.max(1e-3, s3.ht - s1.ht);
+    const H = (a, b, c, d) => c1 * b + c2 * (c - a) * t02 + c3 * c + c4 * (d - b) * t13;
+    out.J = P1.J.map((v, j) => H(P0.J[j], v, P2.J[j], P3.J[j]));
+    out.p = P0.p && P1.p && P2.p && P3.p ? [H(P0.p[0], P1.p[0], P2.p[0], P3.p[0]), H(P0.p[1], P1.p[1], P2.p[1], P3.p[1])] : P1.p;
+    return true;
+  },
   // --- 호스트: 경기 상태를 presence로 ---
   rec(type, ...a) { if (this.role !== 'host' || !game.netMode) return; this.evq.push([++this.evId, type, ...a]); if (this.evq.length > 14) this.evq.shift(); },
   sendSnap(g, dt) {
@@ -157,7 +196,7 @@ const Net = {
       sb: (sg => sg ? { k: sg.kind, a: sg.atk.idx, n: sg.d.n, x: +sg.x.toFixed(3), na: sg.na, nd: sg.nd,
         pa: +sg.pa.toFixed(3), pd: +sg.pd.toFixed(3), wa: +sg.wa.toFixed(3), wd: +sg.wd.toFixed(3), ov: sg.ov ? 1 : 0 } : null)(gr.struggle()) } : null;
     const kind = this.inp && this.inp.kind;
-    const s = { q: (this.q = (this.q || 0) + 1), ph: g.phase, pt: Math.round(g.phaseT * 10) / 10, tm: Math.round(g.timer * 10) / 10, rd: g.round, n: g.cfg.rounds, F: g.F.map(fs), g: gi, e: this.evq,
+    const s = { q: (this.q = (this.q || 0) + 1), ht: Math.round(performance.now()) % 1e9, ph: g.phase, pt: Math.round(g.phaseT * 10) / 10, tm: Math.round(g.timer * 10) / 10, rd: g.round, n: g.cfg.rounds, F: g.F.map(fs), g: gi, e: this.evq,
       L: kind === 'touch' ? g.touchLayout(gf) : null, cx: kind !== 'touch' ? g.ctxFor(gf) : null, tele: g.cfg.tele ? 1 : 0 };
     if (g.phase === 'over' && g.result) {
       const r = g.result; s.res = { w: r.w ? r.w.idx : -1, m: r.method, d: r.detail || '', r: r.round, t: Math.round(r.time) };

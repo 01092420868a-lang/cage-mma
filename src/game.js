@@ -257,13 +257,15 @@ class Game {
     (s.F || []).slice(0, 2).forEach((d, i) => {
       const f = F[i]; if (!d || !Array.isArray(d.J) || d.J.length !== NJ * 3) return;
       const first = !f.tJ; f.tJ = d.J;
-      for (let j = 0; j < NJ; j++) {
+      _netO.ok = -1;
+      if (!first && Net.interp(i, _netO)) { _netO.ok = i; for (let j = 0; j < NJ; j++) f.J[j].set(_netO.J[j * 3], _netO.J[j * 3 + 1], _netO.J[j * 3 + 2]); }
+      else for (let j = 0; j < NJ; j++) {
         const x = num(d.J[j * 3], -2e4, 2e4) / 1000, y = num(d.J[j * 3 + 1], -2e4, 2e4) / 1000, z = num(d.J[j * 3 + 2], -2e4, 2e4) / 1000;
         if (first) f.J[j].set(x, y, z); else f.J[j].lerp(_g1.set(x, y, z), k);
       }
       ['head', 'body', 'legs'].forEach((z, n) => { f.hp[z] = num(d.hp && d.hp[n], -50, 100); f.cap[z] = num(d.cap && d.cap[n], 0, 100); });
       f.stam = num(d.st, 0, STAM_MAX); f.stamMax = num(d.sm, 0, STAM_MAX); f.state = String(d.s || 'stand'); f.rockT = d.rk ? 1 : 0;
-      f.yaw = num(d.y, -10, 10); if (Array.isArray(d.p)) f.pos.set(num(d.p[0], -2e4, 2e4) / 1000, 0, num(d.p[1], -2e4, 2e4) / 1000);
+      f.yaw = num(d.y, -10, 10); if (!first && _netO.p && _netO.ok === i) f.pos.set(_netO.p[0], 0, _netO.p[1]); else if (Array.isArray(d.p)) f.pos.set(num(d.p[0], -2e4, 2e4) / 1000, 0, num(d.p[1], -2e4, 2e4) / 1000);
       if (Array.isArray(d.ij) && d.ij.length === 11) d.ij.forEach((v, n) => { if (n < 5) f.inj.br[n] = num(v, 0, 100); else f.inj.jt[n - 5] = num(v, 0, 100); });
       f.mq.update(f.J); f.mq.setDamage(f.hp.head); f.mq.setInjury(f.inj);
     });
