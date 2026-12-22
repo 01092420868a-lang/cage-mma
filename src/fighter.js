@@ -1384,7 +1384,7 @@ class Fighter {
   // 거는 쪽 손은 상대 무릎 뒤를 감고, 당하는 쪽 손은 거는 쪽 어깨를 누른다. 끝으로 갈수록 그래플 자세(w)가 덮는다
   tdHands(fa, u) {
     const td = fa.td, o = td.o, T = _FT;
-    const rp = td.kind === 'body' ? .4 : td.att ? .22 : .15; // 클린치는 손이 목에서 허리까지 멀리 옮겨 가므로 천천히
+    const rp = td.kind === 'body' ? .4 : td.att ? .22 : .25; // 당하는 쪽도 높은 가드에서 상대 어깨까지 팔꿈치가 0.5m 돌아 내려가므로 0.15면 7프레임 만에 휙 돌았다(팔꿈치 0.16 튐) // 클린치는 손이 목에서 허리까지 멀리 옮겨 가므로 천천히
     const g = sstep(Math.min(1, u / rp)) * (1 - sstep(clamp((u - (td.att ? .5 : .4)) / .35, 0, 1)));
     if (g <= 0) return;
     for (let i = 0; i < 2; i++) {
