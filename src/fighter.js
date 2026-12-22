@@ -1026,8 +1026,9 @@ class Fighter {
     for (let k = 0; k < 2; k++) {
       if (td.kind === 'single' && k !== td.leg) continue;
       const ft = FT_IDX[k], sd = td.side.dot(_fc2.subVectors(F[HIP_IDX[k]], P)) > 0 ? 1 : -1;
-      _fv.set(P.x, F[ft].y, P.z).addScaledVector(td.side, sd * .1).addScaledVector(td.dir, -.1);
-      if (td.kind === 'single') _fv.y += .25; // 잡힌 다리는 들린다
+      _fv.set(P.x, F[ft].y, P.z).addScaledVector(td.side, sd * .1).addScaledVector(td.dir, td.kind === 'single' ? -.3 : -.1);
+      // 잡힌 다리는 거는 쪽 허리 높이로 끌려 들린다(싱글렉). 0.25m만 들면 더블렉과 구별되지 않았다
+      if (td.kind === 'single') _fv.y += .42;
       _fv.lerpVectors(F[ft], _fv, m);
       const dT = _fc2.subVectors(_fv, F[ft]);
       _FF[TOE_IDX[k]].add(dT);
@@ -1038,7 +1039,7 @@ class Fighter {
     }
     // 무릎이 꺾이며 엉덩이가 뒤로 빠진다: 선 자세 그대로 발목을 축으로 넘어가면 판자처럼 뻣뻣해 보였다.
     // 상체·골반을 최대 0.2m 내리고 0.08m 뒤로 뺀 뒤, 두 다리를 거는 쪽으로 굽혀 다시 맞춘다(잡힌 다리는 위에서 이미 맞춤)
-    const c = sstep(Math.min(1, u / .45));
+    const c = sstep(Math.min(1, u / .45)) * (td.kind === 'single' ? .6 : 1); // 싱글렉은 한 발로 버티므로 덜 주저앉는다
     if (c > 0) {
       for (const j of TD_UP_J) { _FF[j].y -= .2 * c; _FF[j].addScaledVector(td.dir, .08 * c); }
       for (let k = 0; k < 2; k++) {
