@@ -726,6 +726,10 @@ class Fighter {
       } else if (S === 'stuffed') {
         fl(this.pos.x, this.pos.z, yaw, s * .22, .06, .42, P.h[i]);
         fl(this.pos.x, this.pos.z, yaw, s * .15, .07, -.45, P.f[i]); flDir(yaw, 0, -1, .6, P.kp[i]); flDir(yaw, 0, -.2, -1, P.td[i]);
+        // 엉덩이가 낮은데 발이 엉덩이 뒤로 멀면 무릎이 앞쪽 바닥 밑으로 가야 해서, 바닥 제한이 무릎을 옆으로 0.15m 밀어냈다.
+        // 지난 프레임 엉덩이 높이로 무릎이 바닥(0.07) 위 앞쪽에 꿇을 수 있는 만큼만 발을 뒤에 둔다
+        { const H = this.J[HIP_IDX[i]], fw = fwdV(yaw, _f2), a = Math.sqrt(Math.max(0, DIM.th * DIM.th - Math.pow(Math.max(0, H.y - .07), 2)));
+          const rel = (P.f[i].x - H.x) * fw.x + (P.f[i].z - H.z) * fw.z, mn = a - DIM.sh * .96; if (rel < mn) P.f[i].addScaledVector(fw, mn - rel); }
       } else if (S === 'sprawl') {
         // 두 팔은 상대 등을 넘어 옆구리(광배)를 감싸고, 발은 골반에서 다리 길이만큼 뒤로 벌려 발끝으로 딛는다
         P.h[i].copy(o.J[J.CHE]).addScaledVector(leftV(o.yaw, _f2), -s * .2); P.h[i].y -= .07;
