@@ -86,6 +86,13 @@ function hipFit(H, K, F, pq, sd, AX) {
     const v = hipViol(H, _lt, X, Y, Z, sd) + Math.abs(th) * .5; // 같은 수준이면 덜 돌린 쪽
     if (v < bv) { bv = v; best = th; }
   }
+  // 7.5° 간격으로만 찾으면 범위 경계를 지날 때 무릎이 한 번에 7.5°씩(반지름 0.3m면 4cm) 건너뛰고, 경계가 움직이는 동안 옆으로 덜컥거렸다(팁킥 무릎 0.14).
+  // 찾은 각과 그보다 0 쪽으로 한 칸 앞 사이에서 범위 경계를 이분법으로 다듬는다(경계가 연속으로 움직이면 무릎도 연속으로 움직인다)
+  if (best !== 0) {
+    const v0 = n => { _lt.copy(c).addScaledVector(e1, r * Math.cos(n)).addScaledVector(e2, r * Math.sin(n)); return _lt.y < KNEE_FLOOR ? Infinity : hipViol(H, _lt, X, Y, Z, sd); };
+    if (v0(best) <= 0) { let a = best - Math.sign(best) * (Math.PI / 24), b = best; if (Math.sign(a) !== Math.sign(best)) a = 0;
+      if (v0(a) > 0) { for (let it = 0; it < 10; it++) { const m = (a + b) / 2; if (v0(m) > 0) a = m; else b = m; } best = b; } }
+  }
   K.copy(c).addScaledVector(e1, r * Math.cos(best)).addScaledVector(e2, r * Math.sin(best));
 }
 // 다리 하나를 제한 안에서 푼다: 발 목표는 바닥 위로, 무릎은 150° 이하로, 무릎은 바닥 위로, 고관절은 가동 범위 안으로

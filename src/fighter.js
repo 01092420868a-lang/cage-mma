@@ -813,6 +813,9 @@ class Fighter {
         // 오블리크 킥: 무릎을 들어 발을 상대 무릎 위 앞에 띄운 뒤(P2) 아래·앞으로 밟아 내린다(목표보다 4cm 아래까지 찍고 지나간다).
         // 고관절을 바깥으로 돌려 무릎과 발끝이 함께 바깥을 향하고, 뒤꿈치·발바닥이 상대 무릎에 닿는다
         const A = _f4.copy(st.aim).addScaledVector(fw, .05); A.y = Math.max(.12, A.y - .04);
+        // 상대가 멀면 목표(상대 무릎)가 다리 닿는 거리 밖이라 발이 끝에서 덜컥 멈췄다(1.4~2.6m에서 발·무릎 0.12~0.15): 엉덩이에서 0.95m부터 1.1m까지 부드럽게 당긴다(다리 길이 0.91m 바로 바깥. 0.85~1.0m로 더 당기면 발은 좋아졌지만 다리가 덜 펴져 무릎이 0.17 튀었다)
+        { const H = Jn[HIP_IDX[i]], v = _f3.subVectors(A, H), L = v.length(), R0 = .95, R1 = 1.1;
+          if (L > R0) A.copy(H).addScaledVector(v, (R0 + (R1 - R0) * Math.tanh((L - R0) / (R1 - R0))) / L); }
         const P1 = fl(px, pz, yaw, s * .14, d.ch, .1, _fc), P2 = _fc2.lerpVectors(P1, A, .55); P2.y = Math.max(A.y + .22, d.ch);
         st.dir.subVectors(A, st.G).normalize();
         if (st.ph < 2) bez3(st.G, P1, P2, A, st.fp, P.f[i]); else bez(A, P1, st.G, 1 - st.fp, P.f[i]);
