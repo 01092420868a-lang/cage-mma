@@ -23,6 +23,7 @@ const ROCK_T = 4; // 휘청임 지속(초). 맞을 때마다 최소 1.2초로 �
 const LIMB_J = [J.KNL, J.FTL, J.TOEL, J.KNR, J.FTR, J.TOER, J.ELL, J.HAL, J.ELR, J.HAR];
 const _f1 = new V3(), _f2 = new V3(), _f3 = new V3(), _f4 = new V3(), _fc = new V3(), _fc2 = new V3(), _fd = new V3();
 const _fb1 = new V3(), _fb2 = new V3(), _fb3 = new V3(), _fb4 = new V3(), _fb5 = new V3(), _fb6 = new V3(), _fb7 = new V3(), _fb8 = new V3();
+const _fcH = new V3(); // 펀치 접촉 전 손 목표
 // p에서 선분 ab 위 가장 가까운 점을 out에 넣는다
 function segClosest(p, a, b, out) { out.subVectors(b, a); const L2 = out.lengthSq(), t = L2 > 1e-9 ? clamp(_fb6.subVectors(p, a).dot(out) / L2, 0, 1) : 0; return out.multiplyScalar(t).add(a); }
 // 손 목표 h를 상대 관절 oj의 머리(중심에서 .19)·몸통(골반→가슴 선분에서 .21) 표면 밖으로 민다(sh: 자기 어깨, kw: 거는 정도 0~1).
@@ -778,7 +779,13 @@ class Fighter {
       // 접촉: 글러브가 상대 얼굴·몸통 속으로 파고들지 않게 한다(전에는 잽·크로스가 머리 속 16cm까지 들어갔다). 판정 거리(머리 .185, 몸통 .225)보다
       // 안쪽까지는 눌려 들어가므로 적중은 그대로 잡힌다. 타격 시작·끝(e가 0 근처)에는 서서히 건다(붙어 있을 때 첫 프레임에 손이 튀었다)
       const o = this.opp;
-      if (o && o.state !== 'down' && o.state !== 'ko') softContact(P.h[i], this.J[SH_IDX[i]], o.J, sstep(Math.min(1, st.e / .4)));
+      if (o && o.state !== 'down' && o.state !== 'ko') {
+        // 눌려 있던 손은 상대 머리가 빠져도 한 프레임에 풀리지 않는다(빠지는 순간 막혀 있던 손이 18cm 튀어 나갔다): 밀어낸 양이 줄 때는 프레임마다 25%씩만 줄인다
+        const h0 = _fcH.copy(P.h[i]); softContact(P.h[i], this.J[SH_IDX[i]], o.J, sstep(Math.min(1, st.e / .4)));
+        const D = P.h[i].sub(h0), cD = st.cD || (st.cD = new V3());
+        if (cD.lengthSq() > D.lengthSq()) D.lerp(cD, .75);
+        cD.copy(D); P.h[i].add(h0);
+      }
       if (d.path === 'hook') flDir(yaw, st.s, .35, -.2, P.ep[i]);
       else if (d.path === 'upp') flDir(yaw, st.s * .4, -1, -.3, P.ep[i]);
       else flDir(yaw, st.s * .5, -1, -.1, P.ep[i]);
