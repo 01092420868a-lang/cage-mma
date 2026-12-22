@@ -676,7 +676,7 @@ class Fighter {
     // 제자리 바운스: 두 발을 딛은 채 무릎으로 초당 1.7번 1.8cm쯤 오르내리고 어깨가 살짝 따라 숙는다(사람마다 박자가 다르다)
     const bn = (this.bnc || 0) * (.5 + .5 * Math.sin(tm * 10.7 + this.idx * 2.1));
     let ph = STAND_H - duck * .2 - drop - (this.stam < 15 ? .03 : 0) - kb - .045 * limp - .018 * bn;
-    let pitch = .12 + duck * .5 - sway * .35 + leanF + fk.sp + kb * 1.5 + .025 * bn, fwdOff = lunge - sway * .08, k = 0;
+    let sprL = 0, pitch = .12 + duck * .5 - sway * .35 + leanF + fk.sp + kb * 1.5 + .025 * bn, fwdOff = lunge - sway * .08, k = 0;
     if (S === 'shoot') { k = sstep(this.sh.t / .26); ph = lerp(ph, .52, k); pitch = lerp(pitch, 1.0, k); fwdOff += k * .12; }
     else if (S === 'stuffed') { if (this.sprw) { ph = .34; pitch = 1.45; } else { ph = .45; pitch = 1.15; } }
     // 스프롤: 다리를 뒤로 쭉 빼고 골반을 바닥 쪽으로 떨어뜨려, 가슴으로 상대 등(어깻죽지)을 위에서 누른다
@@ -686,12 +686,19 @@ class Fighter {
       pitch = Math.acos(clamp((cy - ph) / DIM.spine, .2, .95));
       fwdOff = clamp(_f5.subVectors(oc, this.pos).dot(fwdV(yaw, _f4)) - Math.sin(pitch) * DIM.spine + .13, -.9, .6);
       this.sprO = fwdOff;
+      // 상대 머리가 몸 가운데로 파고들었다(머리-몸통 0.10m, 몸통끼리 0.10m: 머리가 배 속에 묻혀 보임). 실제 스프롤처럼 상대 머리 반대쪽으로 0.18m 비켜
+      // 가슴을 등·어깨에 얹는다. 비킬 쪽은 처음에 정하고, 상대 머리가 그쪽으로 8cm 넘게 넘어올 때만 바꾼다
+      { const oh = o.J[J.HEAD], lh = (oh.x - this.pos.x) * Math.cos(yaw) - (oh.z - this.pos.z) * Math.sin(yaw);
+        if (!this.sprS || this.sprS * lh > .08) this.sprS = lh > 0 ? -1 : 1;
+        sprL = this.sprS * .18 * sstep(su); }
     }
     // 관성: 앞으로 가속하면 상체가 앞으로 숙고 골반은 뒤에 남는다(멈출 때는 반대). 옆으로도 같은 원리
     const af = this.acc.dot(fwdV(yaw, _f5)), al = this.acc.dot(leftV(yaw, _f5)), live = S === 'stand' || S === 'idle';
     const iP = live ? clamp(af * .028, -.13, .13) : 0, iR = live ? clamp(al * .026, -.11, .11) : 0;
     pitch += iP; fwdOff -= live ? clamp(af * .005, -.035, .035) : 0;
-    fl(this.pos.x, this.pos.z, yaw, -lat * .07 + rk * .3, ph, fwdOff, P.pel);
+    // 스프롤이 끝나도 옆으로 비킨 몫은 한 번에 0으로 돌리지 않고 약 0.1초 시간상수로 줄인다
+    if (S === 'sprawl') this.sprLv = sprL; else if (this.sprLv) { this.sprLv *= Math.exp(-(this.g.dt || 1 / 60) * 10); if (Math.abs(this.sprLv) < 1e-3) this.sprLv = 0; }
+    fl(this.pos.x, this.pos.z, yaw, -lat * .07 + rk * .3 + (this.sprLv || 0), ph, fwdOff, P.pel);
     P.pel.x += fk.px; P.pel.z += fk.pz;
     // 킥은 골반째 디딤발 쪽으로 더 기운다(실제 하이킥은 골반이 기울어 고관절이 열린다). 몸통 전체 기울기(골반+척추 = 1.6·roll)는 그대로
     qYaw(yaw - ls * .4 + pivot, P.pq); if (roll) P.pq.multiply(qEul(0, 0, roll * (kick ? 1.1 : .6), _fq));
