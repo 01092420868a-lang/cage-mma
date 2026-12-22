@@ -662,6 +662,8 @@ class Fighter {
         // 두 팔은 상대 등을 넘어 옆구리(광배)를 감싸고, 발은 골반에서 다리 길이만큼 뒤로 벌려 발끝으로 딛는다
         P.h[i].copy(o.J[J.CHE]).addScaledVector(leftV(o.yaw, _f2), -s * .2); P.h[i].y -= .07;
         fl(this.pos.x, this.pos.z, yaw, s * .34, .06, (this.sprO || 0) - .86, P.f[i]); flDir(yaw, 0, -1, .3, P.kp[i]); flDir(yaw, 0, -1, -.25, P.td[i]);
+        // 다리를 바닥에 끌지 않고 들어서 뒤로 던진다(처음 0.2초 동안 최고 14cm). 전에는 발이 바닥을 초속 1.5m로 미끄러지며 빠졌다
+        { const u = clamp((.55 - this.sprT) / .2, 0, 1); P.f[i].y += .14 * Math.sin(PI * u); }
       } else if (S === 'reach') {
         _f2.copy(o.J[J.HEAD]); _f2.y -= .12; _f2.addScaledVector(leftV(o.yaw, _f3), -s * .07);
         P.h[i].lerp(_f2, sstep(this.rcT / .2));
