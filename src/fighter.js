@@ -29,7 +29,8 @@ function segClosest(p, a, b, out) { out.subVectors(b, a); const L2 = out.lengthS
 // 들어선 깊이만큼 미는 방향을 바깥(법선)에서 어깨 쪽으로 기울여, 들어서는 순간 위치가 이어지고(옆에서 들어오면 표면을 따라 미끄러진다)
 // 정중앙을 겨눈 손은 얼굴 앞에서 멈춘다. 깊이 din은 6cm·tanh(din/6cm)만큼 허용해 몇 cm에 걸쳐 눌리며 멈춘다(딱딱한 벽이면
 // 초속 8m 글러브가 한 프레임에 멈춰 팔꿈치가 0.25m 튀었다). 머리·몸통 밀어냄은 원래 점 기준으로 각각 구해 더한다(차례로 하면 번갈아 밀어 떨렸다)
-function softContact(h, sh, oj, kw) {
+// tl: 어깨(엉덩이) 쪽 기울임 비율. 킥은 1: 가까이서 찬 미들킥 발이 몸통 축을 넘어서며 미는 방향이 뒤집혀 0.25m 튀었다
+function softContact(h, sh, oj, kw, tl = .5) {
   if (kw <= 0) return h;
   const u = _fb4.subVectors(h, sh), ul = u.length(); if (ul < 1e-4) return h;
   u.multiplyScalar(1 / ul);
@@ -37,7 +38,7 @@ function softContact(h, sh, oj, kw) {
   for (let z = 0; z < 2; z++) {
     const c = z ? segClosest(H0, _fb1.lerpVectors(oj[J.PEL], oj[J.CHE], .1), _fb2.lerpVectors(oj[J.PEL], oj[J.CHE], .95), _fb3) : oj[J.HEAD], R = z ? .21 : .19;
     w.subVectors(H0, c); const wl = w.length(); if (wl >= R) continue;
-    const din = R - wl; w.addScaledVector(u, -.5 * din); const nl = w.length();
+    const din = R - wl; w.addScaledVector(u, -tl * din); const nl = w.length();
     if (nl < 1e-5) continue;
     dsum.add(w.multiplyScalar((R - .06 * Math.tanh(din / .06)) / nl).add(c).sub(H0));
   }
@@ -852,17 +853,17 @@ class Fighter {
       }
       // 몸통·머리 킥 발이 상대 몸 속으로 들어가지 않게 표면에서 멈춘다(미들킥 발이 몸통 축 7cm까지 들어갔다). 다리 킥은 위에서 펴기를 줄여 따로 막는다.
       // 차고 들어갈 때(kx)만 건다: 회수는 이미 빠져나오는 길이다
-      if ((st.tgt === 'body' || st.tgt === 'head') && st.ph < 2) { const o = this.opp; if (o && o.state !== 'down' && o.state !== 'ko') softContact(P.f[i], this.J[HIP_IDX[i]], o.J, Math.min(1, st.kx)); }
+      if ((st.tgt === 'body' || st.tgt === 'head') && st.ph < 2) { const o = this.opp; if (o && o.state !== 'down' && o.state !== 'ko') softContact(P.f[i], this.J[HIP_IDX[i]], o.J, Math.min(1, st.kx), 1); }
       // 무릎 방향: 접을 때는 앞·위, 골반이 넘어가면(turn over) 무릎이 차는 방향(가로)을 향해 정강이가 수평으로 눕는다
       if (front) flDir(yaw, 0, 1, .6, P.kp[i]);
       else {
         const tov = clamp(.35 + (d.roll || 0) * 1.4, 0, 1) * Math.min(1, st.ph === 2 ? Math.max(st.kx, st.kc) : st.kx); // 회수 때는 kx(r 0.3~0.5에서 가장 빨리 줄어 발이 몸 앞을 지나는 순간과 겹친다) 대신 더 늦게 줄어드는 kc를 따라 무릎을 천천히 세운다 // 접어 올릴 때는 무릎이 앞·위, 펼 때 가로로 눕는다(골반 회전 kr에 맞추면 무릎이 일찍 옆으로 누워 발만 뒤로 튀어 올랐다)
         P.kp[i].copy(flDir(yaw, -s * .2, .6, 1, _f3).normalize().multiplyScalar(1 - tov)).add(flDir(yaw, -s, .35, .2, _f2).normalize().multiplyScalar(tov));
-        // 회수 중 발이 내려오며 엉덩이-발 축이 무릎 폴 방향을 지나가면 무릎 목표가 축 반대편으로 뒤집혀, 무릎이 회전 속도 상한으로 휙 돌았다(헤드킥 적중 뒤 0.19m 튐).
-        // 지금 무릎이 있는 쪽을 폴에 섞어(kc만큼) 무릎이 원래 쪽에서 내려오게 한다. kc가 0에 가까워지면 원래 폴로 돌아간다
-        if (st.ph === 2) {
+        // 발이 엉덩이 옆을 지나며 엉덩이-발 축이 무릎 폴 방향을 지나가면 무릎 목표가 축 반대편으로 뒤집혀, 무릎이 회전 속도 상한으로 휙 돌았다(헤드킥 적중 뒤 0.19m 튐).
+        // 지금 무릎이 있는 쪽을 폴에 섞어(회수 4×kc, 차기 2×kc) 무릎이 원래 쪽에서 움직이게 한다. kc가 0에 가까워지면 원래 폴로 돌아간다
+        { const kw = st.ph === 2 ? 4 * st.kc : 2 * st.kc;
           const Jn = this.J, ax = _fb1.subVectors(Jn[FT_IDX[i]], Jn[HIP_IDX[i]]), al = ax.length();
-          if (al > 1e-4) { ax.multiplyScalar(1 / al); const c = _fb2.subVectors(Jn[KN_IDX[i]], Jn[HIP_IDX[i]]); c.addScaledVector(ax, -c.dot(ax)); const cl = c.length(); if (cl > 1e-3) P.kp[i].addScaledVector(c, 4 * st.kc / cl); }
+          if (kw > 0 && al > 1e-4) { ax.multiplyScalar(1 / al); const c = _fb2.subVectors(Jn[KN_IDX[i]], Jn[HIP_IDX[i]]); c.addScaledVector(ax, -c.dot(ax)); const cl = c.length(); if (cl > 1e-3) P.kp[i].addScaledVector(c, kw / cl); }
         }
       }
       // 발끝: 라운드킥은 발등을 펴서 정강이 연장선, 팁킥은 발끝을 세워 발바닥(앞꿈치)으로 민다
