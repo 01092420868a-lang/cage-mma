@@ -76,6 +76,10 @@ function buildPos(pos, T, B, A, tp, bp, tjO, bjO) {
       at(tp.h[0], bj[J.CHE], -.06, -.05, .12); at(tp.h[1], bj[J.CHE], .06, .02, .12);
       D(1, -.2, -.3, tp.ep[0]); D(-1, -.2, -.3, tp.ep[1]);
       at(tp.f[0], bj[J.KNL], -.06, -.04, -.08); at(tp.f[1], bj[J.KNR], .06, -.04, -.08); D(1, .3, .5, tp.kp[0]); D(-1, .3, .5, tp.kp[1]);
+      // 백으로 넘어가는 동안(섞기 중)에는 아래 선수 무릎도 서 있던 자세에서 옮겨 가는 중이라, 그 무릎을 따라가는 발(훅)이 자기 엉덩이 0.24m 안까지 들어와
+      // 다 접힌 다리의 무릎이 위아래로 뒤집혔다(클린치 백 테이크 무릎 25m/s). 섞기 후반까지는 자리 잡은 훅 위치(앵커 기준 고정점)에서 출발해 넘어간다
+      { const ju = f => f.jb && !f.jb.fall ? clamp(f.jb.t / f.jb.dur, 0, 1) : 1, kb = sstep((Math.min(ju(T), ju(B)) - .5) / .5);
+        if (kb < 1) { tp.f[0].lerpVectors(P(.13, .22, .46, _g4), tp.f[0], kb); tp.f[1].lerpVectors(P(-.13, .22, .46, _g4), tp.f[1], kb); } }
       D(0, 0, 1, tp.td[0]); D(0, 0, 1, tp.td[1]);
       P(0, .14, .12, bp.pel); bp.pq.copy(qYaw(A.yaw)).multiply(QX(-.25)); qEul(.15, 0, 0, bp.sp); qEul(.05, 0, 0, bp.nk);
       at(bp.h[0], tj[J.HAL], 0, .04, 0); at(bp.h[1], tj[J.HAR], 0, .04, 0);
