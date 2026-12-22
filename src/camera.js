@@ -26,6 +26,10 @@ class CamRig {
   }
   update(dt, mode, f, o, g) {
     const tp = _c1, tl = _c2; let k = 6;
+    // 라운드 시작처럼 선수가 한 프레임에 0.8m 넘게 옮겨지면(순간이동) 카메라도 바로 붙인다. 전에는 스프링이 경기장을 가로질러 0.5초 동안 날아갔다
+    { const lp = this.lastP || (this.lastP = [new V3(), new V3()]); let jump = false;
+      g.F.forEach((F, i) => { const c = F.J[J.CHE]; if (this.init && lp[i].distanceToSquared(c) > .64) jump = true; lp[i].copy(c); });
+      if (jump) this.init = false; }
     const gr = g.gr;
     if (mode === 'fp' && f && (f.state === 'ko' || f.state === 'down' || f.state === 'tapped')) mode = 'shoulder';
     if (mode === 'broadcast' || !f) {
