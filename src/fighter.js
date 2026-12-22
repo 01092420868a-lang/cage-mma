@@ -774,6 +774,10 @@ class Fighter {
       if (st.ph < 2) G.addScaledVector(st.h0, 1 - sstep(Math.min(1, st.e / .6)));
       st.dir.subVectors(st.aim, G).normalize();
       const A = _f4.copy(st.aim).addScaledVector(st.dir, d.over || .08);
+      // 상대가 멀면 목표가 팔 닿는 거리(0.62m) 밖 몇 m라, 손이 초속 9m로 뻗다가 팔 길이에서 한 프레임에 멈췄다(잽 팔꿈치 0.15 튐).
+      // 어깨에서 목표까지를 R0(0.95m, 닿는 거리의 펀치는 그대로)부터 부드럽게 줄여 R1(1.15m)을 넘지 않게 한다
+      { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(A, sh), L = v.length(), R0 = .95, R1 = 1.15;
+        if (L > R0) A.copy(sh).addScaledVector(v, (R0 + (R1 - R0) * Math.tanh((L - R0) / (R1 - R0))) / L); }
       if (st.ph < 2) {
         let C;
         if (d.path === 'hook') C = fl(px, pz, yaw, st.s * .5, 1.36 - duck * .2, .36, _fc);
