@@ -471,6 +471,7 @@ function hipCone(P, h, k, sd, w) {
   P[k].lerp(t, w);
 }
 const RAG_VMAX = 6, RAG_AMAX = 300; // 프레임 사이 이동 변화 한계(m/s²): 60fps에서 한 프레임 0.083m
+const RAG_LEGJ = [J.KNL, J.FTL, J.TOEL, J.KNR, J.FTR, J.TOER];
 class Ragdoll {
   constructor() {
     this.p = []; this.o = []; this.v = []; this.c = [];
@@ -512,6 +513,9 @@ class Ragdoll {
         if (Vv[i].lengthSq() > RAG_VMAX * RAG_VMAX) Vv[i].setLength(RAG_VMAX);
         if (P[i].y <= RAG_R[i] + .003) { Vv[i].x *= .82; Vv[i].z *= .82; if (Vv[i].y < 0) Vv[i].y *= -.15; }
       }
+      // 등으로 넘어지면 골반이 바닥에 멈춘 뒤에도 다리가 넘어가던 회전을 이어 가 수직으로 솟았다(0.8~1초). 힘이 빠진 다리는 그렇게 휘둘리지 않는다:
+      // 골반이나 가슴이 바닥 가까이 있으면 무릎·발·발끝이 위로 올라가는 속도를 줄인다(부분 단계마다 0.7배: 발 최고 높이 0.79 → 0.13m)
+      if (Math.min(P[J.PEL].y, P[J.CHE].y) < .3) for (const i of RAG_LEGJ) if (Vv[i].y > 0) Vv[i].y *= .7;
     }
     // 다리가 몸통 쪽으로 접혀 고관절 한계·바닥·뼈 길이가 서로 맞서면 한 프레임에 관절이 수십 cm 튄다.
     // 프레임당 이동을 넘어지는 팔다리 속도 정도로 묶고, 남은 보정은 다음 프레임들이 나눠 맡는다
