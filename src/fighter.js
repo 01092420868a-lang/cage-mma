@@ -1283,10 +1283,14 @@ class Fighter {
           _fv.addVectors(Jn[SH_IDX[i]], Jn[HA_IDX[i]]).multiplyScalar(.5).negate().add(Jn[EL_IDX[i]]);
           if (_fv.lengthSq() < 1e-8) _fv.set(0, -1, 0);
           _fc2.copy(Jn[HA_IDX[i]]);
+          // 넘어지며 상대 어깨를 밀던 손이 그라운드 자세로 섞일 때 어깨 기준 초속 8m로 어깨 0.23m 옆을 지나가, 어깨-손 축이 한 프레임에 50° 돌며 팔꿈치가 0.23m 튀었다(가드 하위).
+          // 발처럼 어깨 기준 손 위치의 변화를 초속 5m로 묶는다
+          if (jb.fall && this.Jp[HA_IDX[i]].lengthSq() > 0) { const mx = 5 * Math.min(dt || 1 / 60, 1 / 30), dv = _fc3.subVectors(_fc2, Jn[SH_IDX[i]]).sub(_fc4.subVectors(this.Jp[HA_IDX[i]], this.Jp[SH_IDX[i]])), dl = dv.length();
+            if (dl > mx) _fc2.sub(dv.multiplyScalar(1 - mx / dl)); }
           // 섞는 동안 손이 자기 어깨 바로 앞을 지나가면(백에서 일어설 때 3cm) 다 접힌 팔의 팔꿈치가 한 프레임에 뒤집혔다(가속 0.36).
           // 어깨 0.3m 안에서는 손을 아래팔 방향(섞인 팔꿈치→손, 매끄럽게 움직인다)으로 부드럽게 밀어낸다
           { const q = Math.max(0, 1 - _fc2.distanceTo(Jn[SH_IDX[i]]) / .3); if (q > 0) { const d = _fc3.subVectors(_fc2, Jn[EL_IDX[i]]); if (d.lengthSq() > 1e-6) _fc2.addScaledVector(d.normalize(), .3 * q * q); } }
-          twoBone(Jn[SH_IDX[i]], _fc2, DIM.up, DIM.fo, _fv, Jn[EL_IDX[i]], Jn[HA_IDX[i]]);
+          twoBone(Jn[SH_IDX[i]], _fc2, DIM.up, DIM.fo, _fv, Jn[EL_IDX[i]], Jn[HA_IDX[i]], null, 0, 0, .05); // 부드러운 펴짐: 다 펴진 팔(0.626m)이 한 프레임에 0.556m로 굽으며 팔꿈치가 0.14m 튀어나왔다(테이크다운 거는 쪽)
         } };
         refit();
         // 되돌린 위치를 목표·폴로 한 번 더 맞춰 뼈 길이를 지킨다(u=1이면 보정 전 자세 그대로가 된다)
