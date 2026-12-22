@@ -371,6 +371,7 @@ class Game {
   }
   render(rdt) {
     const W = innerWidth, H = innerHeight, r = this.renderer, F = this.F, m = this.camMode;
+    if (this._sm !== m) { this._sm = m; document.body.classList.toggle('splitsh', m === 'split'); } // 나눈 화면(어깨 시점)에서는 P1 안내판을 왼쪽 화면 오른쪽 끝으로 옮긴다(왼쪽 아래 자기 선수를 가렸다)
     if (m === 'split' || m === 'splitfp') {
       r.setScissorTest(true);
       for (let i = 0; i < 2; i++) {
