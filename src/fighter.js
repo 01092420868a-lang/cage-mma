@@ -996,6 +996,11 @@ class Fighter {
   }
   // ---- 최종 포즈 → 관절 → 메쉬 ----
   finalize(dt) {
+    // 고관절 앞 굽힘 한계: 킥을 차는 동안만 135°(파이터의 유연성), 그 밖에는 125°.
+    // 팁킥은 무릎을 엉덩이보다 27cm 올려 접는데 125°에 걸리면 무릎이 옆으로 0.16m 돌았다. 그라운드까지 넓히면 거기 튐이 늘어서(493 → 520회) 킥에만 쓴다
+    // 킥이 중간에 끊겨 무릎이 높은 채로 한계가 한 번에 125°로 돌아오면 무릎이 옆으로 돌 수 있어 초당 60°씩 되돌린다
+    this.hlf = this.strike && this.strike.d.limb === 'f' ? 135 : Math.max(125, (this.hlf || 125) - 60 * (dt || 1 / 60));
+    HIP_LIM.f = this.hlf;
     if (!this.Jpp) this.Jpp = mkJ();
     for (let i = 0; i < NJ; i++) { this.Jpp[i].copy(this.Jp[i]); this.Jp[i].copy(this.J[i]); }
     if (this.state === 'down' || this.state === 'ko') {
