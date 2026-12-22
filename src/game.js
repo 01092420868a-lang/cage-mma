@@ -276,7 +276,7 @@ class Game {
         tr: g.tr && RSDIR[g.tr.d] ? { who: P(g.tr.w), dir: g.tr.d, def: { n: String(g.tr.n) }, t: num(g.tr.t, 0, 9) } : null,
         subE: g.se ? { atk: P(g.se.a), d: { n: String(g.se.n) } } : null,
         sub: g.sb ? { kind: g.sb.k === 'tr' ? 'tr' : 'sub', atk: P(g.sb.a), def: P(g.sb.a).opp, d: { n: String(g.sb.n) }, x: num(g.sb.x, -1, 1), prog: Math.max(0, num(g.sb.x, -1, 1)), esc: Math.max(0, -num(g.sb.x, -1, 1)), caught: num(g.sb.x, -1, 1) > 0, na: num(g.sb.na, 0, 1e6) | 0, nd: num(g.sb.nd, 0, 1e6) | 0,
-          pa: num(g.sb.pa, 0, 1), pd: num(g.sb.pd, 0, 1), wa: num(g.sb.wa, 0, 1), wd: num(g.sb.wd, 0, 1), ov: !!g.sb.ov } : null };
+          pa: num(g.sb.pa, 0, 1), pd: num(g.sb.pd, 0, 1), wa: num(g.sb.wa, 0, 1), wd: num(g.sb.wd, 0, 1), ov: !!g.sb.ov, t: num(g.sb.t, 0, 999) } : null };
     } else this.gr = null;
     // 소리·글자·타격 이펙트 재생
     // 동작은 조금 이전 시각으로 보간해 그리므로(Net.interp), 소리·이펙트도 보낸 시각이 그 시각에 닿을 때 낸다. 안 그러면 주먹이 닿기 전에 소리가 났다
@@ -598,6 +598,10 @@ class Game {
       c.strokeStyle = s.ov ? `rgba(240,195,60,${.7 + .3 * fl})` : 'rgba(255,255,255,.35)'; c.lineWidth = (s.ov ? 3 : 1.5) * u; c.strokeRect(x0, ty, bw, th);
       meter(cy + 14 * u, 8 * u);
       txt(role === 'atk' ? '좌우로 끌어 상대 막대를 감싸라' : role === 'def' ? '좌우로 끌어 막대를 빼내라' : '거는 쪽은 감싸고, 막는 쪽은 빠져나간다', cx, cy + 52 * u, 13, 'center', '#fff', 700);
+      // 준비 시간: 남은 시간을 줄어드는 띠와 숫자로 보여 준다(이 동안은 막대만 움직이고 진행은 멈춰 있다)
+      const rl = GA.rdy - (s.t || 0);
+      if (rl > 0) { const k = rl / GA.rdy; c.fillStyle = 'rgba(240,195,60,.9)'; c.fillRect(cx - bw / 2 * k, ty - 10 * u, bw * k, 3 * u);
+        txt('준비', x0 + bw, cy - 40 * u, 13, 'right', 'rgba(240,195,60,1)', 800); }
     }
   }
 }

@@ -5,7 +5,7 @@
 const STR_K = { sub: { pr: 1, er: 1, hw: .43 }, tr: { pr: 1.7, er: 1.7, hw: .28 } };
 // 서브미션 게이지: 거는 쪽 막대(폭 = 우세도)가 막는 쪽 막대(좁음)를 덮고 있는 동안 잠기고, 벗어나 있는 동안 풀린다.
 // vA·vD 막대 속도(트랙 길이/초), slow 겹쳐 있을 때 막는 쪽 속도 배율, nD 거는 쪽이 비틀어 막는 쪽 막대가 저절로 흔들리는 세기, wD 막는 쪽 막대 폭, rA·rD 초당 진행량
-const GA = { vA: .65, vD: .75, slow: .8, nD: .5, wD: .11, rA: .6, rD: .4 };
+const GA = { vA: .65, vD: .75, slow: .8, nD: .5, wD: .11, rA: .6, rD: .4, rdy: 1.2, ramp: .6 }; // rdy: 게이지가 뜬 뒤 준비 시간(막대만 움직이고 진행은 멈춤), ramp: 그 뒤 진행·흔들림이 서서히 붙는 시간
 // 포지션 전환도 같은 게이지로 겨룬다. TR_X0: 거는 쪽이 먼저 자세를 잡고 시작하는 만큼
 const TR_X0 = .1;
 // 서브미션 난이도(사람이 거는 쪽에만 적용): hw 우세도 보너스, pr 진행 배율, stuff CPU가 진입을 차단할 확률 배율. thw/tpr은 전환 힘겨루기
@@ -372,21 +372,24 @@ class Grapple {
     const A = s.atk, D = s.def;
     s.wa = clamp(.12 + .32 * s.hw, .18, .46);
     const vA = GA.vA * (.75 + .25 * A.stamF), vD = GA.vD * (.6 + .4 * D.stamF) * (D.rockT > 0 ? .7 : 1);
+    // 게이지가 뜨자마자 막대가 흔들리고 진행이 시작돼 손을 올릴 틈이 없었다: 처음 rdy초는 자기 막대만 움직일 수 있고(자리 잡기), 그 뒤 ramp초에 걸쳐 진행·흔들림이 붙는다
+    const rk = sstep(clamp((s.t - GA.rdy) / GA.ramp, 0, 1));
     if (live) {
       // 거는 쪽이 그립을 비틀 때마다 막는 쪽 막대가 원하지 않는 방향으로 끌려간다(완벽한 회피는 없다)
       if ((s.nzT = (s.nzT || 0) - dt) <= 0) { s.nzT = rnd(.3, .7); s.nzG = rnd(-1, 1); }
       s.nz = lerp(s.nz || 0, s.nzG, Math.min(1, dt * 4));
-      s.pd += s.nz * GA.nD * (1.2 - .4 * D.stamF) * dt;
+      s.pd += s.nz * GA.nD * (1.2 - .4 * D.stamF) * rk * dt;
       s.pa = clamp(s.pa + clamp(A.pad.lx, -1, 1) * vA * dt, s.wa / 2, 1 - s.wa / 2);
       s.pd = clamp(s.pd + clamp(D.pad.lx, -1, 1) * vD * (s.ov ? GA.slow : 1) * dt, s.wd / 2, 1 - s.wd / 2); // 잡혀 있으면 빠져나가는 움직임이 둔하다
     }
     const ov = Math.abs(s.pa - s.pd) < (s.wa + s.wd) / 2;
-    if (ov && !s.ov) { s.na++; D.pad.rumble(.15, .3, 60); }
-    if (!ov && s.ov) s.nd++;
+    if (ov && !s.ov && rk > 0) { s.na++; D.pad.rumble(.15, .3, 60); }
+    if (!ov && s.ov && rk > 0) s.nd++;
     s.ov = ov;
     if (!live) return;
-    if (ov) s.x += dt * GA.rA * s.k.pr * bonus * (.85 + .15 * A.stamF);
-    else s.x -= dt * GA.rD * s.k.er * (.85 + .15 * D.stamF) * (s.t > 6 ? 1.3 : 1);
+    if (rk <= 0) return;
+    if (ov) s.x += dt * rk * GA.rA * s.k.pr * bonus * (.85 + .15 * A.stamF);
+    else s.x -= dt * rk * GA.rD * s.k.er * (.85 + .15 * D.stamF) * (s.t - GA.rdy > 6 ? 1.3 : 1);
   }
   complete(tr) {
     const def = tr.def, f = tr.who, g = this.g;
