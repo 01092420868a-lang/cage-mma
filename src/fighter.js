@@ -892,8 +892,15 @@ class Fighter {
       }
       // 몸통·머리 킥 발이 상대 몸 속으로 들어가지 않게 표면에서 멈춘다(미들킥 발이 몸통 축 7cm까지 들어갔다). 다리 킥은 위에서 펴기를 줄여 따로 막는다.
       // 차고 들어갈 때(kx)만 건다: 회수는 이미 빠져나오는 길이다
-      if ((st.tgt === 'body' || st.tgt === 'head') && st.ph < 2) { const o = this.opp; if (o && o.state !== 'down' && o.state !== 'ko') softContact(P.f[i], this.J[HIP_IDX[i]], o.J, Math.min(1, st.kx), 1); }
-      if (st.tgt === 'body' || st.tgt === 'head') { const o = this.opp; if (o && o.state !== 'down' && o.state !== 'ko') shinContact(P.f[i], this.J[KN_IDX[i]], this.J[FT_IDX[i]], o.J, st.ph < 2 ? 1 : st.kc); }
+      if (st.tgt === 'body' || st.tgt === 'head') { const o = this.opp; if (o && o.state !== 'down' && o.state !== 'ko') {
+        const f0 = _fcH.copy(P.f[i]);
+        if (st.ph < 2) softContact(P.f[i], this.J[HIP_IDX[i]], o.J, Math.min(1, st.kx), 1);
+        shinContact(P.f[i], this.J[KN_IDX[i]], this.J[FT_IDX[i]], o.J, st.ph < 2 ? 1 : st.kc);
+        // 펀치처럼, 맞은 상대 머리·몸통이 빠져도 눌려 있던 발이 한 프레임에 튀어 나가지 않게 밀어낸 양을 프레임마다 25%씩만 줄인다
+        const D = P.f[i].sub(f0), cD = st.cD || (st.cD = new V3());
+        if (cD.lengthSq() > D.lengthSq()) D.lerp(cD, .75);
+        cD.copy(D); P.f[i].add(f0);
+      } }
       // 무릎 방향: 접을 때는 앞·위, 골반이 넘어가면(turn over) 무릎이 차는 방향(가로)을 향해 정강이가 수평으로 눕는다
       if (front) flDir(yaw, 0, 1, .6, P.kp[i]);
       else {
