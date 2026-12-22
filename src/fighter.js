@@ -805,6 +805,9 @@ class Fighter {
         const h0 = _fcH.copy(P.h[i]); softContact(P.h[i], this.J[SH_IDX[i]], o.J, sstep(Math.min(1, st.e / .4)));
         const D = P.h[i].sub(h0), cD = st.cD || (st.cD = new V3());
         if (cD.lengthSq() > D.lengthSq()) D.lerp(cD, .75);
+        // 거두는 중(ph2)에는 미는 양이 커지거나 방향이 바뀌는 것도 프레임당 3cm로 묶는다: 뻗은 손이 상대 머리 옆에 걸친 채 상대가 움직이면
+        // 미는 방향이 한 프레임에 바뀌어 손이 0.09m, 팔꿈치가 0.17m 튀었다(거둘 때는 손이 상대에서 멀어지므로 조금 파고들어도 보이지 않는다)
+        if (st.ph === 2) { const dd = _fc2.subVectors(D, cD), l = dd.length(); if (l > .03) D.copy(cD).addScaledVector(dd, .03 / l); }
         cD.copy(D); P.h[i].add(h0);
       }
       if (d.path === 'hook') flDir(yaw, st.s, .35, -.2, P.ep[i]);
