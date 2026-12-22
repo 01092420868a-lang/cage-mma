@@ -1109,6 +1109,11 @@ class Fighter {
       // 킥이 끝날 때도 균형을 잡으려 뻗었던 뒷팔이 가드로 바로 돌아가며 팔꿈치가 0.15m 튀었다
       { const kk = !!(this.strike && this.strike.d.limb === 'f'); if (this.pkk && !kk) this.hbT = .2; this.pkk = kk; }
       if (this.hbT > 0 && !this.gr) for (let i = 0; i < 2; i++) if (!(this.strike && this.strike.d.limb === 'h' && this.strike.li === i)) wl[i] = Math.min(wl[i], 2.15 * (10 + 14 * (1 - this.hbT / .2)));
+      // 손 목표가 한 프레임에 크게 바뀌면(스프롤 시작에 0.8m 아래로) 스프링이 첫 순간에 가장 세게(w²·거리) 당겨 손이 0.12 튀었다.
+      // 목표가 0.2m 넘게 뛴 손은 0.12초 동안 스프링 세기를 35%에서 100%로 올린다
+      { const hp = this.hjP || (this.hjP = [this.tp.h[0].clone(), this.tp.h[1].clone()]), ht = this.hjT || (this.hjT = [0, 0]);
+        for (let i = 0; i < 2; i++) { if (!this.gr && !this.strike && hp[i].distanceToSquared(this.tp.h[i]) > .04) ht[i] = .12; hp[i].copy(this.tp.h[i]); ht[i] -= dt;
+          if (ht[i] > 0 && !this.strike && wl[i] !== Infinity) wl[i] *= .35 + .65 * (1 - ht[i] / .12); } }
       if (this.wasRag) { this.pv.zero(); this.wasRag = false; }
       springPose(this.pose, this.pv, this.tp, w, wl, dt);
       // 태클이 막혀 꿇는 동안 발 목표는 엉덩이가 내려오는 만큼 앞으로 당겨지는데(무릎이 앞 바닥에 꿇을 자리), 느린 스프링으로 따라가는 발이
