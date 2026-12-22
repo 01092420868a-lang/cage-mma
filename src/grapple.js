@@ -544,10 +544,20 @@ class Grapple {
     }
     ap.pel.addScaledVector(_g1, .06 * win - .03 * lose + sh);
     dp.pel.addScaledVector(_g1, .04 * win - .07 * lose - sh);
-    if (win > 0) ap.sp.multiply(QX(-.22 * win));
+    // 기술 종류(온라인 게스트는 k가 없어 이름으로 정한다)
+    const n = sg.d.n, lim = (sg.k && sg.k.lim) || (/초크|^암 트라이앵글$/.test(n) ? 'neck' : 'arm');
+    if (win > 0) {
+      if (/암바/.test(n)) {
+        // 암바: 엉덩이를 들어(브리지) 팔꿈치를 꺾으며 몸을 젖힌다
+        ap.pel.y += .08 * win; ap.sp.multiply(QX(-.3 * win));
+      } else if (lim === 'neck') {
+        // 조르기: 몸을 젖히며 두 손을 자기 가슴 쪽으로 끌어 조인다
+        ap.sp.multiply(QX(-.28 * win));
+        for (let i = 0; i < 2; i++) ap.h[i].lerp(A.J[J.CHE], .15 * win);
+      } else ap.sp.multiply(QX(-.22 * win));
+    }
     if (lose > 0) {
-      // 막는 쪽이 앞서면 기술에 맞는 방어 손을 쓴다(온라인 게스트는 k가 없어 이름으로 정한다)
-      const n = sg.d.n, lim = (sg.k && sg.k.lim) || (/초크|^암 트라이앵글$/.test(n) ? 'neck' : 'arm');
+      // 막는 쪽이 앞서면 기술에 맞는 방어 손을 쓴다
       if (lim === 'neck') {
         // 목 조르기: 두 손으로 목을 감은 쪽 손목을 잡아 끌어내린다(핸드 파이팅)
         const hd = D.J[J.HEAD], hi = A.J[J.HAL].distanceToSquared(hd) < A.J[J.HAR].distanceToSquared(hd) ? J.HAL : J.HAR;
