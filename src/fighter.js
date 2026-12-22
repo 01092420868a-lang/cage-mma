@@ -415,6 +415,9 @@ class Fighter {
   }
   trySprawl(o) {
     if (this.sprawlLock > 0) return;
+    // 다리가 떠 있으면(킥을 차는 중이거나 끊긴 킥 발이 내려오는 중) 스프롤할 수 없다. 실제로도 킥에 태클을 맞추면 넘어간다.
+    // 전에는 차던 다리가 한 번에 몸 뒤로 던져져 발·무릎이 0.3~0.6m 튀었다. 잠금 없이 무시만 해서 발이 닿은 뒤 다시 누르면 된다
+    if ((this.strike && this.strike.d.limb === 'f') || this.ft.some(f => f.air)) return;
     if (o.state === 'shoot' && o.sh && !o.sh.done && o.sh.t > .03 && o.sh.t < .34) o.sprawledBy(this);
     else this.sprawlLock = .35;
   }
