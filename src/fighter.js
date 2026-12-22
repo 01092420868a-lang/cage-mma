@@ -220,15 +220,16 @@ class Fighter {
     }
     if (act) this.readActions(p, dist, o);
     if (S === 'shoot') this.updateShoot(dt, dist, o);
+    // 막힌 태클·스프롤에서 일어설 때는 낮게 꿇은 자세에서 선 자세로 한 번에 목표가 바뀌어 무릎이 0.15m 튀었다: 섞기(jb)로 일어선다
     else if (S === 'stuffed') {
-      this.stuffT -= dt; if (this.stuffT <= 0) { this.state = 'stand'; this.sprw = false; this.sbT = .35; }
+      this.stuffT -= dt; if (this.stuffT <= 0) { this.state = 'stand'; this.sprw = false; this.sbT = .35; this.startJB(.5); }
       // 스프롤에 막혀도 들어오던 몸은 상대에게 닿을 때까지 미끄러져 들어간다(멀리서 스프롤하면 허공에 막히던 문제)
       else if (this.sprw && dist > .82) {
         const sp = Math.min(3.6, (dist - .82) * 7), k2 = kexp(14, dt);
         this.vel.x += (fw.x * sp - this.vel.x) * k2; this.vel.z += (fw.z * sp - this.vel.z) * k2;
       }
     }
-    else if (S === 'sprawl') { this.sprT -= dt; if (this.sprT <= 0) { this.state = 'stand'; this.sbT = .35; } }
+    else if (S === 'sprawl') { this.sprT -= dt; if (this.sprT <= 0) { this.state = 'stand'; this.sbT = .35; this.startJB(.4); } }
     else if (S === 'reach') this.updateReach(dt, dist, o);
     if (this.strike) this.updateStrike(dt, o);
     if (this.shB) { this.shB.t -= dt; if (this.shB.t <= 0 || this.state !== 'stand') this.shB = null; else if (!this.kickUp()) this.startShoot(this.shB.kind); }
