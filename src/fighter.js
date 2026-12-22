@@ -1196,7 +1196,8 @@ class Fighter {
           }
           jbArmRel(this.J, jb.from, 1, w);
           // 붙잡고 있는 동안 손을 서서히 놓는다: 손이 가슴 쪽으로 20%까지(팔꿈치는 절반) 당겨진다
-          if (h && u < h) { const r = .2 * u / h; for (const j of [J.HAL, J.HAR]) this.J[j].lerp(jb.from[J.CHE], r); for (const j of [J.ELL, J.ELR]) this.J[j].lerp(jb.from[J.CHE], r * .5); }
+          // 붙잡기가 끝나는 순간 당김을 0으로 끊으면 손이 한 프레임에 20% 되돌아가 튀었다(서브미션 승리 0.5초 뒤 팔 0.16): 섞이는 만큼 서서히 줄인다
+          if (h) { const r = u < h ? .2 * u / h : .2 * (1 - w); if (r > 0) { for (const j of [J.HAL, J.HAR]) this.J[j].lerp(jb.from[J.CHE], r); for (const j of [J.ELL, J.ELR]) this.J[j].lerp(jb.from[J.CHE], r * .5); } }
         }
         // 두 자세를 위치로 섞으면 팔다리 길이가 늘었다 줄었다 한다(최대 33cm): 섞은 뒤 뼈 길이와 관절 제한을 다시 맞춘다
         // 섞기가 끝나면(u=1) 이 보정이 없는 자세로 바로 넘어가므로, 끝 30% 동안 보정 전 관절 쪽으로 서서히 되돌려 끝 프레임에서 튀지 않게 한다
