@@ -279,8 +279,13 @@ class Game {
           pa: num(g.sb.pa, 0, 1), pd: num(g.sb.pd, 0, 1), wa: num(g.sb.wa, 0, 1), wd: num(g.sb.wd, 0, 1), ov: !!g.sb.ov } : null };
     } else this.gr = null;
     // 소리·글자·타격 이펙트 재생
-    for (const e of Array.isArray(s.e) ? s.e : []) {
-      if (!Array.isArray(e) || !(e[0] > Net.lastEv)) continue; Net.lastEv = e[0];
+    // 동작은 조금 이전 시각으로 보간해 그리므로(Net.interp), 소리·이펙트도 보낸 시각이 그 시각에 닿을 때 낸다. 안 그러면 주먹이 닿기 전에 소리가 났다
+    const eq = Net.evH || (Net.evH = []);
+    for (const e of Array.isArray(s.e) ? s.e : []) { if (!Array.isArray(e) || !(e[0] > Net.lastEv)) continue; Net.lastEv = e[0]; eq.push([typeof s.ht === 'number' ? s.ht / 1000 : 0, e]); }
+    if (eq.length > 40) eq.splice(0, eq.length - 40);
+    const rt = Net.rt();
+    while (eq.length && (eq[0][0] <= rt || eq[0][0] > rt + 2)) {
+      const e = eq.shift()[1];
       const [, t, a, b, c, d] = e;
       if (t === 'fl') this.flash(String(a), num(b, .3, 5));
       else if (t === 'ts') this.toast(String(a));

@@ -82,7 +82,7 @@ const Net = {
   usable() { return this.mode === 'p2p' || !!this.room; },
   async open(role, code) {
     await this.leave();
-    this.role = role; this.code = code; this.other = null; this.snap = null; this.sb = []; this.sOff = null; this.inp = null; this.inC = null; this.flC = 0; this.lastEv = 0; this.evq = []; this.evId = 0;
+    this.role = role; this.code = code; this.other = null; this.snap = null; this.sb = []; this.sOff = null; this.evH = []; this.inp = null; this.inC = null; this.flC = 0; this.lastEv = 0; this.evq = []; this.evId = 0;
     try { this.r = this.mode === 'p2p' ? await P2P.join(code, role) : await this.room.join('mma-' + code); }
     catch (e) { this.role = null; return e && e.code || 'error'; }
     this.r.presence({ role, v: NET_V });
@@ -92,7 +92,7 @@ const Net = {
   async leave() {
     if (this.offP) { this.offP(); this.offP = null; }
     if (this.r) { const r = this.r; this.r = null; try { await r.leave(); } catch (e) { } }
-    this.role = null; this.other = null; this.snap = null; this.sb = []; this.sOff = null;
+    this.role = null; this.other = null; this.snap = null; this.sb = []; this.sOff = null; this.evH = [];
   },
   // 상대 찾기: 나와 다른 역할을 가진 첫 사람
   onPeers(ch) {
@@ -159,6 +159,8 @@ const Net = {
     this.sJit = Math.max((this.sJit || 0) * .995, this.sOff - d);
     if (!(this.sD > 0)) this.sD = .08;
   },
+  // 지금 그리는 호스트 시각(보간이 안 되면 무한대: 받는 즉시)
+  rt() { return this.sb && this.sb.length >= 2 && this.sOff !== null ? performance.now() / 1000 + this.sOff - this.sD : Infinity; },
   // i번 선수의 보간된 관절(54개 숫자)과 위치를 out에 넣는다. 못 하면 false
   interp(i, out) {
     const sb = this.sb; if (!sb || sb.length < 2 || this.sOff === null) return false;
