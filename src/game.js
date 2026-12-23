@@ -642,7 +642,8 @@ class Game {
 // ---------- 메뉴 ----------
 class Menu {
   constructor(g) { this.g = g; this.open = false; this.scr = null; this.sel = 0; this.join = [null, null]; this.el = $('menu'); }
-  show(scr) { if (scr === 'result') this.g.streakResult(); this.scr = scr; this.sel = 0; this.open = true; this.join = [null, null]; this.el.classList.add('on'); this.render(); }
+  // 결과표가 뜨면 끝날 때 띄운 큰 글자('판정' 등)를 지운다(남아 있으면 결과표 위에 겹쳤다)
+  show(scr) { if (scr === 'result') { this.g.streakResult(); $('flash').classList.remove('show'); } this.scr = scr; this.sel = 0; this.open = true; this.join = [null, null]; this.el.classList.add('on'); this.render(); }
   hide() { this.open = false; this.el.classList.remove('on'); }
   items() {
     const o = this.g.opts;
