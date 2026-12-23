@@ -747,7 +747,11 @@ class Fighter {
     // 제자리 바운스: 두 발을 딛은 채 무릎으로 초당 1.7번 1.8cm쯤 오르내리고 어깨가 살짝 따라 숙는다(사람마다 박자가 다르다)
     const bn = (this.bnc || 0) * (.5 + .5 * Math.sin(tm * 10.7 + this.idx * 2.1));
     let ph = STAND_H - duck * .2 - drop - (this.stam < 15 ? .03 : 0) - kb - .045 * limp - .018 * bn;
-    let sprL = 0, pitch = .12 + duck * .5 - sway * .35 + leanF + fk.sp + kb * 1.5 + .025 * bn, fwdOff = lunge - sway * .08, k = 0;
+    // 몸통을 맞고 앞으로 접히는 반동은 앞에 남은 공간만큼만: 붙어서 니킥을 맞으면 접힌 상체가 무릎을 찬 상대(상체가 0.4m 앞으로 나와 있다)
+    // 몸통 속으로 11cm 파고들었다. 상대 머리가 내 쪽으로 나온 만큼을 뺀 거리가 0.7m 아래로 줄면 접힘을 줄인다(0.35m에서 0)
+    let fkSp = fk.sp; if (fkSp > 0 && this.opp) { const o = this.opp, dx = o.pos.x - this.pos.x, dz = o.pos.z - this.pos.z, dd = Math.hypot(dx, dz) || 1;
+      const ofw = -((o.J[J.HEAD].x - o.pos.x) * dx + (o.J[J.HEAD].z - o.pos.z) * dz) / dd; fkSp *= clamp((dd - ofw - .35) / .35, 0, 1); }
+    let sprL = 0, pitch = .12 + duck * .5 - sway * .35 + leanF + fkSp + kb * 1.5 + .025 * bn, fwdOff = lunge - sway * .08, k = 0;
     if (S === 'shoot') { k = sstep(this.sh.t / .26); ph = lerp(ph, .52, k); pitch = lerp(pitch, 1.0, k); fwdOff += k * .12; }
     else if (S === 'stuffed') { if (this.sprw) { ph = .34; pitch = 1.45; } else { ph = .45; pitch = 1.15; } }
     // 스프롤: 다리를 뒤로 쭉 빼고 골반을 바닥 쪽으로 떨어뜨려, 가슴으로 상대 등(어깻죽지)을 위에서 누른다
