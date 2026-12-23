@@ -417,7 +417,7 @@ class Mannequin {
     this.belt = M(GEO.cyl, new THREE.MeshStandardMaterial({ color: lin(0x111214), roughness: .6 })); // 허리 밴드
     this.knJ = [M(GEO.sph, joint), M(GEO.sph, joint)]; this.shin = [M(GEO.shin, skin), M(GEO.shin, skin)];
     this.foot = [M(GEO.foot, skin), M(GEO.foot, skin)];
-    this.qP = new QT(); this.qC = new QT(); this.qH = new QT();
+    this.qP = new QT(); this.qA = new QT(); this.qC = new QT(); this.qH = new QT();
     // 멍: 부위마다 피부 재질을 따로 두고 맞은 만큼 붉은 보라색으로, 관절 과부하는 무릎·팔꿈치가 붉게 부어 보인다
     const cl = m => m.clone();
     this.bm = [cl(skin), cl(skin), cl(skin), cl(skin), cl(skin)];
@@ -452,7 +452,8 @@ class Mannequin {
     S(this.pelv, Jt[J.PEL], qP, .175, .13, .125);
     this.pelv.position.add(_a.set(0, -.02, 0).applyQuaternion(qP));
     S(this.belt, Jt[J.PEL], qP, .16, .03, .116); this.belt.position.add(_a.set(0, .07, -.004).applyQuaternion(qP));
-    S(this.abd, _a.lerpVectors(Jt[J.PEL], Jt[J.CHE], .45), qC, .158, .17, .118);
+    // 배는 골반과 가슴 방향의 중간으로 둔다(스키닝의 중간 척추 뼈). 가슴 방향 그대로 두고 두 뼈를 직접 섞으면 상체를 틀 때 허리가 꺾이고 가늘어져 몸이 휘어 보였다
+    S(this.abd, _a.lerpVectors(Jt[J.PEL], Jt[J.CHE], .45), this.qA.copy(qP).slerp(qC, .55), .158, .17, .118);
     S(this.chest, Jt[J.CHE], qC, .2, .155, .125);
     this.chest.position.add(_a.set(0, -.1, .01).applyQuaternion(qC));
     for (let i = 0; i < 2; i++) { S(this.pec[i], Jt[J.CHE], qC, .088, .05, .03); this.pec[i].position.add(_a.set(i ? -.068 : .068, -.06, .098).applyQuaternion(qC)); }
@@ -495,7 +496,7 @@ class Mannequin {
   // 멍 색은 예전처럼 부위별 재질(몸통·다리 둘·팔 둘)을 그룹으로 나눠 쓴다
   buildSkin(Jt) {
     this.g.updateMatrixWorld(true);
-    const B = { chest: this.chest, pelv: this.pelv, ua0: this.ua[0], ua1: this.ua[1], fa0: this.fa[0], fa1: this.fa[1], th0: this.th[0], th1: this.th[1], sh0: this.shin[0], sh1: this.shin[1] };
+    const B = { chest: this.chest, pelv: this.pelv, abd: this.abd, ua0: this.ua[0], ua1: this.ua[1], fa0: this.fa[0], fa1: this.fa[1], th0: this.th[0], th1: this.th[1], sh0: this.shin[0], sh1: this.shin[1] };
     const names = Object.keys(B), bi = {}; names.forEach((n, i) => bi[n] = i);
     const bones = names.map(n => { const b = new THREE.Bone(), m = B[n]; b.position.copy(m.position); b.quaternion.copy(m.quaternion); b.scale.copy(m.scale); this.g.add(b); return b; });
     this.g.updateMatrixWorld(true);
@@ -503,7 +504,7 @@ class Mannequin {
     const end = (self, prox, dist) => y => { const p = prox ? .5 * ss((-.2 - y) / .3) : 0, d = dist ? .5 * ss((y - .2) / .3) : 0; return [[self, 1 - p - d], [prox, p], [dist, d]]; };
     const P = [ // [틀 메시, 그룹, 무게(국소 y → [[뼈, 무게]])]
       [this.chest, 0, () => [['chest', 1]]], [this.pec[0], 0, () => [['chest', 1]]], [this.pec[1], 0, () => [['chest', 1]]], [this.trap, 0, () => [['chest', 1]]],
-      [this.abd, 0, y => { const c = ss(.5 + .6 * y); return [['chest', c], ['pelv', 1 - c]]; }]
+      [this.abd, 0, y => { const c = .5 * ss((y - .35) / .6), p = .5 * ss((-.35 - y) / .6); return [['abd', 1 - c - p], ['chest', c], ['pelv', p]]; }]
     ];
     // 반바지는 넓적다리와 같은 무게로 섞는다(넓적다리 국소 높이로 잰다). 따로 굳어 있으면 다리를 들 때 허벅지 윗부분이 반바지를 뚫고 나왔다
     for (let i = 0; i < 2; i++) P.push([this.shorts[i], 5, end('th' + i, 'pelv', 'sh' + i), this.th[i]]);

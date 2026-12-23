@@ -315,7 +315,7 @@ class Fighter {
     let tgt = d.tgt; if (d.path === 'knee' && (this.opp.state === 'shoot' || this.opp.J[J.HEAD].y < 1.3)) tgt = 'head'; // 숙인 머리·태클로 들어오는 머리
     if (d.limb === 'h' && (this.lean.y < -.45 || (this.pad && this.pad.ry < -.6))) tgt = 'body'; // 숙이는 중이거나 스틱을 막 내린 순간
     const st = this.strike = { d, n, id: ++SID, t: 0, st: d.st / sm, ac: d.ac, rc: d.rc / sm, s, li: s > 0 ? 0 : 1, tgt, e: 0, ph: 0, r: 0, hit: false, aim: new V3(), dir: new V3(0, 0, 1), G: new V3(), bonus: 1, kc: 0, kr: 0, kx: 0, fp: 0, kf: 0, kp: 0, ks: 0 };
-    { const o = this.opp, dd = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); st.lm = clamp((dd - .62) / .4, .15, 1); } // 바짝 붙어 있으면 상체를 내밀 공간이 없다: 체중 이동을 줄인다
+    { const o = this.opp, dd = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); st.lm = clamp((dd - .62) / .4, .15, 1); if (tgt === 'leg') st.lm *= clamp((dd - .9) / .5, .2, 1); } // 바짝 붙어 있으면 상체를 내밀 공간이 없다: 체중 이동을 줄인다
     if (this.counterT > 0) { st.st *= .8; st.bonus = 1.3; this.counterT = 0; }
     { const w = d.limb === 'f' ? this.legW(st.li) : this.armW(st.li); if (w > 0) { st.st *= 1 + .25 * w; st.rc *= 1 + .2 * w; } } // 다친 팔다리는 느리다
     if (this.slipT < .5) st.bonus = Math.max(st.bonus, 1.25);
@@ -328,7 +328,7 @@ class Fighter {
       const sp = this.ft[1 - st.li];
       // 0.9m보다 가까우면 라운드킥(뒷발)을 찰 공간이 없어 발이 자기 엉덩이 옆을 지나며 다리가 다 접히고 무릎이 뒤집혔다(0.6m 0.23).
       // 실제처럼 디딤발을 그만큼 뒤로 딛고, 무릎을 접어 올리는 동안(st의 70%) 몸도 뒤로 빼서 거리를 만든다(최대 0.3m)
-      { const o = this.opp, dd = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); st.bk = d.path === 'kick' && d.stepz ? clamp(.9 - dd, 0, .3) : 0; st.bkU = 0; }
+      { const o = this.opp, dd = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); st.bk = d.path === 'kick' && d.stepz ? (st.tgt === 'leg' ? clamp(1.3 - dd, 0, .35) : clamp(.9 - dd, 0, .3)) : 0; st.bkU = 0; } // 로우킥은 1.3m 안이면 물러나며 찬다: 1.1m에서 파고들면 엉덩이가 상대 허벅지 0.5m 앞까지 가 다리를 못 펴고 무릎이 접힌 채 엉덩이 위로 솟았다(니킥 모양)
       if (d.stepz && sp.t >= 1) {
         sp.a.copy(sp.p); fl(sp.p.x, sp.p.z, this.yaw, -s * d.stepx, .07, d.stepz - st.bk, sp.b); sp.t = 0; sp.air = false; sp.d = st.st * .42; st.kd = .36;
       }
@@ -1012,7 +1012,7 @@ class Fighter {
             const kh = Math.abs(v.y) < wh ? Math.sqrt(wh * wh - v.y * v.y) / hz : 1;
             // 가까이서 차면 다리 길이만큼 펴는 것이 발을 목표 너머 40cm까지 밀어 정강이가 상대 다리·몸을 뚫었다.
             // 다리 킥은 엉덩이→목표 방향으로 본 발의 거리가 목표 거리 + 여유(음수, 표면에서 멈춤)를 넘지 않게 펴기를 줄인다(하이·미들킥은 무릎이 튀어 그대로 둔다)
-            const lk = st.tgt === 'leg' || st.tgt === 'calf', kc = lk ? Math.max(1, (_f2.length() + KICK_PEN) / Math.max(al, .3) / hz) : kh;
+            const lk = st.tgt === 'leg' || st.tgt === 'calf', kc = lk ? Math.max(1, (_f2.length() + (st.tgt === 'leg' ? .02 : KICK_PEN)) / Math.max(al, .3) / hz) : kh; // 로우킥은 목표 중심까지 편다(발 앞 17cm에서 멈추면 무릎이 90° 접힌 채 맞았다). 맞는 순간 발이 멈춰 더 들어가지 않는다
             P.f[i].set(H.x + v.x * Math.min(kh, kc), P.f[i].y, H.z + v.z * Math.min(kh, kc));
           }
         }
@@ -1066,7 +1066,10 @@ class Fighter {
       if (front) flDir(yaw, 0, 1, .6, P.kp[i]);
       else {
         const tov = clamp(.35 + (d.roll || 0) * 1.4, 0, 1) * Math.min(1, st.ph === 2 ? Math.max(st.kx, st.kc) : st.kx); // 회수 때는 kx(r 0.3~0.5에서 가장 빨리 줄어 발이 몸 앞을 지나는 순간과 겹친다) 대신 더 늦게 줄어드는 kc를 따라 무릎을 천천히 세운다 // 접어 올릴 때는 무릎이 앞·위, 펼 때 가로로 눕는다(골반 회전 kr에 맞추면 무릎이 일찍 옆으로 누워 발만 뒤로 튀어 올랐다)
-        P.kp[i].copy(flDir(yaw, -s * .2, .6, 1, _f3).normalize().multiplyScalar(1 - tov)).add(flDir(yaw, -s, .35, .2, _f2).normalize().multiplyScalar(tov));
+        // 다리 킥(로우·카프)은 무릎을 위로 접어 올리지 않는다: 폴이 위(0.6)를 향하면 발이 낮은 목표로 가는 동안 무릎이 엉덩이 위(1.1m)로 솟아
+        // 넓적다리가 수평 위 20°까지 들린 니킥 모양이 됐다. 무릎은 거의 수평으로 돌아 들어가 넓적다리가 아래로 비스듬히 정강이와 함께 휘둘린다
+        const lkp = st.tgt === 'leg' || st.tgt === 'calf';
+        P.kp[i].copy(flDir(yaw, -s * (lkp ? .35 : .2), lkp ? .12 : .6, 1, _f3).normalize().multiplyScalar(1 - tov)).add(flDir(yaw, -s, lkp ? -.05 : .35, lkp ? .3 : .2, _f2).normalize().multiplyScalar(tov));
         // 발이 엉덩이 옆을 지나며 엉덩이-발 축이 무릎 폴 방향을 지나가면 무릎 목표가 축 반대편으로 뒤집혀, 무릎이 회전 속도 상한으로 휙 돌았다(헤드킥 적중 뒤 0.19m 튐).
         // 지금 무릎이 있는 쪽을 폴에 섞어(회수 4×kc, 차기 2×kc) 무릎이 원래 쪽에서 움직이게 한다. kc가 0에 가까워지면 원래 폴로 돌아간다
         { const kw = st.ph === 2 ? 4 * st.kc : 2 * st.kc;
