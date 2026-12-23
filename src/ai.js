@@ -89,7 +89,8 @@ class AI {
     if (o.rockT > 0 && o.state === 'stand' && f.rockT <= 0 && dist < 1.8 && f.stam > 10 && this.decT > .6) this.decT = rnd(.15, .6) / p.aggr;
     if (this.decT <= 0 && dist < 1.7 && f.stam > 18) {
       // 실제 경기처럼 거리 재기·페인트 시간을 둔다(예전엔 초당 1회 넘게 쳐서 라운드당 유효타가 너무 많았다)
-      this.decT = rnd(4, 10) / p.aggr * (1.25 - .25 * f.stamF);
+      // 4~10초면 CPU끼리 둘이 합쳐 분당 14번쯤밖에 안 쳐서 밋밋했다(사용자: '박진감 넘치게'). 2.8~7초로 줄인다
+      this.decT = rnd(2.8, 7) / p.aggr * (1.25 - .25 * f.stamF);
       const shootW = this.style === 'grappler' ? 2.5 : this.style === 'striker' ? .5 : 1;
       // 라운드 초반 10초는 거리를 재느라 태클을 거의 안 한다
       const feel = (f.g.cfg.rtime - f.g.timer) < 10 ? .15 : 1;
