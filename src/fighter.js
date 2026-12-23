@@ -1290,7 +1290,7 @@ class Fighter {
       if (kpk) this.kneePlantPost(kpk, dt);
       if (this.state === 'grapple') this.grappleHitSnap();
       if (this.jb) {
-        const jb = this.jb; jb.t += dt; const u = jb.t / jb.dur;
+        const jb = this.jb; jb.t = jb.ext != null ? jb.dur : jb.t + dt; jb.lag = 0; const u = jb.t / jb.dur;
         if (jb.fall) {
           // 테이크다운: 선 자세 그대로 발목(축)을 중심으로 넘어지는 호를 그린 뒤, 후반에 누운 자세로 섞는다
           const fa = jb.fall, a = sstep(Math.min(1, u / .62)), w = sstep(clamp((u - .38) / .62, 0, 1));
@@ -1372,7 +1372,7 @@ class Fighter {
           // 발처럼 어깨 기준 손 위치의 변화를 초속 5m로 묶는다
           // 넉다운에서 일어설 때(rise)도 누운 팔에서 가드로 손이 어깨 앞을 휙 지나가 팔꿈치가 튀었다(Jolt 래그돌 가속 0.22~0.27): 같이 묶는다
           if ((jb.fall || jb.rise) && this.Jp[HA_IDX[i]].lengthSq() > 0) { const mx = 5 * Math.min(dt || 1 / 60, 1 / 30), dv = _fc3.subVectors(_fc2, Jn[SH_IDX[i]]).sub(_fc4.subVectors(this.Jp[HA_IDX[i]], this.Jp[SH_IDX[i]])), dl = dv.length();
-            if (dl > mx) _fc2.sub(dv.multiplyScalar(1 - mx / dl)); }
+            if (dl > mx) { jb.lag = Math.max(jb.lag, dl - mx); _fc2.sub(dv.multiplyScalar(1 - mx / dl)); } }
           // 섞는 동안 손이 자기 어깨 바로 앞을 지나가면(백에서 일어설 때 3cm) 다 접힌 팔의 팔꿈치가 한 프레임에 뒤집혔다(가속 0.36).
           // 어깨 0.3m 안에서는 손을 아래팔 방향(섞인 팔꿈치→손, 매끄럽게 움직인다)으로 부드럽게 밀어낸다
           { const q = Math.max(0, 1 - _fc2.distanceTo(Jn[SH_IDX[i]]) / .3); if (q > 0) { const d = _fc3.subVectors(_fc2, Jn[EL_IDX[i]]); if (d.lengthSq() > 1e-6) _fc2.addScaledVector(d.normalize(), .3 * q * q); } }
@@ -1391,7 +1391,9 @@ class Fighter {
           const ax = _f3.crossVectors(p, c); if (ax.lengthSq() < 1e-8) ax.crossVectors(p, _f4.subVectors(Fo, Jn[KN_IDX[i]])); if (ax.lengthSq() < 1e-8) ax.set(0, 1, 0);
           p.applyQuaternion(_fq.setFromAxisAngle(ax.normalize(), mx)); To.copy(Fo).addScaledVector(p, DIM.toe); if (To.y < .01) To.y = .01;
         }
-        if (this.jb.t >= this.jb.dur) this.jb = null;
+        // 넘어질 때·일어설 때 손은 어깨 기준 초속 5m로 묶여 목표보다 뒤처질 수 있다. 그대로 섞기를 끝내면 남은 거리를 한 프레임에 따라잡아
+        // 손이 0.39m 튀었다(테이크다운으로 사이드 위에 자리 잡는 순간, 섞기 98%에서 손이 목표 0.48m 뒤). 손이 따라잡을 때까지 마지막 자세로 최대 0.4초 더 섞는다
+        if (jb.t >= jb.dur) { if ((jb.fall || jb.rise) && jb.lag > .02 && (jb.ext = (jb.ext || 0) + dt) < .4) {} else this.jb = null; }
       }
     }
     // 무릎이 엉덩이-발목 축을 중심으로 초당 900°보다 빨리 돌지 않게 한다(폴 뒤집힘으로 무릎이 반대편으로 튀는 것 방지). 순간이동(리셋) 뒤엔 새로 잡는다
