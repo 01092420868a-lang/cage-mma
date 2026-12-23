@@ -36,8 +36,9 @@ class Game {
   }
   // ---- 경기 ----
   // 연승 기록: 최고 기록은 브라우저에 저장한다(저장이 막힌 환경에서는 이번 접속 동안만 기억)
-  streakBest() { if (this._skB == null) { try { this._skB = +(localStorage.getItem('cage-mma-streak-best') || 0) | 0; } catch (e) { this._skB = 0; } } return this._skB; }
-  streakSave(n) { if (n <= this.streakBest()) return; this._skB = n; try { localStorage.setItem('cage-mma-streak-best', String(n)); } catch (e) {} }
+  // 연승 최고 기록은 종목마다 따로 둔다(MMA: 예전 키 그대로, 킥복싱: -kb). kb를 안 주면 지금 경기의 종목
+  streakBest(kb = !!(this.cfg && this.cfg.kb)) { const k = 'cage-mma-streak-best' + (kb ? '-kb' : ''), B = this._skB || (this._skB = {}); if (B[k] == null) { try { B[k] = +(localStorage.getItem(k) || 0) | 0; } catch (e) { B[k] = 0; } } return B[k]; }
+  streakSave(n) { if (n <= this.streakBest()) return; const k = 'cage-mma-streak-best' + (this.cfg.kb ? '-kb' : ''); this._skB[k] = n; try { localStorage.setItem(k, String(n)); } catch (e) {} }
   streakResult() { const r = this.result; if (!this.cfg.streak || !r || r.skDone) return; r.skDone = 1; if (r.w === this.F[0]) this.streakSave(this.cfg.streak); }
   streakEnd() { if (this.cfg.streak) this.streakSave(this.cfg.streak - 1); }
   // 경기장: MMA = 옥타곤, 킥복싱 = 사각 링(겉모습·선수 이동 벽·래그돌 벽을 함께 바꾼다)
@@ -642,14 +643,14 @@ class Game {
 // ---------- 메뉴 ----------
 class Menu {
   constructor(g) { this.g = g; this.open = false; this.scr = null; this.sel = 0; this.join = [null, null]; this.el = $('menu'); }
-  // 결과표가 뜨면 끝날 때 띄운 큰 글자('판정' 등)를 지운다(남아 있으면 결과표 위에 겹쳤다)
-  show(scr) { if (scr === 'result') { this.g.streakResult(); $('flash').classList.remove('show'); } this.scr = scr; this.sel = 0; this.open = true; this.join = [null, null]; this.el.classList.add('on'); this.render(); }
+  // 결과표가 뜨면 끝날 때 띄운 큰 글자('판정' 등)와 양옆 사건 글자('패리!' 등)를 지운다(남아 있으면 결과표 위·옆에 겹쳤다)
+  show(scr) { if (scr === 'result') { this.g.streakResult(); for (const id of ['flash', 'ev0', 'ev1']) $(id).classList.remove('show'); } this.scr = scr; this.sel = 0; this.open = true; this.join = [null, null]; this.el.classList.add('on'); this.render(); }
   hide() { this.open = false; this.el.classList.remove('on'); }
   items() {
     const o = this.g.opts;
     switch (this.scr) {
       case 'title': return [
-        { t: 'CPU와 대전', a: () => this.startCPU() }, { t: '연승 도전', note: `최고 ${this.g.streakBest()}연승 · 질 때까지 점점 강해지는 CPU`, a: () => this.startStreak(1) }, this.onItem('온라인 대전'), { t: '2P 같은 기기', a: () => this.show('join') },
+        { t: 'CPU와 대전', a: () => this.startCPU() }, { t: '연승 도전', note: `${o.sport === 'kb' ? '킥복싱 ' : ''}최고 ${this.g.streakBest(o.sport === 'kb')}연승 · 질 때까지 점점 강해지는 CPU`, a: () => this.startStreak(1) }, this.onItem('온라인 대전'), { t: '2P 같은 기기', a: () => this.show('join') },
         // 종목: MMA(타격·레슬링·서브미션) / 킥복싱(서서 치는 타격만, 다운되면 카운트). 바꾸면 그 종목의 기본 라운드로 맞춘다(MMA 5×5분, 킥복싱 3×3분)
         { t: '종목', v: o.sport === 'kb' ? '킥복싱' : 'MMA', l: () => { o.sport = o.sport === 'kb' ? 'mma' : 'kb'; if (o.sport === 'kb') { o.rounds = 3; o.rtime = 180; } else { o.rounds = 5; o.rtime = 300; } this.g.cfg.kb = o.sport === 'kb'; this.g.arenaKind(this.g.cfg.kb); } }, // 뒤 화면도 그 종목 경기장으로
         { t: '난이도', v: DIFF_N[o.diff], l: d => o.diff = ['easy', 'normal', 'hard'][(['easy', 'normal', 'hard'].indexOf(o.diff) + d + 3) % 3] },
@@ -763,7 +764,7 @@ class Menu {
   render() {
     const g = this.g, it = this.items();
     let h = '';
-    if (this.scr === 'title') h += `<h1>CAGE <em>MMA</em></h1><p class="sub">타격, 레슬링, 서브미션. 패드 하나로 다 한다.</p>`;
+    if (this.scr === 'title') h += `<h1>CAGE <em>MMA</em></h1><p class="sub">${this.g.opts.sport === 'kb' ? '킥복싱: 서서 치는 타격만. 링에서 3라운드, 다운되면 카운트.' : '타격, 레슬링, 서브미션. 패드 하나로 다 한다.'}</p>`;
     if (this.scr === 'pause') h += `<h2>일시정지</h2>`;
     if (this.scr === 'result') h += this.resultHTML();
     if (this.scr === 'help') h += document.body.classList.contains('touch') ? HELP_TOUCH : HELP_HTML;
