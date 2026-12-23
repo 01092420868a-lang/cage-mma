@@ -2,12 +2,12 @@
 // 한 번 온라인으로 열면 게임 파일과 three.js를 기기에 저장해 두고, 인터넷이 없을 때 저장본으로 연다.
 // 게임 파일은 네트워크를 먼저 시도해(3초 제한) 온라인이면 늘 최신판을 받고 저장본도 갱신한다.
 // three.js(cdnjs)·글꼴은 바뀌지 않으므로 저장본을 먼저 쓴다. 온라인 대전 신호 서버 같은 다른 요청은 건드리지 않는다.
-const CACHE = 'cage-mma-v1';
+const CACHE = 'cage-mma-v2';
 const THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600&display=swap';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png',
   'src/util.js', 'src/input.js', 'src/audio.js', 'src/body.js', 'src/moves.js', 'src/fighter.js', 'src/grapple.js',
-  'src/ai.js', 'src/camera.js', 'src/touch.js', 'src/net.js', 'src/game.js', 'src/vendor/peerjs.min.js'];
+  'src/ai.js', 'src/camera.js', 'src/touch.js', 'src/net.js', 'src/physics.js', 'src/arena.js', 'src/game.js', 'src/vendor/peerjs.min.js', 'src/vendor/jolt-physics.js'];
 const STATIC_HOSTS = ['cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 // 한글 글꼴은 글자 범위(unicode-range)별로 수백 개 파일로 나뉜다. 게임 파일(코드·화면)에 실제로 들어 있는 글자를 덮는 조각만 받아 둔다(약 90개, 600KB).
@@ -15,7 +15,7 @@ const STATIC_HOSTS = ['cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gst
 async function cacheFonts(c) {
   const r = await fetch(FONT_CSS, { mode: 'cors' }); if (!r.ok) return;
   await c.put(FONT_CSS, r.clone()); const css = await r.text();
-  let txt = ''; for (const u of CORE) if (/\.(js|html)$/.test(u)) { const m = await c.match(u); if (m) txt += await m.text(); }
+  let txt = ''; for (const u of CORE) if (/\.(js|html)$/.test(u) && !/vendor\//.test(u)) { const m = await c.match(u); if (m) txt += await m.text(); }
   const cs = new Set(); for (const ch of txt) cs.add(ch.codePointAt(0)); const cl = [...cs];
   const urls = [];
   for (const b of css.match(/@font-face\s*{[^}]*}/g) || []) {
@@ -44,7 +44,15 @@ const timeout = (p, ms) => new Promise((res, rej) => { const t = setTimeout(() =
 self.addEventListener('fetch', e => {
   const req = e.request; if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin === location.origin) {
+  // 외부 라이브러리(src/vendor: peerjs, Jolt 3MB)는 바뀌지 않으니 저장본을 먼저 쓴다(바꿀 때는 CACHE 이름을 올린다). 게임 파일처럼 3초 제한을 걸면 느린 와이파이에서 Jolt를 끝내 못 받았다
+  if (url.origin === location.origin && url.pathname.includes('/src/vendor/')) {
+    e.respondWith((async () => {
+      const c = await caches.open(CACHE), hit = await c.match(req, { ignoreSearch: true });
+      if (hit) return hit;
+      const r = await fetch(req); if (r.ok) c.put(req, r.clone());
+      return r;
+    })());
+  } else if (url.origin === location.origin) {
     e.respondWith((async () => {
       const c = await caches.open(CACHE);
       try {
