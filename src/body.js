@@ -404,6 +404,8 @@ class Mannequin {
     };
     // 머리: 짧은 머리카락(머리 위·뒤를 덮는 조금 큰 타원체), 코, 귀. 예전 마네킹의 검은 눈띠 대신 코·귀로 얼굴 방향이 보인다
     this.head = M(GEO.sph, headM, 1); this.hair = M(GEO.sph, hairM, 1); this.nose = M(GEO.sph, headM, 1); this.ear = [M(GEO.sph, headM, 1), M(GEO.sph, headM, 1)];
+    const eyeM = new THREE.MeshStandardMaterial({ color: lin(0x0d0b0a), roughness: .3 }), browM = hairM;
+    this.eye = [M(GEO.sph, eyeM, 1), M(GEO.sph, eyeM, 1)]; this.brow = [M(GEO.box, browM, 1), M(GEO.box, browM, 1)]; // 눈과 눈썹
     this.neck = M(GEO.cyl, skin, 1);
     this.chest = M(GEO.sph, skin); this.abd = M(GEO.sph, skin); this.pelv = M(GEO.sph, team);
     this.pec = [M(GEO.sph, skin), M(GEO.sph, skin)]; this.trap = M(GEO.sph, skin); // 가슴 근육 두 개와 목 뒤 승모근
@@ -459,6 +461,10 @@ class Mannequin {
     S(this.head, Jt[J.HEAD], qH, .105, .125, .113);
     S(this.hair, Jt[J.HEAD], qH, .109, .118, .112); this.hair.position.add(_a.set(0, .022, -.012).applyQuaternion(qH));
     S(this.nose, Jt[J.HEAD], qH, .016, .026, .022); this.nose.position.add(_a.set(0, -.012, .108).applyQuaternion(qH));
+    for (let i = 0; i < 2; i++) {
+      S(this.eye[i], Jt[J.HEAD], qH, .011, .008, .006); this.eye[i].position.add(_a.set(i ? -.036 : .036, .016, .102).applyQuaternion(qH));
+      S(this.brow[i], Jt[J.HEAD], qH, .03, .007, .008); this.brow[i].position.add(_a.set(i ? -.036 : .036, .034, .1).applyQuaternion(qH));
+    }
     for (let i = 0; i < 2; i++) { S(this.ear[i], Jt[J.HEAD], qH, .014, .03, .02); this.ear[i].position.add(_a.set(i ? -.102 : .102, 0, -.005).applyQuaternion(qH)); }
     for (let i = 0; i < 2; i++) {
       const sh = Jt[SH_IDX[i]], el = Jt[EL_IDX[i]], ha = Jt[HA_IDX[i]];
