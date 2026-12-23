@@ -81,6 +81,8 @@ const _FT = mkJ(), _FF = mkJ(), _fc3 = new V3(), _fc4 = new V3(), _fc5 = new V3(
 // 자세 섞기(jb)에서 팔(팔꿈치·손)은 어깨 기준 상대 위치로 섞는다. 위치로 따로 섞으면 넘어지며 어깨가 손 위를 지나갈 때
 // 어깨-손이 0.1m까지 붙어 팔꿈치 방향이 한 프레임에 뒤집혔다(하프 위 0.135). k=0: 섞기 전 목표 자세의 어깨 기준 팔을 기억, k=1: 섞은 어깨에 다시 붙인다
 const _jbA2 = new V3(), _jbR = [new V3(), new V3(), new V3(), new V3()], _jbA = new V3(), _jbB = new V3(), _jbQ = new THREE.Quaternion(), _jbI = new THREE.Quaternion();
+// 크게 뛰어드는 기술이 앞으로 나갈 수 있는 비율: 발 사이 0.95m까지는 뛰어들 자리가 없다(앞으로 숙인 머리가 상대 머리에 닿는다)
+function bigLungeLm(dd, lunge) { return clamp((dd - .95) / lunge, .1, 1); }
 function jbArmRel(Jn, F, k, w) {
   for (let i = 0; i < 2; i++) {
     const S = SH_IDX[i], E = EL_IDX[i], H = HA_IDX[i];
@@ -341,7 +343,7 @@ class Fighter {
     // 숙이는 중이거나 스틱을 막 내린 순간. 킥복싱 전용 손 기술은 빼다: 스피닝 백 피스트는 LT+스틱 아래+Y로 내므로 늘 몸통을 노리는 주먹이 되어 버렸다
     if (d.limb === 'h' && !d.kb && (this.lean.y < -.45 || (this.pad && this.pad.ry < -.6))) tgt = 'body';
     const st = this.strike = { d, n, id: ++SID, t: 0, st: d.st / sm * STRIKE_TEMPO, ac: d.ac * (.5 + .5 * STRIKE_TEMPO), rc: d.rc / sm * STRIKE_TEMPO, s, li: s > 0 ? 0 : 1, tgt, e: 0, ph: 0, r: 0, hit: false, aim: new V3(), dir: new V3(0, 0, 1), G: new V3(), bonus: 1, kc: 0, kr: 0, kx: 0, fp: 0, kf: 0, kp: 0, ks: 0 };
-    { const o = this.opp, dd = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); st.lm = clamp((dd - .62) / .4, .15, 1); if (tgt === 'leg') st.lm *= clamp((dd - .9) / .5, .2, 1); } // 바짝 붙어 있으면 상체를 내밀 공간이 없다: 체중 이동을 줄인다
+    { const o = this.opp, dd = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); st.lm = clamp((dd - .62) / .4, .15, 1); if (tgt === 'leg') st.lm *= clamp((dd - .9) / .5, .2, 1); if (d.lunge > .3 && d.limb === 'h') st.lm = Math.min(st.lm, bigLungeLm(dd, d.lunge)); } // 바짝 붙어 있으면 상체를 내밀 공간이 없다: 체중 이동을 줄인다
     if (this.counterT > 0) { st.st *= .8; st.bonus = 1.3; this.counterT = 0; }
     { const w = d.limb === 'f' ? this.legW(st.li) : this.armW(st.li); if (w > 0) { st.st *= 1 + .25 * w; st.rc *= 1 + .2 * w; } } // 다친 팔다리는 느리다
     if (this.slipT < .5) st.bonus = Math.max(st.bonus, 1.25);
@@ -376,6 +378,9 @@ class Fighter {
   }
   updateStrike(dt, o) {
     const st = this.strike; st.t += dt;
+    // 크게 뛰어드는 손 기술(슈퍼맨 펀치 0.55m)은 뛰어드는 동안에도 거리를 다시 잰다: 시작할 때 거리로만 정하면 상대가 마주 들어올 때
+    // 머리끼리 5cm, 몸통 7cm 겹쳤다. 줄일 때는 초당 3(0.55m 기술이면 초속 1.65m)까지만 줄여 몸이 한 프레임에 끌려오지 않게 한다
+    if (st.d.lunge > .3 && st.d.limb === 'h' && st.lm != null && st.ph < 2) { const o = this.opp, dd = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); st.lm = Math.min(st.lm, Math.max(bigLungeLm(dd, st.d.lunge), st.lm - 3 * dt)); }
     if (st.t < st.st * .6) this.aimAt(st, o);
     const T = st.t;
     if (st.bk) { const u = sstep(Math.min(1, T / (st.st * .7))), du = u - st.bkU; st.bkU = u; const fw = fwdV(this.yaw, _f1); this.pos.x -= fw.x * st.bk * du; this.pos.z -= fw.z * st.bk * du; }
