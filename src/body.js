@@ -351,7 +351,7 @@ const GEO = {
   fa: lathe([[-.5, .86], [-.32, 1], [-.1, .9], [.25, .72], [.5, .66]]),
   th: lathe([[-.5, 1], [-.25, .97], [.1, .85], [.4, .7], [.5, .66]]),
   shin: lathe([[-.5, .91], [-.36, 1], [-.12, .95], [.2, .66], [.5, .52]]), // 위 끝 굵기를 넓적다리 아래 끝(0.053)에 맞춰 무릎에 턱이 지지 않는다
-  shorts: lathe([[-.5, 1], [.5, 1.04]]),
+  shorts: lathe([[-.5, 1], [.3, 1.08], [.5, 1.13]]), // MMA 반바지: 아래로 갈수록 조금 벌어진다
   foot: footGeo()
 };
 const _x = new V3(), _y = new V3(), _z = new V3(), _a = new V3(), _b = new V3(), _m4 = new THREE.Matrix4();
@@ -412,6 +412,7 @@ class Mannequin {
     this.fa = [M(GEO.fa, skin), M(GEO.fa, skin)]; this.glove = [M(GEO.sph, gloveM), M(GEO.sph, gloveM)];
     this.cuff = [M(GEO.cyl, team), M(GEO.cyl, team)]; // 글러브 손목 띠(팀 색)
     this.th = [M(GEO.th, skin), M(GEO.th, skin)]; this.shorts = [M(GEO.shorts, team), M(GEO.shorts, team)]; this.team = team;
+    this.belt = M(GEO.cyl, new THREE.MeshStandardMaterial({ color: lin(0x111214), roughness: .6 })); // 허리 밴드
     this.knJ = [M(GEO.sph, joint), M(GEO.sph, joint)]; this.shin = [M(GEO.shin, skin), M(GEO.shin, skin)];
     this.foot = [M(GEO.foot, skin), M(GEO.foot, skin)];
     this.qP = new QT(); this.qC = new QT(); this.qH = new QT();
@@ -448,6 +449,7 @@ class Mannequin {
     const S = (m, p, q, sx, sy, sz) => { m.position.copy(p); m.quaternion.copy(q); m.scale.set(sx, sy, sz); };
     S(this.pelv, Jt[J.PEL], qP, .175, .13, .125);
     this.pelv.position.add(_a.set(0, -.02, 0).applyQuaternion(qP));
+    S(this.belt, Jt[J.PEL], qP, .16, .03, .116); this.belt.position.add(_a.set(0, .07, -.004).applyQuaternion(qP));
     S(this.abd, _a.lerpVectors(Jt[J.PEL], Jt[J.CHE], .45), qC, .158, .17, .118);
     S(this.chest, Jt[J.CHE], qC, .2, .155, .125);
     this.chest.position.add(_a.set(0, -.1, .01).applyQuaternion(qC));
@@ -468,7 +470,7 @@ class Mannequin {
       this.glove[i].quaternion.setFromUnitVectors(ZV, _a); this.glove[i].scale.set(.062, .06, .078);
       const hp = Jt[HIP_IDX[i]], kn = Jt[KN_IDX[i]], ft = Jt[FT_IDX[i]], toe = Jt[TOE_IDX[i]];
       placeSegQ(this.th[i], hp, kn, .08, qP, true);
-      placeSeg(this.shorts[i], hp, _b.lerpVectors(hp, kn, .45), .09);
+      placeSeg(this.shorts[i], hp, _b.lerpVectors(hp, kn, .5), .09);
       this.knJ[i].position.copy(kn); this.knJ[i].scale.setScalar(.052 * this.kS[i]);
       placeSegQ(this.shin[i], kn, ft, .058, this.th[i].quaternion, false);
       const fm = this.foot[i];
