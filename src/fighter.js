@@ -204,9 +204,12 @@ class Fighter {
       const T = sp.t, T1 = sp.st + sp.ac, A1 = sp.d.s360 === .5 ? PI : TAU - .75; // 백 스핀 킥은 치는 순간 반 바퀴(등이 상대 쪽), 회수하며 나머지 반 바퀴
       const a = T < T1 ? A1 * sstep(Math.min(1, T / T1)) : A1 + (TAU - A1) * sstep(Math.min(1, (T - T1) / Math.max(.05, sp.rc * .8)));
       const dy = sp.s * (a - sp.ya); sp.ya = a; this.yaw = sp.y0 + sp.s * a;
+      // 축은 앞발에서 몸 중심 쪽으로 30%(앞발도 작은 원을 그리며 0.17m쯤 비스듬히 옮겨 딛는다). 앞발을 축으로 돌면 반 바퀴에서 몸 중심이 0.5m 앞으로 나가
+      //   마주 들어오던 상대 몸통에 머리가 6cm 파고들었다(CPU 킥복싱 3판 중 2판). 축을 가운데(50%)까지 옮기면 감는 손의 팔꿈치가 0.18m 튀었다
       const L = this.ft[this.stance > 0 ? 0 : 1], R = this.ft[this.stance > 0 ? 1 : 0], c = Math.cos(dy), sn = Math.sin(dy);
-      for (const q of [this.pos, R.p]) { const x = q.x - L.p.x, z = q.z - L.p.z; q.x = L.p.x + x * c + z * sn; q.z = L.p.z - x * sn + z * c; }
-      R.a.copy(R.p); R.b.copy(R.p); R.t = 1;
+      const px = L.p.x + (this.pos.x - L.p.x) * .3, pz = L.p.z + (this.pos.z - L.p.z) * .3;
+      for (const q of [this.pos, R.p, L.p]) { const x = q.x - px, z = q.z - pz; q.x = px + x * c + z * sn; q.z = pz - x * sn + z * c; }
+      for (const F of [L, R]) { F.a.copy(F.p); F.b.copy(F.p); F.t = 1; }
     } else this.yaw += clamp(wrapA(want - this.yaw), -tr * dt, tr * dt);
     // 오른스틱 = 머리 움직임 (슬립/덕/스웨이)
     let rx = live && S === 'stand' ? p.rx : 0, ry = live && S === 'stand' ? p.ry : 0;
