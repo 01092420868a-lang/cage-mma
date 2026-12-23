@@ -543,7 +543,7 @@ class Game {
       return c;
     }
     const body = f.lean.y < -.45;
-    if (lb) c.face = { X: ['리드 훅', sOK(2)], Y: ['리어 훅', sOK(2)], A: ['리드 하이킥', sOK(5)], B: ['헤드킥', sOK(6)] };
+    if (lb) c.face = { X: [body ? '리드 바디 훅' : '리드 훅', sOK(2)], Y: [body ? '리어 바디 훅' : '리어 훅', sOK(2)], A: ['리드 하이킥', sOK(5)], B: ['헤드킥', sOK(6)] };
     else if (rb) c.face = { X: ['리드 어퍼', sOK(2)], Y: ['리어 어퍼', sOK(2)], A: ['팁킥', sOK(3)], B: ['미들킥', sOK(5)] };
     else c.face = { X: [body ? '바디 잽' : '잽', true], Y: [body ? '바디 크로스' : '크로스', sOK(2)], A: [body ? '오블리크 킥' : '카프킥', sOK(3)], B: [body ? '니킥' : '로킥', sOK(4)] };
     c.rs.any = '머리 움직임';
@@ -617,7 +617,7 @@ class Game {
     // 오른손 엄지: 손 둘·발 둘. 탭은 기본기, 밀면 다른 기술. 왼손 엄지: 이동(두 번 톡 = 대시), 가드·잡기
     const G = (tap, n, ex) => Object.assign({ tap, n: Object.assign({ tap: n }, ex.n) }, ex.k);
     L.rows.push([
-      B('왼손', 'G', 'p', true, { big: 1, s: '탭 잽 · ↔ 훅 · ↑ 어퍼 · ↓ 바디', g: G('X', '잽', { k: { side: 'LB+X', up: 'RB+X', down: 'X@d' }, n: { side: '리드 훅', up: '리드 어퍼', down: '바디 잽' } }) }),
+      B('왼손', 'G', 'p', true, { big: 1, s: '탭 잽 · ↔ 훅 · ↑ 어퍼 · ↓ 바디 훅', g: G('X', '잽', { k: { side: 'LB+X', up: 'RB+X', down: 'LB+X@d' }, n: { side: '리드 훅', up: '리드 어퍼', down: '바디 훅' } }) }),
       B('오른손', 'G', 'p', ok(2), { big: 1, s: '탭 크로스 · ↔ 훅 · ↑ 어퍼 · ↓ 바디', g: G('Y', '크로스', { k: { side: 'LB+Y', up: 'RB+Y', down: 'Y@d' }, n: { side: '리어 훅', up: '리어 어퍼', down: '바디 크로스' } }) })]);
     L.rows.push([
       B('왼발', 'G', 'k', ok(3), { big: 1, s: '탭 카프 · ↑ 하이킥 · ↔ 팁킥 · ↓ 오블리크', g: G('A', '카프킥', { k: { up: 'LB+A', side: 'RB+A', down: 'A@d' }, n: { up: '리드 하이킥', side: '팁킥', down: '오블리크 킥' } }) }),

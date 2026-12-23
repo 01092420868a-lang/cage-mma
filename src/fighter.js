@@ -335,7 +335,8 @@ class Fighter {
     }
     const sm = .75 + .25 * this.stamF, s = d.lead ? this.stance : -this.stance;
     let tgt = d.tgt; if (d.path === 'knee' && (this.opp.state === 'shoot' || this.opp.J[J.HEAD].y < 1.3)) tgt = 'head'; // 숙인 머리·태클로 들어오는 머리
-    if (d.limb === 'h' && (this.lean.y < -.45 || (this.pad && this.pad.ry < -.6))) tgt = 'body'; // 숙이는 중이거나 스틱을 막 내린 순간
+    // 숙이는 중이거나 스틱을 막 내린 순간. 킥복싱 전용 손 기술은 빼다: 스피닝 백 피스트는 LT+스틱 아래+Y로 내므로 늘 몸통을 노리는 주먹이 되어 버렸다
+    if (d.limb === 'h' && !d.kb && (this.lean.y < -.45 || (this.pad && this.pad.ry < -.6))) tgt = 'body';
     const st = this.strike = { d, n, id: ++SID, t: 0, st: d.st / sm * STRIKE_TEMPO, ac: d.ac * (.5 + .5 * STRIKE_TEMPO), rc: d.rc / sm * STRIKE_TEMPO, s, li: s > 0 ? 0 : 1, tgt, e: 0, ph: 0, r: 0, hit: false, aim: new V3(), dir: new V3(0, 0, 1), G: new V3(), bonus: 1, kc: 0, kr: 0, kx: 0, fp: 0, kf: 0, kp: 0, ks: 0 };
     { const o = this.opp, dd = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); st.lm = clamp((dd - .62) / .4, .15, 1); if (tgt === 'leg') st.lm *= clamp((dd - .9) / .5, .2, 1); } // 바짝 붙어 있으면 상체를 내밀 공간이 없다: 체중 이동을 줄인다
     if (this.counterT > 0) { st.st *= .8; st.bonus = 1.3; this.counterT = 0; }
@@ -722,6 +723,8 @@ class Fighter {
     let lunge = 0, twist = 0, leanF = 0, pivot = 0, roll = 0, drop = 0;
     let kick = null;
     if (st) { const d = st.d, e = st.e; lunge = (d.lunge || 0) * e * (st.lm ?? 1); twist = -st.s * (d.twist || 0) * e; leanF = (d.lean || 0) * e; pivot = -st.s * (d.pivot || 0) * e; roll = st.s * (d.roll || 0) * e; drop = (d.drop || 0) * e;
+      // 바디 펀치: 실제처럼 무릎을 굽혀 높이를 낮추고(0.1m) 상체를 조금 숙여 친다. 허리를 세운 채 팔만 내리면 어깨에서 손이 아래로 꺾여 보였다
+      if (d.limb === 'h' && st.tgt === 'body') { drop += .1 * e; leanF += .06 * e; }
       // 킥은 골반 회전·기울임을 발보다 먼저 kr로 몰고, 높이 찰수록 상체를 뒤로 젖히고 디딤발 앞꿈치로 올라선다
       if (d.limb === 'f') { kick = st; const k = st.kr, k1 = Math.min(1, k); pivot = -st.s * (d.pivot || 0) * k; roll = st.s * (d.roll || 0) * k1; leanF -= (d.bk || 0) * k1; drop -= .028 * (d.rise || 0) * k1; }
       // 체중 이동(lunge)과 골반 회전은 골반 단계(kp), 어깨 비틀기·숙임은 어깨 단계(ks)를 따른다
