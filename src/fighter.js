@@ -129,7 +129,7 @@ class Fighter {
     this.pos.set(x, 0, z); this.vel.set(0, 0, 0); this.yaw = yaw;
     this.state = 'stand'; this.strike = null; this.buf = null; this.sh = null; this.gr = null; this.gs = null;
     this.stun = 0; this.rockT = 0; this.stumT = 0; this.stumX = 0; this.stumZ = 0; this.block = false; this.cover = false;
-    this.rtT = 9; this.ltT = 9; this.slipT = 9; this.prevLm = 0; this.dashCd = 0; this.lockT = 0; this.sprawlLock = 0; this.sprw = false;
+    this.rtT = 9; this.ltT = 9; this.chkT = 0; this.chkD = .45; this.chkLi = 0; this.slipT = 9; this.prevLm = 0; this.dashCd = 0; this.lockT = 0; this.sprawlLock = 0; this.sprw = false;
     this.downT = 0; this.kdRound = 0; this.counterT = 0; this.unans = 0; this.unansT = 0; this.subDefLock = 0; this.riseT = 0; this.pnT = 0; this.jb = null; this.tapAx = null; this.tapT = 0; this.tapLim = null;
     this.lean.x = this.lean.y = 0; for (const k in this.flk) this.flk[k] = 0;
     // 무릎·팔꿈치·발끝 방향 기억도 지운다: 새 라운드가 같은 자리에서 시작되면 지난 자세의 방향이 남아 무릎을 0.3m 비틀었다
@@ -151,7 +151,10 @@ class Fighter {
     this.rockT -= dt; this.riseT -= dt; this.unansT -= dt; this.subDefLock -= dt;
     if (this.unansT <= 0) this.unans = 0;
     const p = this.pad;
-    if (p.pressed(BTN.RT)) this.rtT = 0;
+    if (p.pressed(BTN.RT)) { this.rtT = 0;
+      // 다리 킥이 들어오는 중에 가드를 누르면 앞다리를 들어 정강이로 받는다(체크). 판정(0.3초 안)과 같은 창이다
+      const os = this.opp && this.opp.strike; if (os && os.ph < 2 && os.d.limb === 'f' && (os.tgt === 'leg' || os.tgt === 'calf') && this.state === 'stand' && !this.strike) this.startCheck(); }
+    this.chkT -= dt;
     if (p.pressed(BTN.LT)) this.ltT = 0;
     this.stun = Math.max(0, this.stun - (this.rockT > 0 ? 3 : 6) * (.5 + .5 * clamp(this.hp.head / 100, 0, 1)) * dt); // 머리가 상할수록 충격이 늦게 가신다
     // 자연 회복: 마지막 피격 후 잠시 뒤부터 회복. 영구 손상(cap)까지만 돌아온다
@@ -464,6 +467,7 @@ class Fighter {
     if (this.rcT >= .45) this.state = 'stand';
   }
   // ---- 피격 ----
+  startCheck(d = .45) { this.chkLi = this.stance > 0 ? 0 : 1; this.chkT = this.chkD = d; }
   takeHit(att, st, zone) {
     const d = st.d, g = this.g;
     let dmg = d.dmg * (.6 + .4 * att.stamF) * st.bonus * (1 - .35 * (d.limb === 'f' ? att.legW(st.li) : att.armW(st.li))); // 다친 팔다리로 치면 약하다
@@ -475,7 +479,7 @@ class Fighter {
     const ready = this.state === 'stand' && !this.strike;
     if (zone === 'legs' && this.rtT < .3 && ready) {
       att.applyDmg('legs', d.dmg * .6); att.stam -= 4; st.rc += .15;
-      g.event(this, '체크!'); SFX.block(); this.pad.rumble(.2, .4, 80); return 'check';
+      if (!(this.chkT > 0)) this.startCheck(.35); g.event(this, '체크!'); SFX.block(); this.pad.rumble(.2, .4, 80); return 'check';
     }
     if (zone !== 'legs' && d.limb === 'h' && this.rtT < .13 && ready) {
       st.rc += .3; this.counterT = .6; g.event(this, '패리!'); SFX.block(); this.pad.rumble(.1, .5, 60); return 'parry';
@@ -635,6 +639,7 @@ class Fighter {
     for (let i = 0; i < 2; i++) {
       const f = this.ft[i];
       if (this.strike && this.strike.d.limb === 'f' && this.strike.li === i) continue;
+      if (this.chkT > 0 && this.chkLi === i) continue; // 체크로 든 발은 걸음을 옮기지 않는다
       if (f.t < 1) {
         f.t = Math.min(1, f.t + dt / f.d); f.p.lerpVectors(f.a, f.b, sstep(f.t)); f.p.y = lerp(f.a.y, .07, sstep(f.t)) + Math.sin(PI * f.t) * .07; // 공중에서 시작한 스텝(끊긴 킥)은 그 높이에서 내려온다
         if (f.air) { f.te += dt; f.p.addScaledVector(f.v0, .05 * (1 - Math.exp(-f.te / .05)) * (1 - sstep(f.t))); if (f.p.y < .07) f.p.y = .07; if (f.t >= 1) f.air = false; }
@@ -759,6 +764,12 @@ class Fighter {
       P.f[i].copy(this.ft[i].p); P.f[i].y += .02 * hl[i];
       flDir(yaw, s * (lead ? .05 : .5), 0, 1, P.kp[i]);
       fwdV(yaw - ls * (lead ? .25 : .85), P.td[i]).y = -.15 - .3 * hl[i];
+      // 체크: 앞다리 무릎을 바깥·위로 들어 정강이를 킥 쪽으로 세운다. 0.08초에 올리고 끝 0.12초에 내린다. 발은 무릎 밑(정강이 높이 0.3m)
+      if (this.chkT > 0 && i === this.chkLi) {
+        const u = sstep(clamp((this.chkD - this.chkT) / .08, 0, 1)) * sstep(clamp(this.chkT / .12, 0, 1));
+        fl(this.ft[i].p.x, this.ft[i].p.z, yaw, s * .03, .07 + .28 * u, .05 * u, _gk1); P.f[i].lerp(_gk1, u > 0 ? 1 : 0);
+        P.kp[i].lerp(flDir(yaw, s * .7, .35, .7, _gk2), u); P.td[i].lerp(flDir(yaw, s * .3, -.8, .5, _gk2), u);
+      }
       if (chn) {
         if (i === chn.li) {
           // 뒷발: 앞꿈치를 축으로 뒤꿈치를 바깥으로 돌리며 들어 올린다(골반과 같은 방향)
