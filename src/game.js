@@ -32,6 +32,7 @@ class Game {
     this.menu = new Menu(this);
     addEventListener('resize', () => r.setSize(innerWidth, innerHeight));
     this.startAttract();
+    setTimeout(() => Phys.load(), 400); // Jolt(3MB)는 화면이 뜬 뒤에 받는다
   }
   // ---- 경기 ----
   startAttract() { this.newMatch({ mode: 'attract', ctrl: ['ai', 'ai'], diff: 'hard', rounds: 1, rtime: 90, tele: true }); this.menu.show('title'); }

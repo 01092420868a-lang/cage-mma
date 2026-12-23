@@ -104,7 +104,7 @@ class Fighter {
     this.pad = Input.kb; this.ai = null;
     this.mq = new Mannequin(g.scene, o.col, idx);
     this.J = mkJ(); this.Jp = mkJ(); this.jb = null;
-    this.pose = new Pose(); this.tp = new Pose(); this.rag = new Ragdoll();
+    this.pose = new Pose(); this.tp = new Pose(); this.rag = this.prag = new Ragdoll();
     this.pv = new PoseVel(); this.swm = { sw: [new V3(), new V3(), new V3(), new V3()], sk: [1, 1, 1, 1] }; // 스프링 속도, 팔꿈치·무릎 방향 기억
     this.pos = new V3(); this.vel = new V3(); this.yaw = 0; this.stance = 1;
     this.ft = [0, 1].map(() => ({ p: new V3(), a: new V3(), b: new V3(), t: 1, d: .16 }));
@@ -175,7 +175,7 @@ class Fighter {
     this.tick(dt);
     const S = this.state;
     if (S === 'down') return this.updateDown(dt);
-    if (S === 'ko') { this.rag.step(dt); return; }
+    if (S === 'ko') { this.rag.step(dt, this.g.time); return; }
     if (S === 'tapped') { this.buildTapped(dt); return; }
     if (S === 'grapple') return;
     this.updateStand(dt);
@@ -565,14 +565,19 @@ class Fighter {
   knockdown(att, imp, why) {
     this.state = 'down'; this.downT = 0; this.strike = null; this.sh = null; this.buf = null; this.kdRound++;
     att.stats.kd++; this.g.rs(att).score += 15; this.stun = 18; this.rockT = 9; // 쓰러진 뒤 몇 초는 흔들린 상태: 파운딩을 막지 못하면 심판이 멈춘다
-    this.rag.start(this.J, this.Jp, this.g.dt, imp);
+    this.ragStart(imp);
     SFX.thud(); this.g.onKnockdown(this, att, why);
     // UFC엔 3넉다운 룰이 없다. 다만 같은 라운드에 거듭 쓰러지고 머리가 많이 상했으면 심판이 멈춘다
     if (this.kdRound >= 3 && this.hp.head < 45) this.g.finish(att, 'TKO', '심판 스톱');
     return 'kd';
   }
+  // Jolt가 준비됐으면 Jolt 래그돌, 아니면 점-막대 래그돌
+  ragStart(imp) {
+    this.rag = Phys.ready ? (this.jrag || (this.jrag = new JoltRagdoll(this.idx))) : this.prag;
+    this.rag.start(this.J, this.Jp, this.g.dt, imp, this.g.time);
+  }
   updateDown(dt) {
-    this.rag.step(dt); this.downT += dt;
+    this.rag.step(dt, this.g.time); this.downT += dt;
     this.pos.set(this.rag.p[0].x, 0, this.rag.p[0].z);
     if (this.downT > 2.3 && this.g.phase === 'fight') this.getUp();
   }
@@ -588,7 +593,7 @@ class Fighter {
     if (this.state === 'ko') return 'ko';
     if (this.gr) this.g.endGrapple(true);
     this.state = 'ko'; this.strike = null; this.gs = null;
-    this.rag.start(this.J, this.Jp, this.g.dt, imp);
+    this.ragStart(imp);
     SFX.thud(); this.g.finish(att, how, det);
     return 'ko';
   }
