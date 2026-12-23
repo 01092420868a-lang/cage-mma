@@ -1,0 +1,137 @@
+'use strict';
+// ---------- 옥타곤: 매트·철망·기둥·패딩·조명 ----------
+// 무늬는 시작할 때 캔버스로 그린다(외부 이미지 없음). 로고·글자는 게임 자체 표기만 쓴다.
+// 카메라가 철망 밖에 서면(선수가 철망 가까이 있을 때 어깨 시점) 카메라 쪽 철망 면·기둥·패딩을 흐리게 해 시야를 가리지 않는다.
+const OCT_H = 1.78, OCT_POST_R = .085;
+class Octagon {
+  constructor(scene) {
+    this.R = ARENA_APO / Math.cos(PI / 8); // 꼭짓점(기둥) 반지름
+    this.panels = []; this.posts = [];
+    const s = scene;
+    // 경기장 바닥(어두운 객석 바닥)
+    // 그림자 받는 큰 면이 겹치면 태블릿 GPU에서 픽셀마다 그림자 계산이 겹친다: 바깥 바닥·단은 그림자를 받지 않는 싼 재질
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x0a0b0d).convertSRGBToLinear() }));
+    floor.rotation.x = -PI / 2; floor.position.y = -.02; s.add(floor);
+    // 단(플랫폼): 매트보다 0.9m 넓은 팔각 기둥, 옆면은 검정
+    const RP = this.R + .9;
+    const plat = new THREE.Mesh(new THREE.CylinderGeometry(RP, RP, .02, 8, 1), new THREE.MeshLambertMaterial({ color: 0x0c0d10 }));
+    plat.rotation.y = PI / 8; plat.position.y = -.009; s.add(plat);
+    // 매트
+    const mt = this.matTex(), matM = new THREE.MeshStandardMaterial({ map: mt, roughness: .82, metalness: 0 });
+    const mat = new THREE.Mesh(new THREE.CircleGeometry(this.R + .55, 8), matM);
+    mat.rotation.x = -PI / 2; mat.position.y = .002; mat.receiveShadow = true; s.add(mat);
+    this.matR = this.R + .55;
+    // 철망·패딩·기둥
+    const wire = this.wireTex(), padM = new THREE.MeshLambertMaterial({ color: 0x15161a });
+    const side = 2 * this.R * Math.sin(PI / 8);
+    for (let i = 0; i < 8; i++) {
+      const a0 = (i + .5) / 8 * TAU - PI / 8, a1 = a0 + TAU / 8; // 기둥 각도(면 가운데가 축 방향에 오도록 22.5° 돌림)
+      const am = (a0 + a1) / 2, nx = Math.cos(am), nz = -Math.sin(am);
+      const g = new THREE.Group(); g.position.set(nx * ARENA_APO, 0, nz * ARENA_APO); g.rotation.y = am + PI / 2; s.add(g);
+      const wm = new THREE.MeshBasicMaterial({ map: wire, transparent: true, alphaTest: .04, depthWrite: false, side: THREE.DoubleSide, color: 0x6c7078 }); // 조명 계산 없는 재질(철망은 화면을 넓게 덮어 픽셀 비용이 크다)
+      const tx = wire.clone(); tx.needsUpdate = true; tx.repeat.set(side / .055, (OCT_H - .3) / .055); wm.map = tx;
+      const net = new THREE.Mesh(new THREE.PlaneGeometry(side, OCT_H - .3), wm); net.position.y = .3 + (OCT_H - .3) / 2; g.add(net);
+      const pm = padM.clone(); pm.transparent = true;
+      const top = new THREE.Mesh(new THREE.BoxGeometry(side, .11, .13), pm); top.position.y = OCT_H; top.castShadow = true; g.add(top);
+      const bot = new THREE.Mesh(new THREE.BoxGeometry(side, .3, .07), pm); bot.position.set(0, .15, .02); g.add(bot);
+      this.panels.push({ g, nx, nz, mats: [wm, pm], o: 1, base: [1, 1] });
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = (i + .5) / 8 * TAU - PI / 8 + TAU / 8, x = Math.cos(a) * this.R, z = -Math.sin(a) * this.R;
+      const m = padM.clone(); m.transparent = true;
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(OCT_POST_R, OCT_POST_R * 1.08, OCT_H + .1, 14), m); p.position.set(x, (OCT_H + .1) / 2, z); p.castShadow = true; s.add(p);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(OCT_POST_R * 1.1, 14, 8, 0, TAU, 0, PI / 2), m); cap.position.set(x, OCT_H + .1, z); p.add(cap); cap.position.set(0, (OCT_H + .1) / 2, 0);
+      this.posts.push({ m, p, a: [i, (i + 1) % 8], o: 1 });
+    }
+    // 위쪽 조명틀: 어두운 팔각 트러스와 밝은 조명판(빛 자체는 장면 조명이 낸다)
+    const trM = new THREE.MeshLambertMaterial({ color: 0x1b1c20 }), lightM = new THREE.MeshBasicMaterial({ color: 0xfff6e6 });
+    const RT = this.R + .3, tr = new THREE.Mesh(new THREE.TorusGeometry(RT, .06, 6, 8), trM); tr.rotation.x = PI / 2; tr.rotation.z = PI / 8; tr.position.y = 6.2; s.add(tr);
+    for (let i = 0; i < 8; i++) {
+      const a = (i + .5) / 8 * TAU, L = new THREE.Mesh(new THREE.BoxGeometry(.7, .08, .35), lightM);
+      L.position.set(Math.cos(a) * RT, 6.12, -Math.sin(a) * RT); L.rotation.y = a; L.lookAt(0, 0, 0); s.add(L);
+    }
+    // 객석: 단 바깥 어둠 속에 낮은 계단식 줄(조명을 받지 않는 실루엣)
+    this.crowd(s);
+  }
+  // 매트 무늬: 미색 캔버스에 고운 결, 가운데 원형 로고, 가장자리 짙은 띠와 반복 글자
+  matTex() {
+    const N = 2048, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), h = N / 2;
+    const Rm = this.R + .55, px = h / Rm; // 1m당 픽셀
+    x.fillStyle = '#0d0e11'; x.fillRect(0, 0, N, N);
+    const oct = (r, rot = PI / 8) => { x.beginPath(); for (let i = 0; i < 8; i++) { const a = rot + i * TAU / 8; x[i ? 'lineTo' : 'moveTo'](h + Math.cos(a) * r, h + Math.sin(a) * r); } x.closePath(); };
+    // CircleGeometry(…, 8)의 꼭짓점은 0°부터 45° 간격이므로 캔버스도 같은 각도로 그린다(UV는 x→u, z→-v)
+    oct(h, 0); x.fillStyle = '#d8d5ce'; x.fill();
+    // 고운 결(작은 점 무늬)
+    const img = x.getImageData(0, 0, N, N), d = img.data; let sd = 12345; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < d.length; i += 4) { if (d[i] < 100) continue; const n = (rnd() - .5) * 10; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+    x.putImageData(img, 0, 0);
+    // 철망 안쪽 짙은 띠(철망 면에서 0.55m 바깥까지 + 안쪽 0.35m)
+    const rf = ARENA_APO / Math.cos(PI / 8) * px;
+    oct(h, 0); x.save(); x.clip(); x.lineWidth = .9 * px; x.strokeStyle = '#17181c'; oct(rf + .1 * px, 0); x.stroke(); x.restore();
+    // 띠 위의 반복 글자
+    x.save(); x.fillStyle = 'rgba(235,232,225,.55)'; x.font = `800 ${Math.round(.2 * px)}px system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    for (let i = 0; i < 8; i++) {
+      const a = (i + .5) * TAU / 8, r = (ARENA_APO - .2) * px;
+      x.save(); x.translate(h + Math.cos(a) * r, h + Math.sin(a) * r); x.rotate(a + PI / 2);
+      x.fillText(i % 2 ? 'CHAMPIONSHIP FIGHTING' : 'CAGE MMA', 0, 0); x.restore();
+    }
+    x.restore();
+    // 안쪽 얇은 선(옥타곤 경계 느낌)
+    x.lineWidth = .025 * px; x.strokeStyle = 'rgba(40,40,46,.35)'; oct(rf - .5 * px, 0); x.stroke();
+    // 가운데 로고: 원 두 개와 글자
+    x.save(); x.translate(h, h); x.rotate(PI / 2);
+    x.lineWidth = .05 * px; x.strokeStyle = 'rgba(150,28,24,.55)'; x.beginPath(); x.arc(0, 0, 1.05 * px, 0, TAU); x.stroke();
+    x.lineWidth = .02 * px; x.beginPath(); x.arc(0, 0, .92 * px, 0, TAU); x.stroke();
+    x.fillStyle = 'rgba(150,28,24,.6)'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = `900 italic ${Math.round(.5 * px)}px system-ui, sans-serif`; x.fillText('CAGE', 0, -.18 * px);
+    x.font = `800 ${Math.round(.26 * px)}px system-ui, sans-serif`; x.fillText('M  M  A', 0, .3 * px);
+    x.restore();
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
+  }
+  // 철망: 검은 비닐을 입힌 마름모 철사(가운데 투명)
+  wireTex() {
+    const N = 64, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d');
+    x.clearRect(0, 0, N, N); x.strokeStyle = '#26282d'; x.lineWidth = 5; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(0, N / 2); x.lineTo(N / 2, 0); x.lineTo(N, N / 2); x.lineTo(N / 2, N); x.closePath(); x.stroke();
+    x.strokeStyle = 'rgba(120,124,132,.6)'; x.lineWidth = 1.4; x.stroke(); // 철사 위 반사
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
+  }
+  crowd(s) {
+    // 관중: 몸통(원기둥)과 머리(구)를 한 지오메트리로 합친 인스턴스 하나(그리기 호출 1번). 조명 계산이 싼 Lambert 재질.
+    // 옷 색은 어두운 범위에서 조금씩 다르고, 앉은키·몸 방향도 조금씩 흔든다
+    const parts = [new THREE.CylinderGeometry(.17, .2, .5, 6).toNonIndexed(), new THREE.SphereGeometry(.105, 6, 4).toNonIndexed().translate(0, .36, 0)];
+    const pos = [], nor = []; for (const g of parts) { pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); }
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    const n = 900, im = new THREE.InstancedMesh(G, new THREE.MeshLambertMaterial({ color: 0xffffff }), n), o = new THREE.Object3D(), col = new THREE.Color(); let k = 0, sd = 7;
+    const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, pal = [0x24262c, 0x2c2a28, 0x1d2430, 0x302424, 0x2a2e2a, 0x3a3a3e, 0x1a1a1d];
+    for (let row = 0; row < 6 && k < n; row++) {
+      const r = this.R + 3 + row * 1.1, cnt = Math.floor(TAU * r / .62);
+      for (let i = 0; i < cnt && k < n; i++) {
+        if (rnd() < .12) continue;
+        const a = i / cnt * TAU + row * .3, sc = .9 + rnd() * .2;
+        o.position.set(Math.cos(a) * r, .55 + row * .45 + .25 * sc, -Math.sin(a) * r); o.rotation.set(0, a + PI / 2 + (rnd() - .5) * .4, 0); o.scale.set(sc, sc, sc); o.updateMatrix(); im.setMatrixAt(k, o.matrix);
+        col.setHex(pal[Math.floor(rnd() * pal.length)]).convertSRGBToLinear().multiplyScalar(.3 + rnd() * .3); im.setColorAt(k, col); // r128은 hex를 선형 값으로 받는다: sRGB로 바꿔 넣어야 어두운 색이 어둡게 보인다
+        k++;
+      }
+    }
+    im.count = k; s.add(im);
+    // 객석 계단
+    if (true) return;
+    for (let row = 0; row < 6; row++) {
+      const r = this.R + 3 + row * 1.1, st = new THREE.Mesh(new THREE.CylinderGeometry(r + .55, r + .55, .45, 48, 1, true), new THREE.MeshStandardMaterial({ color: 0x0b0c0f, roughness: 1, side: THREE.BackSide }));
+      st.position.y = .55 + row * .45 - .225 + .45; s.add(st);
+    }
+  }
+  // 카메라가 어느 면 밖에 있으면 그 면(과 양 끝 기둥)을 흐리게 한다. 면 평면에서 0.1m 안쪽부터 0.5m 밖까지 부드럽게
+  update(cam, dt) {
+    const cx = cam.position.x, cz = cam.position.z, k = 1 - Math.exp(-(dt || 1 / 60) * 14);
+    for (const p of this.panels) {
+      const d = cx * p.nx + cz * p.nz - ARENA_APO, want = 1 - .85 * sstep(clamp((d + .1) / .6, 0, 1));
+      p.o += (want - p.o) * k; p.mats[0].opacity = p.o; p.mats[1].opacity = p.o; p.mats[1].depthWrite = p.o > .98;
+    }
+    // 기둥은 카메라 가까이 오면 화면에 굵은 기둥이 남으므로 면보다 더 빨리(제곱) 사라지게 하고 거의 투명하면 아예 그리지 않는다
+    for (const q of this.posts) { const o = Math.min(this.panels[q.a[0]].o, this.panels[q.a[1]].o); q.o = o * o; q.m.opacity = q.o; q.m.depthWrite = q.o > .98; q.p.visible = q.o > .04; }
+  }
+  // 나눈 화면처럼 한 프레임에 카메라를 여러 대 쓰면 즉시 맞춘다
+  snap(cam) { for (const p of this.panels) p.o = 1 - .85 * sstep(clamp((cam.position.x * p.nx + cam.position.z * p.nz - ARENA_APO + .1) / .6, 0, 1)); this.update(cam, 1); }
+}

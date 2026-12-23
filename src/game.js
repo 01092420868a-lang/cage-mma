@@ -13,20 +13,13 @@ class Game {
     r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
     $('view').appendChild(r.domElement);
     const s = this.scene = new THREE.Scene();
-    s.background = new THREE.Color(0x16181d); s.fog = new THREE.Fog(0x16181d, 14, 34);
+    s.background = new THREE.Color(0x07080a); s.fog = new THREE.Fog(0x07080a, 12, 30);
     s.add(new THREE.HemisphereLight(0xdfe6ff, 0x2a2620, .6));
     const dl = new THREE.DirectionalLight(0xffffff, 1.15); dl.position.set(3, 9, 4); dl.castShadow = true;
     dl.shadow.mapSize.set(2048, 2048); const sc = dl.shadow.camera; sc.left = sc.bottom = -6; sc.right = sc.top = 6; sc.near = 1; sc.far = 25;
     dl.shadow.bias = -.0005; s.add(dl);
     const fill = new THREE.DirectionalLight(0x9fb4ff, .35); fill.position.set(-5, 4, -3); s.add(fill);
-    // 임시 경기장 (옥타곤 디자인은 마지막 단계)
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: .95 }));
-    floor.rotation.x = -PI / 2; floor.receiveShadow = true; s.add(floor);
-    const R = ARENA_APO / Math.cos(PI / 8);
-    const mat = new THREE.Mesh(new THREE.CircleGeometry(R, 8), new THREE.MeshStandardMaterial({ color: 0x4b5058, roughness: .9 }));
-    mat.rotation.x = -PI / 2; mat.rotation.z = 0; mat.position.y = .002; mat.receiveShadow = true; s.add(mat);
-    const pts = []; for (let i = 0; i <= 8; i++) { const a = i / 8 * TAU; pts.push(new V3(Math.cos(a) * R, .01, -Math.sin(a) * R)); }
-    s.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xbfc6d0 })));
+    this.oct = new Octagon(s); // 옥타곤(매트·철망·기둥·조명·객석)
     this.F = [new Fighter(this, 0, { name: '레드', col: 0xd23a2e, css: '#e5483b' }), new Fighter(this, 1, { name: '블루', col: 0x2e6bd2, css: '#4a86ea' })];
     this.rigs = [new CamRig(62), new CamRig(62)];
     this.fx = []; const fxg = new THREE.SphereGeometry(1, 10, 8);
@@ -390,7 +383,7 @@ class Game {
       for (let i = 0; i < 2; i++) {
         const rig = this.rigs[i]; rig.update(rdt, m === 'splitfp' ? 'fp' : 'shoulder', F[i], F[1 - i], this);
         rig.cam.aspect = (W / 2) / H; rig.cam.updateProjectionMatrix();
-        r.setViewport(i * W / 2, 0, W / 2, H); r.setScissor(i * W / 2, 0, W / 2, H); r.render(this.scene, rig.cam);
+        r.setViewport(i * W / 2, 0, W / 2, H); r.setScissor(i * W / 2, 0, W / 2, H); this.oct.snap(rig.cam); r.render(this.scene, rig.cam);
       }
       r.setScissorTest(false);
     } else {
@@ -404,7 +397,7 @@ class Game {
         this.vo = (this.vo || 0) + (want - (this.vo || 0)) * kexp(8, rdt);
         if (this.vo > .002) rig.cam.setViewOffset(W, H, -W * this.vo, 0, W, H); else { this.vo = 0; if (rig.cam.view && rig.cam.view.enabled) rig.cam.clearViewOffset(); } }
       rig.cam.updateProjectionMatrix();
-      r.setViewport(0, 0, W, H); r.render(this.scene, rig.cam);
+      this.oct.update(rig.cam, rdt); r.setViewport(0, 0, W, H); r.render(this.scene, rig.cam);
     }
     $('split').style.display = m === 'split' || m === 'splitfp' ? 'block' : 'none';
   }
