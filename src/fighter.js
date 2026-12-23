@@ -74,7 +74,7 @@ const _fq = new QT(), _fq2 = new QT(), _fq3 = new QT(), _fq4 = new QT(), _fv = n
 const mkJ = () => Array.from({ length: NJ }, () => new V3());
 // 관성 보간을 거는 관절(팔꿈치·손)과 그 기준 어깨
 const IN_J = [J.ELL, J.HAL, J.ELR, J.HAR], IN_S = [J.SHL, J.SHL, J.SHR, J.SHR];
-const _FT = mkJ(), _FF = mkJ(), _fc3 = new V3(), _fc4 = new V3(), _fc5 = new V3(), _fc6 = new V3(), _fdr = new V3();
+const _FT = mkJ(), _FF = mkJ(), _fc3 = new V3(), _fc4 = new V3(), _fc5 = new V3(), _fc6 = new V3(), _fdr = new V3(), _gk1 = new V3(), _gk2 = new V3(), _gk3 = new V3(); // _gk: 킥 때 가드 손 위치 계산용
 
 // 자세 섞기(jb)에서 팔(팔꿈치·손)은 어깨 기준 상대 위치로 섞는다. 위치로 따로 섞으면 넘어지며 어깨가 손 위를 지나갈 때
 // 어깨-손이 0.1m까지 붙어 팔꿈치 방향이 한 프레임에 뒤집혔다(하프 위 0.135). k=0: 섞기 전 목표 자세의 어깨 기준 팔을 기억, k=1: 섞은 어깨에 다시 붙인다
@@ -784,7 +784,11 @@ class Fighter {
           fwdV(yaw - ls * (lead ? .25 : .85) - kick.s * (d.turn || 0) * k, P.td[i]).y = -.15 - .5 * (d.rise || 0) * ka;
           P.f[i].y += .035 * (d.rise || 0) * ka;
           // 반대 팔은 얼굴을 가린다
-          _f2.set(s * .06, .14, .22).applyQuaternion(cq).add(che); P.h[i].lerp(_f2, .7 * ka);
+          // 가슴 기준으로 잡으면 골반·상체가 60° 넘게 돌 때 손이 몸 옆으로 날개처럼 벌어졌다(뒤에서 보면 앞손이 어깨 높이로 옆에 떠 있었다).
+          // 손은 상대 쪽(몸 방향) 얼굴 앞에 둔다. 가슴 기준과 반반 섞어 상체 기울기는 따라간다
+          _f2.set(s * .06, .14, .22).applyQuaternion(cq).add(che);
+          { const fw = fwdV(yaw, _gk1), H0 = this.J[J.HEAD]; _gk2.set(H0.x, H0.y - .06, H0.z).addScaledVector(fw, .22).addScaledVector(leftV(yaw, _gk3), s * .07); _f2.lerp(_gk2, .6); }
+          P.h[i].lerp(_f2, .7 * ka);
         }
       }
       // 상태별 덮어쓰기
@@ -1091,10 +1095,10 @@ class Fighter {
         // 넓적다리가 수평 위 20°까지 들린 니킥 모양이 됐다. 접을 때 무릎은 바깥·앞(차는 쪽)을 향해 발이 무릎 밑에 오고, 골반이 넘어가면 차는 방향으로 눕는다.
         // 안쪽(-s)을 향하면 무릎이 몸 가운데로 넘어가고 발은 무릎 뒤에 처져 뒤꿈치가 엉덩이 쪽으로 들렸다
         const lkp = st.tgt === 'leg' || st.tgt === 'calf';
-        P.kp[i].copy(flDir(yaw, lkp ? s * .5 : -s * .2, lkp ? 0 : .6, lkp ? .85 : 1, _f3).normalize().multiplyScalar(1 - tov)).add(flDir(yaw, -s, lkp ? -.05 : .35, lkp ? .3 : .2, _f2).normalize().multiplyScalar(tov));
+        P.kp[i].copy(flDir(yaw, lkp ? s * .5 : -s * .2, lkp ? 0 : .6, lkp ? .85 : 1, _f3).normalize().multiplyScalar(1 - tov)).add(flDir(yaw, -s, lkp ? -.45 : .35, lkp ? .3 : .2, _f2).normalize().multiplyScalar(tov));
         // 발이 엉덩이 옆을 지나며 엉덩이-발 축이 무릎 폴 방향을 지나가면 무릎 목표가 축 반대편으로 뒤집혀, 무릎이 회전 속도 상한으로 휙 돌았다(헤드킥 적중 뒤 0.19m 튐).
         // 지금 무릎이 있는 쪽을 폴에 섞어(회수 4×kc, 차기 2×kc) 무릎이 원래 쪽에서 움직이게 한다. kc가 0에 가까워지면 원래 폴로 돌아간다
-        { const kw = st.ph === 2 ? 4 * st.kc : 2 * st.kc;
+        { const kw = (st.ph === 2 ? 4 * st.kc : 2 * st.kc) * (lkp ? .35 : 1); // 로우킥은 무릎이 엉덩이 옆을 크게 돌지 않아 뒤집힐 일이 적다: 덜 섞어야 무릎이 아래로 눕는다
           const Jn = this.J, ax = _fb1.subVectors(Jn[FT_IDX[i]], Jn[HIP_IDX[i]]), al = ax.length();
           if (kw > 0 && al > 1e-4) { ax.multiplyScalar(1 / al); const c = _fb2.subVectors(Jn[KN_IDX[i]], Jn[HIP_IDX[i]]); c.addScaledVector(ax, -c.dot(ax)); const cl = c.length(); if (cl > 1e-3) P.kp[i].addScaledVector(c, kw / cl); }
         }
