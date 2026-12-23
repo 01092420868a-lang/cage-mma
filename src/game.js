@@ -63,7 +63,7 @@ class Game {
     this.F[0].place(0, -1.5, 0); this.F[1].place(0, 1.5, PI);
     this.F.forEach(f => f.kdRound = 0);
     this.timer = this.cfg.rtime; this.phase = 'intro'; this.phaseT = 0;
-    this.rounds[this.round - 1] = { s: [0, 1].map(() => ({ score: 0, thr: 0, land: 0, ctrl: 0 })) };
+    this.rounds[this.round - 1] = { s: [0, 1].map(() => ({ score: 0, thr: 0, land: 0, ctrl: 0, kd: 0 })) };
     this.flash(`${this.round}라운드`, 1.4); SFX.bell();
   }
   rs(f) { return this.rounds[this.round - 1].s[f.idx]; }
@@ -171,6 +171,10 @@ class Game {
     const cards = [0, 1, 2].map(() => {
       const t = [0, 0];
       for (const r of this.rounds) {
+        // 킥복싱(K-1식): 다운을 더 많이 뺏은 쪽이 그 라운드를 갖고, 다운 차이 하나마다 1점 더 깎는다(다운 1번 = 10-8, 2번 = 10-7)
+        //   전에는 다운도 점수 +15로만 셌기에 다운을 뺏고도 10-9가 나오거나 라운드를 내주기도 했다
+        const kdD = this.cfg.kb ? (r.s[0].kd || 0) - (r.s[1].kd || 0) : 0;
+        if (kdD) { const w = kdD > 0 ? 0 : 1; t[w] += 10; t[1 - w] += Math.max(7, 9 - Math.abs(kdD)); continue; }
         const a = r.s[0].score, b = r.s[1].score, d = a - b + rnd(-1, 1) * (4 + .06 * (a + b));
         if (Math.abs(d) < .15) { t[0] += 10; t[1] += 10; continue; } // 실제 10-10 채점은 1% 미만
         const w = d > 0 ? 0 : 1, big = Math.abs(d) > 60 + .9 * Math.min(a, b) + .35 * Math.max(a, b); // 10-8은 일방적인 라운드에만. 문턱이 낮으면 10-8 한 번에 합계가 같아져 무승부가 실제(약 1%)보다 잦다
@@ -814,9 +818,13 @@ class Menu {
     h += `<table class="stats"><tr><td style="color:${a.css}">${a.name}</td><th></th><td style="color:${b.css}">${b.name}</td></tr>` +
       row('유효타 / 시도', `${a.stats.land} / ${a.stats.thr}`, `${b.stats.land} / ${b.stats.thr}`) +
       row('머리 · 몸통 · 다리', `${a.stats.lh} · ${a.stats.lb} · ${a.stats.ll}`, `${b.stats.lh} · ${b.stats.lb} · ${b.stats.ll}`) +
-      row('넉다운', a.stats.kd, b.stats.kd) + row('테이크다운', `${a.stats.td} / ${a.stats.tda}`, `${b.stats.td} / ${b.stats.tda}`) +
-      row('스윕', a.stats.sweep, b.stats.sweep) + row('서브미션 시도', a.stats.sub, b.stats.sub) +
-      row('남은 체력(머리)', Math.max(0, a.hp.head | 0), Math.max(0, b.hp.head | 0)) + '</table>';
+      row('넉다운', a.stats.kd, b.stats.kd) +
+      // 킥복싱엔 그래플링이 없으니 막은 타격·체크한 로우킥과 다리 체력을 보여 준다
+      (g.cfg.kb ? row('막은 타격', a.stats.blk, b.stats.blk) + row('체크한 로우킥', a.stats.chk, b.stats.chk) +
+        row('남은 체력(머리 · 다리)', `${Math.max(0, a.hp.head | 0)} · ${Math.max(0, a.hp.legs | 0)}`, `${Math.max(0, b.hp.head | 0)} · ${Math.max(0, b.hp.legs | 0)}`)
+      : row('테이크다운', `${a.stats.td} / ${a.stats.tda}`, `${b.stats.td} / ${b.stats.tda}`) +
+        row('스윕', a.stats.sweep, b.stats.sweep) + row('서브미션 시도', a.stats.sub, b.stats.sub) +
+        row('남은 체력(머리)', Math.max(0, a.hp.head | 0), Math.max(0, b.hp.head | 0))) + '</table>';
     return h;
   }
 }

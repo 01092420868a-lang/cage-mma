@@ -122,7 +122,7 @@ class Fighter {
   resetMatch() {
     this.hp = { head: 100, body: 100, legs: 100 }; this.stamMax = STAM_MAX; this.stam = STAM_MAX;
     this.cap = { head: 100, body: 100, legs: 100 }; this.lastHit = { head: 9, body: 9, legs: 9 };
-    this.stats = { thr: 0, land: 0, lh: 0, lb: 0, ll: 0, dmg: 0, td: 0, tda: 0, kd: 0, sub: 0, sweep: 0 };
+    this.stats = { thr: 0, land: 0, lh: 0, lb: 0, ll: 0, dmg: 0, td: 0, tda: 0, kd: 0, sub: 0, sweep: 0, blk: 0, chk: 0 }; // blk 가드로 막은 타격, chk 정강이로 막은 로우킥
     this.weak = { neck: 0, arm: 0 }; this.stance = 1;
     // 부상: br 멍(몸통, 왼·오른다리, 왼·오른팔), jt 관절 과부하(왼·오른무릎, 왼·오른팔꿈치, 왼·오른어깨), 0~100. 경기 내내 남는다
     this.inj = { br: [0, 0, 0, 0, 0], jt: [0, 0, 0, 0, 0, 0], wn: {} }; this.brk = -1;
@@ -498,7 +498,7 @@ class Fighter {
     const ready = this.state === 'stand' && !this.strike;
     if (zone === 'legs' && this.rtT < .3 && ready) {
       att.applyDmg('legs', d.dmg * .6); att.stam -= 4; st.rc += .15;
-      if (!(this.chkT > 0)) this.startCheck(.35); g.event(this, '체크!'); SFX.block(); this.pad.rumble(.2, .4, 80); return 'check';
+      if (!(this.chkT > 0)) this.startCheck(.35); this.stats.chk++; g.event(this, '체크!'); SFX.block(); this.pad.rumble(.2, .4, 80); return 'check';
     }
     if (zone !== 'legs' && d.limb === 'h' && this.rtT < .13 && ready) {
       st.rc += .3; this.counterT = .6; g.event(this, '패리!'); SFX.block(); this.pad.rumble(.1, .5, 60); return 'parry';
@@ -549,7 +549,7 @@ class Fighter {
     this.vel.x += dir.x * push; this.vel.z += dir.z * push;
     // 링: 로프 가까이에서 맞아 로프 쪽으로 밀리면 바로 로프에 튕긴다(다음 프레임엔 걷기 입력이 밀린 속도를 금방 지워 로프까지 못 갔다)
     if (ARENA_N === RING_N) { const r = ropeBounce(this.pos, this.vel, .5); if (r) g.oct.rope(r.i, r.v, this.pos.x, this.pos.z); }
-    if (!blocked) { att.stats.land++; att.stats['l' + zone[0]]++; att.g.rs(att).land++; }
+    if (!blocked) { att.stats.land++; att.stats['l' + zone[0]]++; att.g.rs(att).land++; } else this.stats.blk++;
     att.stats.dmg += dmg; g.rs(att).score += dmg * (blocked ? .25 : 1);
     g.hitFx(this, zone === 'head' ? J.HEAD : J.CHE, pw, blocked);
     if (blocked) SFX.block(); else SFX.hit(clamp(dmg / 15, 0, 1));
@@ -606,7 +606,7 @@ class Fighter {
   }
   knockdown(att, imp, why) {
     this.state = 'down'; this.downT = 0; this.strike = null; this.sh = null; this.buf = null; this.kdRound++;
-    att.stats.kd++; this.g.rs(att).score += 15; this.stun = 18; this.rockT = 9; // 쓰러진 뒤 몇 초는 흔들린 상태: 파운딩을 막지 못하면 심판이 멈춘다
+    att.stats.kd++; this.g.rs(att).score += 15; this.g.rs(att).kd = (this.g.rs(att).kd || 0) + 1; this.stun = 18; this.rockT = 9; // 쓰러진 뒤 몇 초는 흔들린 상태: 파운딩을 막지 못하면 심판이 멈춘다
     this.ragStart(imp);
     SFX.thud(); this.g.onKnockdown(this, att, why);
     // UFC엔 3넉다운 룰이 없다. 다만 같은 라운드에 거듭 쓰러지고 머리가 많이 상했으면 심판이 멈춘다
