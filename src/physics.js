@@ -47,13 +47,15 @@ const Phys = {
     this.sys.SetGravity(this.vec(0, -9.81, 0));
     // 바닥(윗면 y=0)과 철망(안쪽 면이 ARENA_APO). 철망 면 방향은 util.js OCT와 같다
     this.fixed(new Jo.BoxShape(this.vec(20, .5, 20), .05), 0, -.5, 0, 0);
-    const side = 2 * ARENA_APO * Math.tan(PI / 8) + .3;
-    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + PI / 8; this.fixed(new Jo.BoxShape(this.vec(.1, 1.2, side / 2), .05), Math.cos(a) * (ARENA_APO + .1), 1.1, Math.sin(a) * (ARENA_APO + .1), -a); }
+    const side = 2 * ARENA_APO * Math.tan(PI / 8) + .3; this.wO = []; this.wR = [];
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + PI / 8; this.wO.push(this.fixed(new Jo.BoxShape(this.vec(.1, 1.2, side / 2), .05), Math.cos(a) * (ARENA_APO + .1), 1.1, Math.sin(a) * (ARENA_APO + .1), -a)); }
+    for (const e of RING_N) { const b = this.fixed(new Jo.BoxShape(this.vec(.1, 1.2, RING_APO + .5), .05), e.nx * (RING_APO + .1), 1.1, e.nz * (RING_APO + .1), -Math.atan2(e.nz, e.nx)); this.bi.RemoveBody(b.GetID()); this.wR.push(b); }
+    this.ring = false;
     // 한 선수 안에서 이웃 조각끼리는 부딪히지 않는다(관절에서 겹친다). 골반-몸통-머리, 몸통-위팔, 골반-넓적다리 등
     this.gf = new Jo.GroupFilterTable(PH_PARTS.length); this.gf.AddRef(); // 참조 수를 하나 쥐고 있어야 래그돌 몸이 다 치워져도 필터가 풀리지 않는다(풀리면 다음 래그돌에서 wasm이 죽었다)
     PH_PARTS.forEach((p, i) => { if (p.par >= 0) this.gf.DisableCollision(i, p.par); });
     for (const [a, b] of [[0, 2], [3, 2], [4, 2], [7, 8], [7, 1], [8, 1], [3, 4]]) this.gf.DisableCollision(a, b);
-    this.ready = true;
+    this.ready = true; if (ARENA_N === RING_N) this.setWalls(true); // 물리가 늦게 준비되면 그 사이 고른 경기장을 따른다
   },
   vec(x, y, z) { this.v.Set(x, y, z); return this.v; },
   rvec(x, y, z) { this.rv.Set(x, y, z); return this.rv; },
@@ -61,7 +63,13 @@ const Phys = {
   fixed(shape, x, y, z, yaw) {
     const Jo = this.J; _phq.setFromAxisAngle(UPV, yaw);
     const s = new Jo.BodyCreationSettings(shape, new Jo.RVec3(x, y, z), new Jo.Quat(_phq.x, _phq.y, _phq.z, _phq.w), Jo.EMotionType_Static, 0);
-    s.mFriction = .9; const b = this.bi.CreateBody(s); Jo.destroy(s); this.bi.AddBody(b.GetID(), Jo.EActivation_DontActivate);
+    s.mFriction = .9; const b = this.bi.CreateBody(s); Jo.destroy(s); this.bi.AddBody(b.GetID(), Jo.EActivation_DontActivate); return b;
+  },
+  // 경기장 벽 바꾸기: 옥타곤 철망 8면 / 킥복싱 링 로프 4면. 안 쓰는 쪽은 세상에서 뺀다(로프는 래그돌이 걸려 넘어가지 않게 높이 1.6m 벽으로)
+  setWalls(ring) {
+    if (!this.ready || this.ring === !!ring) return; this.ring = !!ring; const Jo = this.J;
+    for (const b of ring ? this.wO : this.wR) this.bi.RemoveBody(b.GetID());
+    for (const b of ring ? this.wR : this.wO) this.bi.AddBody(b.GetID(), Jo.EActivation_DontActivate);
   },
   // 같은 게임 시각(key)에 여러 래그돌이 불러도 세상은 한 번만 돌린다. 0.1초 넘게 안 불린 래그돌(일어났거나 새 경기)은 치운다
   step(dt, key) {

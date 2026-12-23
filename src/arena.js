@@ -7,7 +7,7 @@ class Octagon {
   constructor(scene) {
     this.R = ARENA_APO / Math.cos(PI / 8); // 꼭짓점(기둥) 반지름
     this.panels = []; this.posts = [];
-    const s = scene;
+    const s = scene, og = this.og = new THREE.Group(); s.add(og); // og: 옥타곤만의 부품(킥복싱 링으로 바꾸면 숨긴다)
     // 경기장 바닥(어두운 객석 바닥)
     // 그림자 받는 큰 면이 겹치면 태블릿 GPU에서 픽셀마다 그림자 계산이 겹친다: 바깥 바닥·단은 그림자를 받지 않는 싼 재질
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x0a0b0d).convertSRGBToLinear() }));
@@ -15,11 +15,11 @@ class Octagon {
     // 단(플랫폼): 매트보다 0.9m 넓은 팔각 기둥, 옆면은 검정
     const RP = this.R + .9;
     const plat = new THREE.Mesh(new THREE.CylinderGeometry(RP, RP, .02, 8, 1), new THREE.MeshLambertMaterial({ color: 0x0c0d10 }));
-    plat.rotation.y = PI / 8; plat.position.y = -.009; s.add(plat);
+    plat.rotation.y = PI / 8; plat.position.y = -.009; og.add(plat);
     // 매트
     const mt = this.matTex(), matM = new THREE.MeshStandardMaterial({ map: mt, roughness: .82, metalness: 0 });
     const mat = new THREE.Mesh(new THREE.CircleGeometry(this.R + .55, 8), matM);
-    mat.rotation.x = -PI / 2; mat.position.y = .002; mat.receiveShadow = true; s.add(mat);
+    mat.rotation.x = -PI / 2; mat.position.y = .002; mat.receiveShadow = true; og.add(mat);
     this.matR = this.R + .55;
     // 철망·패딩·기둥
     const wire = this.wireTex(), padM = new THREE.MeshLambertMaterial({ color: 0x15161a });
@@ -27,7 +27,7 @@ class Octagon {
     for (let i = 0; i < 8; i++) {
       const a0 = (i + .5) / 8 * TAU - PI / 8, a1 = a0 + TAU / 8; // 기둥 각도(면 가운데가 축 방향에 오도록 22.5° 돌림)
       const am = (a0 + a1) / 2, nx = Math.cos(am), nz = -Math.sin(am);
-      const g = new THREE.Group(); g.position.set(nx * ARENA_APO, 0, nz * ARENA_APO); g.rotation.y = am + PI / 2; s.add(g);
+      const g = new THREE.Group(); g.position.set(nx * ARENA_APO, 0, nz * ARENA_APO); g.rotation.y = am + PI / 2; og.add(g);
       const wm = new THREE.MeshBasicMaterial({ map: wire, transparent: true, alphaTest: .04, depthWrite: false, side: THREE.DoubleSide, color: 0x6c7078 }); // 조명 계산 없는 재질(철망은 화면을 넓게 덮어 픽셀 비용이 크다)
       const tx = wire.clone(); tx.needsUpdate = true; tx.repeat.set(side / .055, (OCT_H - .3) / .055); wm.map = tx;
       const net = new THREE.Mesh(new THREE.PlaneGeometry(side, OCT_H - .3), wm); net.position.y = .3 + (OCT_H - .3) / 2; g.add(net);
@@ -39,19 +39,77 @@ class Octagon {
     for (let i = 0; i < 8; i++) {
       const a = (i + .5) / 8 * TAU - PI / 8 + TAU / 8, x = Math.cos(a) * this.R, z = -Math.sin(a) * this.R;
       const m = padM.clone(); m.transparent = true;
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(OCT_POST_R, OCT_POST_R * 1.08, OCT_H + .1, 14), m); p.position.set(x, (OCT_H + .1) / 2, z); p.castShadow = true; s.add(p);
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(OCT_POST_R, OCT_POST_R * 1.08, OCT_H + .1, 14), m); p.position.set(x, (OCT_H + .1) / 2, z); p.castShadow = true; og.add(p);
       const cap = new THREE.Mesh(new THREE.SphereGeometry(OCT_POST_R * 1.1, 14, 8, 0, TAU, 0, PI / 2), m); cap.position.set(x, OCT_H + .1, z); p.add(cap); cap.position.set(0, (OCT_H + .1) / 2, 0);
       this.posts.push({ m, p, a: [i, (i + 1) % 8], o: 1 });
     }
     // 위쪽 조명틀: 어두운 팔각 트러스와 밝은 조명판(빛 자체는 장면 조명이 낸다)
     const trM = new THREE.MeshLambertMaterial({ color: 0x1b1c20 }), lightM = new THREE.MeshBasicMaterial({ color: 0xfff6e6 });
-    const RT = this.R + .3, tr = new THREE.Mesh(new THREE.TorusGeometry(RT, .06, 6, 8), trM); tr.rotation.x = PI / 2; tr.rotation.z = PI / 8; tr.position.y = 6.2; s.add(tr);
+    const RT = this.R + .3, tr = new THREE.Mesh(new THREE.TorusGeometry(RT, .06, 6, 8), trM); tr.rotation.x = PI / 2; tr.rotation.z = PI / 8; tr.position.y = 6.2; og.add(tr);
     for (let i = 0; i < 8; i++) {
       const a = (i + .5) / 8 * TAU, L = new THREE.Mesh(new THREE.BoxGeometry(.7, .08, .35), lightM);
-      L.position.set(Math.cos(a) * RT, 6.12, -Math.sin(a) * RT); L.rotation.y = a; L.lookAt(0, 0, 0); s.add(L);
+      L.position.set(Math.cos(a) * RT, 6.12, -Math.sin(a) * RT); L.rotation.y = a; L.lookAt(0, 0, 0); og.add(L);
     }
     // 객석: 단 바깥 어둠 속에 낮은 계단식 줄(조명을 받지 않는 실루엣)
     this.crowd(s);
+    this.oS = { panels: this.panels, posts: this.posts };
+    this.ring(s);
+  }
+  // ---------- 킥복싱 링: 네모 캔버스, 로프 4줄, 코너 기둥과 턴버클 패드(레드·블루·흰 코너) ----------
+  // 로프 안쪽 면이 RING_APO(util.js). 링 바닥은 선수 발 높이(y=0)이고, 바깥으로 0.6m 앞치마와 검은 옆면이 바닥까지 내려간다
+  ring(s) {
+    const rg = this.rgp = new THREE.Group(); rg.visible = false; s.add(rg);
+    const A = RING_APO, PA = A + .14; // 기둥 중심(로프 바깥쪽)
+    const apron = new THREE.Mesh(new THREE.BoxGeometry(2 * (A + .75), .5, 2 * (A + .75)), new THREE.MeshLambertMaterial({ color: 0x0c0d10 }));
+    apron.position.y = -.252; rg.add(apron);
+    const cv = new THREE.Mesh(new THREE.PlaneGeometry(2 * (A + .7), 2 * (A + .7)), new THREE.MeshStandardMaterial({ map: this.ringTex(A + .7), roughness: .85, metalness: 0 }));
+    cv.rotation.x = -PI / 2; cv.position.y = .002; cv.receiveShadow = true; rg.add(cv);
+    const panels = [], posts = [];
+    const ropeH = [.42, .76, 1.1, 1.42], ropeC = [0xe9e6df, 0xc8202a, 0xe9e6df, 0x1d4fb8];
+    RING_N.forEach((e, i) => {
+      const g = new THREE.Group(); g.position.set(e.nx * (A + .05), 0, e.nz * (A + .05)); g.rotation.y = Math.atan2(e.nx, e.nz); rg.add(g); // 로컬 x축이 면을 따라 눕는다
+      const mats = [];
+      ropeH.forEach((h, k) => { const m = new THREE.MeshLambertMaterial({ color: ropeC[k], transparent: true }); mats.push(m);
+        const r = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, 2 * PA, 8), m); r.rotation.z = PI / 2; r.position.y = h; r.castShadow = k === 3; g.add(r); });
+      // 로프를 세로로 묶는 끈 두 개(실제 링처럼 로프가 벌어지지 않게)
+      const tm = new THREE.MeshLambertMaterial({ color: 0xe9e6df, transparent: true }); mats.push(tm);
+      for (const x of [-A / 2.2, A / 2.2]) { const t = new THREE.Mesh(new THREE.BoxGeometry(.03, ropeH[3] - ropeH[0], .03), tm); t.position.set(x, (ropeH[0] + ropeH[3]) / 2, 0); g.add(t); }
+      panels.push({ g, nx: e.nx, nz: e.nz, mats, o: 1, apo: A });
+    });
+    // 코너: 레드(-x,-z) · 블루(+x,+z) · 나머지 흰 코너. 기둥은 검정, 패드는 코너 색
+    const CR = [[-1, -1, 0xb8141e], [1, 1, 0x1645a8], [1, -1, 0xe8e6e0], [-1, 1, 0xe8e6e0]];
+    const side = (x, z) => [x > 0 ? 0 : 1, z > 0 ? 2 : 3]; // 기둥이 붙은 두 면(RING_N 순서)
+    for (const [sx, sz, col] of CR) {
+      const m = new THREE.MeshLambertMaterial({ color: 0x15161a, transparent: true }), pm = new THREE.MeshLambertMaterial({ color: col, transparent: true });
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(.06, .07, 1.62, 12), m); p.position.set(sx * PA, .81, sz * PA); p.castShadow = true; rg.add(p);
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(.2, 1.2, .2), pm); pad.position.set(-sx * .06, -.06, -sz * .06); pad.rotation.y = PI / 4; p.add(pad);
+      posts.push({ m, p, a: side(sx, sz), o: 1, extra: pm });
+    }
+    // 위쪽 네모 조명틀
+    const trM = new THREE.MeshLambertMaterial({ color: 0x1b1c20 }), lightM = new THREE.MeshBasicMaterial({ color: 0xfff6e6 });
+    for (const e of RING_N) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, 2 * (A + .4)), trM); b.position.set(e.nx * (A + .4), 6.2, e.nz * (A + .4)); b.rotation.y = Math.atan2(e.nz, e.nx) * 0 + (e.nx ? 0 : PI / 2); rg.add(b);
+      for (const t of [-.5, .5]) { const L = new THREE.Mesh(new THREE.BoxGeometry(.7, .08, .35), lightM); L.position.set(e.nx * (A + .4) + e.nz * t * A, 6.12, e.nz * (A + .4) + e.nx * t * A); L.lookAt(0, 0, 0); rg.add(L); }
+    }
+    this.rS = { panels, posts };
+  }
+  // 링 캔버스 무늬: 밝은 회청색 캔버스, 가운데 게임 로고, 가장자리 짙은 띠
+  ringTex(H) {
+    const N = 1024, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), px = N / (2 * H);
+    x.fillStyle = '#c9ced6'; x.fillRect(0, 0, N, N);
+    for (let i = 0; i < 9000; i++) { x.fillStyle = `rgba(${Math.random() < .5 ? '255,255,255' : '40,50,70'},${.03 + Math.random() * .04})`; x.fillRect(Math.random() * N, Math.random() * N, 2, 2); }
+    const e = (H - RING_APO + .05) * px; x.fillStyle = '#1b2433'; x.fillRect(0, 0, N, e); x.fillRect(0, N - e, N, e); x.fillRect(0, 0, e, N); x.fillRect(N - e, 0, e, N);
+    x.save(); x.translate(N / 2, N / 2); x.strokeStyle = 'rgba(200,32,42,.55)'; x.lineWidth = 10; x.beginPath(); x.arc(0, 0, 1.3 * px, 0, TAU); x.stroke();
+    x.fillStyle = 'rgba(200,32,42,.6)'; x.font = `900 ${.62 * px | 0}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('CAGE', 0, -.18 * px);
+    x.font = `800 ${.24 * px | 0}px sans-serif`; x.fillText('K I C K B O X I N G', 0, .38 * px); x.restore();
+    x.fillStyle = 'rgba(255,255,255,.75)'; x.font = `800 ${.2 * px | 0}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    for (let k = 0; k < 4; k++) { x.save(); x.translate(N / 2, N / 2); x.rotate(k * PI / 2); x.fillText('CAGE KICKBOXING', 0, N / 2 - e / 2); x.restore(); }
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
+  }
+  // 경기장 바꾸기(true = 킥복싱 링)
+  setKind(ring) {
+    ring = !!ring; this.og.visible = !ring; this.rgp.visible = ring;
+    const S = ring ? this.rS : this.oS; this.panels = S.panels; this.posts = S.posts;
   }
   // 매트 무늬: 미색 캔버스에 고운 결, 가운데 원형 로고, 가장자리 짙은 띠와 반복 글자
   matTex() {
@@ -140,11 +198,12 @@ class Octagon {
   update(cam, dt) {
     const cx = cam.position.x, cz = cam.position.z, k = 1 - Math.exp(-(dt || 1 / 60) * 14);
     for (const p of this.panels) {
-      const d = cx * p.nx + cz * p.nz - ARENA_APO, want = 1 - .85 * sstep(clamp((d + .1) / .6, 0, 1));
-      p.o += (want - p.o) * k; p.mats[0].opacity = p.o; p.mats[1].opacity = p.o; p.mats[1].depthWrite = p.o > .98;
+      const d = cx * p.nx + cz * p.nz - (p.apo || ARENA_APO), want = 1 - .85 * sstep(clamp((d + .1) / .6, 0, 1));
+      p.o += (want - p.o) * k;
+      for (let j = 0; j < p.mats.length; j++) { p.mats[j].opacity = p.o; if (j || p.apo) p.mats[j].depthWrite = p.o > .98; } // 옥타곤 철망(0번)은 늘 깊이를 쓰지 않는다
     }
     // 기둥은 카메라 가까이 오면 화면에 굵은 기둥이 남으므로 면보다 더 빨리(제곱) 사라지게 하고 거의 투명하면 아예 그리지 않는다
-    for (const q of this.posts) { const o = Math.min(this.panels[q.a[0]].o, this.panels[q.a[1]].o); q.o = o * o; q.m.opacity = q.o; q.m.depthWrite = q.o > .98; q.p.visible = q.o > .04; }
+    for (const q of this.posts) { const o = Math.min(this.panels[q.a[0]].o, this.panels[q.a[1]].o); q.o = o * o; q.m.opacity = q.o; q.m.depthWrite = q.o > .98; if (q.extra) q.extra.opacity = q.o; q.p.visible = q.o > .04; }
   }
   // 관중 환호: v(0~1)만큼 dur초 동안 크게 들썩이고, 그 뒤 1.5초에 걸쳐 가라앉는다
   cheer(v, dur) { if (v >= this.ex) { this.ex = v; this.exT = dur || 2; } else this.exT = Math.max(this.exT, (dur || 2) * .5); }
@@ -153,5 +212,5 @@ class Octagon {
     this.cu.a.value += (.15 + this.ex - this.cu.a.value) * (1 - Math.exp(-dt * 6));
   }
   // 나눈 화면처럼 한 프레임에 카메라를 여러 대 쓰면 즉시 맞춘다
-  snap(cam) { for (const p of this.panels) p.o = 1 - .85 * sstep(clamp((cam.position.x * p.nx + cam.position.z * p.nz - ARENA_APO + .1) / .6, 0, 1)); this.update(cam, 1); }
+  snap(cam) { for (const p of this.panels) p.o = 1 - .85 * sstep(clamp((cam.position.x * p.nx + cam.position.z * p.nz - (p.apo || ARENA_APO) + .1) / .6, 0, 1)); this.update(cam, 1); }
 }

@@ -65,9 +65,13 @@ segDist.pt = new V3();
 const ARENA_APO = 4.4; // 중심~철장 면 거리
 const OCT = [];
 for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + PI / 8; OCT.push({ nx: Math.cos(a), nz: Math.sin(a) }); }
+// 킥복싱 링: 네모, 로프 안쪽까지 3.6m(로프 안 7.2m 네모, K-1·글로리 링 크기쯤). 면 방향은 x·z축
+const RING_APO = 3.6, RING_N = [{ nx: 1, nz: 0 }, { nx: -1, nz: 0 }, { nx: 0, nz: 1 }, { nx: 0, nz: -1 }];
+let ARENA_N = OCT, ARENA_A = ARENA_APO; // 지금 경기장의 벽 방향·거리(setArena로 바꾼다)
+function setArena(ring) { ARENA_N = ring ? RING_N : OCT; ARENA_A = ring ? RING_APO : ARENA_APO; }
 function arenaClamp(p, m) {
-  for (const e of OCT) {
-    const d = p.x * e.nx + p.z * e.nz - (ARENA_APO - m);
+  for (const e of ARENA_N) {
+    const d = p.x * e.nx + p.z * e.nz - (ARENA_A - m);
     if (d > 0) { p.x -= e.nx * d; p.z -= e.nz * d; }
   }
 }

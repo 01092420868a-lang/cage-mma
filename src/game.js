@@ -40,9 +40,11 @@ class Game {
   streakSave(n) { if (n <= this.streakBest()) return; this._skB = n; try { localStorage.setItem('cage-mma-streak-best', String(n)); } catch (e) {} }
   streakResult() { const r = this.result; if (!this.cfg.streak || !r || r.skDone) return; r.skDone = 1; if (r.w === this.F[0]) this.streakSave(this.cfg.streak); }
   streakEnd() { if (this.cfg.streak) this.streakSave(this.cfg.streak - 1); }
-  startAttract() { this.newMatch({ mode: 'attract', ctrl: ['ai', 'ai'], diff: 'hard', rounds: 1, rtime: 90, tele: true }); this.menu.show('title'); }
+  // 경기장: MMA = 옥타곤, 킥복싱 = 사각 링(겉모습·선수 이동 벽·래그돌 벽을 함께 바꾼다)
+  arenaKind(ring) { setArena(ring); this.oct.setKind(ring); Phys.setWalls(ring); }
+  startAttract() { this.newMatch({ mode: 'attract', kb: this.opts.sport === 'kb', ctrl: ['ai', 'ai'], diff: 'hard', rounds: 1, rtime: 90, tele: true }); this.menu.show('title'); }
   newMatch(cfg) {
-    this.cfg = cfg; this.paused = false;
+    this.cfg = cfg; this.paused = false; this.arenaKind(cfg.kb);
     const F = this.F;
     this.kbc = null;
     F.forEach((f, i) => {
@@ -272,6 +274,7 @@ class Game {
     if (s.ph !== this.phase) { this.phase = String(s.ph); this.phaseT = num(s.pt, 0, 99); if (this.phase !== 'over' && this.menu.open && this.menu.scr === 'result') this.menu.hide(); }
     else this.phaseT += dt;
     this.timer = num(s.tm, 0, 600); this.round = num(s.rd, 1, 9) | 0; this.cfg.rounds = num(s.n, 1, 9) | 0; this.cfg.tele = !!s.tele;
+    if (!!s.kb !== !!this.cfg.kb) { this.cfg.kb = !!s.kb; this.arenaKind(this.cfg.kb); } // 방장이 고른 종목(경기장·규칙)을 따른다
     const k = 1 - Math.exp(-dt * 22);
     (s.F || []).slice(0, 2).forEach((d, i) => {
       const f = F[i]; if (!d || !Array.isArray(d.J) || d.J.length !== NJ * 3) return;
@@ -643,7 +646,7 @@ class Menu {
       case 'title': return [
         { t: 'CPU와 대전', a: () => this.startCPU() }, { t: '연승 도전', note: `최고 ${this.g.streakBest()}연승 · 질 때까지 점점 강해지는 CPU`, a: () => this.startStreak(1) }, this.onItem('온라인 대전'), { t: '2P 같은 기기', a: () => this.show('join') },
         // 종목: MMA(타격·레슬링·서브미션) / 킥복싱(서서 치는 타격만, 다운되면 카운트). 바꾸면 그 종목의 기본 라운드로 맞춘다(MMA 5×5분, 킥복싱 3×3분)
-        { t: '종목', v: o.sport === 'kb' ? '킥복싱' : 'MMA', l: () => { o.sport = o.sport === 'kb' ? 'mma' : 'kb'; if (o.sport === 'kb') { o.rounds = 3; o.rtime = 180; } else { o.rounds = 5; o.rtime = 300; } } },
+        { t: '종목', v: o.sport === 'kb' ? '킥복싱' : 'MMA', l: () => { o.sport = o.sport === 'kb' ? 'mma' : 'kb'; if (o.sport === 'kb') { o.rounds = 3; o.rtime = 180; } else { o.rounds = 5; o.rtime = 300; } this.g.cfg.kb = o.sport === 'kb'; this.g.arenaKind(this.g.cfg.kb); } }, // 뒤 화면도 그 종목 경기장으로
         { t: '난이도', v: DIFF_N[o.diff], l: d => o.diff = ['easy', 'normal', 'hard'][(['easy', 'normal', 'hard'].indexOf(o.diff) + d + 3) % 3] },
         ...(o.sport === 'kb' ? [] : [{ t: '서브미션 걸기', v: DIFF_N[o.subDiff], l: d => o.subDiff = ['easy', 'normal', 'hard'][(['easy', 'normal', 'hard'].indexOf(o.subDiff) + d + 3) % 3] }]), // 킥복싱엔 서브미션이 없다
         { t: '라운드', v: o.rounds + '라운드', l: d => o.rounds = [1, 3, 5][([1, 3, 5].indexOf(o.rounds) + d + 3) % 3] },
