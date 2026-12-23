@@ -18,10 +18,11 @@ const COMBOS = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'lhook'], ['cross', 
 const REACH = { jab: 1.16, cross: 1.2, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp: 1.0, lkick: 1.14, rkick: 1.3, teep: 1.12, rbody: 1.32, lhead: 1.18, rhead: 1.25, bjab: 1.08, obliq: 1.06, rknee: .9, sman: 1.5, ovh: 1.12, swk: 1.22, rteep: 1.22, fknee: 1.25 };
 const STRIKE_KEYS = { jab: ['X'], cross: ['Y'], lhook: ['LB', 'X'], rhook: ['LB', 'Y'], lupp: ['RB', 'X'], rupp: ['RB', 'Y'], lkick: ['A'], rkick: ['B'], lhead: ['LB', 'A'], rhead: ['LB', 'B'], teep: ['RB', 'A'], rbody: ['RB', 'B'], bjab: ['X'], obliq: ['A'], rknee: ['B'], sman: ['LT', 'X'], ovh: ['LT', 'Y'], swk: ['LT', 'A'], rteep: ['LT', 'B'], fknee: ['LT', 'B'] };
 
+const _ai1 = new V3(), _ai2 = new V3();
 class AI {
   constructor(f, diff) {
     this.f = f; this.p = typeof diff === 'object' && diff ? diff : AIP[diff] || AIP.normal; this.pad = new Pad('ai', -1); f.pad = this.pad;
-    this.hist = []; this.t = 0; this.plan = []; this.decT = 1; this.circ = 1; this.circT = 0;
+    this.hist = []; this.t = 0; this.plan = []; this.decT = 1; this.circ = 1; this.circT = 0; this.ropeT = 0;
     this.holdRT = 0; this.slip = { x: 0, y: 0, t: 0 }; this.seen = new Set(); this.gT = 0; this.stickA = 0; this.subT = 0;
     this.style = pick(['striker', 'grappler', 'balanced']);
   }
@@ -74,7 +75,17 @@ class AI {
       if (dist < 1.15 && !f.g.cfg.kb && chance(dt * .8)) { this.press('LT', 'Y'); return; }
       if (dist < 1.4 && f.canChain && f.canChain() && chance(dt * .9 * p.aggr)) { this.plan = [pick(['jab', 'cross', 'lhook'])]; this.planT = .4; }
     }
-    this.stick('L', this.circ * .7, my);
+    // 로프·코너 탈출: 뒤가 로프면 더 물러나지 않고 링 가운데 쪽 옆으로 돌아 나간다. 상대가 붙어 있으면 팁킥·잽으로 자리를 만든다
+    // (전에는 킥복싱 CPU끼리 26.8% 시간을 로프 0.5m 안에서 보냈고, 한 번에 22초까지 몰려 맞은 타격의 45%가 로프에서 나왔다)
+    { const fw = fwdV(f.yaw, _ai1); let room = 9, behind = 9;
+      for (const e of ARENA_N) { const r = (ARENA_A - .35) - (f.pos.x * e.nx + f.pos.z * e.nz); room = Math.min(room, r); if (fw.x * e.nx + fw.z * e.nz < -.35) behind = Math.min(behind, r); }
+      if (room < .55) {
+        this.ropeT += dt;
+        if (behind < .45 && my < 0) my = 0;
+        if (this.ropeT > .3 + 3 * (1 - (p.juke ?? .55)) ** 2) { /* 몰린 걸 알아채는 데 걸리는 시간: 쉬움 1.6초, 보통 .9초, 어려움 .5초 */ const lf = leftV(f.yaw, _ai2), s = Math.sign(lf.x * f.pos.x + lf.z * f.pos.z) || 1; this.circ = s * 1.4; this.circT = .4; if (my > 0 && dist < 1.3) my = 0; }
+        if (dist < 1.3 && !this.plan.length && f.canChain && f.canChain() && chance(dt * 1.2 * (p.aggr || 1))) { this.plan = [pick(['teep', 'jab', 'jab', 'rteep'].filter(n => n !== 'rteep' || f.g.cfg.kb))]; this.planT = .4; }
+      } else this.ropeT = 0; }
+    this.stick('L', clamp(this.circ * .7, -1, 1), my);
     if (o.state === 'down' && dist < 1.9 && !f.g.cfg.kb && chance(dt * 2)) { this.press('LT'); return; }
     if (f.state !== 'stand') return;
     // 공격
