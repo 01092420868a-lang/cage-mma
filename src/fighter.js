@@ -248,7 +248,9 @@ class Fighter {
     if (this.strike) this.updateStrike(dt, o);
     if (this.shB) { this.shB.t -= dt; if (this.shB.t <= 0 || this.state !== 'stand') this.shB = null; else if (!this.kickUp()) this.startShoot(this.shB.kind); }
     if (this.buf) { this.buf.t -= dt; if (this.buf.t <= 0) this.buf = null; else if (this.state === 'stand' && this.canChain(this.buf.n)) { this.startStrike(this.buf.n); this.buf = null; } }
-    this.pos.addScaledVector(this.vel, dt); arenaClamp(this.pos, .35);
+    this.pos.addScaledVector(this.vel, dt);
+    if (ARENA_N === RING_N) { const r = ropeBounce(this.pos, this.vel, .35); if (r) this.g.oct.rope(r.i, r.v, this.pos.x, this.pos.z); }
+    arenaClamp(this.pos, .35);
     const moving = Math.hypot(this.vel.x, this.vel.z) > .4;
     if (!this.strike && S === 'stand') {
       let r = STAM_RG * (moving ? 6 : 11) * (.5 + .5 * this.hp.body / 100); if (this.block) r = 3 * STAM_RG;
@@ -533,6 +535,8 @@ class Fighter {
     { const m = (zone === 'legs' ? .012 : .03) * pw; fk.vpx += dir.x * m; fk.vpz += dir.z * m; }
     const push = (d.push || .7) * (blocked ? .6 : 1);
     this.vel.x += dir.x * push; this.vel.z += dir.z * push;
+    // 링: 로프 가까이에서 맞아 로프 쪽으로 밀리면 바로 로프에 튕긴다(다음 프레임엔 걷기 입력이 밀린 속도를 금방 지워 로프까지 못 갔다)
+    if (ARENA_N === RING_N) { const r = ropeBounce(this.pos, this.vel, .5); if (r) g.oct.rope(r.i, r.v, this.pos.x, this.pos.z); }
     if (!blocked) { att.stats.land++; att.stats['l' + zone[0]]++; att.g.rs(att).land++; }
     att.stats.dmg += dmg; g.rs(att).score += dmg * (blocked ? .25 : 1);
     g.hitFx(this, zone === 'head' ? J.HEAD : J.CHE, pw, blocked);

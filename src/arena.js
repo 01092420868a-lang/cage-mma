@@ -3,6 +3,7 @@
 // 무늬는 시작할 때 캔버스로 그린다(외부 이미지 없음). 로고·글자는 게임 자체 표기만 쓴다.
 // 카메라가 철망 밖에 서면(선수가 철망 가까이 있을 때 어깨 시점) 카메라 쪽 철망 면·기둥·패딩을 흐리게 해 시야를 가리지 않는다.
 const OCT_H = 1.78, OCT_POST_R = .085;
+const _ropeGeo = new THREE.CylinderGeometry(.022, .022, 1, 8), _rp0 = new V3(), _rp1 = new V3(), _rp2 = new V3(), _rp3 = new V3();
 class Octagon {
   constructor(scene) {
     this.R = ARENA_APO / Math.cos(PI / 8); // 꼭짓점(기둥) 반지름
@@ -69,12 +70,14 @@ class Octagon {
     RING_N.forEach((e, i) => {
       const g = new THREE.Group(); g.position.set(e.nx * (A + .05), 0, e.nz * (A + .05)); g.rotation.y = Math.atan2(e.nx, e.nz); rg.add(g); // 로컬 x축이 면을 따라 눕는다
       const mats = [];
+      // 로프 한 줄 = 기둥~닿은 점~기둥 두 토막(닿은 점에서 바깥으로 휘게). 길이 1 원기둥을 늘려 쓴다
+      const ropes = [];
       ropeH.forEach((h, k) => { const m = new THREE.MeshLambertMaterial({ color: ropeC[k], transparent: true }); mats.push(m);
-        const r = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, 2 * PA, 8), m); r.rotation.z = PI / 2; r.position.y = h; r.castShadow = k === 3; g.add(r); });
+        const seg = [0, 1].map(() => { const r = new THREE.Mesh(_ropeGeo, m); r.castShadow = k === 3; g.add(r); return r; }); ropes.push({ h, seg }); });
       // 로프를 세로로 묶는 끈 두 개(실제 링처럼 로프가 벌어지지 않게)
       const tm = new THREE.MeshLambertMaterial({ color: 0xe9e6df, transparent: true }); mats.push(tm);
-      for (const x of [-A / 2.2, A / 2.2]) { const t = new THREE.Mesh(new THREE.BoxGeometry(.03, ropeH[3] - ropeH[0], .03), tm); t.position.set(x, (ropeH[0] + ropeH[3]) / 2, 0); g.add(t); }
-      panels.push({ g, nx: e.nx, nz: e.nz, mats, o: 1, apo: A });
+      const ties = [-A / 2.2, A / 2.2].map(x => { const t = new THREE.Mesh(new THREE.BoxGeometry(.03, ropeH[3] - ropeH[0], .03), tm); t.position.set(x, (ropeH[0] + ropeH[3]) / 2, 0); g.add(t); return t; });
+      const P = { g, nx: e.nx, nz: e.nz, mats, o: 1, apo: A, ropes, ties, L: PA, mx: 0, sx: 0, sv: 0 }; panels.push(P); this.ropeSet(P);
     });
     // 코너: 레드(-x,-z) · 블루(+x,+z) · 나머지 흰 코너. 기둥은 검정, 패드는 코너 색
     const CR = [[-1, -1, 0xb8141e], [1, 1, 0x1645a8], [1, -1, 0xe8e6e0], [-1, 1, 0xe8e6e0]];
@@ -93,6 +96,31 @@ class Octagon {
     }
     this.rS = { panels, posts };
   }
+  // 로프 휨: P.sx(바깥으로 휜 양, m)와 P.mx(닿은 점의 면 방향 위치)로 로프 토막과 묶음 끈을 놓는다. 가운데가 휠수록 조금 처진다
+  ropeSet(P) {
+    const L = P.L, mx = clamp(P.mx, -L + .4, L - .4), s = P.sx;
+    for (const r of P.ropes) {
+      _rp0.set(-L, r.h, 0); _rp1.set(mx, r.h - Math.abs(s) * .25, s); _rp2.set(L, r.h, 0);
+      for (let i = 0; i < 2; i++) { const a = i ? _rp1 : _rp0, b = i ? _rp2 : _rp1, m = r.seg[i];
+        _rp3.subVectors(b, a); const len = _rp3.length(); m.position.addVectors(a, b).multiplyScalar(.5); m.scale.set(1, len, 1); m.quaternion.setFromUnitVectors(UPV, _rp3.divideScalar(len)); }
+    }
+    for (const t of P.ties) { const x = t.position.x; t.position.z = s * (x < mx ? (x + L) / (mx + L) : (L - x) / (L - mx)); }
+  }
+  // 링 로프 움직임: 선수 관절이 로프 면 밖으로 나간 만큼 로프가 밀려 휘고(기대기), rope()로 받은 충격은 스프링처럼 출렁이다 가라앉는다
+  ropeTick(dt, F) {
+    if (!this.rgp.visible) return;
+    for (const P of this.rS.panels) {
+      let pen = 0, px = 0, w = 0;
+      for (const f of F) for (const j of f.J) { if (j.y < .25 || j.y > 1.6) continue; const d = j.x * P.nx + j.z * P.nz - (RING_APO - .04); // 관절 중심이 로프 4cm 앞이면 살(두께)이 로프에 닿는다
+        if (d > 0) { pen = Math.max(pen, d); px += (j.x * P.nz - j.z * P.nx) * d; w += d; } }
+      if (w > 0) P.mx += (px / w - P.mx) * Math.min(1, dt * 12);
+      const tgt = Math.min(.22, pen);
+      P.sv += (140 * (tgt - P.sx) - 5 * P.sv) * dt; P.sx += P.sv * dt; if (P.sx < -.06) { P.sx = -.06; P.sv = Math.max(0, P.sv); }
+      this.ropeSet(P);
+    }
+  }
+  // 로프에 부딪힘: 면 번호 i, 바깥으로 들어온 속도 v(m/s), 닿은 점 세계 좌표 x,z
+  rope(i, v, x, z) { const P = this.rS && this.rS.panels[i]; if (!P) return; P.mx = x * P.nz - z * P.nx; P.sv += Math.min(2.5, .6 + v * 1.5); }
   // 링 캔버스 무늬: 밝은 회청색 캔버스, 가운데 게임 로고, 가장자리 짙은 띠
   ringTex(H) {
     const N = 1024, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), px = N / (2 * H);

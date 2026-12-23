@@ -68,7 +68,15 @@ for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + PI / 8; OCT.push({ nx: Mat
 // 킥복싱 링: 네모, 로프 안쪽까지 3.6m(로프 안 7.2m 네모, K-1·글로리 링 크기쯤). 면 방향은 x·z축
 const RING_APO = 3.6, RING_N = [{ nx: 1, nz: 0 }, { nx: -1, nz: 0 }, { nx: 0, nz: 1 }, { nx: 0, nz: -1 }];
 let ARENA_N = OCT, ARENA_A = ARENA_APO; // 지금 경기장의 벽 방향·거리(setArena로 바꾼다)
-function setArena(ring) { ARENA_N = ring ? RING_N : OCT; ARENA_A = ring ? RING_APO : ARENA_APO; }
+// 링 로프 반동: 로프 쪽으로 밀고 들어가던 속도를 안쪽으로 되튕긴다(벽처럼 딱 멈추지 않고 로프에 튕겨 나온다). 부딪힌 면 번호와 속도를 돌려준다
+function ropeBounce(p, v, m) {
+  let hit = null;
+  for (let i = 0; i < 4; i++) { const e = RING_N[i], d = p.x * e.nx + p.z * e.nz - (RING_APO + .15 - m), vn = v.x * e.nx + v.z * e.nz;
+    if (d > -.03 && vn > .5) { v.x -= e.nx * vn * 1.5; v.z -= e.nz * vn * 1.5; hit = { i, v: vn }; } }
+  return hit;
+}
+// 링은 로프가 몸에 닿도록 중심점 한계를 0.15m 더 바깥에 둔다(로프는 얇아, 그대로면 몸이 로프 20cm 앞에서 보이지 않는 벽에 멈췄다)
+function setArena(ring) { ARENA_N = ring ? RING_N : OCT; ARENA_A = ring ? RING_APO + .15 : ARENA_APO; }
 function arenaClamp(p, m) {
   for (const e of ARENA_N) {
     const d = p.x * e.nx + p.z * e.nz - (ARENA_A - m);
