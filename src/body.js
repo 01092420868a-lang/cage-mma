@@ -333,7 +333,23 @@ function solvePose(P, Jo, M) {
 }
 
 // ---------- 마네킹 ----------
-const GEO = { sph: new THREE.SphereGeometry(1, 20, 14), cyl: new THREE.CylinderGeometry(1, 1, 1, 14, 1), box: new THREE.BoxGeometry(1, 1, 1) };
+// 팔다리 모양: 단면 반지름 프로필(아래 a쪽 y=-.5 → 위 b쪽 y=+.5, 최대 1)을 돌려 만든 근육 윤곽. 위팔은 이두, 아래팔은 팔꿈치 쪽이 굵고 손목이 가늘다.
+// 넓적다리는 엉덩이 쪽이 굵고, 정강이는 위 1/4의 종아리가 불룩하고 발목이 가늘다
+function lathe(pr) { const pts = pr.map(([y, r]) => new THREE.Vector2(r, y)); pts.unshift(new THREE.Vector2(0, pr[0][0])); pts.push(new THREE.Vector2(0, pr[pr.length - 1][0])); return new THREE.LatheGeometry(pts, 14); }
+// 맨발: 바닥을 깎은 타원체, 뒤꿈치 쪽이 좁다
+function footGeo() {
+  const g = new THREE.SphereGeometry(1, 16, 10), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i); const z = p.getZ(i); if (y < -.55) y = -.55; x *= z < 0 ? .78 + .22 * (1 + z) : 1; p.setXYZ(i, x, y, z); }
+  g.computeVertexNormals(); return g;
+}
+const GEO = {
+  sph: new THREE.SphereGeometry(1, 20, 14), cyl: new THREE.CylinderGeometry(1, 1, 1, 14, 1), box: new THREE.BoxGeometry(1, 1, 1),
+  ua: lathe([[-.5, .9], [-.3, 1], [-.05, 1], [.25, .86], [.5, .78]]),
+  fa: lathe([[-.5, .86], [-.32, 1], [-.1, .9], [.25, .72], [.5, .66]]),
+  th: lathe([[-.5, 1], [-.25, .97], [.1, .85], [.4, .7], [.5, .66]]),
+  shin: lathe([[-.5, .8], [-.36, 1], [-.12, .95], [.2, .66], [.5, .52]]),
+  foot: footGeo()
+};
 const _x = new V3(), _y = new V3(), _z = new V3(), _a = new V3(), _b = new V3(), _m4 = new THREE.Matrix4();
 function frameXY(xv, yv, out) {
   _x.copy(xv).normalize(); _z.crossVectors(_x, yv).normalize(); _y.crossVectors(_z, _x);
@@ -354,26 +370,32 @@ function placeSeg(m, a, b, r) {
 
 class Mannequin {
   constructor(scene, col, idx) {
-    this.skinBase = new THREE.Color(0xd9d3c9); this.hurt = new THREE.Color(0xc0574a);
-    const skin = this.skin = new THREE.MeshStandardMaterial({ color: 0xd9d3c9, roughness: .55, metalness: .04 });
-    const headM = this.headM = new THREE.MeshStandardMaterial({ color: 0xd9d3c9, roughness: .5, metalness: .04 });
-    const joint = new THREE.MeshStandardMaterial({ color: 0x9a948b, roughness: .6 });
-    const team = new THREE.MeshStandardMaterial({ color: col, roughness: .45 });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x23252b, roughness: .35, metalness: .3 });
+    // 색은 sRGB로 적고 선형으로 바꿔 넣는다(r128은 hex를 선형 값으로 받아 그대로 쓰면 밝게 뜬다). 두 선수 피부색을 다르게 해 엉켜도 구분된다
+    const lin = h => new THREE.Color(h).convertSRGBToLinear();
+    this.skinBase = lin(idx ? 0xd9ab8a : 0xa8734f); this.hurt = lin(0xb0483c);
+    const skin = this.skin = new THREE.MeshStandardMaterial({ color: this.skinBase.clone(), roughness: .62, metalness: 0 });
+    const headM = this.headM = skin.clone();
+    const joint = skin.clone(); joint.color.multiplyScalar(.93);
+    const team = new THREE.MeshStandardMaterial({ color: lin(col), roughness: .55 });
+    const gloveM = new THREE.MeshStandardMaterial({ color: lin(0x141414), roughness: .38, metalness: .05 });
+    const hairM = new THREE.MeshStandardMaterial({ color: lin(idx ? 0x3a2a1e : 0x17110d), roughness: .85 });
     this.g = new THREE.Group(); scene.add(this.g);
     const M = (geo, mat, headLayer) => {
       const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; this.g.add(m);
       if (headLayer) m.layers.set(1 + idx);
       return m;
     };
-    this.head = M(GEO.sph, headM, 1); this.visor = M(GEO.sph, dark, 1); this.neck = M(GEO.cyl, skin, 1);
+    // 머리: 짧은 머리카락(머리 위·뒤를 덮는 조금 큰 타원체), 코, 귀. 예전 마네킹의 검은 눈띠 대신 코·귀로 얼굴 방향이 보인다
+    this.head = M(GEO.sph, headM, 1); this.hair = M(GEO.sph, hairM, 1); this.nose = M(GEO.sph, headM, 1); this.ear = [M(GEO.sph, headM, 1), M(GEO.sph, headM, 1)];
+    this.neck = M(GEO.cyl, skin, 1);
     this.chest = M(GEO.sph, skin); this.abd = M(GEO.sph, skin); this.pelv = M(GEO.sph, team);
     this.shJ = [M(GEO.sph, skin), M(GEO.sph, skin)];
-    this.ua = [M(GEO.cyl, skin), M(GEO.cyl, skin)]; this.elJ = [M(GEO.sph, joint), M(GEO.sph, joint)];
-    this.fa = [M(GEO.cyl, skin), M(GEO.cyl, skin)]; this.glove = [M(GEO.sph, team), M(GEO.sph, team)];
-    this.th = [M(GEO.cyl, skin), M(GEO.cyl, skin)]; this.shorts = [M(GEO.cyl, team), M(GEO.cyl, team)];
-    this.knJ = [M(GEO.sph, joint), M(GEO.sph, joint)]; this.shin = [M(GEO.cyl, skin), M(GEO.cyl, skin)];
-    this.foot = [M(GEO.box, dark), M(GEO.box, dark)];
+    this.ua = [M(GEO.ua, skin), M(GEO.ua, skin)]; this.elJ = [M(GEO.sph, joint), M(GEO.sph, joint)];
+    this.fa = [M(GEO.fa, skin), M(GEO.fa, skin)]; this.glove = [M(GEO.sph, gloveM), M(GEO.sph, gloveM)];
+    this.cuff = [M(GEO.cyl, team), M(GEO.cyl, team)]; // 글러브 손목 띠(팀 색)
+    this.th = [M(GEO.th, skin), M(GEO.th, skin)]; this.shorts = [M(GEO.cyl, team), M(GEO.cyl, team)];
+    this.knJ = [M(GEO.sph, joint), M(GEO.sph, joint)]; this.shin = [M(GEO.shin, skin), M(GEO.shin, skin)];
+    this.foot = [M(GEO.foot, skin), M(GEO.foot, skin)];
     this.qP = new QT(); this.qC = new QT(); this.qH = new QT();
     // 멍: 부위마다 피부 재질을 따로 두고 맞은 만큼 붉은 보라색으로, 관절 과부하는 무릎·팔꿈치가 붉게 부어 보인다
     const cl = m => m.clone();
@@ -382,7 +404,7 @@ class Mannequin {
     for (let i = 0; i < 2; i++) { this.th[i].material = this.shin[i].material = this.bm[1 + i]; this.ua[i].material = this.fa[i].material = this.bm[3 + i]; }
     this.jm = [cl(joint), cl(joint), cl(joint), cl(joint)];
     for (let i = 0; i < 2; i++) { this.knJ[i].material = this.jm[i]; this.elJ[i].material = this.jm[2 + i]; }
-    this.jBase = joint.color.clone(); this.bruiseC = new THREE.Color(0x7a4a68); this.swellC = new THREE.Color(0xb8443a);
+    this.jBase = joint.color.clone(); this.bruiseC = lin(0x5e3550); this.swellC = lin(0xa8402f);
     this._inj = ''; this.kS = [1, 1];
   }
   setInjury(inj) {
@@ -410,28 +432,29 @@ class Mannequin {
     this.chest.position.add(_a.set(0, -.1, .01).applyQuaternion(qC));
     placeSeg(this.neck, Jt[J.CHE], Jt[J.HEAD], .052);
     S(this.head, Jt[J.HEAD], qH, .105, .125, .113);
-    S(this.visor, Jt[J.HEAD], qH, .086, .042, .06);
-    this.visor.position.add(_a.set(0, .015, .072).applyQuaternion(qH));
+    S(this.hair, Jt[J.HEAD], qH, .109, .118, .112); this.hair.position.add(_a.set(0, .022, -.012).applyQuaternion(qH));
+    S(this.nose, Jt[J.HEAD], qH, .016, .026, .022); this.nose.position.add(_a.set(0, -.012, .108).applyQuaternion(qH));
+    for (let i = 0; i < 2; i++) { S(this.ear[i], Jt[J.HEAD], qH, .014, .03, .02); this.ear[i].position.add(_a.set(i ? -.102 : .102, 0, -.005).applyQuaternion(qH)); }
     for (let i = 0; i < 2; i++) {
       const sh = Jt[SH_IDX[i]], el = Jt[EL_IDX[i]], ha = Jt[HA_IDX[i]];
       this.shJ[i].position.copy(sh); this.shJ[i].scale.setScalar(.066);
-      placeSeg(this.ua[i], sh, el, .05); this.elJ[i].position.copy(el); this.elJ[i].scale.setScalar(.046);
-      placeSeg(this.fa[i], el, ha, .043);
+      placeSeg(this.ua[i], sh, el, .054); this.elJ[i].position.copy(el); this.elJ[i].scale.setScalar(.046);
+      placeSeg(this.fa[i], el, ha, .047); placeSeg(this.cuff[i], _b.lerpVectors(el, ha, .8), ha, .043);
       _a.subVectors(ha, el).normalize();
       this.glove[i].position.copy(ha).addScaledVector(_a, .015);
       this.glove[i].quaternion.setFromUnitVectors(ZV, _a); this.glove[i].scale.set(.062, .06, .078);
       const hp = Jt[HIP_IDX[i]], kn = Jt[KN_IDX[i]], ft = Jt[FT_IDX[i]], toe = Jt[TOE_IDX[i]];
-      placeSeg(this.th[i], hp, kn, .074);
+      placeSeg(this.th[i], hp, kn, .08);
       placeSeg(this.shorts[i], hp, _b.lerpVectors(hp, kn, .45), .09);
       this.knJ[i].position.copy(kn); this.knJ[i].scale.setScalar(.058 * this.kS[i]);
-      placeSeg(this.shin[i], kn, ft, .054);
+      placeSeg(this.shin[i], kn, ft, .058);
       const fm = this.foot[i];
       fm.position.lerpVectors(ft, toe, .4);
       _a.subVectors(toe, ft); _b.subVectors(kn, ft).cross(_a);
       if (_b.lengthSq() < 1e-8) _b.copy(XV);
       frameZX(_a, _b, fm.quaternion);
-      fm.position.addScaledVector(_y, -.025);
-      fm.scale.set(.085, .06, .21);
+      fm.position.addScaledVector(_y, -.022);
+      fm.scale.set(.046, .055, .118);
     }
   }
   visible(v) { this.g.visible = v; }
