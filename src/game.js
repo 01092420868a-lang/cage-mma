@@ -14,11 +14,13 @@ class Game {
     $('view').appendChild(r.domElement);
     const s = this.scene = new THREE.Scene();
     s.background = new THREE.Color(0x07080a); s.fog = new THREE.Fog(0x07080a, 12, 30);
-    s.add(new THREE.HemisphereLight(0xdfe6ff, 0x2a2620, .6));
-    const dl = new THREE.DirectionalLight(0xffffff, 1.15); dl.position.set(3, 9, 4); dl.castShadow = true;
+    s.add(new THREE.HemisphereLight(0xe8ecff, 0x3a3128, .55));
+    // 경기장 조명: 케이지 바로 위 조명틀에서 거의 수직으로 내리쬔다(그림자가 선수 발밑에 짧게 진다). 조금 비스듬히 둬서 얼굴 앞면에도 빛이 든다
+    const dl = new THREE.DirectionalLight(0xfff4e8, 1.3); dl.position.set(1.6, 10, 3); dl.castShadow = true;
     dl.shadow.mapSize.set(2048, 2048); const sc = dl.shadow.camera; sc.left = sc.bottom = -6; sc.right = sc.top = 6; sc.near = 1; sc.far = 25;
     dl.shadow.bias = -.0005; s.add(dl);
-    const fill = new THREE.DirectionalLight(0x9fb4ff, .35); fill.position.set(-5, 4, -3); s.add(fill);
+    const fill = new THREE.DirectionalLight(0x9fb4ff, .3); fill.position.set(-5, 4, -3); s.add(fill);
+    const rim = new THREE.DirectionalLight(0xffe2c4, .35); rim.position.set(2, 3, -6); s.add(rim); // 뒤에서 오는 테두리 빛: 어두운 객석 앞에서 선수 윤곽이 산다
     this.oct = new Octagon(s); // 옥타곤(매트·철망·기둥·조명·객석)
     this.F = [new Fighter(this, 0, { name: '레드', col: 0xd23a2e, css: '#e5483b' }), new Fighter(this, 1, { name: '블루', col: 0x2e6bd2, css: '#4a86ea' })];
     this.rigs = [new CamRig(62), new CamRig(62)];

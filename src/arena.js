@@ -65,6 +65,8 @@ class Octagon {
     const img = x.getImageData(0, 0, N, N), d = img.data; let sd = 12345; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < d.length; i += 4) { if (d[i] < 100) continue; const n = (rnd() - .5) * 10; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
     x.putImageData(img, 0, 0);
+    // 조명이 가운데로 모이는 느낌: 가장자리로 갈수록 조금 어둡게(가운데 2m까지는 그대로)
+    { const gr = x.createRadialGradient(h, h, 2 * px, h, h, h); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(10,8,6,.2)'); x.fillStyle = gr; oct(h, 0); x.fill(); }
     // 철망 안쪽 짙은 띠(철망 면에서 0.55m 바깥까지 + 안쪽 0.35m)
     const rf = ARENA_APO / Math.cos(PI / 8) * px;
     oct(h, 0); x.save(); x.clip(); x.lineWidth = .9 * px; x.strokeStyle = '#17181c'; oct(rf + .1 * px, 0); x.stroke(); x.restore();
@@ -110,7 +112,7 @@ class Octagon {
         if (rnd() < .12) continue;
         const a = i / cnt * TAU + row * .3, sc = .9 + rnd() * .2;
         o.position.set(Math.cos(a) * r, .55 + row * .45 + .25 * sc, -Math.sin(a) * r); o.rotation.set(0, a + PI / 2 + (rnd() - .5) * .4, 0); o.scale.set(sc, sc, sc); o.updateMatrix(); im.setMatrixAt(k, o.matrix);
-        col.setHex(pal[Math.floor(rnd() * pal.length)]).convertSRGBToLinear().multiplyScalar(.3 + rnd() * .3); im.setColorAt(k, col); // r128은 hex를 선형 값으로 받는다: sRGB로 바꿔 넣어야 어두운 색이 어둡게 보인다
+        col.setHex(pal[Math.floor(rnd() * pal.length)]).convertSRGBToLinear().multiplyScalar(.16 + rnd() * .16); im.setColorAt(k, col); // r128은 hex를 선형 값으로 받는다: sRGB로 바꿔 넣어야 어두운 색이 어둡게 보인다
         k++;
       }
     }
