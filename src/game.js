@@ -61,11 +61,16 @@ class Game {
   }
   startRound() {
     this.endGrapple();
-    this.F[0].place(0, -1.5, 0); this.F[1].place(0, 1.5, PI);
+    // 킥복싱: 레드 코너(-x,-z)와 블루 코너(+x,+z)를 잇는 대각선에서 서로 마주 보고 시작한다(거리 3m, MMA와 같다)
+    if (this.cfg.kb) { const c = 1.5 / Math.SQRT2; this.F[0].place(-c, -c, PI / 4); this.F[1].place(c, c, -3 * PI / 4); }
+    else { this.F[0].place(0, -1.5, 0); this.F[1].place(0, 1.5, PI); }
     this.F.forEach(f => f.kdRound = 0);
     this.timer = this.cfg.rtime; this.phase = 'intro'; this.phaseT = 0;
     this.rounds[this.round - 1] = { s: [0, 1].map(() => ({ score: 0, thr: 0, land: 0, ctrl: 0, kd: 0 })) };
-    this.flash(`${this.round}라운드`, 1.4); SFX.bell();
+    // 킥복싱 첫 라운드: 두 선수를 먼저 부르고(레드 코너 vs 블루 코너) 1.3초 뒤 라운드 글자. 그만큼 시작이 1.2초 늦다
+    this.introLen = 1.5; this.introRd = false;
+    if (this.cfg.kb && this.round === 1 && this.cfg.mode !== 'attract') { this.flash(`${this.F[0].name}  VS  ${this.F[1].name}`, 1.3); this.introLen = 2.7; this.introRd = true; SFX.crowd(.6, 1.5); }
+    else { this.flash(`${this.round}라운드`, 1.4); SFX.bell(); }
   }
   rs(f) { return this.rounds[this.round - 1].s[f.idx]; }
   canAct() { return this.phase === 'fight' && !this.paused && !this.kbc; }
@@ -333,7 +338,8 @@ class Game {
   update(dt) {
     this.time += dt; this.phaseT += dt;
     const F = this.F;
-    if (this.phase === 'intro' && this.phaseT > 1.5) { this.phase = 'fight'; this.flash('파이트!', 1); }
+    if (this.phase === 'intro' && this.introRd && this.phaseT > 1.3) { this.introRd = false; this.flash(`${this.round}라운드`, 1.4); SFX.bell(); }
+    if (this.phase === 'intro' && this.phaseT > (this.introLen || 1.5)) { this.phase = 'fight'; this.flash('파이트!', 1); }
     else if (this.phase === 'fight' && this.kbc) this.kbTick(dt);
     else if (this.phase === 'fight') { this.timer -= dt; if (this.timer <= 0) { this.timer = 0; this.endRound(); } }
     else if (this.phase === 'roundEnd' && this.phaseT > 3) { if (this.round < this.cfg.rounds) this.nextRound(); else this.decide(); }
