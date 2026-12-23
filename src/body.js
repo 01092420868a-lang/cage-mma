@@ -335,7 +335,10 @@ function solvePose(P, Jo, M) {
 // ---------- 마네킹 ----------
 // 팔다리 모양: 단면 반지름 프로필(아래 a쪽 y=-.5 → 위 b쪽 y=+.5, 최대 1)을 돌려 만든 근육 윤곽. 위팔은 이두, 아래팔은 팔꿈치 쪽이 굵고 손목이 가늘다.
 // 넓적다리는 엉덩이 쪽이 굵고, 정강이는 위 1/4의 종아리가 불룩하고 발목이 가늘다
-function lathe(pr) { const pts = pr.map(([y, r]) => new THREE.Vector2(r, y)); pts.unshift(new THREE.Vector2(0, pr[0][0])); pts.push(new THREE.Vector2(0, pr[pr.length - 1][0])); return new THREE.LatheGeometry(pts, 14); }
+function lathe(pr0) {
+  // 스키닝으로 관절에서 휠 때 매끄럽도록 프로필을 길이 방향 13단으로 다시 나눈다
+  const pr = []; for (let k = 0; k <= 12; k++) { const y = -.5 + k / 12; let j = 0; while (j < pr0.length - 2 && pr0[j + 1][0] < y) j++; const [y0, r0] = pr0[j], [y1, r1] = pr0[j + 1], t = clamp((y - y0) / (y1 - y0), 0, 1); pr.push([y, r0 + (r1 - r0) * t]); }
+  const pts = pr.map(([y, r]) => new THREE.Vector2(r, y)); pts.unshift(new THREE.Vector2(0, pr[0][0])); pts.push(new THREE.Vector2(0, pr[pr.length - 1][0])); return new THREE.LatheGeometry(pts, 14); }
 // 맨발: 바닥을 깎은 타원체, 뒤꿈치 쪽이 좁다
 function footGeo() {
   const g = new THREE.SphereGeometry(1, 16, 10), p = g.attributes.position;
@@ -348,6 +351,7 @@ const GEO = {
   fa: lathe([[-.5, .86], [-.32, 1], [-.1, .9], [.25, .72], [.5, .66]]),
   th: lathe([[-.5, 1], [-.25, .97], [.1, .85], [.4, .7], [.5, .66]]),
   shin: lathe([[-.5, .8], [-.36, 1], [-.12, .95], [.2, .66], [.5, .52]]),
+  shorts: lathe([[-.5, 1], [.5, 1.04]]),
   foot: footGeo()
 };
 const _x = new V3(), _y = new V3(), _z = new V3(), _a = new V3(), _b = new V3(), _m4 = new THREE.Matrix4();
@@ -361,6 +365,19 @@ function frameZX(zv, xv, out) {
 }
 // 두 점 사이에 원통을 놓는다. a·b로 공용 임시 벡터(_a 등)를 넘겨도 깨지지 않게 전용 벡터 _d를 쓴다.
 const _d = new V3();
+// 팔다리 틀: 부모 틀(몸통·골반은 아래쪽 -Y, 위팔·넓적다리는 +Y)을 최소 회전으로 이어 받아 팔다리 축 둘레 비틀림이 이어진다.
+// 축만 맞추는 setFromUnitVectors는 팔이 곧장 아래를 볼 때 비틀림이 한 프레임에 뒤집혀, 스키닝으로 섞는 관절 부위가 꼬였다
+const _tq = new QT(), _tq2 = new QT(), _ta = new V3(), QFLIP = new QT().setFromAxisAngle(ZV, PI);
+function transportQ(qPar, down, a, b, out) {
+  _tq.copy(qPar); if (down) _tq.multiply(QFLIP);
+  _ta.set(0, 1, 0).applyQuaternion(_tq); _d.subVectors(b, a); const L = _d.length();
+  if (L > 1e-5) _tq2.setFromUnitVectors(_ta, _d.multiplyScalar(1 / L)); else _tq2.identity();
+  return out.copy(_tq2).multiply(_tq);
+}
+function placeSegQ(m, a, b, r, qPar, down) {
+  m.position.addVectors(a, b).multiplyScalar(.5); transportQ(qPar, down, a, b, m.quaternion);
+  m.scale.set(r, Math.max(a.distanceTo(b), .001), r);
+}
 function placeSeg(m, a, b, r) {
   m.position.addVectors(a, b).multiplyScalar(.5);
   _d.subVectors(b, a); const L = _d.length();
@@ -394,7 +411,7 @@ class Mannequin {
     this.ua = [M(GEO.ua, skin), M(GEO.ua, skin)]; this.elJ = [M(GEO.sph, joint), M(GEO.sph, joint)];
     this.fa = [M(GEO.fa, skin), M(GEO.fa, skin)]; this.glove = [M(GEO.sph, gloveM), M(GEO.sph, gloveM)];
     this.cuff = [M(GEO.cyl, team), M(GEO.cyl, team)]; // 글러브 손목 띠(팀 색)
-    this.th = [M(GEO.th, skin), M(GEO.th, skin)]; this.shorts = [M(GEO.cyl, team), M(GEO.cyl, team)];
+    this.th = [M(GEO.th, skin), M(GEO.th, skin)]; this.shorts = [M(GEO.shorts, team), M(GEO.shorts, team)]; this.team = team;
     this.knJ = [M(GEO.sph, joint), M(GEO.sph, joint)]; this.shin = [M(GEO.shin, skin), M(GEO.shin, skin)];
     this.foot = [M(GEO.foot, skin), M(GEO.foot, skin)];
     this.qP = new QT(); this.qC = new QT(); this.qH = new QT();
@@ -428,7 +445,7 @@ class Mannequin {
     const S = (m, p, q, sx, sy, sz) => { m.position.copy(p); m.quaternion.copy(q); m.scale.set(sx, sy, sz); };
     S(this.pelv, Jt[J.PEL], qP, .175, .13, .125);
     this.pelv.position.add(_a.set(0, -.02, 0).applyQuaternion(qP));
-    S(this.abd, _a.lerpVectors(Jt[J.PEL], Jt[J.CHE], .45), qC, .148, .17, .11);
+    S(this.abd, _a.lerpVectors(Jt[J.PEL], Jt[J.CHE], .45), qC, .158, .17, .118);
     S(this.chest, Jt[J.CHE], qC, .2, .155, .125);
     this.chest.position.add(_a.set(0, -.1, .01).applyQuaternion(qC));
     for (let i = 0; i < 2; i++) { S(this.pec[i], Jt[J.CHE], qC, .088, .05, .03); this.pec[i].position.add(_a.set(i ? -.068 : .068, -.06, .098).applyQuaternion(qC)); }
@@ -441,16 +458,16 @@ class Mannequin {
     for (let i = 0; i < 2; i++) {
       const sh = Jt[SH_IDX[i]], el = Jt[EL_IDX[i]], ha = Jt[HA_IDX[i]];
       this.shJ[i].position.copy(sh); this.shJ[i].scale.setScalar(.066);
-      placeSeg(this.ua[i], sh, el, .054); this.elJ[i].position.copy(el); this.elJ[i].scale.setScalar(.042); // 팔다리 끝 굵기에 맞춘 관절 구(더 크면 나무 인형처럼 공이 튀어나와 보였다)
-      placeSeg(this.fa[i], el, ha, .047); placeSeg(this.cuff[i], _b.lerpVectors(el, ha, .8), ha, .043);
+      placeSegQ(this.ua[i], sh, el, .054, qC, true); this.elJ[i].position.copy(el); this.elJ[i].scale.setScalar(.042); // 팔다리 끝 굵기에 맞춘 관절 구(더 크면 나무 인형처럼 공이 튀어나와 보였다)
+      placeSegQ(this.fa[i], el, ha, .047, this.ua[i].quaternion, false); placeSeg(this.cuff[i], _b.lerpVectors(el, ha, .8), ha, .043);
       _a.subVectors(ha, el).normalize();
       this.glove[i].position.copy(ha).addScaledVector(_a, .015);
       this.glove[i].quaternion.setFromUnitVectors(ZV, _a); this.glove[i].scale.set(.062, .06, .078);
       const hp = Jt[HIP_IDX[i]], kn = Jt[KN_IDX[i]], ft = Jt[FT_IDX[i]], toe = Jt[TOE_IDX[i]];
-      placeSeg(this.th[i], hp, kn, .08);
+      placeSegQ(this.th[i], hp, kn, .08, qP, true);
       placeSeg(this.shorts[i], hp, _b.lerpVectors(hp, kn, .45), .09);
       this.knJ[i].position.copy(kn); this.knJ[i].scale.setScalar(.052 * this.kS[i]);
-      placeSeg(this.shin[i], kn, ft, .058);
+      placeSegQ(this.shin[i], kn, ft, .058, this.th[i].quaternion, false);
       const fm = this.foot[i];
       fm.position.lerpVectors(ft, toe, .4);
       _a.subVectors(toe, ft); _b.subVectors(kn, ft).cross(_a);
@@ -459,6 +476,53 @@ class Mannequin {
       fm.position.addScaledVector(_y, -.022);
       fm.scale.set(.046, .055, .118);
     }
+    if (!this.sk) this.buildSkin();
+    for (const [bn, m] of this.sk.map) { bn.position.copy(m.position); bn.quaternion.copy(m.quaternion); bn.scale.copy(m.scale); }
+  }
+  // 몸통·팔다리 피부를 스키닝 메시 하나로 합친다. 조각마다 위치를 계산하는 건 그대로 두고(보이지 않는 틀), 그 틀을 뼈로 쓴다.
+  // 팔다리 양 끝 30%는 이웃 뼈와 반반까지 섞어 관절이 끊기지 않고 휜다. 배는 위는 몸통, 아래는 골반을 따른다.
+  // 멍 색은 예전처럼 부위별 재질(몸통·다리 둘·팔 둘)을 그룹으로 나눠 쓴다
+  buildSkin() {
+    this.g.updateMatrixWorld(true);
+    const B = { chest: this.chest, pelv: this.pelv, ua0: this.ua[0], ua1: this.ua[1], fa0: this.fa[0], fa1: this.fa[1], th0: this.th[0], th1: this.th[1], sh0: this.shin[0], sh1: this.shin[1] };
+    const names = Object.keys(B), bi = {}; names.forEach((n, i) => bi[n] = i);
+    const bones = names.map(n => { const b = new THREE.Bone(), m = B[n]; b.position.copy(m.position); b.quaternion.copy(m.quaternion); b.scale.copy(m.scale); this.g.add(b); return b; });
+    this.g.updateMatrixWorld(true);
+    const ss = y => sstep(clamp(y, 0, 1));
+    const end = (self, prox, dist) => y => { const p = prox ? .5 * ss((-.2 - y) / .3) : 0, d = dist ? .5 * ss((y - .2) / .3) : 0; return [[self, 1 - p - d], [prox, p], [dist, d]]; };
+    const P = [ // [틀 메시, 그룹, 무게(국소 y → [[뼈, 무게]])]
+      [this.chest, 0, () => [['chest', 1]]], [this.pec[0], 0, () => [['chest', 1]]], [this.pec[1], 0, () => [['chest', 1]]], [this.trap, 0, () => [['chest', 1]]],
+      [this.abd, 0, y => { const c = ss(.5 + .6 * y); return [['chest', c], ['pelv', 1 - c]]; }]
+    ];
+    // 반바지는 넓적다리와 같은 무게로 섞는다(넓적다리 국소 높이로 잰다). 따로 굳어 있으면 다리를 들 때 허벅지 윗부분이 반바지를 뚫고 나왔다
+    for (let i = 0; i < 2; i++) { P.push([this.th[i], 1 + i, end('th' + i, 'pelv', 'sh' + i)], [this.shin[i], 1 + i, end('sh' + i, 'th' + i, null)], [this.shorts[i], 5, end('th' + i, 'pelv', 'sh' + i), this.th[i]]); }
+    for (let i = 0; i < 2; i++) { P.push([this.ua[i], 3 + i, end('ua' + i, 'chest', 'fa' + i)], [this.fa[i], 3 + i, end('fa' + i, 'ua' + i, null)]); }
+    P.sort((a, b) => a[1] - b[1]);
+    const pos = [], nor = [], si = [], sw = [], idx = [], groups = []; let vo = 0;
+    const v = new V3(), nm = new THREE.Matrix3();
+    const ri = new THREE.Matrix4(), v2 = new V3();
+    for (const [m, gid, wf, ref] of P) {
+      const g = m.geometry, pa = g.attributes.position, na = g.attributes.normal, start = idx.length; nm.getNormalMatrix(m.matrixWorld); if (ref) ri.copy(ref.matrixWorld).invert();
+      for (let k = 0; k < pa.count; k++) {
+        v.fromBufferAttribute(pa, k); const ly = ref ? v2.copy(v).applyMatrix4(m.matrixWorld).applyMatrix4(ri).y : v.y; const w = wf(ly).filter(e => e[0] && e[1] > 1e-4).sort((a, b) => b[1] - a[1]).slice(0, 4);
+        const tw = w.reduce((s, e) => s + e[1], 0);
+        v.applyMatrix4(m.matrixWorld); pos.push(v.x, v.y, v.z);
+        v.fromBufferAttribute(na, k).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z);
+        for (let j = 0; j < 4; j++) { si.push(w[j] ? bi[w[j][0]] : 0); sw.push(w[j] ? w[j][1] / tw : 0); }
+      }
+      if (g.index) for (let k = 0; k < g.index.count; k++) idx.push(g.index.getX(k) + vo); else for (let k = 0; k < pa.count; k++) idx.push(k + vo);
+      vo += pa.count;
+      const last = groups[groups.length - 1]; if (last && last.m === gid) last.n += idx.length - start; else groups.push({ s: start, n: idx.length - start, m: gid });
+      m.visible = false;
+    }
+    const G = new THREE.BufferGeometry();
+    G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    G.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); G.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+    G.setIndex(idx); for (const gr of groups) G.addGroup(gr.s, gr.n, gr.m);
+    const mats = [...this.bm, this.team.clone()]; for (const mt of mats) mt.skinning = true; // 팀 색 재질은 골반·손목 띠(스키닝 아님)도 쓰므로 복제해 쓴다
+    const sm = new THREE.SkinnedMesh(G, mats); sm.castShadow = sm.receiveShadow = true; sm.frustumCulled = false;
+    this.g.add(sm); sm.updateMatrixWorld(true); sm.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
+    this.sk = { sm, map: bones.map((b, i) => [b, B[names[i]]]) };
   }
   visible(v) { this.g.visible = v; }
 }
