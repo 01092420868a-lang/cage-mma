@@ -201,8 +201,8 @@ class Fighter {
       // 몸 중심과 뒷발은 앞발 둘레로 같이 돈다(앞발이 축이라 미끄러지지 않는다)
       if (sp.y0 == null) { sp.y0 = this.yaw; sp.ya = 0; }
       sp.y0 += clamp(wrapA(want - sp.y0), -1.5 * dt, 1.5 * dt);
-      const T = sp.t, T1 = sp.st + sp.ac, A1 = TAU - .75;
-      const a = T < T1 ? A1 * sstep(Math.min(1, T / T1)) : A1 + .75 * sstep(Math.min(1, (T - T1) / Math.max(.05, sp.rc * .8)));
+      const T = sp.t, T1 = sp.st + sp.ac, A1 = sp.d.s360 === .5 ? PI : TAU - .75; // 백 스핀 킥은 치는 순간 반 바퀴(등이 상대 쪽), 회수하며 나머지 반 바퀴
+      const a = T < T1 ? A1 * sstep(Math.min(1, T / T1)) : A1 + (TAU - A1) * sstep(Math.min(1, (T - T1) / Math.max(.05, sp.rc * .8)));
       const dy = sp.s * (a - sp.ya); sp.ya = a; this.yaw = sp.y0 + sp.s * a;
       const L = this.ft[this.stance > 0 ? 0 : 1], R = this.ft[this.stance > 0 ? 1 : 0], c = Math.cos(dy), sn = Math.sin(dy);
       for (const q of [this.pos, R.p]) { const x = q.x - L.p.x, z = q.z - L.p.z; q.x = L.p.x + x * c + z * sn; q.z = L.p.z - x * sn + z * c; }
@@ -295,7 +295,7 @@ class Fighter {
   readStrike(p) {
     const lb = p.held(BTN.LB), rb = p.held(BTN.RB);
     // 킥복싱: LT를 누른 채 = 킥복싱 전용 기술
-    if (this.g.cfg.kb && p.held(BTN.LT)) { if (p.pressed(BTN.X)) return 'sman'; if (p.pressed(BTN.Y)) return p.ry < -.6 ? 'sbf' : 'ovh'; if (p.pressed(BTN.A)) return 'swk'; if (p.pressed(BTN.B)) return p.ry < -.6 ? 'fknee' : 'rteep'; return null; }
+    if (this.g.cfg.kb && p.held(BTN.LT)) { if (p.pressed(BTN.X)) return 'sman'; if (p.pressed(BTN.Y)) return p.ry < -.6 ? 'sbf' : 'ovh'; if (p.pressed(BTN.A)) return p.ry < -.6 ? 'bsk' : 'swk'; if (p.pressed(BTN.B)) return p.ry < -.6 ? 'fknee' : 'rteep'; return null; }
     if (p.pressed(BTN.X)) return lb ? 'lhook' : rb ? 'lupp' : 'jab';
     if (p.pressed(BTN.Y)) return lb ? 'rhook' : rb ? 'rupp' : 'cross';
     const dn = !lb && !rb && p.ry < -.6; // 오른스틱을 아래로 내린 채 발 = 오블리크 킥(앞발) / 니킥(뒷발)
@@ -430,7 +430,7 @@ class Fighter {
     const st = this.strike, d = st.d, i = st.li, Jn = this.J;
     if (d.limb === 'h') return [_f3.lerpVectors(Jn[EL_IDX[i]], Jn[HA_IDX[i]], .55), Jn[HA_IDX[i]], .065];
     // 팁킥은 발끝을 세우고 발바닥(앞꿈치)으로 밀기 때문에 발목에서 앞쪽으로 판정을 낸다
-    if (d.path === 'front') return [Jn[FT_IDX[i]], fwdV(this.yaw, _f3).multiplyScalar(.14).add(Jn[FT_IDX[i]]), .07];
+    if (d.path === 'front' || d.path === 'back') return [Jn[FT_IDX[i]], fwdV(this.yaw + (d.path === 'back' ? PI : 0), _f3).multiplyScalar(.14).add(Jn[FT_IDX[i]]), .07]; // 백 스핀 킥은 등 뒤(상대 쪽)로 뒤꿈치를 민다
     // 니킥은 무릎 끝, 오블리크 킥은 뒤꿈치·발바닥으로 맞힌다
     if (d.path === 'knee') return [_f3.lerpVectors(Jn[HIP_IDX[i]], Jn[KN_IDX[i]], .6), _f5.copy(Jn[KN_IDX[i]]).addScaledVector(fwdV(this.yaw, _f4), .07), .085];
     if (d.path === 'obl') return [_f3.lerpVectors(Jn[KN_IDX[i]], Jn[FT_IDX[i]], .7), Jn[FT_IDX[i]], .075];
@@ -1002,12 +1002,13 @@ class Fighter {
         }
       }
     } else {
-      const front = d.path === 'front', s = st.s, ch = d.ch || .5;
+      // 백 스핀 킥(path 'back'): 몸이 반 바퀴 돌아 등을 보인 채 뒷발 뒤꿈치를 등 뒤(상대 쪽)로 곧게 민다. 팁킥 궤적을 등 뒤 방향(ky = yaw + π)으로 쓴다
+      const front = d.path === 'front' || d.path === 'back', ky = d.path === 'back' ? yaw + PI : yaw, s = st.s, ch = d.ch || .5;
       // 발 목표는 목표 너머(차는 방향)로 옮겨 다리가 목표를 가로지르게 한다. 몸통·머리는 몸 가운데라 0.28m 너머까지 가도 되지만,
       // 로우킥 목표(상대 앞다리 허벅지)는 몸 한쪽이라 0.28m 너머면 발이 두 다리 사이로 들어가고 정강이는 허벅지 안쪽 0.2m를 지나 아무것도 못 맞혔다
       const lowK = st.tgt === 'leg' || st.tgt === 'calf';
       const A = _f4.copy(st.aim).addScaledVector(leftV(yaw, _f3), front ? 0 : -s * (st.tgt === 'leg' ? .06 : st.tgt === 'calf' ? .14 : .28));
-      if (front) A.addScaledVector(fwdV(yaw, _f3), .12);
+      if (front) A.addScaledVector(fwdV(ky, _f3), .12);
       // 상대가 2m 넘게 떨어져 있으면 목표가 다리 닿는 거리 밖이라 발이 짧은 시간에 먼 길을 갔다가(초속 19m) 끝에서 세 프레임 만에 멈춰
       // 발·무릎이 0.23m 튀었다. 엉덩이에서 목표까지를 R0(1.1m)부터 부드럽게 줄여 R1(1.35m)을 넘지 않게 한다(닿는 거리 안의 킥은 그대로. 1.0m부터 줄이면 0.8m 헤드킥 무릎이 0.04 → 0.07로 커졌다)
       { const H = this.J[HIP_IDX[i]], v = _f3.subVectors(A, H), L = v.length(), R0 = 1.1, R1 = 1.35;
@@ -1023,7 +1024,7 @@ class Fighter {
       let P1, P2;
       // 팁킥은 차는 동안 골반이 몸 기준점(pos)보다 0.3m 넘게 앞으로 나간다. 접어 올리는 점을 pos 기준으로 잡으면 P2가 실제 골반 0.1m 앞이라
       // 다리가 다 접혀 무릎이 엉덩이 위 뒤로 올라가고 양옆으로 0.2m씩 흔들렸다(걸으며 스탠스를 바꾸고 바로 찰 때 0.24). 지금 골반 위치를 기준으로 잡는다
-      if (front) { const bx = this.J[J.PEL].x, bz = this.J[J.PEL].z; P1 = fl(bx, bz, yaw, s * .12, ch, .12, _fc); P2 = fl(bx, bz, yaw, s * .06, ch + .12, .45, _fc2); }
+      if (front) { const bx = this.J[J.PEL].x, bz = this.J[J.PEL].z; P1 = fl(bx, bz, ky, s * .12, ch, .12, _fc); P2 = fl(bx, bz, ky, s * .06, ch + .12, .45, _fc2); }
       else if (st.tgt === 'leg') { P1 = fl(px, pz, yaw, s * .5, ch, .16, _fc); P2 = fl(px, pz, yaw, s * .72, h, .5, _fc2); } // 로우킥: 발을 처음부터 옆·앞으로 뺀다(엉덩이 옆 뒤에서 접어 올리면 정강이가 뒤로 눕고 뒤꿈치가 엉덩이 쪽으로 들렸다)
       else { P1 = fl(px, pz, yaw, s * .3, ch, -.02, _fc); P2 = fl(px, pz, yaw, s * (d.wide || .68), h, .32, _fc2); } // 카프킥은 옆으로 크게 돌지 않고 짧게 끊어 찬다(wide)
       // 회수는 왔던 큰 원을 되짚지 않고 무릎을 접어 엉덩이 옆(P1)으로 당겼다가 내려놓는다.
