@@ -624,8 +624,8 @@ class Game {
       B('오른발', 'G', 'k', ok(4), { big: 1, s: '탭 로킥 · ↔ 미들 · ↑ 헤드킥 · ↓ 니킥', g: G('B', '로킥', { k: { side: 'RB+B', up: 'LB+B', down: 'B@d' }, n: { side: '미들킥', up: '헤드킥', down: '니킥' } }) })]);
     // 킥복싱: 잡기 버튼 대신 킥복싱 전용 기술 두 버튼
     if (this.cfg.kb) { L.id += 'kb'; L.side.push(
-      B('특수 손', 'G', 'p', ok(7), { s: '탭 슈퍼맨 펀치 · ↔ 오버핸드 · ↑ 스피닝 백 피스트', g: G('LT+X', '슈퍼맨 펀치', { k: { side: 'LT+Y', up: 'LT+Y@d' }, n: { side: '오버핸드', up: '스피닝 백 피스트' } }) }),
-      B('특수 발', 'G', 'k', ok(8), { s: '탭 스위치 킥 · ↓ 뒷발 팁킥 · ↑ 플라잉 니 · ↔ 백 스핀 킥', g: G('LT+A', '스위치 킥', { k: { down: 'LT+B', up: 'LT+B@d', side: 'LT+A@d' }, n: { down: '뒷발 팁킥', up: '플라잉 니', side: '백 스핀 킥' } }) }),
+      B('특수 손', 'G', 'p', ok(7), { s: '탭 슈퍼맨 · ↔ 오버핸드 · ↑ 백 피스트', g: G('LT+X', '슈퍼맨 펀치', { k: { side: 'LT+Y', up: 'LT+Y@d' }, n: { side: '오버핸드', up: '스피닝 백 피스트' } }) }),
+      B('특수 발', 'G', 'k', ok(8), { s: '탭 스위치 킥 · ↓ 팁킥 · ↑ 니 · ↔ 백스핀', g: G('LT+A', '스위치 킥', { k: { down: 'LT+B', up: 'LT+B@d', side: 'LT+A@d' }, n: { down: '뒷발 팁킥', up: '플라잉 니', side: '백 스핀 킥' } }) }),
       B('가드', 'G', 'd', true, { big: 1, s: '누른 채 밀면 피하기', g: { hold: 'RT', drag: 1 } })); return L; }
     L.side.push(
       B('잡기', 'G', 'w', ok(6), { s: '탭 클린치 · ↓ 더블렉 · ↔ 싱글렉', g: G('LT+Y', '클린치', { k: { down: 'LT+A', side: 'LT+X' }, n: { down: '더블렉', side: '싱글렉' } }) }),
