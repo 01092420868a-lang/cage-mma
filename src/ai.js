@@ -13,6 +13,10 @@ function stageAIP(n) {
 }
 const COMBOS = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'lhook'], ['cross', 'lhook'], ['jab', 'rkick'], ['lkick'], ['rkick'], ['jab', 'cross', 'rbody'], ['rhead'], ['teep'], ['lhook', 'cross'], ['jab', 'rupp', 'lhook'], ['bjab', 'lhook'],
   ['jab', 'rhook'], ['lupp', 'cross'], ['cross', 'lhook', 'rhook'], ['lhead'], ['obliq'], ['jab', 'rknee']]; // 리어 훅·리드 어퍼·리드 하이킥도 쓴다
+// 킥복싱 전용: 미들킥·로우킥·하이킥·팁킥으로 끝나는 콤보. 전에는 미들킥이 3연타 콤보 끝에만 있어(콤보를 자르면 빠진다)
+// CPU 킥복싱 한 라운드에 미들킥이 0번이었다(잽 29·크로스 21·리드 훅 18번)
+const KB_COMBOS = [['rbody'], ['jab', 'rbody'], ['jab', 'cross', 'rbody'], ['lhook', 'rbody'], ['jab', 'cross', 'rkick'], ['lhook', 'rkick'], ['teep'], ['jab', 'teep'],
+  ['cross', 'lhook', 'rhead'], ['jab', 'rhead'], ['lhead'], ['jab', 'rknee']];
 // 서 있는 상대에게 실제로 닿는 거리(고정 테스트 kreach)에서 0.02~0.04 뺀 값. 앞다리 킥은 스텝이 없어 뒷다리 킥보다 짧다
 // (예전 값으로는 팁킥·왼 로킥을 닿지 않는 1.2~1.3m에서 차서 헛발질만 했다)
 const REACH = { jab: 1.16, cross: 1.2, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp: 1.0, lkick: 1.14, rkick: 1.3, teep: 1.12, rbody: 1.32, lhead: 1.18, rhead: 1.25, bjab: 1.08, bcross: 1.14, blhook: 1.02, brhook: .96, obliq: 1.06, rknee: .9, sman: 1.5, ovh: 1.12, swk: 1.22, rteep: 1.22, fknee: 1.25, sbf: 1.12, bsk: 1.2 };
@@ -130,7 +134,11 @@ class AI {
       // 몸통 공략: 7번에 1번꼴로(상대 몸통이 다쳤으면 더 자주) 바디 훅·바디 크로스를 섞는다. 전에는 몸통 펀치가 바디 잽 하나뿐이었다
       //   b로 시작하는 이름은 같은 버튼에 오른스틱 아래를 더한 것(목표만 몸통으로 바뀐다). 레벨을 바꿔 바디로 들어갔다가 머리로 올리는 콤보도 쓴다
       if (chance(.14 + .3 * clamp((70 - o.hp.body) / 50, 0, 1))) c = pick([['blhook'], ['jab', 'blhook'], ['jab', 'bcross'], ['bjab', 'lhook'], ['cross', 'blhook', 'lhook'], ['brhook', 'lhook'], ['jab', 'cross', 'blhook']]);
-      if (f.g.cfg.kb && chance(.33)) c = pick([['sman'], ['jab', 'ovh'], ['swk'], ['rteep'], ['fknee'], ['jab', 'cross', 'swk'], ['ovh', 'lhook'], ['sbf'], ['lkick', 'sbf'], ['bsk'], ['jab', 'bsk']]);
+      // 킥복싱: 특수기 28%, 킥으로 끝내는 콤보 32%를 한 번에 나눠 고른다(따로 굴리면 뒤의 선택이 앞의 킥 콤보를 덮어써 킥이 17%만 남았다).
+      //   킥 콤보를 자를 때는 킥을 남기고, 다친 다리로 차는 콤보면 펀치로 바꾼다
+      if (f.g.cfg.kb) { const r = rnd(0, 1);
+        if (r < .28) c = pick([['sman'], ['jab', 'ovh'], ['swk'], ['rteep'], ['fknee'], ['jab', 'cross', 'swk'], ['ovh', 'lhook'], ['sbf'], ['lkick', 'sbf'], ['bsk'], ['jab', 'bsk']]);
+        else if (r < .6) { c = pick(KB_COMBOS); if (!chance(p.combo)) c = c.slice(-1); if (c.some(bad)) c = pick([['jab', 'cross'], ['jab'], ['cross', 'lhook']]); } }
       this.plan = c.slice(); this.planT = .7;
     }
   }
