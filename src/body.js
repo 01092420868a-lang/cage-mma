@@ -479,13 +479,13 @@ class Mannequin {
       fm.position.addScaledVector(_y, -.022);
       fm.scale.set(.046, .055, .118);
     }
-    if (!this.sk) this.buildSkin();
+    if (!this.sk) this.buildSkin(Jt);
     for (const [bn, m] of this.sk.map) { bn.position.copy(m.position); bn.quaternion.copy(m.quaternion); bn.scale.copy(m.scale); }
   }
   // 몸통·팔다리 피부를 스키닝 메시 하나로 합친다. 조각마다 위치를 계산하는 건 그대로 두고(보이지 않는 틀), 그 틀을 뼈로 쓴다.
   // 팔다리 양 끝 30%는 이웃 뼈와 반반까지 섞어 관절이 끊기지 않고 휜다. 배는 위는 몸통, 아래는 골반을 따른다.
   // 멍 색은 예전처럼 부위별 재질(몸통·다리 둘·팔 둘)을 그룹으로 나눠 쓴다
-  buildSkin() {
+  buildSkin(Jt) {
     this.g.updateMatrixWorld(true);
     const B = { chest: this.chest, pelv: this.pelv, ua0: this.ua[0], ua1: this.ua[1], fa0: this.fa[0], fa1: this.fa[1], th0: this.th[0], th1: this.th[1], sh0: this.shin[0], sh1: this.shin[1] };
     const names = Object.keys(B), bi = {}; names.forEach((n, i) => bi[n] = i);
@@ -498,13 +498,53 @@ class Mannequin {
       [this.abd, 0, y => { const c = ss(.5 + .6 * y); return [['chest', c], ['pelv', 1 - c]]; }]
     ];
     // 반바지는 넓적다리와 같은 무게로 섞는다(넓적다리 국소 높이로 잰다). 따로 굳어 있으면 다리를 들 때 허벅지 윗부분이 반바지를 뚫고 나왔다
-    for (let i = 0; i < 2; i++) { P.push([this.th[i], 1 + i, end('th' + i, 'pelv', 'sh' + i)], [this.shin[i], 1 + i, end('sh' + i, 'th' + i, null)], [this.shorts[i], 5, end('th' + i, 'pelv', 'sh' + i), this.th[i]]); }
-    for (let i = 0; i < 2; i++) { P.push([this.ua[i], 3 + i, end('ua' + i, 'chest', 'fa' + i)], [this.fa[i], 3 + i, end('fa' + i, 'ua' + i, null)]); }
+    for (let i = 0; i < 2; i++) P.push([this.shorts[i], 5, end('th' + i, 'pelv', 'sh' + i), this.th[i]]);
+    // 다리(엉덩이→무릎→발목)와 팔(어깨→팔꿈치→손목)은 한 줄기 관으로 만든다. 두 조각 관이 만나면 무릎·팔꿈치에 이음선이 보였다.
+    // 관의 고리는 각 뼈의 바인드 틀(비틀림을 이어 받은 틀)로 놓고, 관절 앞뒤 6cm에서 두 뼈 무게와 고리 방향을 부드럽게 넘긴다
+    const tube = (A, K, E, qa, qb, pa, pb, boneA, boneB, par, gid) => {
+      const L1 = A.distanceTo(K), L2 = K.distanceTo(E), N = 12, M = 14, rings = [], q = new QT(), X = new V3(), Z = new V3(), c = new V3();
+      const prof = (pr, u) => { let j = 0; while (j < pr.length - 2 && pr[j + 1][0] < u) j++; const [u0, r0] = pr[j], [u1, r1] = pr[j + 1]; return r0 + (r1 - r0) * clamp((u - u0) / (u1 - u0), 0, 1); };
+      for (let k = 0; k <= 2 * N; k++) {
+        const s = k <= N ? L1 * k / N : L1 + L2 * (k - N) / N, wb = ss((s - (L1 - .06)) / .12), wp = .5 * ss((-.2 - (Math.min(s, L1) / L1 - .5)) / .3); // 부모(골반·몸통) 쪽 섞기는 반바지와 같은 식이어야 허벅지가 반바지를 뚫지 않는다
+        if (k <= N) c.lerpVectors(A, K, k / N); else c.lerpVectors(K, E, (k - N) / N);
+        q.copy(qa).slerp(qb, wb); X.set(1, 0, 0).applyQuaternion(q); Z.set(0, 0, 1).applyQuaternion(q);
+        const r = k <= N ? prof(pa, k / N) : prof(pb, (k - N) / N);
+        rings.push({ c: c.clone(), X: X.clone(), Z: Z.clone(), r, w: [[boneA, (1 - wb) * (1 - wp)], [boneB, wb * (1 - wp)], [par, wp]] });
+      }
+      const G = new THREE.BufferGeometry(), gp = [], gi = [], W = [];
+      rings.forEach(R => { for (let m = 0; m < M; m++) { const a = m / M * TAU; gp.push(R.c.x + R.r * (Math.cos(a) * R.X.x + Math.sin(a) * R.Z.x), R.c.y + R.r * (Math.cos(a) * R.X.y + Math.sin(a) * R.Z.y), R.c.z + R.r * (Math.cos(a) * R.X.z + Math.sin(a) * R.Z.z)); W.push(R.w); } });
+      for (let k = 0; k < rings.length - 1; k++) for (let m = 0; m < M; m++) { const a = k * M + m, b = k * M + (m + 1) % M, c2 = a + M, d = b + M; gi.push(a, c2, b, b, c2, d); }
+      const ce = rings.length * M; const R = rings[rings.length - 1]; gp.push(R.c.x, R.c.y, R.c.z); W.push(R.w); // 끝(발목·손목) 마개
+      for (let m = 0; m < M; m++) gi.push((rings.length - 1) * M + m, ce, (rings.length - 1) * M + (m + 1) % M);
+      G.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); G.setIndex(gi); G.computeVertexNormals();
+      return { G, W, gid };
+    };
+    const tubes = [];
+    for (let i = 0; i < 2; i++) {
+      tubes.push(tube(Jt[HIP_IDX[i]], Jt[KN_IDX[i]], Jt[FT_IDX[i]], this.th[i].quaternion, this.shin[i].quaternion,
+        [[0, .08], [.25, .0776], [.6, .068], [.9, .056], [1, .0528]], [[0, .0528], [.14, .058], [.38, .0551], [.7, .0383], [1, .0302]], 'th' + i, 'sh' + i, 'pelv', 1 + i));
+      tubes.push(tube(Jt[SH_IDX[i]], Jt[EL_IDX[i]], Jt[HA_IDX[i]], this.ua[i].quaternion, this.fa[i].quaternion,
+        [[0, .0486], [.2, .054], [.45, .054], [.75, .0464], [1, .0415]], [[0, .0410], [.18, .047], [.4, .0423], [.75, .0338], [1, .031]], 'ua' + i, 'fa' + i, 'chest', 3 + i));
+      for (const m of [this.th[i], this.shin[i], this.ua[i], this.fa[i]]) m.visible = false;
+    }
+    for (const t of tubes) P.push([null, t.gid, null, null, t]);
     P.sort((a, b) => a[1] - b[1]);
     const pos = [], nor = [], si = [], sw = [], idx = [], groups = []; let vo = 0;
     const v = new V3(), nm = new THREE.Matrix3();
     const ri = new THREE.Matrix4(), v2 = new V3();
-    for (const [m, gid, wf, ref] of P) {
+    for (const [m, gid, wf, ref, tb] of P) {
+      if (tb) { // 관: 이미 바인드 자세의 월드 좌표, 무게도 정점마다 정해져 있다
+        const pa = tb.G.attributes.position, na = tb.G.attributes.normal, start = idx.length;
+        for (let k = 0; k < pa.count; k++) {
+          pos.push(pa.getX(k), pa.getY(k), pa.getZ(k)); nor.push(na.getX(k), na.getY(k), na.getZ(k));
+          const w = tb.W[k].filter(e => e[0] && e[1] > 1e-4).sort((a, b) => b[1] - a[1]).slice(0, 4), tw = w.reduce((s, e) => s + e[1], 0);
+          for (let j = 0; j < 4; j++) { si.push(w[j] ? bi[w[j][0]] : 0); sw.push(w[j] ? w[j][1] / tw : 0); }
+        }
+        for (let k = 0; k < tb.G.index.count; k++) idx.push(tb.G.index.getX(k) + vo);
+        vo += pa.count;
+        const last = groups[groups.length - 1]; if (last && last.m === gid) last.n += idx.length - start; else groups.push({ s: start, n: idx.length - start, m: gid });
+        continue;
+      }
       const g = m.geometry, pa = g.attributes.position, na = g.attributes.normal, start = idx.length; nm.getNormalMatrix(m.matrixWorld); if (ref) ri.copy(ref.matrixWorld).invert();
       for (let k = 0; k < pa.count; k++) {
         v.fromBufferAttribute(pa, k); const ly = ref ? v2.copy(v).applyMatrix4(m.matrixWorld).applyMatrix4(ri).y : v.y; const w = wf(ly).filter(e => e[0] && e[1] > 1e-4).sort((a, b) => b[1] - a[1]).slice(0, 4);
