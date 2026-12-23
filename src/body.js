@@ -350,7 +350,7 @@ const GEO = {
   ua: lathe([[-.5, .9], [-.3, 1], [-.05, 1], [.25, .86], [.5, .78]]),
   fa: lathe([[-.5, .86], [-.32, 1], [-.1, .9], [.25, .72], [.5, .66]]),
   th: lathe([[-.5, 1], [-.25, .97], [.1, .85], [.4, .7], [.5, .66]]),
-  shin: lathe([[-.5, .8], [-.36, 1], [-.12, .95], [.2, .66], [.5, .52]]),
+  shin: lathe([[-.5, .91], [-.36, 1], [-.12, .95], [.2, .66], [.5, .52]]), // 위 끝 굵기를 넓적다리 아래 끝(0.053)에 맞춰 무릎에 턱이 지지 않는다
   shorts: lathe([[-.5, 1], [.5, 1.04]]),
   foot: footGeo()
 };
@@ -422,6 +422,7 @@ class Mannequin {
     for (let i = 0; i < 2; i++) { this.th[i].material = this.shin[i].material = this.bm[1 + i]; this.ua[i].material = this.fa[i].material = this.bm[3 + i]; }
     this.jm = [cl(joint), cl(joint), cl(joint), cl(joint)];
     for (let i = 0; i < 2; i++) { this.knJ[i].material = this.jm[i]; this.elJ[i].material = this.jm[2 + i]; }
+    for (const m of [...this.knJ, ...this.elJ]) m.visible = false;
     this.jBase = joint.color.clone(); this.bruiseC = lin(0x5e3550); this.swellC = lin(0xa8402f);
     this._inj = ''; this.kS = [1, 1];
   }
@@ -432,6 +433,8 @@ class Mannequin {
     for (let i = 0; i < 2; i++) {
       this.jm[i].color.copy(this.jBase).lerp(this.swellC, clamp((jt[i] - 20) / 80, 0, 1));
       this.jm[2 + i].color.copy(this.jBase).lerp(this.swellC, clamp((Math.max(jt[2 + i], jt[4 + i]) - 20) / 80, 0, 1));
+      // 관절 구는 다쳐서 붓기 시작할 때만 보인다(스키닝으로 무릎·팔꿈치가 이어진 뒤엔 멀쩡한 관절에 공이 튀어나와 나무 인형처럼 보였다)
+      this.knJ[i].visible = jt[i] > 25; this.elJ[i].visible = Math.max(jt[2 + i], jt[4 + i]) > 25;
       this.kS[i] = 1 + .25 * clamp((jt[i] - 40) / 60, 0, 1);
     }
   }
