@@ -195,7 +195,19 @@ class Fighter {
     // 상대를 향해 회전 (회전 속도 제한 → 빠르게 돌면 각도를 뺏을 수 있음)
     const want = Math.atan2(dx, dz);
     let tr = this.strike ? 3 : 7.5; if (this.rockT > 0) tr *= .5; if (S !== 'stand' && S !== 'idle') tr = 1.2;
-    this.yaw += clamp(wrapA(want - this.yaw), -tr * dt, tr * dt);
+    const sp = this.strike && this.strike.d.s360 ? this.strike : null;
+    if (sp) {
+      // 한 바퀴 돌기: 처음 방향(y0, 상대를 천천히 따라간다)에서 뒷손 쪽 어깨가 뒤로 가는 방향으로 돈다. 치는 순간 2π-0.75(손등이 상대 쪽으로 휘두르며 나감), 회수 끝에 2π.
+      // 몸 중심과 뒷발은 앞발 둘레로 같이 돈다(앞발이 축이라 미끄러지지 않는다)
+      if (sp.y0 == null) { sp.y0 = this.yaw; sp.ya = 0; }
+      sp.y0 += clamp(wrapA(want - sp.y0), -1.5 * dt, 1.5 * dt);
+      const T = sp.t, T1 = sp.st + sp.ac, A1 = TAU - .75;
+      const a = T < T1 ? A1 * sstep(Math.min(1, T / T1)) : A1 + .75 * sstep(Math.min(1, (T - T1) / Math.max(.05, sp.rc * .8)));
+      const dy = sp.s * (a - sp.ya); sp.ya = a; this.yaw = sp.y0 + sp.s * a;
+      const L = this.ft[this.stance > 0 ? 0 : 1], R = this.ft[this.stance > 0 ? 1 : 0], c = Math.cos(dy), sn = Math.sin(dy);
+      for (const q of [this.pos, R.p]) { const x = q.x - L.p.x, z = q.z - L.p.z; q.x = L.p.x + x * c + z * sn; q.z = L.p.z - x * sn + z * c; }
+      R.a.copy(R.p); R.b.copy(R.p); R.t = 1;
+    } else this.yaw += clamp(wrapA(want - this.yaw), -tr * dt, tr * dt);
     // 오른스틱 = 머리 움직임 (슬립/덕/스웨이)
     let rx = live && S === 'stand' ? p.rx : 0, ry = live && S === 'stand' ? p.ry : 0;
     if (this.rockT > 0) { rx *= .5; ry *= .5; }
@@ -283,7 +295,7 @@ class Fighter {
   readStrike(p) {
     const lb = p.held(BTN.LB), rb = p.held(BTN.RB);
     // 킥복싱: LT를 누른 채 = 킥복싱 전용 기술
-    if (this.g.cfg.kb && p.held(BTN.LT)) { if (p.pressed(BTN.X)) return 'sman'; if (p.pressed(BTN.Y)) return 'ovh'; if (p.pressed(BTN.A)) return 'swk'; if (p.pressed(BTN.B)) return p.ry < -.6 ? 'fknee' : 'rteep'; return null; }
+    if (this.g.cfg.kb && p.held(BTN.LT)) { if (p.pressed(BTN.X)) return 'sman'; if (p.pressed(BTN.Y)) return p.ry < -.6 ? 'sbf' : 'ovh'; if (p.pressed(BTN.A)) return 'swk'; if (p.pressed(BTN.B)) return p.ry < -.6 ? 'fknee' : 'rteep'; return null; }
     if (p.pressed(BTN.X)) return lb ? 'lhook' : rb ? 'lupp' : 'jab';
     if (p.pressed(BTN.Y)) return lb ? 'rhook' : rb ? 'rupp' : 'cross';
     const dn = !lb && !rb && p.ry < -.6; // 오른스틱을 아래로 내린 채 발 = 오블리크 킥(앞발) / 니킥(뒷발)
@@ -654,6 +666,7 @@ class Fighter {
     for (let i = 0; i < 2; i++) {
       const f = this.ft[i];
       if (this.strike && this.strike.d.limb === 'f' && this.strike.li === i) continue;
+      if (this.strike && this.strike.d.s360) continue; // 한 바퀴 도는 동안 발은 위(앞발 축 회전)에서 직접 놓는다
       if (this.chkT > 0 && this.chkLi === i) continue; // 체크로 든 발은 걸음을 옮기지 않는다
       if (f.t < 1) {
         f.t = Math.min(1, f.t + dt / f.d); f.p.lerpVectors(f.a, f.b, sstep(f.t)); f.p.y = lerp(f.a.y, .07, sstep(f.t)) + Math.sin(PI * f.t) * .07; // 공중에서 시작한 스텝(끊긴 킥)은 그 높이에서 내려온다

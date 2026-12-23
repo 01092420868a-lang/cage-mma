@@ -39,6 +39,9 @@ const STR = {
   swk:   { n: '스위치 킥', kb: 1, limb: 'f', lead: 1, path: 'kick', tgt: 'body', st: .3, ac: .1, rc: .34, dmg: 11, stam: 8, pivot: 1.15, roll: .35, lunge: 0.15, turn: 1.5, arm: .85, bk: .12, ch: .55, rise: 1, hwin: .9 },
   // 뒷발 팁킥: 뒷다리로 배를 밀어 찬다. 앞발 팁킥보다 멀리 세게 밀어낸다
   rteep: { n: '뒷발 팁킥', kb: 1, limb: 'f', lead: 0, path: 'front', tgt: 'body', st: .28, ac: .1, rc: .32, dmg: 7, stam: 6, push: 3.2, lunge: 0.1, lean: -.15, turn: .2, arm: .45, bk: .08, ch: .42, rise: .3 },
+  // 스피닝 백 피스트: 앞발을 축으로 뒤로 한 바퀴 돌며 뒷손 손등을 옆으로 휘둘러 친다. 크지만 느리고, 빗나가면 등을 보인 채 회수가 길다
+  //   s360 몸 전체가 한 바퀴 돈다(앞발 축, 뒷발은 앞발 둘레로 따라 돈다)
+  sbf:   { n: '스피닝 백 피스트', kb: 1, s360: 1, limb: 'h', lead: 0, path: 'hook', tgt: 'head', st: .34, ac: .08, rc: .34, dmg: 14, stam: 8, stun: 18, lunge: 0.12, twist: .1, lean: .05, over: .06 },
   // 플라잉 니: 뛰어들며 뒷무릎을 올려 친다. 니킥보다 멀리서 들어가고 세다
   fknee: { n: '플라잉 니', kb: 1, limb: 'f', lead: 0, path: 'knee', tgt: 'body', st: .32, ac: .09, rc: .34, dmg: 16, stam: 9, stun: 22, push: 1.5, lunge: 0.42, pivot: .25, roll: 0, turn: .3, arm: 0, bk: .1, ch: .7, rise: 1, hwin: .7, kw: 150 },
 };
