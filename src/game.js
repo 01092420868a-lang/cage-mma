@@ -129,7 +129,13 @@ class Game {
   // 머리 체력이 바닥이면 일어나지 못하고 10에서 KO. 세는 동안 둘 다 움직이지 못하고, 때린 쪽은 떨어져 기다린다
   kbCount(f, att) {
     f.kbStay = f.hp.head <= 12 || f.stun > 60;
-    this.kbc = { f, att, t: 0, n: 0 };
+    this.kbc = { f, att, t: 0, n: 0, rise: 0 };
+  }
+  kbLine() {
+    const c = this.kbc; if (!c) return; const f = c.f, n = c.n;
+    const need = f.kbStay ? 10 : 8, dots = '●'.repeat(n) + '○'.repeat(Math.max(0, need - n));
+    const st = f.kbStay ? (f.ai ? '일어나지 못한다' : `버튼 연타로 일어나라! ${'■'.repeat(Math.round(c.rise * 10))}${'□'.repeat(10 - Math.round(c.rise * 10))}`) : '8까지 세고 다시 싸운다';
+    this.kbHud(`${dots}|${f.name} 다운 ${f.kdRound}/3 · ${st}${f.kdRound === 2 ? ' · 한 번 더 다운되면 TKO' : ''}`);
   }
   // 다운 카운트 안내 줄(큰 숫자 아래): 누가 몇 번째 다운인지, 카운트가 어디까지 왔는지. 빈 글자면 숨긴다. 온라인 손님도 같은 줄을 본다
   kbHud(text) {
@@ -143,8 +149,14 @@ class Game {
     const n = Math.floor(c.t / .55) + 1;
     if (n !== c.n && n <= 10) {
       c.n = n; this.flash(String(n), .45); SFX.click();
-      const need = c.f.kbStay ? 10 : 8, dots = '●'.repeat(n) + '○'.repeat(Math.max(0, need - n));
-      this.kbHud(`${dots}|${c.f.name} 다운 ${c.f.kdRound}/3 · ${c.f.kbStay ? '일어나지 못한다' : '8까지 세고 다시 싸운다'}${c.f.kdRound === 2 ? ' · 한 번 더 다운되면 TKO' : ''}`);
+      this.kbLine();
+    }
+    // 못 일어나는 다운이라도 사람이 조종하면 버튼(A·B·X·Y) 연타로 10 전에 일어날 수 있다. 다운이 쌓일수록 더 많이 쳐야 하고, 손을 놓으면 조금씩 줄어든다
+    if (c.f.kbStay && !c.f.ai) {
+      const p = c.f.pad; let hit = 0; for (const k of ['A', 'B', 'X', 'Y']) if (p.pressed(BTN[k])) hit++;
+      const r0 = c.rise; c.rise = clamp(c.rise + hit / (8 + 3 * c.f.kdRound) - dt * .1, 0, 1);
+      if (c.rise >= 1) { c.f.kbStay = false; c.f.stun = Math.min(c.f.stun, 40); c.f.hp.head = Math.max(c.f.hp.head, 14); this.event(c.f, '일어난다!'); this.kbLine(); }
+      else if (Math.floor(c.rise * 10) !== Math.floor(r0 * 10)) this.kbLine();
     }
     const a = c.att, f = c.f; // 때린 쪽은 쓰러진 선수에게서 2m쯤 떨어진다
     { const dx = a.pos.x - f.pos.x, dz = a.pos.z - f.pos.z, d = Math.hypot(dx, dz) || 1; if (d < 2 && a.state === 'stand') { a.pos.x += dx / d * 1.4 * dt; a.pos.z += dz / d * 1.4 * dt; arenaClamp(a.pos, .5); } }
@@ -520,6 +532,7 @@ class Game {
       c.mods.push(['RT', '커버']);
       return c;
     }
+    if (f.state === 'down' && this.kbc && this.kbc.f === f && f.kbStay) { c.t = '다운 · 카운트'; c.alert = '버튼을 마구 눌러 일어나세요'; for (const k of ['A', 'B', 'X', 'Y']) c.face[k] = ['일어나기', 1]; return c; }
     if (f.state === 'down') { c.t = '다운'; return c; }
     if (o.state === 'down') { c.t = '상대 다운'; if (!this.cfg.kb) c.mods.push(['LT', '파운딩 추격']); return c; }
     c.t = '스탠딩';
@@ -595,6 +608,7 @@ class Game {
       L.rows.push(bot);
       return L;
     }
+    if (f.state === 'down' && this.kbc && this.kbc.f === f && f.kbStay) { L.t = '다운 · 카운트'; L.id = 'downkb'; L.alert = '버튼을 마구 눌러 일어나세요'; L.al = B('일어나! (연타)', 'A', 'a'); return L; }
     if (f.state === 'down' || f.state === 'ko' || f.state === 'tapped') { L.t = '다운'; L.id = 'down'; return L; }
     if (o.state === 'down' && this.cfg.kb) { L.t = '상대 다운 · 카운트'; L.id = 'odownkb'; return L; }
     if (o.state === 'down') { L.t = '상대 다운'; L.id = 'odown'; L.al = B('파운딩 추격', 'LT', 'a'); L.side.push(B('가드', 'RT', 'd', true, { h: 1 })); return L; }
