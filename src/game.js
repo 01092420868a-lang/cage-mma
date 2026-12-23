@@ -47,7 +47,7 @@ class Game {
   newMatch(cfg) {
     this.cfg = cfg; this.paused = false; this.arenaKind(cfg.kb);
     const F = this.F;
-    this.kbc = null;
+    this.kbc = null; if ($('kbcnt')) $('kbcnt').classList.remove('on');
     F.forEach((f, i) => {
       f.resetMatch(); f.kbStay = false;
       if (cfg.ctrl[i] === 'ai') f.ai = new AI(f, cfg.streak ? stageAIP(cfg.streak) : cfg.diff); else { f.ai = null; f.pad = cfg.ctrl[i]; }
@@ -131,14 +131,25 @@ class Game {
     f.kbStay = f.hp.head <= 12 || f.stun > 60;
     this.kbc = { f, att, t: 0, n: 0 };
   }
+  // 다운 카운트 안내 줄(큰 숫자 아래): 누가 몇 번째 다운인지, 카운트가 어디까지 왔는지. 빈 글자면 숨긴다. 온라인 손님도 같은 줄을 본다
+  kbHud(text) {
+    Net.rec('kh', text);
+    const el = $('kbcnt'); if (!el) return;
+    el.classList.toggle('on', !!text); if (!text) return;
+    const [dots, line] = text.split('|'); el.textContent = ''; const b = document.createElement('b'); b.textContent = dots; el.append(b, '\n' + (line || ''));
+  }
   kbTick(dt) {
     const c = this.kbc; c.t += dt;
     const n = Math.floor(c.t / .55) + 1;
-    if (n !== c.n && n <= 10) { c.n = n; this.flash(String(n), .45); SFX.click(); }
+    if (n !== c.n && n <= 10) {
+      c.n = n; this.flash(String(n), .45); SFX.click();
+      const need = c.f.kbStay ? 10 : 8, dots = '●'.repeat(n) + '○'.repeat(Math.max(0, need - n));
+      this.kbHud(`${dots}|${c.f.name} 다운 ${c.f.kdRound}/3 · ${c.f.kbStay ? '일어나지 못한다' : '8까지 세고 다시 싸운다'}${c.f.kdRound === 2 ? ' · 한 번 더 다운되면 TKO' : ''}`);
+    }
     const a = c.att, f = c.f; // 때린 쪽은 쓰러진 선수에게서 2m쯤 떨어진다
     { const dx = a.pos.x - f.pos.x, dz = a.pos.z - f.pos.z, d = Math.hypot(dx, dz) || 1; if (d < 2 && a.state === 'stand') { a.pos.x += dx / d * 1.4 * dt; a.pos.z += dz / d * 1.4 * dt; arenaClamp(a.pos, .5); } }
-    if (f.kbStay) { if (c.t >= 10 * .55 + .3) { this.kbc = null; f.kbStay = false; this.finish(a, 'KO', '10 카운트'); } return; }
-    if (c.t >= 8 * .55 + .3 && f.state === 'stand') { this.kbc = null; this.flash('파이트!', .8); f.lockT = Math.max(f.lockT, .3); }
+    if (f.kbStay) { if (c.t >= 10 * .55 + .3) { this.kbc = null; f.kbStay = false; this.kbHud(''); this.finish(a, 'KO', '10 카운트'); } return; }
+    if (c.t >= 8 * .55 + .3 && f.state === 'stand') { this.kbc = null; this.kbHud(''); this.flash('파이트!', .8); f.lockT = Math.max(f.lockT, .3); }
   }
   onKnockdown(f, att, why) {
     this.flash('넉다운!', 1.2); this.shake = 1; this.hitstop = .12; SFX.crowd(.8, 2); this.oct.cheer(.8, 2);
@@ -146,6 +157,7 @@ class Game {
   finish(w, method, detail, ftxt) {
     if (this.phase === 'over') return;
     const l = w.opp;
+    if (this.kbc || ($('kbcnt') && $('kbcnt').classList.contains('on'))) { this.kbc = null; this.kbHud(''); }
     this.phase = 'over'; this.phaseT = 0;
     this.result = { w, method, detail, round: this.round, time: this.cfg.rtime - this.timer };
     const wasGr = !!this.gr;
@@ -321,6 +333,7 @@ class Game {
       const [, t, a, b, c, d] = e;
       if (t === 'fl') this.flash(String(a), num(b, .3, 5));
       else if (t === 'ts') this.toast(String(a));
+      else if (t === 'kh') this.kbHud(String(a || '').slice(0, 80));
       else if (t === 'ev') this.event(F[a ? 1 : 0], String(b), !!c);
       else if (t === 'fx') this.hitFx(F[a ? 1 : 0], num(b, 0, NJ - 1) | 0, num(c, 0, 60), !!d);
       else if (t === 'sfx' && ['hit', 'block', 'whoosh', 'thud', 'bell', 'crowd'].includes(a) && SFX[a]) SFX[a](...e.slice(3).map(v => num(v, -10, 10)));
