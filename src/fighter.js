@@ -575,6 +575,8 @@ class Fighter {
   }
   // 경고 단계 기능 저하(0~1): 과부하 45부터 100까지
   legW(i) { return clamp((this.inj.jt[i] - 45) / 55, 0, 1); }
+  // 다리 체력이 깎인 정도(0~1): 55에서 시작해 10이면 1. 앞다리에 체중을 덜 싣고(앞꿈치로 딛기) 절뚝인다
+  legHurt() { return clamp((55 - this.hp.legs) / 45, 0, 1); }
   armW(i) { return clamp((Math.max(this.inj.jt[2 + i], this.inj.jt[4 + i]) - 45) / 55, 0, 1); }
   kneeFlex(i) { const J0 = this.J, a = _f1.subVectors(J0[KN_IDX[i]], J0[HIP_IDX[i]]), b = _f2.subVectors(J0[FT_IDX[i]], J0[KN_IDX[i]]); return Math.acos(clamp(a.dot(b) / (a.length() * b.length() || 1), -1, 1)) * 57.3; }
   applyDmg(z, d) {
@@ -706,7 +708,8 @@ class Fighter {
     const ra = this.rockT > 0 ? Math.min(1, this.rockT) : 0, tm = this.g.time;
     const rk = ra * (Math.sin(tm * 3.1) * .11 + Math.sin(tm * 5.3 + 1) * .06), kb = ra * (.05 + .05 * Math.max(0, Math.sin(tm * 2.3)));
     // 절뚝임: 다친 무릎에 체중이 실릴 때마다 골반이 툭 떨어진다(걸을수록 크게)
-    const lw = Math.max(this.legW(0), this.legW(1)), limp = lw > 0 && (S === 'stand' || S === 'idle') ? lw * clamp(Math.hypot(this.vel.x, this.vel.z) / 1.2, .25, 1) * Math.max(0, Math.sin(this.g.time * 8.5)) : 0;
+    // 로우킥이 쌓여 다리 체력이 55 밑으로 내려가도 절뚝인다(관절 과부하는 로우킥 28번쯤 맞아야 차서, 다리가 다 꺾일 때까지 멀쩡히 걸었다)
+    const lw = Math.max(this.legW(0), this.legW(1), .7 * this.legHurt()), limp = lw > 0 && (S === 'stand' || S === 'idle') ? lw * clamp(Math.hypot(this.vel.x, this.vel.z) / 1.2, .25, 1) * Math.max(0, Math.sin(this.g.time * 8.5)) : 0;
     // 제자리 바운스: 두 발을 딛은 채 무릎으로 초당 1.7번 1.8cm쯤 오르내리고 어깨가 살짝 따라 숙는다(사람마다 박자가 다르다)
     const bn = (this.bnc || 0) * (.5 + .5 * Math.sin(tm * 10.7 + this.idx * 2.1));
     let ph = STAND_H - duck * .2 - drop - (this.stam < 15 ? .03 : 0) - kb - .045 * limp - .018 * bn;
@@ -763,7 +766,7 @@ class Fighter {
       P.ep[i].set(lerp(s * .6, s * .1, gw), -1, lerp(-.2, .25, gw)).applyQuaternion(cq);
       // 실제 오소독스 스탠스: 무릎은 발끝 방향을 따라간다(앞무릎은 거의 정면, 45° 돌린 뒷발의 무릎은 그 사이쯤). 뒤꿈치는 뒷발만 살짝 든다(앞꿈치로 딛기)
       // 뒤꿈치 높이는 스탠스를 바꿔도 튀지 않게 0.2초에 걸쳐 옮긴다
-      const hl = this.hl || (this.hl = [0, 0]); hl[i] += clamp((!lead && live ? 1 : 0) - hl[i], -5 * (this.g.dt || 1 / 60), 5 * (this.g.dt || 1 / 60));
+      const hl = this.hl || (this.hl = [0, 0]); hl[i] += clamp((!lead && live ? 1 : 0) + (lead && live ? .8 * this.legHurt() : 0) - hl[i], -5 * (this.g.dt || 1 / 60), 5 * (this.g.dt || 1 / 60));
       P.f[i].copy(this.ft[i].p); P.f[i].y += .02 * hl[i];
       flDir(yaw, s * (lead ? .05 : .5), 0, 1, P.kp[i]);
       fwdV(yaw - ls * (lead ? .25 : .85), P.td[i]).y = -.15 - .3 * hl[i];

@@ -83,6 +83,8 @@ class AI {
     if (o.strike && o.strike.ph === 2 && dist < 1.45 && this.seen1('p' + o.strike.id) && chance(p.aggr * .12)) { this.plan = [pick(['cross', 'lhook', 'rkick'])]; this.planT = .4; return; }
     // 사거리 안에서는 가드를 자주 올려 둔다. 잽처럼 빠른 공격은 보고 막을 수 없어서 미리 올린 가드로 막아야 한다
     if (dist < 1.4 && !(this.holdRT > 0) && chance(dt * p.block * 2.4)) this.holdRT = rnd(.5, 1.1);
+    // 앞다리가 로우킥으로 많이 상하면 스탠스를 바꿔 다친 다리를 뒤로 뺀다(실제 경기에서 흔한 대응). 한 번 바꾸면 다시 돌아가지 않는다
+    if (!this.swSt && f.legHurt() > .45 && !f.strike && chance(dt * .5)) { this.swSt = 1; this.press('RS'); }
     // 상대가 휘청이면 몰아쳐 끝내러 간다
     if (o.rockT > 0 && o.state === 'stand' && f.rockT <= 0 && dist < 1.8 && f.stam > 10 && this.decT > .6) this.decT = rnd(.15, .6) / p.aggr;
     if (this.decT <= 0 && dist < 1.7 && f.stam > 18) {
@@ -95,7 +97,7 @@ class AI {
       if (dist < 1.1 && chance(.05 * shootW * feel)) { this.press('LT', 'Y'); return; }
       let c = pick(COMBOS); if (!chance(p.combo)) c = c.slice(0, 1);
       // 부상 의식: 상대가 절뚝이면(무릎 과부하) 그 다리를 더 노리고, 내 무릎이 다쳤으면 그 다리로 차는 콤보는 피한다
-      const ow = Math.max(o.legW(0), o.legW(1));
+      const ow = Math.max(o.legW(0), o.legW(1), .7 * o.legHurt());
       if (ow > 0 && chance(.25 + .5 * ow)) c = pick([['rkick'], ['lkick'], ['obliq'], ['jab', 'rkick']]);
       const lead = f.stance > 0 ? 0 : 1, bad = n => { const k = STR[n]; return k && k.limb === 'f' && chance(1.4 * f.legW(k.lead ? lead : 1 - lead)); };
       if (c.some(bad)) c = pick([['jab', 'cross'], ['jab'], ['cross', 'lhook']]);
