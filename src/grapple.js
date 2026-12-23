@@ -444,7 +444,7 @@ class Grapple {
     this.sub.d = d;
     // 관절기는 팔꿈치(암바) 또는 어깨(키무라·아메리카나)에 부담이 쌓인다. 어느 팔인지는 한 번 정한다
     if (d.lim === 'arm') this.sub.jt = (/암바/.test(d.n) ? 2 : 4) + (Math.random() < .5 ? 0 : 1);
-    SFX.crowd(.6, 1.5);
+    SFX.crowd(.6, 1.5); this.g.oct.cheer(.6, 2);
   }
   updateSub(dt) {
     const s = this.sub, A = s.atk, D = s.def, g = this.g;

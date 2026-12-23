@@ -112,7 +112,7 @@ class Game {
     this.event(gr.top, name);
   }
   onKnockdown(f, att, why) {
-    this.flash('넉다운!', 1.2); this.shake = 1; this.hitstop = .12; SFX.crowd(.8, 2);
+    this.flash('넉다운!', 1.2); this.shake = 1; this.hitstop = .12; SFX.crowd(.8, 2); this.oct.cheer(.8, 2);
   }
   finish(w, method, detail, ftxt) {
     if (this.phase === 'over') return;
@@ -127,7 +127,7 @@ class Game {
     if (method === 'SUB') l.state = 'tapped';
     if (method === 'KO') this.slowmo = 1.4;
     const txt = ftxt || { KO: 'KO!', TKO: 'TKO!', SUB: '탭아웃!', DEC: '판정' }[method] || method;
-    this.flash(txt, 2.5); SFX.crowd(1, 3); setTimeout(() => SFX.bell(), 250);
+    this.flash(txt, 2.5); SFX.crowd(1, 3); this.oct.cheer(1, 4); setTimeout(() => SFX.bell(), 250);
   }
   endRound() {
     this.phase = 'roundEnd'; this.phaseT = 0; SFX.bell();
@@ -172,7 +172,7 @@ class Game {
     const s = this.fx.find(x => x.t >= 1) || this.fx[0];
     s.t = 0; s.pw = pw; s.m.visible = true; s.m.position.copy(f.J[ji]);
     s.m.material.color.set(blocked ? 0x9cc4ff : pw > 9 ? 0xffd2a0 : 0xffffff);
-    if (!blocked) { this.hitstop = Math.max(this.hitstop, clamp(pw / 160, .02, .09)); this.shake = Math.max(this.shake, clamp(pw / 18, .1, .9)); }
+    if (!blocked) { this.hitstop = Math.max(this.hitstop, clamp(pw / 160, .02, .09)); this.shake = Math.max(this.shake, clamp(pw / 18, .1, .9)); if (pw > 9) this.oct.cheer(clamp((pw - 9) / 12, .15, .5), .8); } // 큰 타격엔 관중이 들썩인다
   }
   event(f, text, small) {
     Net.rec('ev', f.idx, text, small ? 1 : 0);
@@ -379,7 +379,7 @@ class Game {
     }
   }
   render(rdt) {
-    const W = innerWidth, H = innerHeight, r = this.renderer, F = this.F, m = this.camMode;
+    const W = innerWidth, H = innerHeight, r = this.renderer, F = this.F, m = this.camMode; this.oct.tick(rdt);
     if (this._sm !== m) { this._sm = m; document.body.classList.toggle('splitsh', m === 'split'); } // 나눈 화면(어깨 시점)에서는 P1 안내판을 왼쪽 화면 오른쪽 끝으로 옮긴다(왼쪽 아래 자기 선수를 가렸다)
     if (m === 'split' || m === 'splitfp') {
       r.setScissorTest(true);

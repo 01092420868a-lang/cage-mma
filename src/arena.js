@@ -104,7 +104,19 @@ class Octagon {
     const parts = [new THREE.CylinderGeometry(.17, .2, .5, 6).toNonIndexed(), new THREE.SphereGeometry(.105, 6, 4).toNonIndexed().translate(0, .36, 0)];
     const pos = [], nor = []; for (const g of parts) { pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); }
     const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-    const n = 900, im = new THREE.InstancedMesh(G, new THREE.MeshLambertMaterial({ color: 0xffffff }), n), o = new THREE.Object3D(), col = new THREE.Color(); let k = 0, sd = 7;
+    // 들썩임은 정점 셰이더에서: 자리마다 다른 위상·빠르기로 위아래로 뛴다(평소엔 작게, 넉다운·KO·서브미션 때 크게). 행렬을 매 프레임 고치지 않는다
+    const cm = new THREE.MeshLambertMaterial({ color: 0xffffff }); this.cu = { t: { value: 0 }, a: { value: .15 } }; this.ex = 0; this.exT = 0;
+    cm.onBeforeCompile = sh => {
+      sh.uniforms.uT = this.cu.t; sh.uniforms.uA = this.cu.a;
+      sh.vertexShader = 'uniform float uT;\nuniform float uA;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  float ph = instanceMatrix[3].x * 2.3 + instanceMatrix[3].z * 1.7;
+  float jw = 0.5 + 0.5 * sin(uT * (5.0 + fract(ph) * 3.0) + ph * 6.0);
+  transformed.y += uA * jw * jw * 0.16 * (0.6 + 0.4 * fract(ph * 7.0));
+  transformed.x += uA * 0.03 * sin(uT * 2.1 + ph * 3.0);
+#endif`);
+    };
+    const n = 900, im = new THREE.InstancedMesh(G, cm, n), o = new THREE.Object3D(), col = new THREE.Color(); let k = 0, sd = 7;
     const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, pal = [0x24262c, 0x2c2a28, 0x1d2430, 0x302424, 0x2a2e2a, 0x3a3a3e, 0x1a1a1d];
     for (let row = 0; row < 6 && k < n; row++) {
       const r = this.R + 3 + row * 1.1, cnt = Math.floor(TAU * r / .62);
@@ -133,6 +145,12 @@ class Octagon {
     }
     // 기둥은 카메라 가까이 오면 화면에 굵은 기둥이 남으므로 면보다 더 빨리(제곱) 사라지게 하고 거의 투명하면 아예 그리지 않는다
     for (const q of this.posts) { const o = Math.min(this.panels[q.a[0]].o, this.panels[q.a[1]].o); q.o = o * o; q.m.opacity = q.o; q.m.depthWrite = q.o > .98; q.p.visible = q.o > .04; }
+  }
+  // 관중 환호: v(0~1)만큼 dur초 동안 크게 들썩이고, 그 뒤 1.5초에 걸쳐 가라앉는다
+  cheer(v, dur) { if (v >= this.ex) { this.ex = v; this.exT = dur || 2; } else this.exT = Math.max(this.exT, (dur || 2) * .5); }
+  tick(dt) {
+    this.cu.t.value += dt; if (this.exT > 0) this.exT -= dt; else this.ex = Math.max(0, this.ex - dt / 1.5);
+    this.cu.a.value += (.15 + this.ex - this.cu.a.value) * (1 - Math.exp(-dt * 6));
   }
   // 나눈 화면처럼 한 프레임에 카메라를 여러 대 쓰면 즉시 맞춘다
   snap(cam) { for (const p of this.panels) p.o = 1 - .85 * sstep(clamp((cam.position.x * p.nx + cam.position.z * p.nz - ARENA_APO + .1) / .6, 0, 1)); this.update(cam, 1); }
