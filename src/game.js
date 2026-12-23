@@ -172,7 +172,9 @@ class Game {
     const s = this.fx.find(x => x.t >= 1) || this.fx[0];
     s.t = 0; s.pw = pw; s.m.visible = true; s.m.position.copy(f.J[ji]);
     s.m.material.color.set(blocked ? 0x9cc4ff : pw > 9 ? 0xffd2a0 : 0xffffff);
-    if (!blocked) { this.hitstop = Math.max(this.hitstop, clamp(pw / 160, .02, .09)); this.shake = Math.max(this.shake, clamp(pw / 18, .1, .9)); if (pw > 9) this.oct.cheer(clamp((pw - 9) / 12, .15, .5), .8); } // 큰 타격엔 관중이 들썩인다
+    // 맞는 순간 화면이 더 세게 멈추고 흔들린다(박진감). 막힌 타격도 짧게 멈춰 손맛을 준다
+    if (blocked) { this.hitstop = Math.max(this.hitstop, .018); this.shake = Math.max(this.shake, .08); }
+    if (!blocked) { this.hitstop = Math.max(this.hitstop, clamp(pw / 110, .035, .12)); this.shake = Math.max(this.shake, clamp(pw / 13, .15, 1)); if (pw > 9) this.oct.cheer(clamp((pw - 9) / 12, .15, .5), .8); } // 큰 타격엔 관중이 들썩인다
   }
   event(f, text, small) {
     Net.rec('ev', f.idx, text, small ? 1 : 0);

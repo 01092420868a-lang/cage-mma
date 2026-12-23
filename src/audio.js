@@ -27,7 +27,7 @@ const SFX = {
     const g = c.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
     o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + .05);
   },
-  hit(p) { this.tone(110 + p * 40, 40, .12 + p * .1, .35 + p * .4); this.noise(.07 + p * .05, 1800, .8, .25 + p * .3, 'lowpass'); },
+  hit(p) { this.tone(110 + p * 40, 40, .12 + p * .1, .35 + p * .4); this.noise(.07 + p * .05, 1800, .8, .25 + p * .3, 'lowpass'); this.noise(.035, 3200, 1.5, .12 + p * .18); }, // 마지막은 맞는 순간의 '딱' 소리
   block() { this.noise(.06, 900, 2, .25); this.tone(220, 120, .05, .15, 'triangle'); },
   whoosh(p) { this.noise(.12 + p * .06, 600, 1.2, .05 + p * .05, 'bandpass', 2400); },
   thud() { this.tone(70, 30, .35, .6); this.noise(.25, 400, .7, .3, 'lowpass'); },

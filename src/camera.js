@@ -88,7 +88,8 @@ class CamRig {
     // 타격 흔들림: 매 프레임 무작위로 옮기면(60Hz 잡음) 화면이 지글거렸다. 축마다 다른 주파수의 사인(7~12Hz)으로 부드럽게 떤다
     this.sclk = (this.sclk || 0) + dt; // 히트스톱 동안 게임 시간은 느려지므로 화면 시간으로 흔든다
     if (sh > 0) { const t = this.sclk * 2 * PI, ph = this.shp || (this.shp = [rnd(0, 6.3), rnd(0, 6.3), rnd(0, 6.3)]);
-      this.cam.position.add(_c3.set(Math.sin(t * 9 + ph[0]), Math.sin(t * 12 + ph[1]), Math.sin(t * 7 + ph[2])).multiplyScalar(sh * .04)); }
+      this.cam.position.add(_c3.set(Math.sin(t * 9 + ph[0]), Math.sin(t * 12 + ph[1]), Math.sin(t * 7 + ph[2])).multiplyScalar(sh * .04));
+      this.cam.position.lerp(this.look, Math.min(.06, sh * .05)); } // 맞는 순간 카메라가 살짝 당겨 들어갔다 돌아온다
     this.cam.lookAt(this.look);
     this.cam.layers.enableAll();
     if (mode === 'fp' && f) this.cam.layers.disable(1 + f.idx);
