@@ -389,6 +389,7 @@ class Mannequin {
     this.head = M(GEO.sph, headM, 1); this.hair = M(GEO.sph, hairM, 1); this.nose = M(GEO.sph, headM, 1); this.ear = [M(GEO.sph, headM, 1), M(GEO.sph, headM, 1)];
     this.neck = M(GEO.cyl, skin, 1);
     this.chest = M(GEO.sph, skin); this.abd = M(GEO.sph, skin); this.pelv = M(GEO.sph, team);
+    this.pec = [M(GEO.sph, skin), M(GEO.sph, skin)]; this.trap = M(GEO.sph, skin); // 가슴 근육 두 개와 목 뒤 승모근
     this.shJ = [M(GEO.sph, skin), M(GEO.sph, skin)];
     this.ua = [M(GEO.ua, skin), M(GEO.ua, skin)]; this.elJ = [M(GEO.sph, joint), M(GEO.sph, joint)];
     this.fa = [M(GEO.fa, skin), M(GEO.fa, skin)]; this.glove = [M(GEO.sph, gloveM), M(GEO.sph, gloveM)];
@@ -400,7 +401,7 @@ class Mannequin {
     // 멍: 부위마다 피부 재질을 따로 두고 맞은 만큼 붉은 보라색으로, 관절 과부하는 무릎·팔꿈치가 붉게 부어 보인다
     const cl = m => m.clone();
     this.bm = [cl(skin), cl(skin), cl(skin), cl(skin), cl(skin)];
-    this.chest.material = this.abd.material = this.bm[0];
+    this.chest.material = this.abd.material = this.pec[0].material = this.pec[1].material = this.trap.material = this.bm[0];
     for (let i = 0; i < 2; i++) { this.th[i].material = this.shin[i].material = this.bm[1 + i]; this.ua[i].material = this.fa[i].material = this.bm[3 + i]; }
     this.jm = [cl(joint), cl(joint), cl(joint), cl(joint)];
     for (let i = 0; i < 2; i++) { this.knJ[i].material = this.jm[i]; this.elJ[i].material = this.jm[2 + i]; }
@@ -430,6 +431,8 @@ class Mannequin {
     S(this.abd, _a.lerpVectors(Jt[J.PEL], Jt[J.CHE], .45), qC, .148, .17, .11);
     S(this.chest, Jt[J.CHE], qC, .2, .155, .125);
     this.chest.position.add(_a.set(0, -.1, .01).applyQuaternion(qC));
+    for (let i = 0; i < 2; i++) { S(this.pec[i], Jt[J.CHE], qC, .088, .05, .03); this.pec[i].position.add(_a.set(i ? -.068 : .068, -.06, .098).applyQuaternion(qC)); }
+    S(this.trap, Jt[J.CHE], qC, .13, .06, .07); this.trap.position.add(_a.set(0, .01, -.035).applyQuaternion(qC));
     placeSeg(this.neck, Jt[J.CHE], Jt[J.HEAD], .052);
     S(this.head, Jt[J.HEAD], qH, .105, .125, .113);
     S(this.hair, Jt[J.HEAD], qH, .109, .118, .112); this.hair.position.add(_a.set(0, .022, -.012).applyQuaternion(qH));
@@ -438,7 +441,7 @@ class Mannequin {
     for (let i = 0; i < 2; i++) {
       const sh = Jt[SH_IDX[i]], el = Jt[EL_IDX[i]], ha = Jt[HA_IDX[i]];
       this.shJ[i].position.copy(sh); this.shJ[i].scale.setScalar(.066);
-      placeSeg(this.ua[i], sh, el, .054); this.elJ[i].position.copy(el); this.elJ[i].scale.setScalar(.046);
+      placeSeg(this.ua[i], sh, el, .054); this.elJ[i].position.copy(el); this.elJ[i].scale.setScalar(.042); // 팔다리 끝 굵기에 맞춘 관절 구(더 크면 나무 인형처럼 공이 튀어나와 보였다)
       placeSeg(this.fa[i], el, ha, .047); placeSeg(this.cuff[i], _b.lerpVectors(el, ha, .8), ha, .043);
       _a.subVectors(ha, el).normalize();
       this.glove[i].position.copy(ha).addScaledVector(_a, .015);
@@ -446,7 +449,7 @@ class Mannequin {
       const hp = Jt[HIP_IDX[i]], kn = Jt[KN_IDX[i]], ft = Jt[FT_IDX[i]], toe = Jt[TOE_IDX[i]];
       placeSeg(this.th[i], hp, kn, .08);
       placeSeg(this.shorts[i], hp, _b.lerpVectors(hp, kn, .45), .09);
-      this.knJ[i].position.copy(kn); this.knJ[i].scale.setScalar(.058 * this.kS[i]);
+      this.knJ[i].position.copy(kn); this.knJ[i].scale.setScalar(.052 * this.kS[i]);
       placeSeg(this.shin[i], kn, ft, .058);
       const fm = this.foot[i];
       fm.position.lerpVectors(ft, toe, .4);
