@@ -35,15 +35,20 @@ class Game {
     setTimeout(() => Phys.load(), 400); // Jolt(3MB)는 화면이 뜬 뒤에 받는다
   }
   // ---- 경기 ----
+  // 연승 기록: 최고 기록은 브라우저에 저장한다(저장이 막힌 환경에서는 이번 접속 동안만 기억)
+  streakBest() { if (this._skB == null) { try { this._skB = +(localStorage.getItem('cage-mma-streak-best') || 0) | 0; } catch (e) { this._skB = 0; } } return this._skB; }
+  streakSave(n) { if (n <= this.streakBest()) return; this._skB = n; try { localStorage.setItem('cage-mma-streak-best', String(n)); } catch (e) {} }
+  streakResult() { const r = this.result; if (!this.cfg.streak || !r || r.skDone) return; r.skDone = 1; if (r.w === this.F[0]) this.streakSave(this.cfg.streak); }
+  streakEnd() { if (this.cfg.streak) this.streakSave(this.cfg.streak - 1); }
   startAttract() { this.newMatch({ mode: 'attract', ctrl: ['ai', 'ai'], diff: 'hard', rounds: 1, rtime: 90, tele: true }); this.menu.show('title'); }
   newMatch(cfg) {
     this.cfg = cfg; this.paused = false;
     const F = this.F;
     F.forEach((f, i) => {
       f.resetMatch();
-      if (cfg.ctrl[i] === 'ai') f.ai = new AI(f, cfg.diff); else { f.ai = null; f.pad = cfg.ctrl[i]; }
+      if (cfg.ctrl[i] === 'ai') f.ai = new AI(f, cfg.streak ? stageAIP(cfg.streak) : cfg.diff); else { f.ai = null; f.pad = cfg.ctrl[i]; }
     });
-    F[0].name = cfg.mode === 'attract' ? 'CPU 레드' : 'P1'; F[1].name = cfg.mode === 'cpu' ? 'CPU' : cfg.mode === '2p' ? 'P2' : 'CPU 블루';
+    F[0].name = cfg.mode === 'attract' ? 'CPU 레드' : 'P1'; F[1].name = cfg.streak ? `${cfg.streak}단계 CPU` : cfg.mode === 'cpu' ? 'CPU' : cfg.mode === '2p' ? 'P2' : 'CPU 블루';
     this.camModes = cfg.mode === '2p' ? ['broadcast', 'split', 'splitfp'] : cfg.mode === 'cpu' ? ['shoulder', 'fp', 'broadcast'] : ['broadcast'];
     this.camMode = this.camModes[0];
     this.round = 1; this.rounds = []; this.result = null;
@@ -607,13 +612,13 @@ class Game {
 // ---------- 메뉴 ----------
 class Menu {
   constructor(g) { this.g = g; this.open = false; this.scr = null; this.sel = 0; this.join = [null, null]; this.el = $('menu'); }
-  show(scr) { this.scr = scr; this.sel = 0; this.open = true; this.join = [null, null]; this.el.classList.add('on'); this.render(); }
+  show(scr) { if (scr === 'result') this.g.streakResult(); this.scr = scr; this.sel = 0; this.open = true; this.join = [null, null]; this.el.classList.add('on'); this.render(); }
   hide() { this.open = false; this.el.classList.remove('on'); }
   items() {
     const o = this.g.opts;
     switch (this.scr) {
       case 'title': return [
-        { t: 'CPU와 대전', a: () => this.startCPU() }, this.onItem('온라인 대전'), { t: '2P 같은 기기', a: () => this.show('join') },
+        { t: 'CPU와 대전', a: () => this.startCPU() }, { t: '연승 도전', note: `최고 ${this.g.streakBest()}연승 · 질 때까지 점점 강해지는 CPU`, a: () => this.startStreak(1) }, this.onItem('온라인 대전'), { t: '2P 같은 기기', a: () => this.show('join') },
         { t: '난이도', v: DIFF_N[o.diff], l: d => o.diff = ['easy', 'normal', 'hard'][(['easy', 'normal', 'hard'].indexOf(o.diff) + d + 3) % 3] },
         { t: '서브미션 걸기', v: DIFF_N[o.subDiff], l: d => o.subDiff = ['easy', 'normal', 'hard'][(['easy', 'normal', 'hard'].indexOf(o.subDiff) + d + 3) % 3] },
         { t: '라운드', v: o.rounds + '라운드', l: d => o.rounds = [1, 3, 5][([1, 3, 5].indexOf(o.rounds) + d + 3) % 3] },
@@ -625,9 +630,12 @@ class Menu {
       case 'onhost': case 'onwait': return [{ t: '취소', a: () => { Net.leave(); this.show('online'); } }];
       case 'onjoin': return [{ t: '입장', a: () => this.joinRoom() }, { t: '취소', a: () => this.show('online') }];
       case 'pause': if (this.g.netMode) return [{ t: '계속', a: () => this.hide() }, { t: '조작법', a: () => { this.back = 'pause'; this.show('help'); } }, { t: '나가기', a: () => this.g.netEnd() }];
+        if (this.g.cfg.streak) return [{ t: '계속', a: () => this.hide() }, { t: '포기 (기록 끝)', a: () => { this.g.streakEnd(); this.g.startAttract(); } }, { t: '조작법', a: () => { this.back = 'pause'; this.show('help'); } }];
         return [{ t: '계속', a: () => this.hide() }, { t: '다시 시작', a: () => { this.hide(); this.g.newMatch(this.g.cfg); } }, { t: '조작법', a: () => { this.back = 'pause'; this.show('help'); } }, { t: '메인 메뉴', a: () => this.g.startAttract() }];
       case 'result': if (this.g.netMode === 'guest') return [{ t: '나가기', a: () => this.g.netEnd() }];
         if (this.g.netMode === 'host') return [{ t: '재대결', a: () => { this.hide(); this.g.newMatch(this.g.cfg); this.g.F[1].remote = true; this.g.F[0].name = 'P1 (나)'; this.g.F[1].name = 'P2'; } }, { t: '나가기', a: () => this.g.netEnd() }];
+        if (this.g.cfg.streak) { const r = this.g.result, n = this.g.cfg.streak, won = r && r.w === this.g.F[0];
+          return [won ? { t: `다음 단계 (${n + 1}단계)`, a: () => this.startStreak(n + 1) } : r && !r.w ? { t: `다시 도전 (${n}단계)`, a: () => this.startStreak(n) } : { t: '처음부터 다시 (1단계)', a: () => this.startStreak(1) }, { t: '메인 메뉴', a: () => this.g.startAttract() }]; }
         return [{ t: '재대결', a: () => { this.hide(); this.g.newMatch(this.g.cfg); } }, { t: '메인 메뉴', a: () => this.g.startAttract() }];
       case 'help': return [{ t: '돌아가기', a: () => this.show(this.back || 'title') }];
       case 'join': return Touch.on ? [this.onItem('온라인 대전으로'), { t: '취소', a: () => this.show('title') }] : [{ t: '취소', a: () => this.show('title') }];
@@ -657,6 +665,12 @@ class Menu {
     const err = await Net.open('guest', this.code);
     if (err) { this.g.toast(Net.why(err)); this.show('online'); return; }
     clearTimeout(this._jt); this._jt = setTimeout(() => { if (this.open && this.scr === 'onwait') { this.g.toast('그 번호의 방을 찾지 못했어요'); Net.leave(); this.show('online'); } }, 12000);
+  }
+  // 연승 도전: 1라운드 3분. 이기면 다음 단계, 지면 1단계부터, 무승부면 같은 단계를 다시
+  startStreak(n) {
+    const o = this.g.opts, dev = this.lastDev || (Touch.on ? Touch.pad : Input.kb);
+    this.hide(); this.g.newMatch({ mode: 'cpu', streak: n, ctrl: [dev, 'ai'], diff: n < 4 ? 'easy' : n < 7 ? 'normal' : 'hard', rounds: 1, rtime: 180, tele: o.tele });
+    this.g.toast(`연승 도전 ${n}단계` + (n > 1 ? ` · 지금 ${n - 1}연승` : ''));
   }
   startCPU() {
     const o = this.g.opts, dev = this.lastDev || (Touch.on ? Touch.pad : Input.kb);
@@ -762,10 +776,12 @@ class Menu {
   }
   resultHTML() {
     const g = this.g, r = g.result; if (!r) return '';
+    const sk = g.cfg.streak ? (r.w === g.F[0] ? `<p class="sub">${g.cfg.streak}연승! · 최고 ${g.streakBest()}연승</p>` : r.w ? `<p class="sub">연승 끝: ${g.cfg.streak - 1}연승 · 최고 ${g.streakBest()}연승 · 1단계부터 다시</p>` : `<p class="sub">무승부: ${g.cfg.streak}단계를 다시 합니다 · 지금 ${g.cfg.streak - 1}연승</p>`) : '';
     const M = { KO: 'KO', TKO: 'TKO', SUB: '서브미션', DEC: '판정', DRAW: '무승부' };
     const t = Math.round(r.time), tt = `${(t / 60) | 0}:${String(t % 60).padStart(2, '0')}`;
     let h = r.w ? `<h2 style="color:${r.w.css}">${r.w.name} 승리</h2>` : `<h2>무승부</h2>`;
     h += `<p class="sub">${esc(M[r.method] || r.method)}${r.detail ? ' (' + esc(r.detail) + ')' : ''} · ${r.round}라운드 ${tt}</p>`;
+    h += sk;
     const [a, b] = g.F, row = (n, x, y) => `<tr><td>${x}</td><th>${n}</th><td>${y}</td></tr>`;
     h += `<table class="stats"><tr><td style="color:${a.css}">${a.name}</td><th></th><td style="color:${b.css}">${b.name}</td></tr>` +
       row('유효타 / 시도', `${a.stats.land} / ${a.stats.thr}`, `${b.stats.land} / ${b.stats.thr}`) +

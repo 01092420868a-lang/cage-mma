@@ -5,6 +5,12 @@ const AIP = {
   normal: { tap: 7, react: .26, block: .48, slip: .2, back: .12, sprawl: .55, trBlock: .45, subDef: .45, aggr: .85, shoot: .07, subLag: .22, juke: .55, cover: .5, combo: .55, read: .3 },
   hard:   { tap: 9, react: .17, block: .56, slip: .28, back: .1, sprawl: .8, trBlock: .65, subDef: .65, aggr: 1.1, shoot: .09, subLag: .12, juke: .75, cover: .7, combo: .8, read: .45 },
 };
+// 연승 도전: 단계가 오를수록 CPU가 강해진다. 1단계 쉬움 → 4단계 보통 → 7단계 어려움 → 12단계 최강(AIP_MAX)에서 멈춘다
+const AIP_MAX = { tap: 11, react: .12, block: .64, slip: .34, back: .08, sprawl: .92, trBlock: .8, subDef: .8, aggr: 1.3, shoot: .1, subLag: .06, juke: .9, cover: .85, combo: .9, read: .6 };
+function stageAIP(n) {
+  const [A, B, t] = n <= 4 ? [AIP.easy, AIP.normal, (n - 1) / 3] : n <= 7 ? [AIP.normal, AIP.hard, (n - 4) / 3] : [AIP.hard, AIP_MAX, Math.min(1, (n - 7) / 5)];
+  const o = {}; for (const k in A) o[k] = A[k] + (B[k] - A[k]) * clamp(t, 0, 1); return o;
+}
 const COMBOS = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'lhook'], ['cross', 'lhook'], ['jab', 'rkick'], ['lkick'], ['rkick'], ['jab', 'cross', 'rbody'], ['rhead'], ['teep'], ['lhook', 'cross'], ['jab', 'rupp', 'lhook'], ['bjab', 'lhook'],
   ['jab', 'rhook'], ['lupp', 'cross'], ['cross', 'lhook', 'rhook'], ['lhead'], ['obliq'], ['jab', 'rknee']]; // 리어 훅·리드 어퍼·리드 하이킥도 쓴다
 // 서 있는 상대에게 실제로 닿는 거리(고정 테스트 kreach)에서 0.02~0.04 뺀 값. 앞다리 킥은 스텝이 없어 뒷다리 킥보다 짧다
@@ -14,7 +20,7 @@ const STRIKE_KEYS = { jab: ['X'], cross: ['Y'], lhook: ['LB', 'X'], rhook: ['LB'
 
 class AI {
   constructor(f, diff) {
-    this.f = f; this.p = AIP[diff] || AIP.normal; this.pad = new Pad('ai', -1); f.pad = this.pad;
+    this.f = f; this.p = typeof diff === 'object' && diff ? diff : AIP[diff] || AIP.normal; this.pad = new Pad('ai', -1); f.pad = this.pad;
     this.hist = []; this.t = 0; this.plan = []; this.decT = 1; this.circ = 1; this.circT = 0;
     this.holdRT = 0; this.slip = { x: 0, y: 0, t: 0 }; this.seen = new Set(); this.gT = 0; this.stickA = 0; this.subT = 0;
     this.style = pick(['striker', 'grappler', 'balanced']);
