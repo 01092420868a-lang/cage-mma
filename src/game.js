@@ -28,7 +28,7 @@ class Game {
     for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(fxg, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); m.visible = false; s.add(m); this.fx.push({ m, t: 1 }); }
     this.time = 0; this.dt = 1 / 60; this.shake = 0; this.hitstop = 0; this.slowmo = 0;
     this.gr = null; this.phase = 'none'; this.paused = false; this.rounds = []; this.round = 1;
-    this.opts = { diff: 'normal', subDiff: 'normal', rounds: 5, rtime: 300, tele: true, vibe: true };
+    this.opts = { sport: 'mma', diff: 'normal', subDiff: 'normal', rounds: 5, rtime: 300, tele: true, vibe: true };
     this.menu = new Menu(this);
     addEventListener('resize', () => r.setSize(innerWidth, innerHeight));
     this.startAttract();
@@ -44,8 +44,9 @@ class Game {
   newMatch(cfg) {
     this.cfg = cfg; this.paused = false;
     const F = this.F;
+    this.kbc = null;
     F.forEach((f, i) => {
-      f.resetMatch();
+      f.resetMatch(); f.kbStay = false;
       if (cfg.ctrl[i] === 'ai') f.ai = new AI(f, cfg.streak ? stageAIP(cfg.streak) : cfg.diff); else { f.ai = null; f.pad = cfg.ctrl[i]; }
     });
     F[0].name = cfg.mode === 'attract' ? 'CPU 레드' : 'P1'; F[1].name = cfg.streak ? `${cfg.streak}단계 CPU` : cfg.mode === 'cpu' ? 'CPU' : cfg.mode === '2p' ? 'P2' : 'CPU 블루';
@@ -64,7 +65,7 @@ class Game {
     this.flash(`${this.round}라운드`, 1.4); SFX.bell();
   }
   rs(f) { return this.rounds[this.round - 1].s[f.idx]; }
-  canAct() { return this.phase === 'fight' && !this.paused; }
+  canAct() { return this.phase === 'fight' && !this.paused && !this.kbc; }
   endGrapple() {
     if (!this.gr) return; this.gr = null;
     for (const f of this.F) { f.gr = null; f.gs = null; f.cover = false; if (f.state === 'grapple') { f.state = 'stand'; f.pos.set(f.J[0].x, 0, f.J[0].z); f.startJB(.5); f.initFeet(); f.sepT = .5; } }
@@ -115,6 +116,21 @@ class Game {
     }
     for (const f of [T, B]) { f.yaw = Math.atan2(f.opp.pos.x - f.pos.x, f.opp.pos.z - f.pos.z); f.initFeet(); f.buildStand(); f.pose.copy(f.tp); f.pv.zero(); }
     this.event(gr.top, name);
+  }
+  // 킥복싱 다운 카운트: 시계를 멈추고 심판이 센다(게임 속도로 0.55초에 하나). 일어날 수 있으면 8까지 세고(스탠딩 에이트 카운트) 다시 싸운다.
+  // 머리 체력이 바닥이면 일어나지 못하고 10에서 KO. 세는 동안 둘 다 움직이지 못하고, 때린 쪽은 떨어져 기다린다
+  kbCount(f, att) {
+    f.kbStay = f.hp.head <= 12 || f.stun > 60;
+    this.kbc = { f, att, t: 0, n: 0 };
+  }
+  kbTick(dt) {
+    const c = this.kbc; c.t += dt;
+    const n = Math.floor(c.t / .55) + 1;
+    if (n !== c.n && n <= 10) { c.n = n; this.flash(String(n), .45); SFX.click(); }
+    const a = c.att, f = c.f; // 때린 쪽은 쓰러진 선수에게서 2m쯤 떨어진다
+    { const dx = a.pos.x - f.pos.x, dz = a.pos.z - f.pos.z, d = Math.hypot(dx, dz) || 1; if (d < 2 && a.state === 'stand') { a.pos.x += dx / d * 1.4 * dt; a.pos.z += dz / d * 1.4 * dt; arenaClamp(a.pos, .5); } }
+    if (f.kbStay) { if (c.t >= 10 * .55 + .3) { this.kbc = null; f.kbStay = false; this.finish(a, 'KO', '10 카운트'); } return; }
+    if (c.t >= 8 * .55 + .3 && f.state === 'stand') { this.kbc = null; this.flash('파이트!', .8); f.lockT = Math.max(f.lockT, .3); }
   }
   onKnockdown(f, att, why) {
     this.flash('넉다운!', 1.2); this.shake = 1; this.hitstop = .12; SFX.crowd(.8, 2); this.oct.cheer(.8, 2);
@@ -219,7 +235,7 @@ class Game {
     this.menu.hide();
     if (role === 'host') {
       this.netMode = 'host'; this.me = 0;
-      this.newMatch({ mode: 'online', ctrl: [dev, Net.pad], diff: o.diff, rounds: o.rounds, rtime: o.rtime, tele: o.tele });
+      this.newMatch({ mode: 'online', kb: o.sport === 'kb', ctrl: [dev, Net.pad], diff: o.diff, rounds: o.rounds, rtime: o.rtime, tele: o.tele });
       F[1].remote = true; F[0].name = 'P1 (나)'; F[1].name = 'P2';
     } else {
       this.netMode = 'guest'; this.me = 1; this.gr = null;
@@ -310,6 +326,7 @@ class Game {
     this.time += dt; this.phaseT += dt;
     const F = this.F;
     if (this.phase === 'intro' && this.phaseT > 1.5) { this.phase = 'fight'; this.flash('파이트!', 1); }
+    else if (this.phase === 'fight' && this.kbc) this.kbTick(dt);
     else if (this.phase === 'fight') { this.timer -= dt; if (this.timer <= 0) { this.timer = 0; this.endRound(); } }
     else if (this.phase === 'roundEnd' && this.phaseT > 3) { if (this.round < this.cfg.rounds) this.nextRound(); else this.decide(); }
     else if (this.phase === 'over' && this.phaseT > 4 && !this.menu.open) {
@@ -477,10 +494,10 @@ class Game {
       return c;
     }
     if (f.state === 'down') { c.t = '다운'; return c; }
-    if (o.state === 'down') { c.t = '상대 다운'; c.mods.push(['LT', '파운딩 추격']); return c; }
+    if (o.state === 'down') { c.t = '상대 다운'; if (!this.cfg.kb) c.mods.push(['LT', '파운딩 추격']); return c; }
     c.t = '스탠딩';
     if (o.state === 'shoot') c.alert = 'LT 스프롤!';
-    if (lt) {
+    if (lt && !this.cfg.kb) {
       c.t += ' · 레슬링';
       c.face = { A: ['더블렉 태클', sOK(10)], X: ['싱글렉 태클', sOK(10)], Y: ['클린치', sOK(6)] };
       return c;
@@ -552,6 +569,7 @@ class Game {
       return L;
     }
     if (f.state === 'down' || f.state === 'ko' || f.state === 'tapped') { L.t = '다운'; L.id = 'down'; return L; }
+    if (o.state === 'down' && this.cfg.kb) { L.t = '상대 다운 · 카운트'; L.id = 'odownkb'; return L; }
     if (o.state === 'down') { L.t = '상대 다운'; L.id = 'odown'; L.al = B('파운딩 추격', 'LT', 'a'); L.side.push(B('가드', 'RT', 'd', true, { h: 1 })); return L; }
     L.t = '스탠딩'; L.id = 'stand';
     if (o.state === 'shoot') { L.alert = '태클!'; L.al = B('스프롤!', 'LT', 'a'); L.id += 'spr'; }
@@ -563,6 +581,7 @@ class Game {
     L.rows.push([
       B('왼발', 'G', 'k', ok(3), { big: 1, s: '탭 카프 · ↑ 하이킥 · ↔ 팁킥 · ↓ 오블리크', g: G('A', '카프킥', { k: { up: 'LB+A', side: 'RB+A', down: 'A@d' }, n: { up: '리드 하이킥', side: '팁킥', down: '오블리크 킥' } }) }),
       B('오른발', 'G', 'k', ok(4), { big: 1, s: '탭 로킥 · ↔ 미들 · ↑ 헤드킥 · ↓ 니킥', g: G('B', '로킥', { k: { side: 'RB+B', up: 'LB+B', down: 'B@d' }, n: { side: '미들킥', up: '헤드킥', down: '니킥' } }) })]);
+    if (this.cfg.kb) { L.side.push(B('가드', 'G', 'd', true, { big: 1, s: '누른 채 밀면 피하기', g: { hold: 'RT', drag: 1 } })); return L; } // 킥복싱: 잡기 버튼이 없다
     L.side.push(
       B('잡기', 'G', 'w', ok(6), { s: '탭 클린치 · ↓ 더블렉 · ↔ 싱글렉', g: G('LT+Y', '클린치', { k: { down: 'LT+A', side: 'LT+X' }, n: { down: '더블렉', side: '싱글렉' } }) }),
       B('가드', 'G', 'd', true, { big: 1, s: '누른 채 밀면 피하기', g: { hold: 'RT', drag: 1 } }));
@@ -619,8 +638,10 @@ class Menu {
     switch (this.scr) {
       case 'title': return [
         { t: 'CPU와 대전', a: () => this.startCPU() }, { t: '연승 도전', note: `최고 ${this.g.streakBest()}연승 · 질 때까지 점점 강해지는 CPU`, a: () => this.startStreak(1) }, this.onItem('온라인 대전'), { t: '2P 같은 기기', a: () => this.show('join') },
+        // 종목: MMA(타격·레슬링·서브미션) / 킥복싱(서서 치는 타격만, 다운되면 카운트). 바꾸면 그 종목의 기본 라운드로 맞춘다(MMA 5×5분, 킥복싱 3×3분)
+        { t: '종목', v: o.sport === 'kb' ? '킥복싱' : 'MMA', l: () => { o.sport = o.sport === 'kb' ? 'mma' : 'kb'; if (o.sport === 'kb') { o.rounds = 3; o.rtime = 180; } else { o.rounds = 5; o.rtime = 300; } } },
         { t: '난이도', v: DIFF_N[o.diff], l: d => o.diff = ['easy', 'normal', 'hard'][(['easy', 'normal', 'hard'].indexOf(o.diff) + d + 3) % 3] },
-        { t: '서브미션 걸기', v: DIFF_N[o.subDiff], l: d => o.subDiff = ['easy', 'normal', 'hard'][(['easy', 'normal', 'hard'].indexOf(o.subDiff) + d + 3) % 3] },
+        ...(o.sport === 'kb' ? [] : [{ t: '서브미션 걸기', v: DIFF_N[o.subDiff], l: d => o.subDiff = ['easy', 'normal', 'hard'][(['easy', 'normal', 'hard'].indexOf(o.subDiff) + d + 3) % 3] }]), // 킥복싱엔 서브미션이 없다
         { t: '라운드', v: o.rounds + '라운드', l: d => o.rounds = [1, 3, 5][([1, 3, 5].indexOf(o.rounds) + d + 3) % 3] },
         { t: '라운드 시간', v: `${o.rtime / 60 | 0}:${String(o.rtime % 60).padStart(2, '0')}`, l: d => o.rtime = [90, 120, 180, 300][([90, 120, 180, 300].indexOf(o.rtime) + d + 4) % 4] },
         { t: '전환 방향 표시', v: o.tele ? '켜기' : '끄기', l: () => o.tele = !o.tele },
@@ -669,12 +690,12 @@ class Menu {
   // 연승 도전: 1라운드 3분. 이기면 다음 단계, 지면 1단계부터, 무승부면 같은 단계를 다시
   startStreak(n) {
     const o = this.g.opts, dev = this.lastDev || (Touch.on ? Touch.pad : Input.kb);
-    this.hide(); this.g.newMatch({ mode: 'cpu', streak: n, ctrl: [dev, 'ai'], diff: n < 4 ? 'easy' : n < 7 ? 'normal' : 'hard', rounds: 1, rtime: 180, tele: o.tele });
+    this.hide(); this.g.newMatch({ mode: 'cpu', kb: o.sport === 'kb', streak: n, ctrl: [dev, 'ai'], diff: n < 4 ? 'easy' : n < 7 ? 'normal' : 'hard', rounds: 1, rtime: 180, tele: o.tele });
     this.g.toast(`연승 도전 ${n}단계` + (n > 1 ? ` · 지금 ${n - 1}연승` : ''));
   }
   startCPU() {
     const o = this.g.opts, dev = this.lastDev || (Touch.on ? Touch.pad : Input.kb);
-    this.hide(); this.g.newMatch({ mode: 'cpu', ctrl: [dev, 'ai'], diff: o.diff, rounds: o.rounds, rtime: o.rtime, tele: o.tele });
+    this.hide(); this.g.newMatch({ mode: 'cpu', kb: o.sport === 'kb', ctrl: [dev, 'ai'], diff: o.diff, rounds: o.rounds, rtime: o.rtime, tele: o.tele });
   }
   devices() { return [...Input.connectedPads(), ...(Touch.on ? [Touch.pad] : []), Input.kb]; }
   update() {
@@ -718,7 +739,7 @@ class Menu {
     this.render();
     if (this.join[0] && this.join[1]) {
       const o = this.g.opts; this.hide();
-      this.g.newMatch({ mode: '2p', ctrl: [this.join[0], this.join[1]], diff: o.diff, rounds: o.rounds, rtime: o.rtime, tele: o.tele });
+      this.g.newMatch({ mode: '2p', kb: o.sport === 'kb', ctrl: [this.join[0], this.join[1]], diff: o.diff, rounds: o.rounds, rtime: o.rtime, tele: o.tele });
     }
   }
   renderPads() {

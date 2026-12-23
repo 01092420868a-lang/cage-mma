@@ -71,11 +71,11 @@ class AI {
     // 휘청이면 가드를 올리고 물러나거나 붙잡아 버틴다. 가끔은 받아친다(심판에게 방어 의사를 보여야 한다)
     if (f.rockT > 0) {
       my = dist < 1.5 ? -1 : my; if (!(this.holdRT > 0) && chance(dt * 3)) this.holdRT = rnd(.4, .9);
-      if (dist < 1.15 && chance(dt * .8)) { this.press('LT', 'Y'); return; }
+      if (dist < 1.15 && !f.g.cfg.kb && chance(dt * .8)) { this.press('LT', 'Y'); return; }
       if (dist < 1.4 && f.canChain && f.canChain() && chance(dt * .9 * p.aggr)) { this.plan = [pick(['jab', 'cross', 'lhook'])]; this.planT = .4; }
     }
     this.stick('L', this.circ * .7, my);
-    if (o.state === 'down' && dist < 1.9 && chance(dt * 2)) { this.press('LT'); return; }
+    if (o.state === 'down' && dist < 1.9 && !f.g.cfg.kb && chance(dt * 2)) { this.press('LT'); return; }
     if (f.state !== 'stand') return;
     // 공격
     this.decT -= dt;
@@ -100,8 +100,8 @@ class AI {
       const shootW = this.style === 'grappler' ? 2.5 : this.style === 'striker' ? .5 : 1;
       // 라운드 초반 10초는 거리를 재느라 태클을 거의 안 한다
       const feel = (f.g.cfg.rtime - f.g.timer) < 10 ? .15 : 1;
-      if (dist < 1.4 && f.stam > 35 && chance(p.shoot * shootW * .5 * feel)) { this.press('LT', chance(.6) ? 'A' : 'X'); return; }
-      if (dist < 1.1 && chance(.05 * shootW * feel)) { this.press('LT', 'Y'); return; }
+      if (dist < 1.4 && f.stam > 35 && !f.g.cfg.kb && chance(p.shoot * shootW * .5 * feel)) { this.press('LT', chance(.6) ? 'A' : 'X'); return; }
+      if (dist < 1.1 && !f.g.cfg.kb && chance(.05 * shootW * feel)) { this.press('LT', 'Y'); return; }
       let c = pick(COMBOS); if (!chance(p.combo)) c = c.slice(0, 1);
       // 부상 의식: 상대가 절뚝이면(무릎 과부하) 그 다리를 더 노리고, 내 무릎이 다쳤으면 그 다리로 차는 콤보는 피한다
       const ow = Math.max(o.legW(0), o.legW(1), .7 * o.legHurt());

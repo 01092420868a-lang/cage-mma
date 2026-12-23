@@ -262,6 +262,7 @@ class Fighter {
     this.buildStand();
   }
   readActions(p, dist, o) {
+    if (p.held(BTN.LT) && this.g.cfg.kb) return; // 킥복싱: 테이크다운·클린치·파운딩이 없다
     if (p.held(BTN.LT)) {
       if (p.pressed(BTN.A)) return this.tryShoot('double');
       if (p.pressed(BTN.X)) return this.tryShoot('single');
@@ -591,6 +592,7 @@ class Fighter {
     this.ragStart(imp);
     SFX.thud(); this.g.onKnockdown(this, att, why);
     // UFC엔 3넉다운 룰이 없다. 다만 같은 라운드에 거듭 쓰러지고 머리가 많이 상했으면 심판이 멈춘다
+    if (this.g.cfg.kb) { if (this.kdRound >= 3) this.g.finish(att, 'TKO', '3 넉다운'); else this.g.kbCount(this, att); return 'kd'; } // 킥복싱: 같은 라운드 3번 다운이면 TKO, 아니면 카운트
     if (this.kdRound >= 3 && this.hp.head < 45) this.g.finish(att, 'TKO', '심판 스톱');
     return 'kd';
   }
@@ -602,7 +604,7 @@ class Fighter {
   updateDown(dt) {
     this.rag.step(dt, this.g.time); this.downT += dt;
     this.pos.set(this.rag.p[0].x, 0, this.rag.p[0].z);
-    if (this.downT > 2.3 && this.g.phase === 'fight') this.getUp();
+    if (this.downT > 2.3 && this.g.phase === 'fight' && !this.kbStay) this.getUp();
   }
   getUp() {
     // 섞기 시작점은 화면에 보이던 관절이다. 래그돌 원래 점(rag.p)에서 시작하면 쓰러진 동안 다시 맞춘 무릎·발끝과 달라 일어서는 첫 프레임에 그 차이만큼 튈 수 있다
