@@ -516,7 +516,10 @@ class Fighter {
         if (d.path === 'kick') {
           const f = this.ft[li];
           if (f.t >= 1 && this.state === 'stand' && !(this.strike && this.strike.d.limb === 'f' && this.strike.li === li)) {
-            const m = clamp(.07 + pw * .006, .07, .17); f.a.copy(f.p); f.b.set(f.p.x + dir.x * m, .07, f.p.z + dir.z * m); f.t = 0; f.air = false; f.d = .17;
+            const calf = st.tgt === 'calf', m = calf ? clamp(.1 + pw * .008, .1, .2) : clamp(.07 + pw * .006, .07, .17);
+            f.a.copy(f.p); f.b.set(f.p.x + dir.x * m, .07, f.p.z + dir.z * m); f.t = 0; f.air = false; f.d = calf ? .24 : .17;
+            // 카프킥은 종아리 아래를 쓸어 앞발이 땅에서 뜬다(실제 경기에서 맞은 발이 들리며 중심이 무너진다). 공중 스텝의 초속도로 발을 띄웠다가 내려 딛는다
+            if (calf) { f.v0 = f.v0 || new V3(); f.v0.set(dir.x * 2.2, 3.6, dir.z * 2.2); f.air = true; f.te = 0; }
           }
           fk.vsp += pw * .5;
         }
