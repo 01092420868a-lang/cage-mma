@@ -84,7 +84,15 @@ class AI {
         if (behind < .45 && my < 0) my = 0;
         if (this.ropeT > .3 + 3 * (1 - (p.juke ?? .55)) ** 2) { /* 몰린 걸 알아채는 데 걸리는 시간: 쉬움 1.6초, 보통 .9초, 어려움 .5초 */ const lf = leftV(f.yaw, _ai2), s = Math.sign(lf.x * f.pos.x + lf.z * f.pos.z) || 1; this.circ = s * 1.4; this.circT = .4; if (my > 0 && dist < 1.3) my = 0; }
         if (dist < 1.3 && !this.plan.length && f.canChain && f.canChain() && chance(dt * 1.2 * (p.aggr || 1))) { this.plan = [pick(['teep', 'jab', 'jab', 'rteep'].filter(n => n !== 'rteep' || f.g.cfg.kb))]; this.planT = .4; }
-      } else this.ropeT = 0; }
+      } else this.ropeT = 0;
+      // 컷오프: 상대가 로프 0.9m 안에 있고 내가 링 가운데 쪽이면, 상대가 옆으로 빠지는 쪽으로 같이 옆걸음해 길을 막고 거리를 좁힌다.
+      // 상대 옆걸음을 읽는 정도(read)가 높을수록 자주 따라간다. 상대 옆 속도가 작으면 내 쪽 가운데를 지키며 압박만 한다
+      if (this.ropeT === 0 && o.state === 'stand') { let oroom = 9; for (const e of ARENA_N) oroom = Math.min(oroom, (ARENA_A - .35) - (o.pos.x * e.nx + o.pos.z * e.nz));
+        if (oroom < .9 && room > oroom + .3 && dist < 2.4) {
+          const lf = leftV(f.yaw, _ai2), lv = o.vel.x * lf.x + o.vel.z * lf.z;
+          if (Math.abs(lv) > .5 && chance(dt * 6 * (p.read ?? .3))) { this.circ = -Math.sign(lv) * 1.3; this.circT = .35; } // 스틱 x가 +면 오른쪽(-lf)으로 걷는다
+          if (dist > want - .05 && !(f.stam < 25)) my = Math.max(my, .7);
+        } } }
     this.stick('L', clamp(this.circ * .7, -1, 1), my);
     if (o.state === 'down' && dist < 1.9 && !f.g.cfg.kb && chance(dt * 2)) { this.press('LT'); return; }
     if (f.state !== 'stand') return;
