@@ -262,7 +262,7 @@ class Fighter {
     this.buildStand();
   }
   readActions(p, dist, o) {
-    if (p.held(BTN.LT) && this.g.cfg.kb) return; // 킥복싱: 테이크다운·클린치·파운딩이 없다
+    if (p.held(BTN.LT) && this.g.cfg.kb) { const n = this.readStrike(p); if (n) { if (this.canChain(n)) this.startStrike(n); else this.buf = { n, t: .22 }; } return; } // 킥복싱: 테이크다운·클린치·파운딩 대신 전용 기술
     if (p.held(BTN.LT)) {
       if (p.pressed(BTN.A)) return this.tryShoot('double');
       if (p.pressed(BTN.X)) return this.tryShoot('single');
@@ -280,6 +280,8 @@ class Fighter {
   }
   readStrike(p) {
     const lb = p.held(BTN.LB), rb = p.held(BTN.RB);
+    // 킥복싱: LT를 누른 채 = 킥복싱 전용 기술
+    if (this.g.cfg.kb && p.held(BTN.LT)) { if (p.pressed(BTN.X)) return 'sman'; if (p.pressed(BTN.Y)) return 'ovh'; if (p.pressed(BTN.A)) return 'swk'; if (p.pressed(BTN.B)) return p.ry < -.6 ? 'fknee' : 'rteep'; return null; }
     if (p.pressed(BTN.X)) return lb ? 'lhook' : rb ? 'lupp' : 'jab';
     if (p.pressed(BTN.Y)) return lb ? 'rhook' : rb ? 'rupp' : 'cross';
     const dn = !lb && !rb && p.ry < -.6; // 오른스틱을 아래로 내린 채 발 = 오블리크 킥(앞발) / 니킥(뒷발)
@@ -907,6 +909,7 @@ class Fighter {
         let C;
         if (d.path === 'hook') C = fl(px, pz, yaw, st.s * .5, 1.36 - duck * .2, .36, _fc);
         else if (d.path === 'upp') C = fl(px, pz, yaw, st.s * .1, 1.0 - duck * .2, .3, _fc);
+        else if (d.ovh) { C = _fc.lerpVectors(G, A, .45); C.y += .32; C.addScaledVector(leftV(yaw, _fc2), st.s * .22); } // 오버핸드: 어깨 위·바깥으로 크게 돌려 내려찍는다
         else C = _fc.lerpVectors(G, A, .5);
         bez(G, C, A, st.e, P.h[i]);
       } else P.h[i].lerpVectors(G, A, st.e);
@@ -941,6 +944,7 @@ class Fighter {
       }
       if (d.path === 'hook') flDir(yaw, st.s, .35, -.2, P.ep[i]);
       else if (d.path === 'upp') flDir(yaw, st.s * .4, -1, -.3, P.ep[i]);
+      else if (d.ovh) flDir(yaw, st.s, .45, -.15, P.ep[i]); // 오버핸드는 팔꿈치가 바깥·위로 들린다
       else flDir(yaw, st.s * .5, -1, -.1, P.ep[i]);
       // 팔꿈치 방향(폴)도 펀치 중엔 스프링이 없어 한 프레임에 바뀐다(훅 시작 때 팔꿈치가 초속 11m로 튐). 시작 때 방향에서 e 0.4까지 넘어간다
       if (!st.ep0) st.ep0 = this.pose.ep[i].clone();

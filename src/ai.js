@@ -15,8 +15,8 @@ const COMBOS = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'lhook'], ['cross', 
   ['jab', 'rhook'], ['lupp', 'cross'], ['cross', 'lhook', 'rhook'], ['lhead'], ['obliq'], ['jab', 'rknee']]; // 리어 훅·리드 어퍼·리드 하이킥도 쓴다
 // 서 있는 상대에게 실제로 닿는 거리(고정 테스트 kreach)에서 0.02~0.04 뺀 값. 앞다리 킥은 스텝이 없어 뒷다리 킥보다 짧다
 // (예전 값으로는 팁킥·왼 로킥을 닿지 않는 1.2~1.3m에서 차서 헛발질만 했다)
-const REACH = { jab: 1.16, cross: 1.2, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp: 1.0, lkick: 1.14, rkick: 1.3, teep: 1.12, rbody: 1.32, lhead: 1.18, rhead: 1.25, bjab: 1.08, obliq: 1.06, rknee: .9 };
-const STRIKE_KEYS = { jab: ['X'], cross: ['Y'], lhook: ['LB', 'X'], rhook: ['LB', 'Y'], lupp: ['RB', 'X'], rupp: ['RB', 'Y'], lkick: ['A'], rkick: ['B'], lhead: ['LB', 'A'], rhead: ['LB', 'B'], teep: ['RB', 'A'], rbody: ['RB', 'B'], bjab: ['X'], obliq: ['A'], rknee: ['B'] };
+const REACH = { jab: 1.16, cross: 1.2, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp: 1.0, lkick: 1.14, rkick: 1.3, teep: 1.12, rbody: 1.32, lhead: 1.18, rhead: 1.25, bjab: 1.08, obliq: 1.06, rknee: .9, sman: 1.5, ovh: 1.12, swk: 1.22, rteep: 1.22, fknee: 1.25 };
+const STRIKE_KEYS = { jab: ['X'], cross: ['Y'], lhook: ['LB', 'X'], rhook: ['LB', 'Y'], lupp: ['RB', 'X'], rupp: ['RB', 'Y'], lkick: ['A'], rkick: ['B'], lhead: ['LB', 'A'], rhead: ['LB', 'B'], teep: ['RB', 'A'], rbody: ['RB', 'B'], bjab: ['X'], obliq: ['A'], rknee: ['B'], sman: ['LT', 'X'], ovh: ['LT', 'Y'], swk: ['LT', 'A'], rteep: ['LT', 'B'], fknee: ['LT', 'B'] };
 
 class AI {
   constructor(f, diff) {
@@ -82,7 +82,7 @@ class AI {
     if (this.plan.length) {
       if (f.canChain() && dist <= REACH[this.plan[0]] + .02) {
         const n = this.plan.shift(); this.press(...STRIKE_KEYS[n]);
-        if (n === 'bjab' || n === 'obliq' || n === 'rknee') this.stick('R', 0, -1);
+        if (n === 'bjab' || n === 'obliq' || n === 'rknee' || n === 'fknee') this.stick('R', 0, -1);
       }
       return;
     }
@@ -108,6 +108,8 @@ class AI {
       if (ow > 0 && chance(.25 + .5 * ow)) c = pick([['rkick'], ['lkick'], ['obliq'], ['jab', 'rkick']]);
       const lead = f.stance > 0 ? 0 : 1, bad = n => { const k = STR[n]; return k && k.limb === 'f' && chance(1.4 * f.legW(k.lead ? lead : 1 - lead)); };
       if (c.some(bad)) c = pick([['jab', 'cross'], ['jab'], ['cross', 'lhook']]);
+      // 킥복싱에서는 3번에 1번꼴로 킥복싱 전용 기술을 섞는다
+      if (f.g.cfg.kb && chance(.33)) c = pick([['sman'], ['jab', 'ovh'], ['swk'], ['rteep'], ['fknee'], ['jab', 'cross', 'swk'], ['ovh', 'lhook']]);
       this.plan = c.slice(); this.planT = .7;
     }
   }

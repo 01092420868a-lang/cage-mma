@@ -30,6 +30,17 @@ const STR = {
   // 니킥: 뒷다리 무릎을 골반으로 밀어 올린다(어깨는 살짝 뒤, 골반은 앞). 상대가 숙이거나 태클로 들어오면 머리를 노리고, 태클 카운터는 크게 들어간다
   rknee: { n: '니킥', limb: 'f', lead: 0, path: 'knee', tgt: 'body', st: .26, ac: .09, rc: .3, dmg: 13, stam: 6.5, stun: 17, push: 1.2, lunge: 0.24, pivot: .25, roll: 0, turn: .3, arm: 0, bk: .12, ch: .6, rise: .6, hwin: .65, kw: 150 },
   rhead: { n: '헤드킥', limb: 'f', lead: 0, path: 'kick', tgt: 'head', st: .42, ac: .1, rc: .42, dmg: 17, stam: 12, stun: 30, pivot: 1.6, roll: .5, lunge: 0.22, turn: 2.0, arm: 1, bk: .26, ch: .72, rise: 1, hwin: .93, stepx: .09, stepz: .15 },
+  // ---- 킥복싱 전용(LT 자리: 킥복싱엔 잡기가 없다) ----
+  // 슈퍼맨 펀치: 뒷발로 바닥을 차며 몸을 앞으로 던져 크로스를 꽂는다. 멀리서 들어오고 크지만 빗나가면 몸이 쏠린다
+  sman:  { n: '슈퍼맨 펀치', kb: 1, limb: 'h', lead: 0, path: 'str', tgt: 'head', st: .24, ac: .08, rc: .3, dmg: 12, stam: 7.5, stun: 13, lunge: 0.55, pivot: .6, twist: .42, lean: .28, over: .09, chain: 1 },
+  // 오버핸드: 뒷손을 어깨 위로 크게 돌려 위에서 아래로 내려찍는다(상대 가드 위를 넘는다)
+  ovh:   { n: '오버핸드', kb: 1, limb: 'h', lead: 0, path: 'str', ovh: 1, tgt: 'head', st: .25, ac: .08, rc: .3, dmg: 12, stam: 6.5, stun: 14, lunge: 0.26, pivot: .55, twist: .6, lean: .22, over: .07, chain: 1 },
+  // 스위치 킥: 앞발로 차는 미들킥(발을 바꿔 디디며 골반을 돌린다). 뒷발 미들보다 빠르고 약하다
+  swk:   { n: '스위치 킥', kb: 1, limb: 'f', lead: 1, path: 'kick', tgt: 'body', st: .3, ac: .1, rc: .34, dmg: 11, stam: 8, pivot: 1.15, roll: .35, lunge: 0.15, turn: 1.5, arm: .85, bk: .12, ch: .55, rise: 1, hwin: .9 },
+  // 뒷발 팁킥: 뒷다리로 배를 밀어 찬다. 앞발 팁킥보다 멀리 세게 밀어낸다
+  rteep: { n: '뒷발 팁킥', kb: 1, limb: 'f', lead: 0, path: 'front', tgt: 'body', st: .28, ac: .1, rc: .32, dmg: 7, stam: 6, push: 3.2, lunge: 0.1, lean: -.15, turn: .2, arm: .45, bk: .08, ch: .42, rise: .3 },
+  // 플라잉 니: 뛰어들며 뒷무릎을 올려 친다. 니킥보다 멀리서 들어가고 세다
+  fknee: { n: '플라잉 니', kb: 1, limb: 'f', lead: 0, path: 'knee', tgt: 'body', st: .32, ac: .09, rc: .34, dmg: 16, stam: 9, stun: 22, push: 1.5, lunge: 0.42, pivot: .25, roll: 0, turn: .3, arm: 0, bk: .1, ch: .7, rise: 1, hwin: .7, kw: 150 },
 };
 for (const k in STR) STR[k].key = k;
 
