@@ -55,7 +55,7 @@ class Game {
     F[0].name = cfg.mode === 'attract' ? 'CPU 레드' : 'P1'; F[1].name = cfg.streak ? `${cfg.streak}단계 CPU` : cfg.mode === 'cpu' ? 'CPU' : cfg.mode === '2p' ? 'P2' : 'CPU 블루';
     this.camModes = cfg.mode === '2p' ? ['broadcast', 'split', 'splitfp'] : cfg.mode === 'cpu' ? ['shoulder', 'fp', 'broadcast'] : ['broadcast'];
     this.camMode = this.camModes[0];
-    this.round = 1; this.rounds = []; this.result = null;
+    this.round = 1; this.rounds = []; this.result = null; this.ext = 0;
     $('hud').classList.toggle('on', cfg.mode !== 'attract');
     this.startRound();
   }
@@ -201,15 +201,17 @@ class Game {
   }
   // UFC 방식: 부심 3명이 라운드마다 10점 필수제로 채점. 부심마다 보는 눈이 조금씩 다르다
   decide() {
+    // 킥복싱 연장전(K-1식): 연장 라운드만 따로 채점하고, 10-10 없이 부심마다 반드시 한쪽을 고른다(머스트 디시전)
+    const must = !!this.ext, RS = must ? this.rounds.slice(-1) : this.rounds;
     const cards = [0, 1, 2].map(() => {
       const t = [0, 0];
-      for (const r of this.rounds) {
+      for (const r of RS) {
         // 킥복싱(K-1식): 다운을 더 많이 뺏은 쪽이 그 라운드를 갖고, 다운 차이 하나마다 1점 더 깎는다(다운 1번 = 10-8, 2번 = 10-7)
         //   전에는 다운도 점수 +15로만 셌기에 다운을 뺏고도 10-9가 나오거나 라운드를 내주기도 했다
         const kdD = this.cfg.kb ? (r.s[0].kd || 0) - (r.s[1].kd || 0) : 0;
         if (kdD) { const w = kdD > 0 ? 0 : 1; t[w] += 10; t[1 - w] += Math.max(7, 9 - Math.abs(kdD)); continue; }
         const a = r.s[0].score, b = r.s[1].score, d = a - b + rnd(-1, 1) * (4 + .06 * (a + b));
-        if (Math.abs(d) < .15) { t[0] += 10; t[1] += 10; continue; } // 실제 10-10 채점은 1% 미만
+        if (Math.abs(d) < .15 && !must) { t[0] += 10; t[1] += 10; continue; } // 실제 10-10 채점은 1% 미만
         const w = d > 0 ? 0 : 1, big = Math.abs(d) > 60 + .9 * Math.min(a, b) + .35 * Math.max(a, b); // 10-8은 일방적인 라운드에만. 문턱이 낮으면 10-8 한 번에 합계가 같아져 무승부가 실제(약 1%)보다 잦다
         t[w] += 10; t[1 - w] += big ? 8 : 9;
       }
@@ -218,13 +220,17 @@ class Game {
     this.cards = cards;
     const v = [0, 0]; for (const t of cards) if (t[0] !== t[1]) v[t[0] > t[1] ? 0 : 1]++;
     const txt = cards.map(t => `${t[0]}-${t[1]}`).join(', ');
+    // 킥복싱은 3라운드 판정이 무승부면 3분 연장 1라운드를 더 한다. 다운을 주고받은 라운드(10-8)가 엇갈려 CPU 경기 4판에 1판꼴로 비겼다
+    if ((v[0] === v[1] || Math.max(...v) < 2) && this.cfg.kb && !this.ext && this.netMode !== 'guest') {
+      this.ext = 1; this.cfg.rounds++; this.toast(`판정 무승부 (${txt}) · 연장전`); this.nextRound(); this.flash('연장전', 2.5); return;
+    }
     if (v[0] === v[1] || Math.max(...v) < 2) {
       const n = v[0] + v[1], kind = n === 0 ? '만장일치 무승부' : n === 1 ? '다수결 무승부' : '스플릿 무승부';
       this.phase = 'over'; this.phaseT = 0; this.result = { w: null, method: 'DRAW', detail: `${kind} · ${txt}`, round: this.round, time: this.cfg.rtime }; this.flash('무승부', 2.5); SFX.bell(); return;
     }
     const w = v[0] > v[1] ? 0 : 1, kind = v[w] === 3 ? '만장일치' : v[1 - w] === 1 ? '스플릿' : '다수결';
     const own = cards.map(t => `${t[w]}-${t[1 - w]}`).join(', ');
-    this.finish(this.F[w], 'DEC', `${kind} · ${own}`);
+    this.finish(this.F[w], 'DEC', `${must ? '연장 ' : ''}${kind} · ${own}`);
   }
   // ---- 이펙트 ----
   hitFx(f, ji, pw, blocked) {
@@ -486,7 +492,7 @@ class Game {
     }
     const t = Math.max(0, Math.ceil(this.timer));
     $('tm').textContent = `${(t / 60) | 0}:${String(t % 60).padStart(2, '0')}`;
-    $('rnd').textContent = `${this.round}R / ${this.cfg.rounds}`;
+    $('rnd').textContent = this.ext && this.round === this.cfg.rounds ? '연장 라운드' : `${this.round}R / ${this.cfg.rounds}`;
     const gr = this.gr;
     $('posl').textContent = gr ? `${POS_NAME[gr.pos]} · ${gr.top.name} ${gr.pos === 'CLINCH' ? '주도' : gr.pos === 'BACK' ? '백' : '탑'}` : '';
     let tele = '';
