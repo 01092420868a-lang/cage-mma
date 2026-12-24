@@ -487,6 +487,10 @@ class Grapple {
       buildPos(def.to, nt, nb, this.A, this.sT, this.sB);
       const w = .45 * sstep(tr.t);
       nt.tp.toward(this.sT, w); nb.tp.toward(this.sB, w);
+      // 위아래가 바뀌는 스윕(브릿지 스윕): 두 자세를 그냥 섞으면 위 선수가 아래 선수 몸통을 뚫고 내려갔다(몸통 겹침 0.3m).
+      //   실제로는 아래 선수가 엉덩이를 들어 위 선수를 옆으로 굴려 넘긴다: 위 선수 몸 전체를 옆(스윕 방향)으로 빼면서 살짝 띄운다
+      if (def.swap) { const u = sstep(tr.t), L = leftV(this.A.yaw, _g4).multiplyScalar((tr.dir === 'left' ? 1 : -1) * .4 * u); L.y = .12 * Math.sin(PI * u);
+        const P = T.tp; P.pel.add(L); for (let i = 0; i < 2; i++) { P.h[i].add(L); P.f[i].add(L); } }
     } else if (tr) {
       const w = sstep(tr.t) * (tr.def.to === 'STAND' ? .12 : .08);
       tr.who.tp.pel.y += w;
