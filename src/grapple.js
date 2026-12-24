@@ -24,8 +24,10 @@ function buildPos(pos, T, B, A, tp, bp, tjO, bjO) {
   const at = (o, v, x, y, z) => o.copy(v).add(D(x, y, z, _g3));
   switch (pos) {
     case 'GUARD':
-      P(0, .14, 0, bp.pel); supine(bp.pq, 0); qEul(.4, 0, 0, bp.sp); qEul(.45, 0, 0, bp.nk);
-      at(bp.h[0], tj[J.HEAD], .07, -.06, .05); at(bp.h[1], tj[J.HEAD], -.07, -.06, .05);
+      // 아래 선수는 등을 바닥에 붙이고 고개만 들어, 가슴을 누르는 위 선수의 손목(같은 쪽)을 잡는다. 전에는 허리를 세운 위 선수의 머리(1.1m)를
+      // 두 손으로 잡느라 윗몸일으키기 하듯 가슴 0.32m·머리 0.5m로 떠 있었다(위 선수 손은 그 가슴을 누르는데)
+      P(0, .14, 0, bp.pel); supine(bp.pq, 0); qEul(.2, 0, 0, bp.sp); qEul(.4, 0, 0, bp.nk);
+      bp.h[0].lerpVectors(tj[J.HAR], tj[J.ELR], .25); bp.h[1].lerpVectors(tj[J.HAL], tj[J.ELL], .25);
       D(1, -.3, 0, bp.ep[0]); D(-1, -.3, 0, bp.ep[1]);
       P(-.08, .48, .68, bp.f[0]); P(.08, .5, .66, bp.f[1]); D(1, .4, .2, bp.kp[0]); D(-1, .4, .2, bp.kp[1]);
       D(0, .2, 1, bp.td[0]); D(0, .2, 1, bp.td[1]);
