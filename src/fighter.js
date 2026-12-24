@@ -371,7 +371,9 @@ class Fighter {
   aimAt(st, o) {
     const oj = o.J;
     if (st.tgt === 'head') st.aim.copy(oj[J.HEAD]);
-    else if (st.tgt === 'body') st.aim.lerpVectors(oj[J.PEL], oj[J.CHE], .6);
+    // 몸통 돌려차기(미들킥·스위치 킥)는 가슴 쪽 90%를 노린다. 60%(손 기술과 같은 곳)를 노리면 다리가 다 펴지기 전에 정강이가 먼저 닿아
+    // 배꼽·허리띠 높이(정강이 1.05~1.1m)를 찼다. 90%면 맞는 순간 발이 1.18~1.22m(갈비뼈)까지 올라가고, 무릎이 덜 급하게 멈춰 튐도 0.184 → 0.156
+    else if (st.tgt === 'body') st.aim.lerpVectors(oj[J.PEL], oj[J.CHE], st.d.path === 'kick' ? .9 : .6);
     else if (st.tgt === 'knee') { const li = o.stance > 0 ? 0 : 1; st.aim.lerpVectors(oj[KN_IDX[li]], oj[HIP_IDX[li]], .14); }
     else if (st.tgt === 'calf') { const li = o.stance > 0 ? 0 : 1; st.aim.lerpVectors(oj[KN_IDX[li]], oj[FT_IDX[li]], .35); }
     else { const li = o.stance > 0 ? 0 : 1; st.aim.lerpVectors(oj[HIP_IDX[li]], oj[KN_IDX[li]], .7); } // 로우킥은 허벅지 아래쪽(무릎 위)을 친다
