@@ -510,7 +510,7 @@ class Grapple {
         if (gs.leg) {
           const fw = fwdV(f.yaw, _g1);
           _g2.copy(P.pel).addScaledVector(fw, .3 * ext); _g2.y = lerp(P.f[gs.li].y, P.pel.y - .2 + (gs.n === 'hknee' ? .25 : 0), ext);
-          P.f[gs.li].lerp(_g2, ext); P.kp[gs.li].copy(fw).y = .8;
+          P.f[gs.li].lerp(_g2, ext); if (gs.t >= st) P.f[gs.li].y += .4 * ext * (1 - ext); /* 거둘 때 발을 곧장 바닥 자리로 끌면 사이드에서 무릎이 바닥(0.08m)까지 꺼졌다 튀었다(0.15): 발을 살짝 들어 내린다 */ P.kp[gs.li].copy(fw).y = .8;
           // 니킥은 무릎만 드는 게 아니라 엉덩이를 앞으로 밀어 넣고 어깨는 뒤로 젖히며, 클린치면 상대 목을 아래로 끌어당긴다
           if (this.pos === 'CLINCH') {
             P.pel.addScaledVector(fw, .07 * ext); P.sp.multiply(_gq.setFromAxisAngle(XV, -.18 * ext));
