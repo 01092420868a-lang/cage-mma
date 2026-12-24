@@ -684,7 +684,7 @@ class Fighter {
   // ---- 발 스텝 ----
   updateFeet(dt) {
     const yaw = this.yaw, vx = this.vel.x, vz = this.vel.z, spd = Math.hypot(vx, vz);
-    let worst = -1, we = 0;
+    let worst = -1, we = -9;
     for (let i = 0; i < 2; i++) {
       const f = this.ft[i];
       if (this.strike && this.strike.d.limb === 'f' && this.strike.li === i) continue;
@@ -699,7 +699,10 @@ class Fighter {
       const [lx, lz] = this.footLocal(i);
       fl(this.pos.x + vx * .12, this.pos.z + vz * .12, yaw, lx, .07, lz, _f3);
       const err = _f3.distanceTo(f.p);
-      if (err > (spd > .3 ? .13 : .2) && err > we) { we = err; worst = i; }
+      // 움직이는 쪽에 있는 발부터 옮긴다(오른쪽으로 돌면 오른발 먼저). 몸 전체가 옮겨 가면 두 발의 오차가 거의 같아 먼저 확인한 발이 나가곤 했는데,
+      //   반대쪽 발이 먼저 나가면 다른 발 앞을 지나 3~8cm 엇갈려 딛었다(옆으로 돌 때 서 있는 시간의 8%가 다리 꼬임)
+      const sc = err + (spd > .3 ? .5 * ((_f3.x - this.pos.x) * vx + (_f3.z - this.pos.z) * vz) / spd : 0);
+      if (err > (spd > .3 ? .13 : .2) && sc > we) { we = sc; worst = i; }
     }
     if (worst >= 0 && this.ft[1 - worst].t >= 1 && !(this.strike && this.strike.d.limb === 'f') && !(this.state !== 'stand' && this.state !== 'idle' && this.state !== 'grapple')) {
       const f = this.ft[worst], [lx, lz] = this.footLocal(worst);
@@ -707,6 +710,10 @@ class Fighter {
       // 태클·스터프·스프롤처럼 발을 자세로 직접 놓는 상태에서는 디딤점 기록(p)이 갱신되지 않는다. 그 사이 몸이 멀리 가면
       // 서기로 돌아와 첫 걸음을 2m 넘게 떨어진 옛 자리에서 시작해 발이 한 프레임에 0.5m 튀었다: 실제 발과 15cm 넘게 다르면 실제 발에서 출발한다
       { const Fj = this.J[FT_IDX[worst]]; if (_f3.set(Fj.x - f.p.x, 0, Fj.z - f.p.z).lengthSq() > .0225) f.a.set(Fj.x, Math.max(.07, Math.min(Fj.y, .3)), Fj.z); } fl(this.pos.x + vx * .2, this.pos.z + vz * .2, yaw, lx, .07, lz, f.b);
+      // 내딛는 발이 다른 발 옆을 넘어가 엇갈리지 않게 한다: 몸 좌우 방향으로 원래 자리 쪽에 다른 발보다 10cm 넘게 남긴다
+      //   (옆으로 빨리 돌 때 앞질러 보는 거리(속도×0.2초)가 스탠스 폭보다 커서 뒤쪽 발이 다른 발 너머에 내려앉았다)
+      { const o = this.ft[1 - worst].p, [ox] = this.footLocal(1 - worst), sg = Math.sign(lx - ox) || 1, lv = leftV(yaw, _f4), c = ((f.b.x - o.x) * lv.x + (f.b.z - o.z) * lv.z) * sg;
+        if (c < .1) f.b.addScaledVector(lv, (.1 - c) * sg); }
       f.t = 0; f.air = false; f.d = clamp(.2 - spd * .025, .11, .2) * (1 + (1 - clamp(this.hp.legs / 100, 0, 1)) * .8);
     }
   }
