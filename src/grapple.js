@@ -97,6 +97,8 @@ function buildPos(pos, T, B, A, tp, bp, tjO, bjO) {
 }
 // 기술별 몸·다리 자세. 손 위치는 buildPoses에서 따로 잡고, 여기서는 기술마다 달라 보이는 부분(다리로 감기, 눕기, 머리 끌어내리기)만 덧붙인다.
 // k: 0~1 진입 정도. 좌표는 포지션 앵커 기준(아래 선수 머리가 -z).
+// 백→마운트: 0.7초 동안 위 선수가 옆(-x)으로 0.9m·위로 0.3m 비켜 다리를 넘기고, 아래 선수는 옆으로 굴러(-1.3rad) 등을 대며 눕는다. BMB(뒤로 젖힘)는 +면 물구나무처럼 뒤집혀 쓰지 않는다
+const BMD = .7, BMY = .3, BMZ = 0, BMB = 0, BMX = -.9, BMR = -1.3;
 const SWD = .6, SWY = .3; // 스윕 직후 새로 위가 된 선수가 상대를 넘어 올라타는 시간(초)·들리는 높이(m)
 const BKD = .6, BKR = .9, MKX = .6, MKY = .2, MKB = 1.3; // 누운 자세→백 테이크: 아래 선수가 옆으로 굴러 일어나는 시간(초)·최대 기울기(rad), 마운트에서는 위 선수가 옆·위로 비켜 앉는 거리(m)와 아래 선수가 늦게 일어나는 뒤로 젖힘(rad)
 // 포지션별 골반 자리(기준점 기준 [옆, 앞]): [위 선수, 아래 선수]. buildPos의 P(...) 값과 같게 유지한다
@@ -431,6 +433,7 @@ class Grapple {
         if (!best || c < best[0]) best = [c, yw, ax, az]; }
       const c = _g1.set(best[2], 0, best[3]); arenaClamp(c, 1.0); this.A.x = c.x; this.A.z = c.z; this.A.yaw = best[1]; this.swT = this.t;
     }
+    this.bmT = this.pos === 'BACK' && def.to === 'MOUNT' && !def.swap ? this.t : null;
     this.bkT = def.to === 'BACK' && !def.swap && (this.pos === 'MOUNT' || this.pos === 'SIDE') ? this.t : null; this.bkS = tr.dir === 'left' ? -1 : 1; this.bkP = this.pos;
     this.top = top; this.bot = bot; this.pos = def.to; this.blendK = 4;
     if (def.td) { f.stats.td++; g.rs(f).score += 6; g.event(f, '테이크다운!'); }
@@ -513,6 +516,9 @@ class Grapple {
         if (this.bkP === 'MOUNT') { const w = sstep(u / .2) * (1 - sstep((u - .5) / .5)), Q = T.tp, o = flDir(this.A.yaw, this.bkS * MKX * w, MKY * w, 0, _g4);
           for (const v of [Q.pel, Q.h[0], Q.h[1], Q.f[0], Q.f[1]]) v.add(o);
           const qb = qAx(flDir(this.A.yaw, 1, 0, 0, _g4), -MKB * (1 - sstep((u - .15) / .6)), _gq); for (const v of [P.h[0], P.h[1]]) v.sub(P.pel).applyQuaternion(qb).add(P.pel); P.pq.premultiply(qb); } } }
+    if (this.bmT != null) { const u = (this.t - this.bmT) / BMD; if (u >= 1 || this.pos !== 'MOUNT') this.bmT = null;
+      else { const w = sstep(u / .2) * (1 - sstep((u - .45) / .55)), Q = T.tp, P = B.tp; for (const v of [Q.pel, Q.h[0], Q.h[1], Q.f[0], Q.f[1]]) { v.y += BMY * w; } { const o = flDir(this.A.yaw, BMX * w, 0, BMZ * w, _g4); for (const v of [Q.pel, Q.h[0], Q.h[1], Q.f[0], Q.f[1]]) v.add(o); }
+        const qb = qAx(flDir(this.A.yaw, 1, 0, 0, _g4), BMB * (1 - sstep((u - .1) / .6)), _gq).premultiply(qAx(fwdV(this.A.yaw, _g4), BMR * Math.sin(PI * u), _gq2)); for (const v of [P.h[0], P.h[1]]) v.sub(P.pel).applyQuaternion(qb).add(P.pel); P.pq.premultiply(qb); } }
     if (this.swT != null) { const u = (this.t - this.swT) / SWD; if (u >= 1) this.swT = null;
       else { const w = SWY * sstep(u / .25) * (1 - sstep((u - .4) / .6)), Q = T.tp; for (const v of [Q.pel, Q.h[0], Q.h[1]]) v.y += w; } }
     const tr = this.tr;
