@@ -99,7 +99,9 @@ function buildPos(pos, T, B, A, tp, bp, tjO, bjO) {
 // k: 0~1 진입 정도. 좌표는 포지션 앵커 기준(아래 선수 머리가 -z).
 // 백→마운트: 0.7초 동안 위 선수가 옆(-x)으로 0.9m·위로 0.3m 비켜 다리를 넘기고, 아래 선수는 옆으로 굴러(-1.3rad) 등을 대며 눕는다. BMB(뒤로 젖힘)는 +면 물구나무처럼 뒤집혀 쓰지 않는다
 const BMD = .7, BMY = .3, BMZ = 0, BMB = 0, BMX = -.9, BMR = -1.3;
-const SWD = .6, SWY = .3; // 스윕 직후 새로 위가 된 선수가 상대를 넘어 올라타는 시간(초)·들리는 높이(m)
+const SWD = .6; // 스윕 직후 자세 보정 시간(초). 기술마다 moves.js의 sw로 바꾼다:
+// y·x = 새로 위가 된 선수가 들리는 높이·옆 이동(m), by·bx = 새로 아래가 된 선수의 들림·옆 이동(m), e = 최대치까지 오르는 데 걸리는 비율(0~1)
+const SW0 = { y: .3, x: 0, by: 0, bx: 0, e: .25 };
 const BKD = .6, BKR = .9, MKX = .6, MKY = .2, MKB = 1.3; // 누운 자세→백 테이크: 아래 선수가 옆으로 굴러 일어나는 시간(초)·최대 기울기(rad), 마운트에서는 위 선수가 옆·위로 비켜 앉는 거리(m)와 아래 선수가 늦게 일어나는 뒤로 젖힘(rad)
 // 포지션별 골반 자리(기준점 기준 [옆, 앞]): [위 선수, 아래 선수]. buildPos의 P(...) 값과 같게 유지한다
 const GSLOT = { GUARD: [[0, .44], [0, 0]], HALF: [[-.1, .34], [.02, 0]], SIDE: [[-.48, .1], [0, 0]], MOUNT: [[0, -.18], [0, 0]], BACK: [[0, -.25], [0, .12]] };
@@ -431,7 +433,7 @@ class Grapple {
       for (const yw of [this.A.yaw, this.A.yaw + PI]) {
         const o = fl(0, 0, yw, (st[0] + sb[0]) / 2, 0, (st[1] + sb[1]) / 2, _g2), ax = mx - o.x, az = mz - o.z, t = fl(ax, az, yw, st[0], 0, st[1], _g3), c1 = (t.x - tq.x) ** 2 + (t.z - tq.z) ** 2, b = fl(ax, az, yw, sb[0], 0, sb[1], _g3), c = c1 + (b.x - bq.x) ** 2 + (b.z - bq.z) ** 2;
         if (!best || c < best[0]) best = [c, yw, ax, az]; }
-      const c = _g1.set(best[2], 0, best[3]); arenaClamp(c, 1.0); this.A.x = c.x; this.A.z = c.z; this.A.yaw = best[1]; this.swT = this.t;
+      const c = _g1.set(best[2], 0, best[3]); arenaClamp(c, 1.0); this.A.x = c.x; this.A.z = c.z; this.A.yaw = best[1]; this.swT = this.t; this.swC = Object.assign({}, SW0, def.sw);
     }
     this.bmT = this.pos === 'BACK' && def.to === 'MOUNT' && !def.swap ? this.t : null;
     this.bkT = def.to === 'BACK' && !def.swap && (this.pos === 'MOUNT' || this.pos === 'SIDE') ? this.t : null; this.bkS = tr.dir === 'left' ? -1 : 1; this.bkP = this.pos;
@@ -520,7 +522,8 @@ class Grapple {
       else { const w = sstep(u / .2) * (1 - sstep((u - .45) / .55)), Q = T.tp, P = B.tp; for (const v of [Q.pel, Q.h[0], Q.h[1], Q.f[0], Q.f[1]]) { v.y += BMY * w; } { const o = flDir(this.A.yaw, BMX * w, 0, BMZ * w, _g4); for (const v of [Q.pel, Q.h[0], Q.h[1], Q.f[0], Q.f[1]]) v.add(o); }
         const qb = qAx(flDir(this.A.yaw, 1, 0, 0, _g4), BMB * (1 - sstep((u - .1) / .6)), _gq).premultiply(qAx(fwdV(this.A.yaw, _g4), BMR * Math.sin(PI * u), _gq2)); for (const v of [P.h[0], P.h[1]]) v.sub(P.pel).applyQuaternion(qb).add(P.pel); P.pq.premultiply(qb); } }
     if (this.swT != null) { const u = (this.t - this.swT) / SWD; if (u >= 1) this.swT = null;
-      else { const w = SWY * sstep(u / .25) * (1 - sstep((u - .4) / .6)), Q = T.tp; for (const v of [Q.pel, Q.h[0], Q.h[1]]) v.y += w; } }
+      else { const c = this.swC, e = sstep(u / c.e) * (1 - sstep((u - .4) / .6)), Q = T.tp, P = B.tp, o = flDir(this.A.yaw, c.x * e, c.y * e, 0, _g4); for (const v of [Q.pel, Q.h[0], Q.h[1]]) v.add(o);
+        if (c.bx || c.by) { const ob = flDir(this.A.yaw, c.bx * e, c.by * e, 0, _g4); for (const v of [P.pel, P.h[0], P.h[1], P.f[0], P.f[1]]) v.add(ob); } } }
     const tr = this.tr;
     if (tr && tr.def.to !== 'STAND' && this.pos !== 'CLINCH') {
       const def = tr.def, nt = def.swap ? B : T, nb = def.swap ? T : B;
