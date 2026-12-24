@@ -316,7 +316,7 @@ class Game {
     const num = (v, a, b) => clamp(+v || 0, a, b);
     if (s.ph !== this.phase) { this.phase = String(s.ph); this.phaseT = num(s.pt, 0, 99); if (this.phase !== 'over' && this.menu.open && this.menu.scr === 'result') this.menu.hide(); }
     else this.phaseT += dt;
-    this.timer = num(s.tm, 0, 600); this.round = num(s.rd, 1, 9) | 0; this.cfg.rounds = num(s.n, 1, 9) | 0; this.cfg.tele = !!s.tele;
+    this.timer = num(s.tm, 0, 600); this.round = num(s.rd, 1, 9) | 0; this.cfg.rounds = num(s.n, 1, 9) | 0; this.ext = s.ex ? 1 : 0; this.cfg.tele = !!s.tele;
     if (!!s.kb !== !!this.cfg.kb) { this.cfg.kb = !!s.kb; this.arenaKind(this.cfg.kb); } // 방장이 고른 종목(경기장·규칙)을 따른다
     const k = 1 - Math.exp(-dt * 22);
     (s.F || []).slice(0, 2).forEach((d, i) => {

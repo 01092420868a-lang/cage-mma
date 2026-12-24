@@ -198,7 +198,7 @@ const Net = {
       sb: (sg => sg ? { k: sg.kind, a: sg.atk.idx, n: sg.d.n, x: +sg.x.toFixed(3), na: sg.na, nd: sg.nd,
         pa: +sg.pa.toFixed(3), pd: +sg.pd.toFixed(3), wa: +sg.wa.toFixed(3), wd: +sg.wd.toFixed(3), ov: sg.ov ? 1 : 0, t: +sg.t.toFixed(2) } : null)(gr.struggle()) } : null;
     const kind = this.inp && this.inp.kind;
-    const s = { q: (this.q = (this.q || 0) + 1), ht: Math.round(performance.now()) % 1e9, ph: g.phase, pt: Math.round(g.phaseT * 10) / 10, tm: Math.round(g.timer * 10) / 10, rd: g.round, n: g.cfg.rounds, F: g.F.map(fs), g: gi, e: this.evq,
+    const s = { q: (this.q = (this.q || 0) + 1), ht: Math.round(performance.now()) % 1e9, ph: g.phase, pt: Math.round(g.phaseT * 10) / 10, tm: Math.round(g.timer * 10) / 10, rd: g.round, n: g.cfg.rounds, ex: g.ext ? 1 : 0, F: g.F.map(fs), g: gi, e: this.evq,
       L: kind === 'touch' ? g.touchLayout(gf) : null, cx: kind !== 'touch' ? g.ctxFor(gf) : null, tele: g.cfg.tele ? 1 : 0, kb: g.cfg.kb ? 1 : 0 };
     if (g.phase === 'over' && g.result) {
       const r = g.result; s.res = { w: r.w ? r.w.idx : -1, m: r.method, d: r.detail || '', r: r.round, t: Math.round(r.time) };
