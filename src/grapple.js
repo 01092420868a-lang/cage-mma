@@ -574,7 +574,9 @@ class Grapple {
       // 전환: 이기는 쪽이 상대 쪽으로 밀고 들어가고, 지는 쪽은 밀려난다
       ap.pel.addScaledVector(_g1, -.1 * win + .12 * lose + sh);
       dp.pel.addScaledVector(_g1, -.07 * win + .04 * lose - sh);
-      if (win > 0) ap.sp.multiply(QX(.3 * win));
+      // 클린치에서는 서로 머리를 맞대고 있어 정면으로 숙이면 머리끼리 5cm까지 박혔다(트립·바디락·백 테이크 힘겨루기에서 몸통·머리 19cm 겹침).
+      //   이기는 쪽은 머리를 상대 어깨 옆으로 빼며(옆으로 기울임) 조금만 숙이고, 밀리는 쪽은 상체가 뒤로 젖혀진다
+      if (win > 0) { if (this.pos === 'CLINCH') { ap.sp.multiply(QX(.1 * win)).multiply(qAx(ZV, (this.tr && this.tr.dir === 'left' ? -.3 : .3) * win, _gq)); dp.sp.multiply(QX(-.18 * win)); } else ap.sp.multiply(QX(.3 * win)); }
       if (win > 0 && this.role(A) === 'bot' && this.pos !== 'CLINCH') {
         // 아래에서 이기고 있으면 엉덩이를 쓴다: 스윕은 브리지로 위 선수를 띄우고, 탈출·회복은 엉덩이를 옆으로 뺀다(새우빼기)
         if (/스윕/.test(sg.d.n)) { ap.pel.y += .09 * win; dp.pel.y += .07 * win; }
