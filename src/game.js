@@ -65,6 +65,7 @@ class Game {
     if (this.cfg.kb) { const c = 1.5 / Math.SQRT2; this.F[0].place(-c, -c, PI / 4); this.F[1].place(c, c, -3 * PI / 4); }
     else { this.F[0].place(0, -1.5, 0); this.F[1].place(0, 1.5, PI); }
     this.F.forEach(f => f.kdRound = 0);
+    this.hitstop = 0; this.shake = 0; this.slowmo = 0; // 지난 라운드 마지막 타격의 멈춤·흔들림이 새 라운드 첫 프레임까지 이어지지 않게
     this.timer = this.cfg.rtime; this.phase = 'intro'; this.phaseT = 0;
     this.rounds[this.round - 1] = { s: [0, 1].map(() => ({ score: 0, thr: 0, land: 0, ctrl: 0, kd: 0 })) };
     // 킥복싱 첫 라운드: 두 선수를 먼저 부르고(레드 코너 vs 블루 코너) 1.3초 뒤 라운드 글자. 그만큼 시작이 1.2초 늦다
