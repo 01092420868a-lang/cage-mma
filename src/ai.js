@@ -12,7 +12,8 @@ function stageAIP(n) {
   const o = {}; for (const k in A) o[k] = A[k] + (B[k] - A[k]) * clamp(t, 0, 1); return o;
 }
 const COMBOS = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'lhook'], ['cross', 'lhook'], ['jab', 'rkick'], ['lkick'], ['rkick'], ['jab', 'cross', 'rbody'], ['rhead'], ['teep'], ['lhook', 'cross'], ['jab', 'rupp', 'lhook'], ['bjab', 'lhook'],
-  ['jab', 'rhook'], ['lupp', 'cross'], ['cross', 'lhook', 'rhook'], ['lhead'], ['obliq'], ['jab', 'rknee']]; // 리어 훅·리드 어퍼·리드 하이킥도 쓴다
+  ['jab', 'rhook'], ['lupp', 'cross'], ['cross', 'lhook', 'rhook'], ['lhead'], ['obliq'], ['jab', 'rknee'],
+  ['rbody'], ['lhook', 'rbody']]; // 리어 훅·리드 어퍼·리드 하이킥도 쓴다. 미들킥은 3연타 끝에만 있어 MMA 한 라운드(타격 130~155번)에 0~2번뿐이었다
 // 킥복싱 전용: 미들킥·로우킥·하이킥·팁킥으로 끝나는 콤보. 전에는 미들킥이 3연타 콤보 끝에만 있어(콤보를 자르면 빠진다)
 // CPU 킥복싱 한 라운드에 미들킥이 0번이었다(잽 29·크로스 21·리드 훅 18번)
 const KB_COMBOS = [['rbody'], ['jab', 'rbody'], ['jab', 'cross', 'rbody'], ['lhook', 'rbody'], ['jab', 'cross', 'rkick'], ['lhook', 'rkick'], ['teep'], ['jab', 'teep'],
