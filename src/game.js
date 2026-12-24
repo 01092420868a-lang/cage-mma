@@ -683,7 +683,7 @@ class Menu {
     const o = this.g.opts;
     switch (this.scr) {
       case 'title': return [
-        { t: 'CPU와 대전', a: () => this.startCPU() }, { t: '연승 도전', note: `${o.sport === 'kb' ? '킥복싱 ' : ''}최고 ${this.g.streakBest(o.sport === 'kb')}연승 · 질 때까지 점점 강해지는 CPU`, a: () => this.startStreak(1) }, this.onItem('온라인 대전'), { t: '2P 같은 기기', a: () => this.show('join') },
+        { t: 'CPU와 대전', a: () => this.startCPU() }, { t: '연승 도전', note: (b => `${o.sport === 'kb' ? '킥복싱 ' : ''}${b ? '최고 ' + b + '연승' : '아직 기록 없음'} · 질 때까지 점점 강해지는 CPU`)(this.g.streakBest(o.sport === 'kb')), a: () => this.startStreak(1) }, this.onItem('온라인 대전'), { t: '2P 같은 기기', a: () => this.show('join') },
         // 종목: MMA(타격·레슬링·서브미션) / 킥복싱(서서 치는 타격만, 다운되면 카운트). 바꾸면 그 종목의 기본 라운드로 맞춘다(MMA 5×5분, 킥복싱 3×3분)
         { t: '종목', v: o.sport === 'kb' ? '킥복싱' : 'MMA', l: () => { o.sport = o.sport === 'kb' ? 'mma' : 'kb'; if (o.sport === 'kb') { o.rounds = 3; o.rtime = 180; } else { o.rounds = 5; o.rtime = 300; } this.g.cfg.kb = o.sport === 'kb'; this.g.arenaKind(this.g.cfg.kb); } }, // 뒤 화면도 그 종목 경기장으로
         { t: '난이도', v: DIFF_N[o.diff], l: d => o.diff = ['easy', 'normal', 'hard'][(['easy', 'normal', 'hard'].indexOf(o.diff) + d + 3) % 3] },
@@ -843,7 +843,7 @@ class Menu {
   }
   resultHTML() {
     const g = this.g, r = g.result; if (!r) return '';
-    const sk = g.cfg.streak ? (r.w === g.F[0] ? `<p class="sub">${g.cfg.streak}연승! · 최고 ${g.streakBest()}연승</p>` : r.w ? `<p class="sub">연승 끝: ${g.cfg.streak - 1}연승 · 최고 ${g.streakBest()}연승 · 1단계부터 다시</p>` : `<p class="sub">무승부: ${g.cfg.streak}단계를 다시 합니다 · 지금 ${g.cfg.streak - 1}연승</p>`) : '';
+    const sk = g.cfg.streak ? (r.w === g.F[0] ? `<p class="sub">${g.cfg.streak}연승! · 최고 ${Math.max(g.streakBest(), g.cfg.streak)}연승</p>` : r.w ? `<p class="sub">${g.cfg.streak > 1 ? '연승 끝: ' + (g.cfg.streak - 1) + '연승 · ' : '1단계에서 졌습니다 · '}${g.streakBest() ? '최고 ' + g.streakBest() + '연승 · ' : ''}1단계부터 다시</p>` : `<p class="sub">무승부: ${g.cfg.streak}단계를 다시 합니다${g.cfg.streak > 1 ? ' · 지금 ' + (g.cfg.streak - 1) + '연승' : ''}</p>`) : '';
     const M = { KO: 'KO', TKO: 'TKO', SUB: '서브미션', DEC: '판정', DRAW: '무승부' };
     const t = Math.round(r.time), tt = `${(t / 60) | 0}:${String(t % 60).padStart(2, '0')}`;
     let h = r.w ? `<h2 style="color:${r.w.css}">${r.w.name} 승리</h2>` : `<h2>무승부</h2>`;
