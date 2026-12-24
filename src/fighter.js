@@ -204,7 +204,10 @@ class Fighter {
       if (sp.y0 == null) { sp.y0 = this.yaw; sp.ya = 0; }
       sp.y0 += clamp(wrapA(want - sp.y0), -1.5 * dt, 1.5 * dt);
       const T = sp.t, T1 = sp.st + sp.ac, A1 = sp.d.s360 === .5 ? PI : TAU - .75; // 백 스핀 킥은 치는 순간 반 바퀴(등이 상대 쪽), 회수하며 나머지 반 바퀴
-      const a = T < T1 ? A1 * sstep(Math.min(1, T / T1)) : A1 + (TAU - A1) * sstep(Math.min(1, (T - T1) / Math.max(.05, sp.rc * .8)));
+      // 백 스핀 킥은 먼저 돌고(등이 상대 쪽, 어깨 너머로 본다) 그다음 뒤꿈치를 민다: 치기 단계 80%에 반 바퀴를 마친다.
+      //   치는 순간(T1)에 맞춰 돌면 발이 닿을 때 몸이 140°쯤만 돌아 있어 옆차기처럼 보였다
+      const Tr = sp.d.s360 === .5 ? sp.st * .9 : T1;
+      const a = T < T1 ? A1 * sstep(Math.min(1, T / Tr)) : A1 + (TAU - A1) * sstep(Math.min(1, (T - T1) / Math.max(.05, sp.rc * .8)));
       const dy = sp.s * (a - sp.ya); sp.ya = a; this.yaw = sp.y0 + sp.s * a;
       // 축은 앞발에서 몸 중심 쪽으로 30%(앞발도 작은 원을 그리며 0.17m쯤 비스듬히 옮겨 딛는다). 앞발을 축으로 돌면 반 바퀴에서 몸 중심이 0.5m 앞으로 나가
       //   마주 들어오던 상대 몸통에 머리가 6cm 파고들었다(CPU 킥복싱 3판 중 2판). 축을 가운데(50%)까지 옮기면 감는 손의 팔꿈치가 0.18m 튀었다
@@ -380,6 +383,14 @@ class Fighter {
   }
   updateStrike(dt, o) {
     const st = this.strike; st.t += dt;
+    // 뛰어서 치는 기술(플라잉 니): 치기 단계 30%에서 뛰어올라 무릎이 맞는 무렵 가장 높고 회수 중간에 내려앉는다.
+    // sin²이라 뛰는 순간·내려앉는 순간 속도가 0이다(관절이 튀지 않게). 높이는 몸 전체(골반·디딤발)에 같이 얹는다
+    // 뛰는 동안 몸이 실제로 앞으로 날아간다(맞는 순간까지 최대 0.45m, 발 사이 0.86m보다는 붙지 않게). 전에는 제자리에서 차서 0.95m까지만 닿았는데
+    // CPU는 1.25m에서 써서 헛발질만 했다
+    if (st.d.fly) { const u = clamp((st.t - .3 * st.st) / (.7 * st.st + st.ac + .5 * st.rc), 0, 1); st.hj = st.d.fly * Math.sin(PI * u) ** 2;
+      if (st.fD == null) { const o = this.opp; st.fD = o ? clamp(Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z) - .86, 0, .45) : 0; st.fU = 0; }
+      const fu = sstep(clamp((st.t - .12 * st.st) / (.85 * st.st), 0, 1)), dfu = fu - st.fU; st.fU = fu;
+      if (dfu > 0 && st.fD > 0) { const fw = fwdV(this.yaw, _f1), mx = fw.x * st.fD * dfu, mz = fw.z * st.fD * dfu; this.pos.x += mx; this.pos.z += mz; for (const f of this.ft) { f.p.x += mx; f.p.z += mz; } } }
     // 크게 뛰어드는 손 기술(슈퍼맨 펀치 0.55m)은 뛰어드는 동안에도 거리를 다시 잰다: 시작할 때 거리로만 정하면 상대가 마주 들어올 때
     // 머리끼리 5cm, 몸통 7cm 겹쳤다. 줄일 때는 초당 3(0.55m 기술이면 초속 1.65m)까지만 줄여 몸이 한 프레임에 끌려오지 않게 한다
     if (st.d.lunge > .3 && st.d.limb === 'h' && st.lm != null && st.ph < 2) { const o = this.opp, dd = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); st.lm = Math.min(st.lm, Math.max(bigLungeLm(dd, st.d.lunge), st.lm - 3 * dt)); }
@@ -736,7 +747,7 @@ class Fighter {
       // 바디 펀치: 실제처럼 무릎을 굽혀 높이를 낮추고(0.1m) 상체를 조금 숙여 친다. 허리를 세운 채 팔만 내리면 어깨에서 손이 아래로 꺾여 보였다
       if (d.limb === 'h' && st.tgt === 'body') { drop += .1 * e; leanF += .06 * e; }
       // 킥은 골반 회전·기울임을 발보다 먼저 kr로 몰고, 높이 찰수록 상체를 뒤로 젖히고 디딤발 앞꿈치로 올라선다
-      if (d.limb === 'f') { kick = st; const k = st.kr, k1 = Math.min(1, k); pivot = -st.s * (d.pivot || 0) * k; roll = st.s * (d.roll || 0) * k1; leanF -= (d.bk || 0) * k1; drop -= .028 * (d.rise || 0) * k1; }
+      if (d.limb === 'f') { kick = st; const k = st.kr, k1 = Math.min(1, k); pivot = -st.s * (d.pivot || 0) * k; roll = st.s * (d.roll || 0) * k1; leanF -= (d.bk || 0) * k1; drop -= .028 * (d.rise || 0) * k1 + (st.hj || 0); }
       // 체중 이동(lunge)과 골반 회전은 골반 단계(kp), 어깨 비틀기·숙임은 어깨 단계(ks)를 따른다
       else if (d.chain) { lunge = (d.lunge || 0) * st.kp * (st.lm ?? 1); pivot = -st.s * (d.pivot || 0) * st.kp; twist = -st.s * (d.twist || 0) * st.ks; leanF = (d.lean || 0) * st.ks; } }
     const chn = st && st.d.chain ? st : null;
@@ -840,6 +851,8 @@ class Fighter {
           // 디딤발: 골반과 함께 돌아 뒤꿈치가 상대 쪽을 향하고, 앞꿈치로 살짝 올라선다
           fwdV(yaw - ls * (lead ? .25 : .85) - kick.s * (d.turn || 0) * k, P.td[i]).y = -.15 - .5 * (d.rise || 0) * ka;
           P.f[i].y += .035 * (d.rise || 0) * ka;
+          // 뛰는 동안 디딤발도 몸과 같이 떠서 엉덩이 뒤로 접힌다(무릎을 굽혀 발을 끌어올린다)
+          if (kick.hj) { const r = kick.hj / d.fly; P.f[i].y += kick.hj + .14 * r; P.f[i].addScaledVector(fwdV(yaw, _gk1), -.1 * r); }
           // 반대 팔은 얼굴을 가린다
           // 가슴 기준으로 잡으면 골반·상체가 60° 넘게 돌 때 손이 몸 옆으로 날개처럼 벌어졌다(뒤에서 보면 앞손이 어깨 높이로 옆에 떠 있었다).
           // 손은 상대 쪽(몸 방향) 얼굴 앞에 둔다. 가슴 기준과 반반 섞어 상체 기울기는 따라간다
@@ -1134,7 +1147,8 @@ class Fighter {
           const K2 = _lw3.copy(K).multiplyScalar(2).sub(this.Jp[KN_IDX[i]]), F2 = _lw4.copy(this.J[FT_IDX[i]]).multiplyScalar(2).sub(this.Jp[FT_IDX[i]]);
           const dk = segDist(K2, F2, _lw1.lerpVectors(o.J[J.PEL], o.J[J.CHE], .1), _lw2.lerpVectors(o.J[J.PEL], o.J[J.CHE], .95)), x = .2 - dk, lv = Math.hypot(_sd.c1.x - H.x, _sd.c1.z - H.z);
           let want = st.wk || 0;
-          if (x > 0 && lv > .1) { if (!st.wsg) { const c = _sd.c2, F = F2; st.wsg = (F.x - H.x) * (c.z - H.z) - (F.z - H.z) * (c.x - H.x) > 0 ? -1 : 1; } want = Math.min(.9, Math.abs(want) + (x < .04 ? x * x / .08 : x - .02) / lv) * st.wsg; }
+          // 백 스핀 킥은 뒤꿈치를 몸통 가운데로 곧게 미는 기술이라 다리를 옆으로 돌려 걸치지 않는다(회수 중 무릎이 0.17m 튀었다)
+          if (x > 0 && lv > .1 && d.path !== 'back') { if (!st.wsg) { const c = _sd.c2, F = F2; st.wsg = (F.x - H.x) * (c.z - H.z) - (F.z - H.z) * (c.x - H.x) > 0 ? -1 : 1; } want = Math.min(.9, Math.abs(want) + (x < .04 ? x * x / .08 : x - .02) / lv) * st.wsg; }
           else want *= Math.exp(-dtk * 5);
           if (dtk > 0) { const vw = clamp((want - (st.wk || 0)) / dtk, -12, 12), av = 300 * dtk; st.wkv = (st.wkv || 0) + clamp(vw - (st.wkv || 0), -av, av); // 도는 속도도 갑자기 붙지 않게(첫 닿는 프레임에 무릎이 튀었다)
             st.wk = (st.wk || 0) + st.wkv * dtk; if ((want - st.wk) * st.wkv < 0 && Math.abs(want - st.wk) < Math.abs(st.wkv * dtk)) { st.wk = want; st.wkv = 0; } }
