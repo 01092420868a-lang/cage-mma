@@ -97,7 +97,10 @@ function buildPos(pos, T, B, A, tp, bp, tjO, bjO) {
 }
 // 기술별 몸·다리 자세. 손 위치는 buildPoses에서 따로 잡고, 여기서는 기술마다 달라 보이는 부분(다리로 감기, 눕기, 머리 끌어내리기)만 덧붙인다.
 // k: 0~1 진입 정도. 좌표는 포지션 앵커 기준(아래 선수 머리가 -z).
+const SWD = .6, SWY = .3; // 스윕 직후 새로 위가 된 선수가 상대를 넘어 올라타는 시간(초)·들리는 높이(m)
 const BKD = .6, BKR = .9, MKX = .6, MKY = .2, MKB = 1.3; // 누운 자세→백 테이크: 아래 선수가 옆으로 굴러 일어나는 시간(초)·최대 기울기(rad), 마운트에서는 위 선수가 옆·위로 비켜 앉는 거리(m)와 아래 선수가 늦게 일어나는 뒤로 젖힘(rad)
+// 포지션별 골반 자리(기준점 기준 [옆, 앞]): [위 선수, 아래 선수]. buildPos의 P(...) 값과 같게 유지한다
+const GSLOT = { GUARD: [[0, .44], [0, 0]], HALF: [[-.1, .34], [.02, 0]], SIDE: [[-.48, .1], [0, 0]], MOUNT: [[0, -.18], [0, 0]], BACK: [[0, -.25], [0, .12]] };
 function subPose(gr, se, k) {
   if (k <= 0) return;
   const A = gr.A, pos = gr.pos, n = se.d.n, at = se.atk, df = se.def, ap = at.tp, dp = df.tp, role = gr.role(at);
@@ -419,6 +422,15 @@ class Grapple {
       }
       SFX.thud();
     } else if (this.pos === 'CLINCH') this.A.yaw += PI;
+    // 스윕(위아래가 바뀜): 기준점을 그대로 두면 두 선수가 서로의 자리로 일직선으로 맞바꾸며 한가운데서 몸통·머리가 겹쳤다(하프가드 스윕 -0.30m).
+    //   새 자리가 두 선수의 지금 골반 위치와 가장 가깝도록, 기준 방향을 그대로 두거나 반 바퀴 돌리는 두 경우 중 이동이 적은 쪽으로 기준점을 다시 잡는다
+    if (def.swap && this.pos !== 'CLINCH' && GSLOT[def.to]) {
+      const [st, sb] = GSLOT[def.to], tq = top.J[J.PEL], bq = bot.J[J.PEL], mx = (tq.x + bq.x) / 2, mz = (tq.z + bq.z) / 2; let best = null;
+      for (const yw of [this.A.yaw, this.A.yaw + PI]) {
+        const o = fl(0, 0, yw, (st[0] + sb[0]) / 2, 0, (st[1] + sb[1]) / 2, _g2), ax = mx - o.x, az = mz - o.z, t = fl(ax, az, yw, st[0], 0, st[1], _g3), c1 = (t.x - tq.x) ** 2 + (t.z - tq.z) ** 2, b = fl(ax, az, yw, sb[0], 0, sb[1], _g3), c = c1 + (b.x - bq.x) ** 2 + (b.z - bq.z) ** 2;
+        if (!best || c < best[0]) best = [c, yw, ax, az]; }
+      const c = _g1.set(best[2], 0, best[3]); arenaClamp(c, 1.0); this.A.x = c.x; this.A.z = c.z; this.A.yaw = best[1]; this.swT = this.t;
+    }
     this.bkT = def.to === 'BACK' && !def.swap && (this.pos === 'MOUNT' || this.pos === 'SIDE') ? this.t : null; this.bkS = tr.dir === 'left' ? -1 : 1; this.bkP = this.pos;
     this.top = top; this.bot = bot; this.pos = def.to; this.blendK = 4;
     if (def.td) { f.stats.td++; g.rs(f).score += 6; g.event(f, '테이크다운!'); }
@@ -501,6 +513,8 @@ class Grapple {
         if (this.bkP === 'MOUNT') { const w = sstep(u / .2) * (1 - sstep((u - .5) / .5)), Q = T.tp, o = flDir(this.A.yaw, this.bkS * MKX * w, MKY * w, 0, _g4);
           for (const v of [Q.pel, Q.h[0], Q.h[1], Q.f[0], Q.f[1]]) v.add(o);
           const qb = qAx(flDir(this.A.yaw, 1, 0, 0, _g4), -MKB * (1 - sstep((u - .15) / .6)), _gq); for (const v of [P.h[0], P.h[1]]) v.sub(P.pel).applyQuaternion(qb).add(P.pel); P.pq.premultiply(qb); } } }
+    if (this.swT != null) { const u = (this.t - this.swT) / SWD; if (u >= 1) this.swT = null;
+      else { const w = SWY * sstep(u / .25) * (1 - sstep((u - .4) / .6)), Q = T.tp; for (const v of [Q.pel, Q.h[0], Q.h[1]]) v.y += w; } }
     const tr = this.tr;
     if (tr && tr.def.to !== 'STAND' && this.pos !== 'CLINCH') {
       const def = tr.def, nt = def.swap ? B : T, nb = def.swap ? T : B;
