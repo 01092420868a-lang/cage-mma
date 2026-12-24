@@ -154,15 +154,22 @@ function subPose(gr, se, k) {
     } else if (n === '다스 초크' || n === '암 트라이앵글') {
       // 머리를 상대 머리 옆 바닥까지 낮추고, 상대 팔을 얼굴 쪽으로 밀어 붙인 채 목을 감는다
       ap.sp.slerp(_gq2.copy(qEul(1.2, 0, 0)), k); ap.nk.slerp(_gq.copy(qEul(-.1, .5, 0)), k);
-      _g3.copy(ap.pel).addScaledVector(_g2, .12); _g3.y = Math.max(.24, ap.pel.y - .14); ap.pel.lerp(_g3, k);
+      _g3.copy(ap.pel).addScaledVector(_g2, .12); _g3.y = Math.max(.24, ap.pel.y - .14);
+      ap.pel.lerp(_g3, k);
       _g3.copy(hd).addScaledVector(_g1, -.08); _g3.y = hd.y + .06; dp.h[ai].lerp(_g3, k);
       for (let i = 0; i < 2; i++) { _g3.copy(hd).addScaledVector(_g1, i ? .1 : -.14); _g3.y = .08; ap.h[i].lerp(_g3, k * .8); }
       dp.nk.slerp(_gq.copy(qEul(.3, -.5, 0)), k);
       // 마운트에서는 조이려면 잡힌 팔 반대쪽으로 내려와야 한다(실전처럼 사이드로 빠지며 조인다)
       if (pos === 'MOUNT') { _g3.copy(ap.pel).addScaledVector(_g1, -.3); _g3.y = Math.max(.22, ap.pel.y - .06); ap.pel.lerp(_g3, k); }
+      // 골반은 상대 몸통 옆 바닥으로 뺀다(실제로 다리를 옆으로 뻗고 엉덩이를 낮춘다). 몸통 위에 그대로 낮추면 두 몸통이 8cm 겹쳤다
+      _g3.copy(ap.pel);
+      { const dP = df.J[J.PEL], dC = df.J[J.CHE], ax = dC.x - dP.x, az = dC.z - dP.z, al = Math.hypot(ax, az) || 1, ux = ax / al, uz = az / al;
+        const rx = _g3.x - dP.x, rz = _g3.z - dP.z, along = rx * ux + rz * uz; let px = rx - along * ux, pz = rz - along * uz; const pl = Math.hypot(px, pz);
+        if (pl < 1e-3) { px = -_g1.x; pz = -_g1.z; } else { px /= pl; pz /= pl; } const need = .3 - pl; if (need > 0) { _g3.x += px * need; _g3.z += pz * need; } }
+      ap.pel.lerp(_g3, k);
     } else if (n === '아메리카나') {
       // 가슴을 붙여 누르고, 상대 팔을 머리 옆 바닥에 ㄴ자로 눌러 손목을 들어 올린다
-      ap.sp.slerp(_gq2.copy(qEul(1.15, 0, 0)), k); _g3.copy(ap.pel); _g3.y = Math.max(.28, ap.pel.y - .1); ap.pel.lerp(_g3, k);
+      ap.sp.slerp(_gq2.copy(qEul(1.15, 0, 0)), k); _g3.copy(ap.pel); _g3.y = Math.max(.4, ap.pel.y - .1); ap.pel.lerp(_g3, k); // 0.28까지 낮추면 가슴이 상대 가슴에 9cm 묻혔다
       // 손이 아직 멀면 목표를 바깥·위로 띄운다: 가슴 위 손이 곧장 머리 옆 바닥으로 가면 어깨 바로 위(0.12m)를 지나 팔꿈치가 한 프레임에 바닥으로 뒤집혔다(0.20).
       // 서브미션이 바로 걸리면 k가 처음부터 1이라 진행도 대신 지금 손과 바닥 목표 사이 거리로 정한다
       { _g4.copy(sh).addScaledVector(_g1, .24).addScaledVector(_g2, .22); _g4.y = .06;
