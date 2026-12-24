@@ -109,7 +109,9 @@ class Game {
   }
   separate(gr, name) {
     const A = gr.A, cl = gr.pos === 'CLINCH';
-    const tp = fl(A.x, A.z, A.yaw, 0, 0, cl ? -.6 : .8), bp = fl(A.x, A.z, A.yaw, 0, 0, cl ? .6 : -.5);
+    // 백에서는 위 선수가 아래 선수 등 뒤(A 뒤쪽)에 있다: 다른 포지션처럼 위 선수를 A 앞쪽에 세우면 일어서는 0.5초 동안
+    //   아래 선수 몸을 뚫고 지나갔다(골반 사이 0.11m, 몸통 겹침 0.3m). 백은 위 선수를 뒤로, 아래 선수를 앞으로 세운다
+    const bk = gr.pos === 'BACK', tp = fl(A.x, A.z, A.yaw, 0, 0, cl ? -.6 : bk ? -.45 : .8), bp = fl(A.x, A.z, A.yaw, 0, 0, cl ? .6 : bk ? .85 : -.5);
     const T = gr.top, B = gr.bot; this.gr = null;
     for (const [f, p] of [[T, tp], [B, bp]]) {
       f.gr = null; f.state = 'stand'; f.gs = null; f.cover = false; f.startJB(cl ? .3 : .5);
