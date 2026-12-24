@@ -97,6 +97,7 @@ function buildPos(pos, T, B, A, tp, bp, tjO, bjO) {
 }
 // 기술별 몸·다리 자세. 손 위치는 buildPoses에서 따로 잡고, 여기서는 기술마다 달라 보이는 부분(다리로 감기, 눕기, 머리 끌어내리기)만 덧붙인다.
 // k: 0~1 진입 정도. 좌표는 포지션 앵커 기준(아래 선수 머리가 -z).
+const BKD = .6, BKR = .9; // 누운 자세→백 테이크 때 아래 선수가 옆으로 굴러 일어나는 시간(초)·최대 기울기(rad)
 function subPose(gr, se, k) {
   if (k <= 0) return;
   const A = gr.A, pos = gr.pos, n = se.d.n, at = se.atk, df = se.def, ap = at.tp, dp = df.tp, role = gr.role(at);
@@ -418,6 +419,7 @@ class Grapple {
       }
       SFX.thud();
     } else if (this.pos === 'CLINCH') this.A.yaw += PI;
+    this.bkT = def.to === 'BACK' && !def.swap && (this.pos === 'MOUNT' || this.pos === 'SIDE') ? this.t : null; this.bkS = tr.dir === 'left' ? -1 : 1;
     this.top = top; this.bot = bot; this.pos = def.to; this.blendK = 4;
     if (def.td) { f.stats.td++; g.rs(f).score += 6; g.event(f, '테이크다운!'); }
     else if (def.sweep) { f.stats.sweep++; g.rs(f).score += 5; g.event(f, def.n + '!'); }
@@ -488,6 +490,12 @@ class Grapple {
       T.yaw = this.A.yaw + ({ SIDE: PI / 2, BACK: 0 }[this.pos] ?? PI);
       B.yaw = this.A.yaw + (this.pos === 'BACK' ? 0 : PI);
     }
+    // 누운 자세에서 백 테이크 직후: 아래 선수가 그냥 윗몸일으키기로 앉으면 머리·가슴이 등 뒤 위 선수 몸통을 지나간다(겹침 0.3m).
+    //   실제처럼 한쪽 팔꿈치를 짚으며 옆으로 굴러 일어나게, 아래 선수 몸 전체를 골반 앞뒤 축 둘레로 기울였다가(머리가 옆으로 돌아 나온다) 되돌린다
+    if (this.bkT != null) { const u = (this.t - this.bkT) / BKD; if (u >= 1 || this.pos !== 'BACK') this.bkT = null;
+      else { const r = BKR * Math.sin(PI * Math.min(1, u)) * this.bkS, P = B.tp, ax = fwdV(this.A.yaw, _g4), q = qAx(ax, r, _gq);
+        for (const v of [P.h[0], P.h[1]]) v.sub(P.pel).applyQuaternion(q).add(P.pel);
+        P.pq.premultiply(q); } }
     const tr = this.tr;
     if (tr && tr.def.to !== 'STAND' && this.pos !== 'CLINCH') {
       const def = tr.def, nt = def.swap ? B : T, nb = def.swap ? T : B;
