@@ -487,7 +487,8 @@ class Fighter {
     }
     // 몸통·머리 킥이 맞으면 거기서 멈춘다: 안 그러면 빗나간 킥처럼 궤적 끝(목표 너머 0.28m)까지 그대로 가서 정강이가 상대 몸통 한가운데를 지나
     // 반대편으로 빠졌다(맞는 거리 1.1m에서도 다리 축이 몸통 축 0.01m까지). 맞은 뒤 진행(fp)과 펴기(kx)는 4~5%만 더 가고 0.03초에 걸쳐 멈춘다
-    if (st.ph < 2 && st.hit && st.d.path === 'kick') { // 로우킥·카프킥도 맞으면 멈춘다(안 멈추면 발이 허벅지를 뚫고 두 다리 사이로 지나갔다)
+    // 백 스핀 킥도 맞은 뒤 발이 궤적 끝까지 계속 올라가(0.92 → 1.21m) 몸통을 0.2m(다리+몸통 굵기 전부) 뚫고 들어갔다: 같이 멈춘다
+    if (st.ph < 2 && st.hit && (st.d.path === 'kick' || st.d.path === 'back')) { // 로우킥·카프킥도 맞으면 멈춘다(안 멈추면 발이 허벅지를 뚫고 두 다리 사이로 지나갔다)
       if (st.fpH == null) { st.fpH = st.fp; st.kxH = st.kx; st.tH = T; }
       const c = 1 - Math.exp(-(T - st.tH) / .03); st.fp = Math.min(st.fp, st.fpH + .04 * c); st.kx = Math.min(st.kx, st.kxH + .05 * c); st.kxE = st.kx;
     }
@@ -1217,7 +1218,8 @@ class Fighter {
             st.wk = (st.wk || 0) + st.wkv * dtk; if ((want - st.wk) * st.wkv < 0 && Math.abs(want - st.wk) < Math.abs(st.wkv * dtk)) { st.wk = want; st.wkv = 0; } }
           if (st.wk) { const th = st.wk, c = Math.cos(th), sn = Math.sin(th), vx = P.f[i].x - H.x, vz = P.f[i].z - H.z; P.f[i].x = H.x + vx * c - vz * sn; P.f[i].z = H.z + vx * sn + vz * c; st.wkC = c; st.wkS = sn; } else st.wkC = null;
         }
-        if (st.ph < 2) softContact(P.f[i], this.J[HIP_IDX[i]], o.J, Math.min(1, st.kx), 1);
+        // 백 스핀 킥은 회수 중에도 발을 막는다(맞은 상대가 접혔다 펴지며 상체가 발 쪽으로 0.23m 돌아와 발이 배 속 0.15m에 묻혔다)
+        if (st.ph < 2) softContact(P.f[i], this.J[HIP_IDX[i]], o.J, Math.min(1, st.kx), 1); else if (d.path === 'back') softContact(P.f[i], this.J[HIP_IDX[i]], o.J, st.kc, 1);
         shinContact(P.f[i], this.J[KN_IDX[i]], this.J[FT_IDX[i]], o.J, st.ph < 2 ? 1 : st.kc);
         // 펀치처럼, 맞은 상대 머리·몸통이 빠져도 눌려 있던 발이 한 프레임에 튀어 나가지 않게 밀어낸 양을 프레임마다 25%씩만 줄인다
         const D = P.f[i].sub(f0), cD = st.cD || (st.cD = new V3());
