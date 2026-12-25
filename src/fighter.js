@@ -164,7 +164,7 @@ class Fighter {
   place(x, z, yaw) {
     this.pos.set(x, 0, z); this.vel.set(0, 0, 0); this.yaw = yaw;
     this.state = 'stand'; this.strike = null; this.buf = null; this.sh = null; this.gr = null; this.gs = null;
-    this.stun = 0; this.rockT = 0; this.stumT = 0; this.stumX = 0; this.stumZ = 0; this.block = false; this.cover = false;
+    this.stun = 0; this.rockT = 0; this.rockS = 9; this.stumT = 0; this.stumX = 0; this.stumZ = 0; this.block = false; this.cover = false;
     this.rtT = 9; this.ltT = 9; this.chkT = 0; this.chkD = .45; this.chkLi = 0; this.slipT = 9; this.prevLm = 0; this.dashCd = 0; this.lockT = 0; this.sprawlLock = 0; this.sprw = false;
     this.downT = 0; this.kdRound = 0; this.counterT = 0; this.unans = 0; this.unansT = 0; this.subDefLock = 0; this.riseT = 0; this.pnT = 0; this.jb = null; this.tapAx = null; this.tapT = 0; this.tapLim = null;
     this.lean.x = this.lean.y = 0; for (const k in this.flk) this.flk[k] = 0;
@@ -188,7 +188,7 @@ class Fighter {
   }
   tick(dt) {
     this.rtT += dt; this.ltT += dt; this.slipT += dt; this.dashCd -= dt; this.lockT -= dt; this.sprawlLock -= dt; this.counterT -= dt;
-    this.rockT -= dt; this.riseT -= dt; this.unansT -= dt; this.subDefLock -= dt;
+    this.rockT -= dt; this.rockS += dt; this.riseT -= dt; this.unansT -= dt; this.subDefLock -= dt;
     if (this.unansT <= 0) this.unans = 0;
     const p = this.pad;
     if (p.pressed(BTN.RT)) { this.rtT = 0;
@@ -649,7 +649,7 @@ class Fighter {
     if (zone === 'head' && this.stun >= 59) return this.knockdown(att, imp, 'head');
     if (zone === 'body' && this.hp.body <= 0) { this.hp.body = 14; return this.knockdown(att, imp, 'body'); }
     if (zone === 'legs' && this.hp.legs <= 0) { this.hp.legs = 14; return this.knockdown(att, imp, 'legs'); }
-    if (zone === 'head' && this.stun >= 26 && this.rockT <= 0) { this.rockT = ROCK_T; g.event(this, '휘청!'); }
+    if (zone === 'head' && this.stun >= 26 && this.rockT <= 0) { this.rockT = ROCK_T; this.rockS = 0; g.event(this, '휘청!'); }
     return 'hit';
   }
   // 휘청이는 중에 받은 타격을 '받아치지 못한 타격'으로 센다. 1.8이 차면 심판이 멈춘다. 직접 타격을 내면 0.5씩 깎인다
@@ -808,7 +808,9 @@ class Fighter {
       else if (d.chain) { lunge = (d.lunge || 0) * st.kp * (st.lm ?? 1); pivot = -st.s * (d.pivot || 0) * st.kp; twist = -st.s * (d.twist || 0) * st.ks; leanF = (d.lean || 0) * st.ks; } }
     const chn = st && st.d.chain ? st : null;
     // 휘청임: 불규칙하게 흔들리고, 무릎이 풀렸다 버텼다 하며, 턱이 떨어진다
-    const ra = this.rockT > 0 ? Math.min(1, this.rockT) : 0, tm = this.g.time;
+    // 휘청임은 0.4초에 걸쳐 들어온다(rockS: 휘청이기 시작한 뒤 시간). 맞는 순간 바로 최대로 걸면 턱 떨굼(+0.22rad)과 앞으로 숙임이
+    //   그 타격에 고개·상체가 뒤로 젖혀지는 반동을 첫 프레임부터 덮어 맞은 반대쪽으로 꺾였다가 바로 앞으로 고꾸라졌다
+    const ra = this.rockT > 0 ? Math.min(1, this.rockT, .1 + (this.rockS ?? 9) / .4) : 0, tm = this.g.time;
     const rk = ra * (Math.sin(tm * 3.1) * .11 + Math.sin(tm * 5.3 + 1) * .06), kb = ra * (.05 + .05 * Math.max(0, Math.sin(tm * 2.3)));
     // 절뚝임: 다친 무릎에 체중이 실릴 때마다 골반이 툭 떨어진다(걸을수록 크게)
     // 로우킥이 쌓여 다리 체력이 55 밑으로 내려가도 절뚝인다(관절 과부하는 로우킥 28번쯤 맞아야 차서, 다리가 다 꺾일 때까지 멀쩡히 걸었다)
