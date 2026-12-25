@@ -776,7 +776,8 @@ class Fighter {
     let fkSp = fk.sp; if (fkSp > 0 && this.opp) { const o = this.opp, dx = o.pos.x - this.pos.x, dz = o.pos.z - this.pos.z, dd = Math.hypot(dx, dz) || 1;
       const ofw = -((o.J[J.HEAD].x - o.pos.x) * dx + (o.J[J.HEAD].z - o.pos.z) * dz) / dd; fkSp *= clamp((dd - ofw - .35) / .35, 0, 1); }
     // 뛰어서 치는 기술(플라잉 니·슈퍼맨 펀치): 몸 전체가 뜬다
-    if (st && st.hj) drop -= st.hj;
+    // (전에는 drop에서 뺐는데 drop은 바로 위 ph 계산에 이미 쓰인 뒤라 몸이 전혀 뜨지 않고 발만 엉덩이 높이까지 올라왔다: 디딤발 무릎이 한 프레임에 0.5m 튐)
+    if (st && st.hj) ph += st.hj;
     let sprL = 0, pitch = .12 + duck * .5 - sway * .35 + leanF + fkSp + kb * 1.5 + .025 * bn, fwdOff = lunge - sway * .08, k = 0;
     if (S === 'shoot') { k = sstep(this.sh.t / .26); ph = lerp(ph, .52, k); pitch = lerp(pitch, 1.0, k); fwdOff += k * .12; }
     else if (S === 'stuffed') { if (this.sprw) { ph = .34; pitch = 1.45; } else { ph = .45; pitch = 1.15; } }
