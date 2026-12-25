@@ -1,6 +1,6 @@
 'use strict';
 // ---------- 파이터: 스탠딩 이동, 타격, 태클, 데미지, 다운/KO ----------
-const STAND_H = .99;
+const STAND_H = .99, BOB_H = .016; // 걸음 오르내림 최고 높이(m)
 // 타격 템포: 모든 타격의 준비·회수 시간에 곱한다(1 = moves.js 그대로). 사용자 요청 '박진감 넘치게 스피드하게'로 0.8
 const STRIKE_TEMPO = .8;
 const KICK_PEN = -.17; // 다리 킥 펴기 상한 여유(m): 목표 표면에서 멈춘다
@@ -784,6 +784,9 @@ class Fighter {
     // 제자리 바운스: 두 발을 딛은 채 무릎으로 초당 1.7번 1.8cm쯤 오르내리고 어깨가 살짝 따라 숙는다(사람마다 박자가 다르다)
     const bn = (this.bnc || 0) * (.5 + .5 * Math.sin(tm * 10.7 + this.idx * 2.1));
     let ph = STAND_H - duck * .2 - drop - (this.stam < 15 ? .03 : 0) - kb - .045 * limp - .018 * bn;
+    // 걸음 오르내림: 걸을 때 골반 높이가 0.3~0.7cm밖에 안 변해 미끄러지듯 움직였다(v0.12.30 비교 녹화). 발을 드는 동안 디딤발 위로 몸이 조금 올라섰다가
+    //   딛으며 내려앉게 한다(최고 BOB_H). 발차기 중에는 디딤발 동작이 따로 있어 넣지 않는다
+    if ((S === 'stand' || S === 'idle') && !kick) for (const F of this.ft) if (F.t < 1) ph += BOB_H * Math.sin(PI * clamp(F.t, 0, 1));
     // 몸통을 맞고 앞으로 접히는 반동은 앞에 남은 공간만큼만: 붙어서 니킥을 맞으면 접힌 상체가 무릎을 찬 상대(상체가 0.4m 앞으로 나와 있다)
     // 몸통 속으로 11cm 파고들었다. 상대 머리가 내 쪽으로 나온 만큼을 뺀 거리가 0.7m 아래로 줄면 접힘을 줄인다(0.35m에서 0)
     let fkSp = fk.sp; if (fkSp > 0 && this.opp) { const o = this.opp, dx = o.pos.x - this.pos.x, dz = o.pos.z - this.pos.z, dd = Math.hypot(dx, dz) || 1;
