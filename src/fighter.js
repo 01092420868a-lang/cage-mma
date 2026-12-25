@@ -76,7 +76,7 @@ const _fq = new QT(), _fq2 = new QT(), _fq3 = new QT(), _fq4 = new QT(), _fv = n
 const mkJ = () => Array.from({ length: NJ }, () => new V3());
 // 관성 보간을 거는 관절(팔꿈치·손)과 그 기준 어깨
 const IN_J = [J.ELL, J.HAL, J.ELR, J.HAR], IN_S = [J.SHL, J.SHL, J.SHR, J.SHR];
-const _FTG = mkJ(), _fpa = new V3(), _fpb = new V3();
+const _FTG = mkJ(), _fpa = new V3(), _fpb = new V3(), _fkp1 = new V3(), _fkp2 = new V3(), _fkp3 = new V3();
 const _FT = mkJ(), _FF = mkJ(), _fc3 = new V3(), _fc4 = new V3(), _fc5 = new V3(), _fc6 = new V3(), _fdr = new V3(), _gk1 = new V3(), _gk2 = new V3(), _gk3 = new V3(); // _gk: 킥 때 가드 손 위치 계산용
 
 // 자세 섞기(jb)에서 팔(팔꿈치·손)은 어깨 기준 상대 위치로 섞는다. 위치로 따로 섞으면 넘어지며 어깨가 손 위를 지나갈 때
@@ -86,12 +86,15 @@ const _jbA2 = new V3(), _jbR = [new V3(), new V3(), new V3(), new V3()], _jbA = 
 function bigLungeLm(dd, lunge) { return clamp((dd - .95) / lunge, .1, 1); }
 const LEG_POL = [J.HIPL, J.KNL, J.FTL, J.TOEL, J.HIPR, J.KNR, J.FTR, J.TOER];
 // 엉덩이 기준 벡터 a → b를 원기둥 좌표로 섞는다: 수직축 둘레 각도·수평 거리·높이를 따로. 구면 보간은 두 방향이 거의 정반대면 아래쪽을 거쳐 돌아
-//   발이 바닥에 눌려 엉덩이 바로 밑(0.17m)에 오고 무릎이 0.56m 뒤집혔다. 각도 차는 섞는 동안 연속이 되게 지난 값(jb.pd[k]) 쪽으로 2π를 맞춘다
-function jbCyl(a, b, p, out, jb, k) {
+//   발이 바닥에 눌려 엉덩이 바로 밑(0.17m)에 오고 무릎이 0.56m 뒤집혔다. 각도 차는 섞는 동안 연속이 되게 지난 값(jb.pd[key]) 쪽으로 2π를 맞춘다
+function jbCyl(a, b, p, out, jb, key) {
   const pa = Math.atan2(a.x, a.z), pb = Math.atan2(b.x, b.z); let d = pb - pa; d -= Math.round(d / (2 * PI)) * 2 * PI;
-  const pd = jb.pd || (jb.pd = {}); if (pd[k] != null) d += Math.round((pd[k] - d) / (2 * PI)) * 2 * PI; pd[k] = d;
-  const r = Math.hypot(a.x, a.z) * (1 - p) + Math.hypot(b.x, b.z) * p, ph = pa + d * p;
-  return out.set(Math.sin(ph) * r, a.y + (b.y - a.y) * p, Math.cos(ph) * r);
+  const pd = jb.pd || (jb.pd = {}); if (pd[key] != null) d += Math.round((pd[key] - d) / (2 * PI)) * 2 * PI; pd[key] = d;
+  const ra = Math.hypot(a.x, a.z), rb = Math.hypot(b.x, b.z), r = ra * (1 - p) + rb * p, ph = pa + d * p;
+  // 수평 거리가 0에 가까우면 각도가 정해지지 않아 한 프레임에 크게 돌았다(사이드 아래 자세는 무릎을 세워 발이 엉덩이 가까이 온다, 발 0.18m).
+  // 짧은 쪽 수평 거리가 0.15m 안이면 수평 성분은 선형 섞기 쪽으로 넘긴다(그쪽은 b에 대해 연속이다)
+  const k = 1 - sstep(Math.min(ra, rb) / .15), hx = Math.sin(ph) * r, hz = Math.cos(ph) * r;
+  return out.set(hx + (a.x + (b.x - a.x) * p - hx) * k, a.y + (b.y - a.y) * p, hz + (a.z + (b.z - a.z) * p - hz) * k);
 }
 function jbArmRel(Jn, F, k, w) {
   for (let i = 0; i < 2; i++) {
@@ -1267,6 +1270,10 @@ class Fighter {
       // 스프롤·태클 막힘에서 일어서는 첫 0.15초는 스프링을 더 느리게 시작한다: 처음부터 같은 세기로 당기면 엉덩이가 한 번에 솟아
       // 바닥에 닿은 무릎이 한 프레임에 0.17m씩 끌려갔다
       const rise = !crouch && this.sbT > 0 ? .45 + .55 * clamp((.35 - this.sbT) / .15, 0, 1) : 1;
+      // 덮치기로 들어간 아래 선수: 스프링 자세가 다운 전 선 자세에 남아 있어, 섞기(jb) 목표가 엉덩이 0.84m에서 내려오는 자세가 됐다.
+      //   목표 발이 엉덩이 밑을 지나며 무릎이 튀었다(0.2). 래그돌에서 섞기가 따로 이어 주므로 첫 프레임에 그라운드 목표로 바로 맞춘다
+      //   손(h)·팔꿈치 방향(ep)은 예전처럼 스프링으로 따라가게 둔다(같이 맞추면 손이 어깨 기준 속도 제한에 오래 걸려 팔꿈치가 0.33 튀었다)
+      if (this.pSnap) { this.pSnap = false; const h0 = this.pose.h.map(v => v.clone()), e0 = this.pose.ep.map(v => v.clone()); this.pose.copy(this.tp); for (let i = 0; i < 2; i++) { this.pose.h[i].copy(h0[i]); this.pose.ep[i].copy(e0[i]); } }
       const w = 2.15 * (this.gr ? this.gr.blendK : this.state === 'tapped' ? 5 : (this.riseT > 0 ? 7 : soft ? 11 * rise : 24)), wl = [w, w, w, w], sk = this.swm.sk;
       for (let i = 0; i < 4; i++) sk[i] = kexp(this.gr ? 12 : 16, dt);
       if (this.strike) { const h = this.strike.d.limb === 'h', i = h ? this.strike.li : 2 + this.strike.li; wl[i] = h ? Infinity : this.strike.ph === 2 ? Math.min(this.strike.d.kw || KICK_W, KICK_W_RC) : (this.strike.d.kw || KICK_W); sk[i] = kexp(h ? 40 : KICK_SK, dt); }
@@ -1438,6 +1445,13 @@ class Fighter {
           refitLeg(Jn[HIP_IDX[i]], Jn[KN_IDX[i]], Jn[FT_IDX[i]], Jn[TOE_IDX[i]], Jn, i ? -1 : 1);
           _fv.addVectors(Jn[SH_IDX[i]], Jn[HA_IDX[i]]).multiplyScalar(.5).negate().add(Jn[EL_IDX[i]]);
           if (_fv.lengthSq() < 1e-8) _fv.set(0, -1, 0);
+          // 덮치기 섞기: 섞인 팔꿈치가 어깨 뒤(손 반대편)에 있으면 팔꿈치 방향(_fv)이 어깨-손 축과 거의 평행해 축 수직 성분이 작고(0.09m),
+          //   한 프레임에 뒤집혀 팔꿈치가 0.26~0.34 튀었다. 수직 성분이 0.1m + 방향 길이의 절반보다 작은 만큼 직전 프레임(최종) 팔꿈치 방향을 쓴다
+          if (jb.pol && this.Jp[EL_IDX[i]].lengthSq() > 0) {
+            const ax = _fkp1.subVectors(Jn[HA_IDX[i]], Jn[SH_IDX[i]]), al = ax.length();
+            if (al > 1e-4) { ax.multiplyScalar(1 / al); const pr = _fkp2.copy(_fv).addScaledVector(ax, -_fv.dot(ax)), L = pr.length(), R = .1 + .5 * _fv.length(), w = 1 - sstep(L / R);
+              if (w > 0) { const pp = _fkp3.subVectors(this.Jp[EL_IDX[i]], _fc3.addVectors(this.Jp[SH_IDX[i]], this.Jp[HA_IDX[i]]).multiplyScalar(.5)); pp.addScaledVector(ax, -pp.dot(ax)); const pl = pp.length();
+                if (pl > 1e-4) _fv.addScaledVector(pr, -w).addScaledVector(pp, w * Math.max(L, R) / pl); } } }
           _fc2.copy(Jn[HA_IDX[i]]);
           // 넘어지며 상대 어깨를 밀던 손이 그라운드 자세로 섞일 때 어깨 기준 초속 8m로 어깨 0.23m 옆을 지나가, 어깨-손 축이 한 프레임에 50° 돌며 팔꿈치가 0.23m 튀었다(가드 하위).
           // 발처럼 어깨 기준 손 위치의 변화를 초속 5m로 묶는다
