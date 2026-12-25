@@ -936,6 +936,9 @@ class Fighter {
     const kick = st && st.d.limb === 'f' ? st.li : -1, A = this.ft[0], B = this.ft[1];
     const s0 = kick !== 0 && A.t >= 1, s1 = kick !== 1 && B.t >= 1;
     let tx, tz, beta;
+    // 킥 중 디딤발이 아직 걸음 중이면(걸어가다 바로 찰 때, 카프킥 미끄러져 들어가기·뒷발 킥 스텝) 내려앉는 순간에야 체중 이동(0.75)이 한꺼번에 들어가
+    //   골반이 디딤발 쪽으로 프레임당 0.1m(6m/s) 튀었다(옆걸음 중 카프킥 발끝 0.22). 걸음 진행만큼 지금 디딤발 자리로 서서히 옮긴다
+    if (kick >= 0) { const S = kick === 0 ? B : A; tx = S.p.x; tz = S.p.z; beta = .75 * clamp(st.e * 1.5, 0, 1) * (S.t < 1 ? sstep(S.t) : 1); P.pel.x += (tx - cx) * beta; P.pel.z += (tz - cz) * beta; return; }
     // 두 발로 딛고 있을 때는 기본 자세가 이미 두 발 사이에 무게중심이 오게 짜여 있어 손대지 않는다
     if (s0 !== s1) {
       // 걸음 중이면 발을 든 정도(sin)만큼만 디딤발로 체중을 옮겨, 발을 들고 내리는 순간 골반이 튀지 않게 한다
