@@ -76,6 +76,7 @@ const _fq = new QT(), _fq2 = new QT(), _fq3 = new QT(), _fq4 = new QT(), _fv = n
 const mkJ = () => Array.from({ length: NJ }, () => new V3());
 // 관성 보간을 거는 관절(팔꿈치·손)과 그 기준 어깨
 const IN_J = [J.ELL, J.HAL, J.ELR, J.HAR], IN_S = [J.SHL, J.SHL, J.SHR, J.SHR];
+const _FTG = mkJ(), _fpa = new V3(), _fpb = new V3();
 const _FT = mkJ(), _FF = mkJ(), _fc3 = new V3(), _fc4 = new V3(), _fc5 = new V3(), _fc6 = new V3(), _fdr = new V3(), _gk1 = new V3(), _gk2 = new V3(), _gk3 = new V3(); // _gk: 킥 때 가드 손 위치 계산용
 
 // 자세 섞기(jb)에서 팔(팔꿈치·손)은 어깨 기준 상대 위치로 섞는다. 위치로 따로 섞으면 넘어지며 어깨가 손 위를 지나갈 때
@@ -83,6 +84,15 @@ const _FT = mkJ(), _FF = mkJ(), _fc3 = new V3(), _fc4 = new V3(), _fc5 = new V3(
 const _jbA2 = new V3(), _jbR = [new V3(), new V3(), new V3(), new V3()], _jbA = new V3(), _jbB = new V3(), _jbQ = new THREE.Quaternion(), _jbI = new THREE.Quaternion();
 // 크게 뛰어드는 기술이 앞으로 나갈 수 있는 비율: 발 사이 0.95m까지는 뛰어들 자리가 없다(앞으로 숙인 머리가 상대 머리에 닿는다)
 function bigLungeLm(dd, lunge) { return clamp((dd - .95) / lunge, .1, 1); }
+const LEG_POL = [J.HIPL, J.KNL, J.FTL, J.TOEL, J.HIPR, J.KNR, J.FTR, J.TOER];
+// 엉덩이 기준 벡터 a → b를 원기둥 좌표로 섞는다: 수직축 둘레 각도·수평 거리·높이를 따로. 구면 보간은 두 방향이 거의 정반대면 아래쪽을 거쳐 돌아
+//   발이 바닥에 눌려 엉덩이 바로 밑(0.17m)에 오고 무릎이 0.56m 뒤집혔다. 각도 차는 섞는 동안 연속이 되게 지난 값(jb.pd[k]) 쪽으로 2π를 맞춘다
+function jbCyl(a, b, p, out, jb, k) {
+  const pa = Math.atan2(a.x, a.z), pb = Math.atan2(b.x, b.z); let d = pb - pa; d -= Math.round(d / (2 * PI)) * 2 * PI;
+  const pd = jb.pd || (jb.pd = {}); if (pd[k] != null) d += Math.round((pd[k] - d) / (2 * PI)) * 2 * PI; pd[k] = d;
+  const r = Math.hypot(a.x, a.z) * (1 - p) + Math.hypot(b.x, b.z) * p, ph = pa + d * p;
+  return out.set(Math.sin(ph) * r, a.y + (b.y - a.y) * p, Math.cos(ph) * r);
+}
 function jbArmRel(Jn, F, k, w) {
   for (let i = 0; i < 2; i++) {
     const S = SH_IDX[i], E = EL_IDX[i], H = HA_IDX[i];
@@ -1373,6 +1383,8 @@ class Fighter {
               else C.subVectors(S[i], P).applyQuaternion(q).add(P).addScaledVector(fw, -.1).y -= dy;
             }
           }
+          const pol = !rise && jb.pol; // 다운(래그돌)에서 덮쳐 들어가는 섞기: 다리는 엉덩이 기준 원기둥 좌표로 섞는다(아래). 선 자세에서 들어갈 때 쓰면 하프 아래 무릎이 0.10 → 0.19로 커졌다
+          if (pol) for (const j of LEG_POL) _FTG[j].copy(this.J[j]);
           jbArmRel(this.J, jb.from, 0);
           // 발 디딤: 바닥에 있던 발이 바닥의 다른 곳으로 가야 하면 위치를 곧장 섞어서 발이 바닥을 미끄러졌다(바닥에서 일어설 때 1.1m를 0.5초에 4m/s로).
           // 멀리 가야 하는 발부터 한 발씩 들어 옮겨 딛는다(앞 발은 섞기 5~60%, 뒤 발은 40~95%에 걸쳐)
@@ -1391,6 +1403,18 @@ class Fighter {
               for (let k = 0; k < 2; k++) { const j = k ? TOE_IDX[i] : FT_IDX[i]; this.J[j].lerpVectors(jb.from[j], st[i * 2 + k], ws); this.J[j].y += lift; }
             }
           }
+          // 다운(래그돌)에서 덮쳐 그라운드로 들어갈 때 바닥에 뻗은 다리와 무릎 세운 그라운드 다리 사이를 위치로 곧장 섞으면 발이 엉덩이 0.2m 옆을 지나가
+          //   다 접힌 무릎이 한 프레임에 0.2~0.5m 돌았다(사이드 아래 무릎 0.51). 무릎·발을 엉덩이 기준 원기둥 좌표(수직축 둘레 각도, 수평 거리, 높이)로 섞어 엉덩이 둘레를 돌게 한다.
+          //   걸음으로 옮겨 딛는 발은 그 진행도와 들어 올림을 그대로 쓴다
+          if (pol) { const ww = clamp(h ? (u - h) / (1 - h) : u, 0, 1);
+            for (let i = 0; i < 2; i++) {
+              const H = this.J[HIP_IDX[i]], fH = jb.from[HIP_IDX[i]], tH = _FTG[HIP_IDX[i]], s0 = st && jb.stp ? jb.stp[i] : -1;
+              const p = s0 >= 0 ? sstep((ww - s0) / .55) : w, lift = s0 >= 0 ? Math.sin(PI * p) * Math.min(.12, .05 + .06 * jb.stD[i]) : 0;
+              const F = this.J[FT_IDX[i]], K = this.J[KN_IDX[i]], T = this.J[TOE_IDX[i]];
+              jbCyl(_fpa.subVectors(jb.from[KN_IDX[i]], fH), _fpb.subVectors(_FTG[KN_IDX[i]], tH), p, K, jb, i * 2).add(H);
+              jbCyl(_fpa.subVectors(jb.from[FT_IDX[i]], fH), _fpb.subVectors(_FTG[FT_IDX[i]], tH), p, F, jb, i * 2 + 1).add(H); F.y = Math.max(.04, F.y + lift);
+              T.copy(F).add(_fpa.subVectors(jb.from[TOE_IDX[i]], jb.from[FT_IDX[i]]).lerp(_fpb.subVectors(_FTG[TOE_IDX[i]], _FTG[FT_IDX[i]]), p)); if (T.y < .03) T.y = .03;
+            } }
           jbArmRel(this.J, jb.from, 1, w);
           // 붙잡고 있는 동안 손을 서서히 놓는다: 손이 가슴 쪽으로 20%까지(팔꿈치는 절반) 당겨진다
           // 붙잡기가 끝나는 순간 당김을 0으로 끊으면 손이 한 프레임에 20% 되돌아가 튀었다(서브미션 승리 0.5초 뒤 팔 0.16): 섞이는 만큼 서서히 줄인다

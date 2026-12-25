@@ -106,6 +106,7 @@ class Game {
     this.rs(a).score += 3; this.event(a, '파운딩 추격!');
     o.state = 'grapple';
     this.startGrapple(a, o, chance(.35) ? 'MOUNT' : 'SIDE', A);
+    if (o.jb) o.jb.pol = 1; // 래그돌 다리에서 섞을 때는 엉덩이 둘레로 돌린다(fighter.js 자세 섞기)
     o.lockT = .8;
   }
   separate(gr, name) {
