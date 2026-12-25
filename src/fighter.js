@@ -1703,7 +1703,11 @@ class Fighter {
       { const q = Math.max(0, 1 - _fv.distanceTo(T[sh]) / .3), pk = td.pk[i];
         if (q > 0) { if (pk.ps === undefined) pk.ps = _fc2.subVectors(_fv, T[sh]).dot(td.dir) >= 0 ? 1 : -1; _fv.addScaledVector(td.dir, pk.ps * .3 * q * q); } }
       _fc3.copy(T[el]); const hx = _fc4.copy(T[ha]);
-      twoBone(T[sh], _fv, DIM.up, DIM.fo, _fc2.copy(td.side).multiplyScalar(sd).addScaledVector(UPV, -.4), _fc5, _fc6);
+      // 잡을 곳이 어깨 가까이(0.1m) 있으면 팔이 다 접혀, 고정 폴(옆·아래)과 어깨→손 방향이 엇갈리는 순간 팔꿈치가 한 프레임에 0.5m 뒤집혔다
+      //   (싱글렉으로 하프 위에 넘어지며 상대 무릎을 잡을 때 27m/s). 지난 프레임 팔꿈치 방향(어깨 기준)을 폴로 써서 팔꿈치가 이어지게 한다
+      const pk = td.pk[i], pole = pk.ep ? _fc2.copy(pk.ep) : _fc2.copy(td.side).multiplyScalar(sd).addScaledVector(UPV, -.4);
+      twoBone(T[sh], _fv, DIM.up, DIM.fo, pole, _fc5, _fc6);
+      (pk.ep || (pk.ep = new V3())).subVectors(_fc5, T[sh]);
       T[el].lerpVectors(_fc3, _fc5, g); T[ha].lerpVectors(hx, _fc6, g);
     }
   }
