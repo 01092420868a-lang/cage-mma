@@ -58,6 +58,25 @@ function shinContact(f, k, f0, oj, kw) {
   }
   return best > 0 ? f.addScaledVector(n, best * kw) : f;
 }
+// 다리 킥(로킥)용: 정강이가 상대 허벅지(엉덩이-무릎, 반지름 0.075)·정강이(무릎-발, 0.055)를 뚫지 않게 발 목표를 민다(내 정강이 0.06 포함).
+// 맞으면 킥 목표는 멈추지만 실제 발은 스프링으로 0.08m 뒤처져 따라오다 허벅지 속 목표까지 들어가 0.13m(두 다리 굵기 합 0.135) 파고들었다
+const _lc1 = new V3(), _lc2 = new V3();
+function legContact(f, k, f0, oj, kw) {
+  if (kw <= 0) return f;
+  let best = 0; const n = _fb7.set(0, 0, 0), m = _fb8;
+  for (const t of [.35, .5, .65, .8, 1]) {
+    const p = _fb5.lerpVectors(k, f, t);
+    for (const [a, b, R] of [[HIP_IDX[0], KN_IDX[0], .135], [HIP_IDX[1], KN_IDX[1], .135], [KN_IDX[0], FT_IDX[0], .115], [KN_IDX[1], FT_IDX[1], .115]]) {
+      const c = segClosest(p, oj[a], oj[b], _lc1);
+      const w = _fb4.subVectors(p, c); if (w.lengthSq() >= R * R) continue;
+      m.lerpVectors(k, f0, t).sub(c); m.y = 0; const ml = m.length(); if (ml < 1e-4) continue; m.multiplyScalar(1 / ml);
+      const din = R - _lc2.copy(w).setY(0).dot(m); if (din <= 0) continue;
+      const q = Math.min(.15, (din - .03 * Math.tanh(din / .03)) / t);
+      if (q > best) { best = q; n.copy(m); }
+    }
+  }
+  return best > 0 ? f.addScaledVector(n, best * kw) : f;
+}
 function softContact(h, sh, oj, kw, tl = .5) {
   if (kw <= 0) return h;
   const u = _fb4.subVectors(h, sh), ul = u.length(); if (ul < 1e-4) return h;
@@ -1194,6 +1213,14 @@ class Fighter {
         if (st.ph < 2) softContact(P.f[i], this.J[HIP_IDX[i]], o.J, Math.min(1, st.kx), 1);
         shinContact(P.f[i], this.J[KN_IDX[i]], this.J[FT_IDX[i]], o.J, st.ph < 2 ? 1 : st.kc);
         // 펀치처럼, 맞은 상대 머리·몸통이 빠져도 눌려 있던 발이 한 프레임에 튀어 나가지 않게 밀어낸 양을 프레임마다 25%씩만 줄인다
+        const D = P.f[i].sub(f0), cD = st.cD || (st.cD = new V3());
+        if (cD.lengthSq() > D.lengthSq()) D.lerp(cD, .75);
+        cD.copy(D); P.f[i].add(f0);
+      } }
+      else if (st.tgt === 'leg') { const o = this.opp; if (o && o.state !== 'down' && o.state !== 'ko') {
+        // 로킥: 정강이가 상대 다리를 뚫고 지나가지 않게 막는다(위 몸통 킥과 같이, 밀어낸 양은 프레임마다 25%씩만 줄인다)
+        const f0 = _fcH.copy(P.f[i]);
+        legContact(P.f[i], this.J[KN_IDX[i]], this.J[FT_IDX[i]], o.J, st.ph < 2 ? 1 : st.kc);
         const D = P.f[i].sub(f0), cD = st.cD || (st.cD = new V3());
         if (cD.lengthSq() > D.lengthSq()) D.lerp(cD, .75);
         cD.copy(D); P.f[i].add(f0);
