@@ -77,7 +77,7 @@ class Game {
   canAct() { return this.phase === 'fight' && !this.paused && !this.kbc; }
   endGrapple() {
     if (!this.gr) return; this.gr = null;
-    for (const f of this.F) { f.gr = null; f.gs = null; f.cover = false; if (f.state === 'grapple') { f.state = 'stand'; f.pos.set(f.J[0].x, 0, f.J[0].z); f.startJB(.5); f.initFeet(); f.sepT = .5; } }
+    for (const f of this.F) { f.gr = null; f.gs = null; f.cover = false; if (f.state === 'grapple') { f.state = 'stand'; f.pos.set(f.J[0].x, 0, f.J[0].z); f.vel.set(0, 0, 0); f.startJB(.5); f.initFeet(); f.sepT = .5; } } // 속도를 0으로: 그라운드 중 남은 속도로 첫 걸음 목표(몸+속도×0.2초)가 1m 밖에 잡혀 발이 17m/s로 날아갔다(라운드 종료)
   }
   startGrapple(top, bot, pos, A) {
     top.startJB(.45); bot.startJB(.5);
