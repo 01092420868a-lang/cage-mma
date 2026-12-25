@@ -826,7 +826,9 @@ class Fighter {
     // 뛰어서 치는 기술(플라잉 니·슈퍼맨 펀치): 몸 전체가 뜬다
     // (전에는 drop에서 뺐는데 drop은 바로 위 ph 계산에 이미 쓰인 뒤라 몸이 전혀 뜨지 않고 발만 엉덩이 높이까지 올라왔다: 디딤발 무릎이 한 프레임에 0.5m 튐)
     if (st && st.hj) ph += st.hj;
-    let sprL = 0, pitch = .12 + duck * .5 - sway * .35 + leanF + fkSp + kb * 1.5 + .025 * bn, fwdOff = lunge - sway * .08, k = 0;
+    // 머리를 맞으면 고개만 젖히지 않고 상체도 같이 뒤로 젖힌다(fk.hp의 45%). 전에는 머리·가슴·골반이 거의 한 덩어리로 같은 거리(잽 6cm)를 밀려나
+    //   맞은 게 아니라 통째로 떠밀린 것처럼 보였다
+    let sprL = 0, pitch = .12 + duck * .5 - sway * .35 + leanF + fkSp + .45 * fk.hp + kb * 1.5 + .025 * bn, fwdOff = lunge - sway * .08, k = 0;
     if (S === 'shoot') { k = sstep(this.sh.t / .26); ph = lerp(ph, .52, k); pitch = lerp(pitch, 1.0, k); fwdOff += k * .12; }
     else if (S === 'stuffed') { if (this.sprw) { ph = .34; pitch = 1.45; } else { ph = .45; pitch = 1.15; } }
     // 스프롤: 다리를 뒤로 쭉 빼고 골반을 바닥 쪽으로 떨어뜨려, 가슴으로 상대 등(어깻죽지)을 위에서 누른다
