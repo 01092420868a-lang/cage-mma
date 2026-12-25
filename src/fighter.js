@@ -574,7 +574,10 @@ class Fighter {
     let blocked = false;
     if (zone !== 'legs' && this.block && ang < 1.1) { blocked = true; dmg *= zone === 'head' ? .15 : .3; this.stam -= d.dmg * .9; this.bruise(3, d.dmg * .25); this.bruise(4, d.dmg * .25); } // 막은 팔뚝에 멍
     // 맞은 방향
-    const afw = fwdV(att.yaw, _f1), alf = leftV(att.yaw, _f2), dir = _fd.copy(afw);
+    // 맞는 방향은 치는 쪽이 바라보는 방향이다. 단 몸을 돌려 치는 기술(백 스핀 킥·스피닝 백 피스트)은 그 순간 등이 상대 쪽이라
+    //   그대로 쓰면 밀려나야 할 상대가 거꾸로 치는 쪽으로 끌려왔다(백 스핀 킥: 골반이 0.33m 다가와 회수하는 다리에 묻혔다). 이때는 상대 쪽 방향을 쓴다
+    const ayw = d.s360 ? Math.atan2(this.pos.x - att.pos.x, this.pos.z - att.pos.z) : att.yaw;
+    const afw = fwdV(ayw, _f1), alf = leftV(ayw, _f2), dir = _fd.copy(afw);
     if (d.path === 'hook' || d.path === 'kick') dir.multiplyScalar(.5).addScaledVector(alf, -st.s * .85);
     if (d.path === 'upp') dir.multiplyScalar(.5).y = .8;
     dir.normalize();
