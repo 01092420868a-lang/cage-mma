@@ -404,6 +404,12 @@ class Fighter {
       if (d.stepz && sp.t >= 1) {
         sp.a.copy(sp.p); fl(sp.p.x, sp.p.z, this.yaw, -s * d.stepx, .07, d.stepz - st.bk, sp.b); sp.t = 0; sp.air = false; sp.d = st.st * .42; st.kd = .36;
       }
+      // 스위치 킥: 앞발을 그냥 들어 찼다. 실제처럼 먼저 발을 바꿔 딛는다(작게 뛰며 앞발은 뒷발 쪽으로 60% 빠지고, 뒷발은 앞발 쪽으로 45% 나온다).
+      //   차는 발은 바뀐 자리에서 출발한다(kickPhase에서 st.G를 G0 → Gs로 옮긴다)
+      if (d.sw && sp.t >= 1) {
+        st.G0 = st.G.clone(); st.Gs = new V3().lerpVectors(st.G, sp.p, .6); st.Gs.y = .07;
+        sp.a.copy(sp.p); sp.b.lerpVectors(sp.p, st.G0, .45); sp.b.y = .07; sp.t = 0; sp.air = false; sp.d = st.st * .38; st.kd = .36;
+      }
     }
     this.aimAt(st, this.opp);
     this.stam -= d.stam; this.stats.thr++; this.g.rs(this).thr++; this.unans = Math.max(0, this.unans - .5);
@@ -464,6 +470,7 @@ class Fighter {
       const u = T / st.st;
       // 스텝이 있으면 차는 발은 디딤발이 땅에 닿을 무렵부터 뜬다(두 발이 동시에 뜨지 않게)
       const u0 = (st.kd || 0) * .8, v = Math.max(0, u - u0) / (1 - u0);
+      if (st.Gs) { const a = sstep(clamp(u / Math.max(u0, .01), 0, 1)); st.G.lerpVectors(st.G0, st.Gs, a); st.G.y = .07 + .05 * Math.sin(PI * a); }
       st.kc = sstep(v / .5); st.kr = sstep((u - .08) / .72); st.kx = sstep((v - .42) / .58);
       // 발 진행도: kx(sstep)를 그대로 쓰면 준비 끝에서 발이 0.88 지점에 거의 멈췄다가 적중 단계에서 일정한 속도(0.12/ac)로 다시 출발해
       // 무릎·발이 튀었다(팁킥 0.18). 끝 기울기가 m인 3차 곡선(시작 기울기 0)으로 바꿔 두 단계의 발 속도를 잇는다

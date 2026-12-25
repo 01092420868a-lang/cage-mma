@@ -36,7 +36,7 @@ const STR = {
   // 오버핸드: 뒷손을 어깨 위로 크게 돌려 위에서 아래로 내려찍는다(상대 가드 위를 넘는다)
   ovh:   { n: '오버핸드', kb: 1, limb: 'h', lead: 0, path: 'str', ovh: 1, tgt: 'head', st: .25, ac: .08, rc: .3, dmg: 12, stam: 6.5, stun: 14, lunge: 0.26, pivot: .55, twist: .6, lean: .22, over: .07, chain: 1 },
   // 스위치 킥: 앞발로 차는 미들킥(발을 바꿔 디디며 골반을 돌린다). 뒷발 미들보다 빠르고 약하다
-  swk:   { n: '스위치 킥', kb: 1, limb: 'f', lead: 1, path: 'kick', tgt: 'body', st: .3, ac: .1, rc: .34, dmg: 11, stam: 8, pivot: 1.15, roll: .35, lunge: 0.15, turn: 1.5, arm: .85, bk: .12, ch: .55, rise: 1, hwin: .9 },
+  swk:   { n: '스위치 킥', kb: 1, limb: 'f', lead: 1, sw: 1, path: 'kick', tgt: 'body', st: .4, ac: .1, rc: .34, dmg: 11, stam: 8, pivot: 1.15, roll: .35, lunge: 0.15, turn: 1.5, arm: .85, bk: .12, ch: .55, rise: 1, hwin: .9 },
   // 뒷발 팁킥: 뒷다리로 배를 밀어 찬다. 앞발 팁킥보다 멀리 세게 밀어낸다
   rteep: { n: '뒷발 팁킥', kb: 1, limb: 'f', lead: 0, path: 'front', tgt: 'body', st: .28, ac: .1, rc: .32, dmg: 7, stam: 6, push: 3.2, lunge: 0.1, lean: -.15, turn: .2, arm: .45, bk: .08, ch: .42, rise: .3 },
   // 스피닝 백 피스트: 앞발을 축으로 뒤로 한 바퀴 돌며 뒷손 손등을 옆으로 휘둘러 친다. 크지만 느리고, 빗나가면 등을 보인 채 회수가 길다
