@@ -1,6 +1,6 @@
 'use strict';
 // ---------- 파이터: 스탠딩 이동, 타격, 태클, 데미지, 다운/KO ----------
-const STAND_H = .99, BOB_H = .016; // 걸음 오르내림 최고 높이(m)
+const STAND_H = .99, BOB_H = .016, KBK_B = 1.3, KBK_H = 1.4; // BOB_H: 걸음 오르내림 최고 높이(m). KBK_B·KBK_H: 미들킥·하이킥을 찰 때 확보하는 거리(m) // 걸음 오르내림 최고 높이(m)
 // 타격 템포: 모든 타격의 준비·회수 시간에 곱한다(1 = moves.js 그대로). 사용자 요청 '박진감 넘치게 스피드하게'로 0.8
 const STRIKE_TEMPO = .8;
 const KICK_PEN = -.17; // 다리 킥 펴기 상한 여유(m): 목표 표면에서 멈춘다
@@ -363,7 +363,7 @@ class Fighter {
     // 숙이는 중이거나 스틱을 막 내린 순간. 킥복싱 전용 손 기술은 빼다: 스피닝 백 피스트는 LT+스틱 아래+Y로 내므로 늘 몸통을 노리는 주먹이 되어 버렸다
     if (d.limb === 'h' && !d.kb && (this.lean.y < -.45 || (this.pad && this.pad.ry < -.6))) tgt = 'body';
     const st = this.strike = { d, n, id: ++SID, t: 0, st: d.st / sm * STRIKE_TEMPO, ac: d.ac * (.5 + .5 * STRIKE_TEMPO), rc: d.rc / sm * STRIKE_TEMPO, s, li: s > 0 ? 0 : 1, tgt, e: 0, ph: 0, r: 0, hit: false, aim: new V3(), dir: new V3(0, 0, 1), G: new V3(), bonus: 1, kc: 0, kr: 0, kx: 0, fp: 0, kf: 0, kp: 0, ks: 0 };
-    { const o = this.opp, dd = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); st.lm = clamp((dd - .62) / .4, .15, 1); if (tgt === 'leg') st.lm *= clamp((dd - .9) / .5, .2, 1); if (d.lunge > .3 && d.limb === 'h') st.lm = Math.min(st.lm, bigLungeLm(dd, d.lunge)); } // 바짝 붙어 있으면 상체를 내밀 공간이 없다: 체중 이동을 줄인다
+    { const o = this.opp, dd = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); st.lm = clamp((dd - .62) / .4, .15, 1); if (tgt === 'leg') st.lm *= clamp((dd - .9) / .5, .2, 1); else if (d.path === 'kick' && d.stepz) st.lm *= clamp((dd - 1.1) / .4, .2, 1); if (d.lunge > .3 && d.limb === 'h') st.lm = Math.min(st.lm, bigLungeLm(dd, d.lunge)); } // 바짝 붙어 있으면 상체를 내밀 공간이 없다: 체중 이동을 줄인다
     if (this.counterT > 0) { st.st *= .8; st.bonus = 1.3; this.counterT = 0; }
     { const w = d.limb === 'f' ? this.legW(st.li) : this.armW(st.li); if (w > 0) { st.st *= 1 + .25 * w; st.rc *= 1 + .2 * w; } } // 다친 팔다리는 느리다
     if (this.slipT < .5) st.bonus = Math.max(st.bonus, 1.25);
@@ -374,9 +374,11 @@ class Fighter {
       if (this.ft[st.li].t < 1) { st.G.copy(this.pose.f[st.li]).addScaledVector(this.pv.f[st.li], .02); if (st.G.y < .07) st.G.y = .07; } else st.G.copy(this.ft[st.li].p); this.ft[st.li].t = 1;
       // 뒷발 킥: 앞발을 바깥 사선 앞으로 먼저 내딛어 골반이 열리고 무게중심이 디딤발 위로 온다(코칭 글의 '스텝 앤 피벗')
       const sp = this.ft[1 - st.li];
+      // 미들킥·하이킥도 경기 거리(골반 사이 1.13m)에서는 공간이 모자라 상체가 뒤로 45° 꺾이고 다리가 접혀 상대 몸을 파고들거나(미들킥)
+      //   거의 수직으로 올라갔다(하이킥, 도끼 차기처럼). 몸통은 1.3m, 머리는 1.4m 거리가 되도록 뒤로 빠지며 차고, 앞으로 내미는 체중 이동(lunge)도 줄인다
       // 0.9m보다 가까우면 라운드킥(뒷발)을 찰 공간이 없어 발이 자기 엉덩이 옆을 지나며 다리가 다 접히고 무릎이 뒤집혔다(0.6m 0.23).
       // 실제처럼 디딤발을 그만큼 뒤로 딛고, 무릎을 접어 올리는 동안(st의 70%) 몸도 뒤로 빼서 거리를 만든다(최대 0.3m)
-      { const o = this.opp, dd = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); st.bk = d.path === 'kick' && d.stepz ? (st.tgt === 'leg' ? clamp(1.3 - dd, 0, .35) : clamp(.9 - dd, 0, .3)) : st.tgt === 'calf' ? -clamp(dd - 1.0, 0, .3) : 0; st.bkU = 0; } // 카프킥은 멀면(1.0m 넘게) 그만큼 미끄러져 들어가며 찬다(최대 0.3m) // 로우킥은 1.3m 안이면 물러나며 찬다: 1.1m에서 파고들면 엉덩이가 상대 허벅지 0.5m 앞까지 가 다리를 못 펴고 무릎이 접힌 채 엉덩이 위로 솟았다(니킥 모양)
+      { const o = this.opp, dd = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); st.bk = d.path === 'kick' && d.stepz ? (st.tgt === 'leg' ? clamp(1.3 - dd, 0, .35) : st.tgt === 'head' ? clamp(KBK_H - dd, 0, .4) : clamp(KBK_B - dd, 0, .35)) : st.tgt === 'calf' ? -clamp(dd - 1.0, 0, .3) : 0; st.bkU = 0; } // 카프킥은 멀면(1.0m 넘게) 그만큼 미끄러져 들어가며 찬다(최대 0.3m) // 로우킥은 1.3m 안이면 물러나며 찬다: 1.1m에서 파고들면 엉덩이가 상대 허벅지 0.5m 앞까지 가 다리를 못 펴고 무릎이 접힌 채 엉덩이 위로 솟았다(니킥 모양)
       if (st.bk < 0 && sp.t >= 1) { // 카프킥 미끄러져 들어가기: 디딤발(뒷발)을 그만큼 끌어 붙인다. 몸 기준점만 옮기면 골반이 제자리 디딤발 위에 남아 발이 목표에 못 미쳤다
         const fw = fwdV(this.yaw, _f1); sp.a.copy(sp.p); sp.b.set(sp.p.x - fw.x * st.bk, .07, sp.p.z - fw.z * st.bk); sp.t = 0; sp.air = false; sp.d = st.st * .5;
       }
