@@ -115,7 +115,7 @@ function gsArm(gr, f, o, gs, st, ext) {
   const lean = Math.min(top || cl ? (ed ? 1.25 : el ? 1 : .75) : .75, (cl ? .04 : .15) + gs.sf * (ed ? 2.4 : 1.7)), Q = _gb.copy(P.pq).multiply(P.sp);
   const tl = _ga[1].subVectors(tgt, P.pel).applyQuaternion(_gc.copy(Q).conjugate()), hl = Math.hypot(tl.x, tl.z) || 1, ax = _ga[2].set(tl.z / hl, 0, -tl.x / hl);
   P.sp.multiply(_gq.setFromAxisAngle(ax, lean * (hit - .25 * wd)));
-  P.sp.multiply(_gq.setFromAxisAngle(UPV, s * (cl ? .3 : .5) * (.7 * wd - hit) * (top || cl ? 1 : .7)));
+  P.sp.multiply(_gq.setFromAxisAngle(UPV, s * (cl ? (el ? .8 : .3) : .5) * (.7 * wd - hit) * (top || cl ? 1 : .7)));
   const pd = _ga[3].subVectors(tgt, P.pel).setY(0); if (pd.lengthSq() > 1e-4) P.pel.addScaledVector(pd.normalize(), (cl ? .03 : .055 + Math.min(ed ? .2 : .12, gs.sf * (ed ? .5 : .3))) * hit);
   P.pel.y += (top && !cl ? .03 * wd : 0) - (cl ? .01 : .035) * hit;
   // 손: 당길 때는 어깨 옆·뒤로

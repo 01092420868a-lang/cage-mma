@@ -1,4 +1,4 @@
-const MVF = .2, MVL = .15, MVH = .04, MVB = .9, MVP = .93, MVU = .005, MVD = .022, TDA = 300, KFF = [1.8, .75, .5], GRW = .8, XKD = .3, KFK = [1.5, .82, .3], KFR = [1.6, .79, .2], KFL = [1.8, .88, .5], KTA = .35, LKF = 30, HFE = .85, KTW = 2.5, PGC = .04, PVL = .035, PVB = .12, _pvb = new V3(); // 이동 중 통통 튀기: 걸음 늘림, 두 발 겹침, 함께 딛는 시간(s), 세기, 앞발이 떠날 때의 위상, 올라가는·눌리는 높이(m)
+const MVF = .2, MVL = .15, MVH = .04, MVB = .9, MVP = .93, MVU = .005, MVD = .022, TDA = 300, KFF = [1.8, .75, .5], GRW = .8, XKD = .3, KFK = [1.5, .82, .3], KFR = [1.6, .79, .2], KFH = [1.2, .78, 0], KFL = [1.8, .88, .5], KTA = .35, LKF = 30, HFE = .85, KTW = 2.5, PGC = .04, PVL = .035, PVB = .12, _pvb = new V3(); // 이동 중 통통 튀기: 걸음 늘림, 두 발 겹침, 함께 딛는 시간(s), 세기, 앞발이 떠날 때의 위상, 올라가는·눌리는 높이(m)
 'use strict';
 // 3차 베지어를 길이 비율 f만큼 간 곳의 매개변수. 매개변수를 그대로 쓰면 조절점 간격에 따라 발이 빨라졌다 느려졌다 한다
 const _baL = new Float64Array(17), _baP = new V3(), _baQ = new V3();
@@ -589,7 +589,7 @@ class Fighter {
       // 무릎·발이 튀었다(팁킥 0.18). 끝 기울기가 m인 3차 곡선(시작 기울기 0)으로 바꿔 두 단계의 발 속도를 잇는다
       // 킥(돌려차기·앞차기): 전에는 발이 준비 중간에 가장 빠르고 목표 앞에서 미리 느려져, 맞는 순간 속도가 최고 속도의 35~59%였다(갖다 대고 미는 모양).
       //   준비 끝 진행도를 FE로 낮추고 끝 속도(m)를 높여 닿을 때까지 빨라지게 한다. 두 구간(kc·kx) 사이에서 발이 멈칫하지 않게 뻗는 구간도 일찍(xf) 시작한다
-      { const sn = st.d.path === 'kick' || st.d.path === 'front' || st.d.path === 'back', kf = st.d.path === 'front' || st.d.path === 'back' ? KFF : st.d.tgt === 'leg' ? KFL : rk && !st.d.lead ? KFR : KFK, xf = sn ? x0 * kf[2] : x0, x = clamp((v - xf) / (1 - xf), 0, 1), m = sn ? kf[0] : clamp(.12 * (1 - x0) * (1 - u0) * st.st / (.88 * (1 - ka) * (st.ac || .1)), 0, 1), FE = sn ? kf[1] : .88;
+      { const sn = st.d.path === 'kick' || st.d.path === 'front' || st.d.path === 'back', kf = st.d.path === 'front' || st.d.path === 'back' ? KFF : st.d.tgt === 'leg' ? KFL : rk && !st.d.lead ? st.d.tgt === 'head' ? KFH : KFR : KFK, xf = sn ? x0 * kf[2] : x0, x = clamp((v - xf) / (1 - xf), 0, 1), m = sn ? kf[0] : clamp(.12 * (1 - x0) * (1 - u0) * st.st / (.88 * (1 - ka) * (st.ac || .1)), 0, 1), FE = sn ? kf[1] : .88;
         st.fE = FE; if (sn) st.fS = FE * (1 - ka) * m / ((1 - xf) * (1 - u0) * st.st);
         st.fp = FE * (ka * st.kc + (1 - ka) * ((3 - m) * x * x + (m - 2) * x * x * x)); }
     } else if (st.ph === 1) { st.kc = st.kx = 1; st.kr = st.d.path === 'kick' && st.d.turn > 1.3 ? sstep((T / st.st - .15) / .9) : 1; { const w = clamp((T - st.st) / st.ac, 0, 1); st.fp = st.fS ? st.fE + (1 - st.fE) * (1 - Math.pow(1 - w, clamp(st.fS * st.ac / (1 - st.fE), 1, 8))) : .88 + .12 * w; } }
@@ -1611,7 +1611,9 @@ class Fighter {
             // 가까이서 차면 다리 길이만큼 펴는 것이 발을 목표 너머 40cm까지 밀어 정강이가 상대 다리·몸을 뚫었다.
             // 다리 킥은 엉덩이→목표 방향으로 본 발의 거리가 목표 거리 + 여유(음수, 표면에서 멈춤)를 넘지 않게 펴기를 줄인다(하이·미들킥은 무릎이 튀어 그대로 둔다)
             const lk = st.tgt === 'leg' || st.tgt === 'calf', kc = lk ? Math.max(1, (_f2.length() + (st.tgt === 'leg' ? .18 : KICK_PEN)) / Math.max(al, .3) / hz) : kh; // 로우킥은 목표 중심까지 편다(발 앞 17cm에서 멈추면 무릎이 90° 접힌 채 맞았다). 맞는 순간 발이 멈춰 더 들어가지 않는다
-            P.f[i].set(H.x + v.x * Math.min(kh, kc), P.f[i].y, H.z + v.z * Math.min(kh, kc));
+            // 두 한계(다리 길이의 원, 목표 앞에서 멈추는 선)가 바뀌는 모서리에서 발이 한 프레임에 45° 꺾여 튀었다(로킥 0.14, 카프킥): 0.45m 폭으로 둥글게 잇는다
+            let km = Math.min(kh, kc); if (lk) { const w = .45 / hz, q = clamp(.5 + .5 * (kc - kh) / w, 0, 1); km = Math.max(1, lerp(kc, kh, q) - w * q * (1 - q)); }
+            P.f[i].set(H.x + v.x * km, P.f[i].y, H.z + v.z * km);
           }
         }
       }
