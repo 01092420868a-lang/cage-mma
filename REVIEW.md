@@ -1,14 +1,178 @@
 # Movement & Animation Review
 
-## 2026-12-26 (Pass 2) — v0.12.265 (`c28a569`)
+## 2026-12-27 (Pass 3) — v0.12.299 (`4bba6a2`)
 
-> **Review method:** Live browser playtest of `https://01092420868a-lang.github.io/cage-mma/` — one full Kickboxing fight (3-round ring rules, completed 2R 0:34 via 3-knockdown TKO) and one full MMA fight (3-round octagon rules, completed 3R 1:30 via Unanimous Decision) — cross-checked with kinematic and code analysis of `origin/main` (`v0.12.265`, `c28a569`). Note: no version string is shown in the live UI.
+> **Review method:** Code-only and Node.js kinematic audit of `origin/main` (`v0.12.299`, `4bba6a2`) across `src/body.js`, `src/fighter.js`, `src/grapple.js`, `src/mocap.js`, `src/moves.js`, `src/arena.js`, `src/camera.js`, `src/game.js`, and `src/input.js` (browser playtest skipped per request).
 
 ---
 
 ### Kickboxing
 
-#### 1. [OPEN] New Mocap Stances (`src/mocap.js`) Are Over-Bladed / Low-Guard and Break Kick Hip Rotation
+#### 1. [OPEN] New Human Rig (`src/body.js`) Discards All Independent Head Roll (`fk.hr`, Slips, Rocked Tilt, and `v0.12.288` `kickHead`)
+
+- **What you saw:**
+  - Directly evaluating `solvePose()` (`src/body.js`, lines 329–332) into `Mannequin.update()` (`src/body.js`, line 469) on the new `v0.12.295` human mesh shows that **100% of head Z-roll relative to the chest is visually erased** on the rendered head, eyes, and hair shells:
+    - Heavy hook / head-kick impact roll (`fk.hr = 0.45 rad` / `25.8°`): intended head roll `-25.4°` → **rendered `0.0°`** (`25.3°` error).
+    - Lateral slip roll (`lat * 0.2`): intended `-11.0°` → **rendered `0.0°`**.
+    - Rocked stagger roll (`rk * 1.6`): intended `-19.6°` → **rendered `0.0°`**.
+    - Roundhouse kick torso lean (`39.7°` sideways chest tilt): `kickHead()` (`v0.12.288`, `HTL = 0.45`) intends `17.2°` head tilt, **yet `Mannequin.update()` renders `35.0°`** (`17.9°` roll discrepancy, locking the head's roll rigidly to the leaning shoulders).
+- **Why it is wrong:**
+  - When a real kickboxer takes a hook or high kick to the jaw, the skull rolls sharply sideways off the neck; when slipping or leaning into a roundhouse kick, the vestibulo-ocular reflex stabilizes the head ~40–50% flatter than the torso to keep the eyes level on the opponent. Locking the skull's X-axis rigidly to the ribcage makes the new realistic human head look bolted to the shoulders—and undoes both Pass 1 #5's hit-roll fix and `v0.12.288`'s `kickHead()` work—while approaching a `frameZX` flip singularity whenever the head yaws near `90°` relative to the chest.
+- **Likely cause:**
+  - `src/body.js` — `solvePose()` (lines 331–332) reduces the solved head quaternion `_hq` to only two points (`J.HEAD` and `J.NOSE = HEAD + _hq * (0, 0, 0.12)`). Rotating `(0, 0, 0.12)` around Z produces zero change to `NOSE - HEAD`.
+  - `src/body.js` — `Mannequin.update()` (line 469) then reconstructs `b.head.quaternion` via `frameZX(Jt[J.NOSE] - Jt[J.HEAD], _bc, b.head.quaternion)` where `_bc` is the **chest's X-axis** (`qC * (1, 0, 0)`), forcing the skull's lateral axis to remain coplanar with the shoulders.
+- **Suggested fix:**
+  - Pass the full solved world head quaternion `_hq` (or store a third head-up vector / `headQ` on `Fighter` and propagate it through `solvePose()` / `jb` / `Ragdoll`) directly into `Mannequin.update()` instead of calling `frameZX(NOSE - HEAD, chestX)`, restoring full 3-DOF head pitch/yaw/roll with zero `90°` gimbal singularity.
+
+#### 2. [OPEN] Bouncy Moving Step (`v0.12.297`) Sends Both Feet Airborne for ~50% of Walking, With `5.3 cm` Planted-Foot Lift and `20 mm` Landing Slide
+
+- **What you saw:**
+  - Simulating steady-state `v0.12.297` movement (`hopTick` + `updateFeet`) at full walking speed (`2.2 m/s`):
+    - **Forward walk:** both feet are simultaneously scheduled off the floor (`ft[0].t < 1 && ft[1].t < 1`) for **`50.7%`** of frames (`71/140`), both ankles stay simultaneously `> 11.5 cm` above the mat for **`30.7%`** of frames, pelvis height swings `7.1 cm` (`91.9–98.9 cm`), planted-foot IK reach miss reaches **`5.0 cm`**, and landing-frame horizontal slide reaches **`20.1 mm`**.
+    - **Sideways walk:** **`48.6%`** double-air (`27.9%` both ankles `> 11.5 cm`), **`5.3 cm`** planted-foot IK miss, and **`18.9 mm`** landing slide (matching `DEVLOG.md`'s jump from `13 → 22 mm`).
+- **Why it is wrong:**
+  - Real kickboxers bounce lightly on the balls of their feet in place, but when moving forward or laterally across the ring they use a grounded **push-step**—driving off the trailing foot while the lead foot glides low, planting the lead foot before drawing the trailing foot up. Spending half of every stride with both feet airborne turns crisp ring footwork into continuous kangaroo hopping and leaves the fighter disconnected from the canvas whenever a strike starts mid-step.
+- **Likely cause:**
+  - `src/fighter.js` — `Fighter.updateFeet()` (lines 981–986) sets `lap = ld ? 0 : .65 * pu + MVL * hbs` (`0.65 + 0.15 = 0.80` overlap!), releasing the trailing foot when the lead foot is only 20% through its arc so both feet spend ~`0.14 s` airborne together every step cycle.
+  - `src/fighter.js` — `Fighter.buildStand()` (lines 1082–1085, 1194–1195) stacks `BOB_H * sin²` on top of `hmv * MVU` (`7.1 cm` vertical swing, pulling planted feet `5.0–5.3 cm` off target) and applies `ffv` lead right up to touchdown, driving the `20 mm` landing-frame slide.
+- **Suggested fix:**
+  - Reduce moving foot overlap `lap` to `<= 0.30` (keep at least one foot planted through >=70% of each stride), generate the moving bounce from grounded knee/ankle flexion (`MVD` dip + grounded heel lift) rather than double-air flight, and taper `ffv` lead (`line 1195`) to `0` across `F.t > 0.8` to eliminate landing-frame slide.
+
+#### 3. [OPEN] Mocap Kicks & `v0.12.299` Acceleration Curves: `clipLimb` Bypasses Contact on Retraction (`10.3 cm` Chest Clip on `fkick`), `rteep` Twists Standing Knee `73.3°`, and Low Kick Spikes to `143 mm` Pop
+
+- **What you saw:**
+  - **Post-contact penetration (`fkick`, `teep`, `rteep`):** During Jumping Front Kick (`fkick`) retraction (`ph = 2`), the kicking foot cuts **`10.3 cm` straight inside the opponent's torso/chest** (`teep` `6.9 cm`, `rteep` `5.7 cm` at `ph = 1`).
+  - **Standing knee inversion (`rteep`):** On Rear Teep (`Kicking_2`), the standing left knee points **42° inward** (`kp = (0.70, -0.64)`) while the standing toes point **43° outward** (`td = (0.52, +0.48)`), holding a **`73.3°` standing knee-to-foot twist** across 19 consecutive frames (and `rhead`/`rbody`/`swk`/`fkick` still twist `39.7°–44.3°`).
+  - **Impact foot pop (`v0.12.299` `KFL`/`KFK`/`KFF`):** Low kick (`rkick`) spikes to **`143 mm/frame²`** foot acceleration at impact (`ph = 1, f = 15`), matching `DEVLOG.md`'s report that Kickboxing big pops (`>110 mm`) **nearly doubled from `16–18` to `34` per 100k frames** in `v0.12.299`.
+- **Why it is wrong:**
+  - A retracting kick must clear around or drop off the opponent's torso rather than passing 10 cm through their ribs; a standing leg's knee and toes must track in the same anatomical hinge plane (never cross-twisted 73°); and accelerating a low kick into a hard `ph = 1` braking curve produces a sharp robotic ankle jerk at impact instead of clean follow-through damping.
+- **Likely cause:**
+  - `src/fighter.js` — `Fighter.buildStand()` (lines 1305–1306) calls `this.clipLimb(P, st)` **after** `this.strikePose(P, duck)`. Because `softContact()`/`shinContact()` run inside `strikePose()`, `clipLimb()`'s weight surging back up to `0.90` during retraction (`line 1362`) overwrites the contact-clamped `P.f[i]` back toward the raw Mixamo hip-relative trajectory, pulling `fkick`'s foot into the opponent's chest.
+  - `src/fighter.js` — `Fighter.clipArms()` (line 1357) overwrites the standing leg's aligned `P.kp[i]` and `P.td[i]` with Mixamo `Kicking_2`'s raw `c.kp[i]` and `c.td[i]`, whose knee pole and toe vector diverge by `>70°`.
+  - `src/fighter.js` — `Fighter.kickPhase()` (lines 577–580) uses `KFL = [1.8, .88, .5]`, pushing `st.fS * st.ac / (1 - st.fE)` up against the `8` exponent clamp in `Math.pow(1 - w, ...)`, causing abrupt deceleration within the first 1–2 frames of `ph = 1`.
+- **Suggested fix:**
+  - Run a final `softContact()`/`shinContact()` pass **after** `clipLimb()` (line 1306) so mocap blending never pulls a kicking foot back inside the opponent's body.
+  - In `clipArms()` (line 1357), align standing `P.kp[i]` horizontally with `P.td[i]` (clamping horizontal divergence to `<= 20°`) instead of copying mismatched Mixamo standing knee/toe poles.
+  - Soften `KFL[0]` (`1.8 → 1.35`) / `KFL[1]` (`0.88 → 0.82`) and cap the `ph = 1` braking exponent around `4` so kicks accelerate to impact without doubling `>110 mm` ankle/knee pops.
+
+#### 4. [OPEN] Spinning Strikes (`sbf`, `bsk`) Skate the Pivot Foot `54.7 cm` Flat on the Mat, and Keyboard `ArrowDown + K/L` Still Pre-Ducks Into Knees & Oblique Kicks
+
+- **What you saw:**
+  - While `sbf` now lifts its rear foot (`9 cm / 5 cm`), **both `sbf` and `bsk` still drag their pivot foot (`L.p`) `54.7 cm` horizontally in a flat circle at `y = 0.07 m`** without ever lifting (`bsk`'s rear foot also sits flat at `7.0 cm` until chambering).
+  - Holding `ArrowDown` (`ry = -1`) for `0.15 s` before pressing `K` or `L` (`obliq` / `rknee`) still drops `this.lean.y` to **`-0.92`** (`pelY = 83.6 cm`, full duck) on frame 0 of the strike before popping back upright over the next `~0.1 s`.
+- **Why it is wrong:**
+  - Real kickboxers throwing a spinning backfist or spinning back kick **pivot in place on the ball of the lead foot** (or take one deliberate lifted step across)—a grounded foot never skates half a meter sideways across the canvas. Likewise, knees and oblique kicks should launch tall through the hips rather than ducking down and snapping upright mid-chamber.
+- **Likely cause:**
+  - `src/fighter.js` — `Fighter.updateStand()` (lines 293–298) shifts the spin center 30% off `L.p` (`px = L.p.x + (this.pos.x - L.p.x) * .3`) and rigidly orbits `L.p` at `y = 0.07` (`F.t = 1`), producing a `54.7 cm` flat circular drag across the floor.
+  - `src/fighter.js` — `Fighter.updateStand()` (line 303) clamps `ry = Math.max(0, ry)` only *after* `this.strike` has already started, while `startStrike()` never damps pre-existing `this.lean.y < 0` on `obliq`/`rknee`/`bsk`/`fknee`.
+- **Suggested fix:**
+  - For `s360` moves, either pivot directly on `L.p` (managing distance via a brief pre-spin step-back rather than orbiting `L.p` flat on the canvas) or add a deliberate small pivot-hop (`+4–6 cm` arc on `L.p.y`) so the pivot foot breaks mat contact cleanly instead of skating `55 cm`.
+  - In `startStrike()`, damp `this.lean.y` immediately (`this.lean.y *= 0.25`) whenever a `d.limb === 'f'` or `d.s360` strike begins so `ArrowDown` doesn't pre-duck knees and oblique kicks.
+
+#### 5. [OPEN] Ring Corner Posts Vanish Completely While Adjacent 4-Strand Ropes Stay 100% Opaque Floating in Mid-Air (`src/arena.js`)
+
+- **What you saw:**
+  - Evaluating `Octagon.update()` (`src/arena.js`, lines 228–238) at standard Broadcast (`x = 0.8, z = 3.3` or `x = 0.0, z = 3.55`) and corner-backed Shoulder (`x = 1.5, z = 3.35`) camera positions:
+    - The near-side rope wall `+Z` fades completely (`panel(+Z).o = 0.00`), while the perpendicular wall `+X` remains **`panel(+X).o = 1.00`** (100% opaque).
+    - Because the corner post computes `q.o = min(panel(+X).o, panel(+Z).o)² = 0.000` and hides itself (`q.p.visible = q.o > .04`), **the corner post and colored turnbuckle pad disappear completely while all 4 horizontal ropes on the `+X` wall remain 100% solid opaque ending abruptly as chopped-off rods in mid-air**.
+- **Why it is wrong:**
+  - Ring ropes are tensioned directly into the corner turnbuckles; hiding the corner post whenever *either* adjacent wall fades breaks spatial grounding in every near-rope camera angle.
+- **Likely cause:**
+  - `src/arena.js` — `Octagon.update()` (line 238) sets `o = Math.min(this.panels[q.a[0]].o, this.panels[q.a[1]].o)` and `q.o = o * o`. As soon as the camera backs behind `+Z` (even centered at `x = 0`, over 3 m away from the corner posts!), both `+Z` corner posts vanish while the `+X` and `-X` ropes stay 100% opaque.
+- **Suggested fix:**
+  - Compute each ring corner post's opacity from its **own** camera proximity / sightline obstruction (only fading a post when the camera is close to that corner or looking directly past it, or using `Math.max(p0.o, p1.o)` gated by post-to-camera distance) so side-wall ropes stay anchored to visible posts.
+
+---
+
+### MMA
+
+#### 1. [OPEN] Ground Transitions Still Clip `14.5–28.1 cm` Through Torsos & Thighs — Including `MOUNT → SIDE` Missing From `ARC`/`ARCP` Entirely
+
+- **What you saw:**
+  - Auditing all 18 non-standup ground transitions in `GT` (`src/moves.js`) with `ARC`/`ARCP` (`src/grapple.js`, lines 141–180) on `v0.12.299`:
+    - **`MOUNT → SIDE` (`사이드로`)** has **no `ARC` or `ARCP` entry at all**, causing **`16.6 cm` thigh-through-thigh penetration** (`u = 0.40`).
+    - **`SIDE → HALF`** (`16.0 cm`) and **`SIDE.bot → HALF`** (`16.4 cm`) are **missing from `ARCP`** during the struggle preview.
+    - Even transitions *with* `ARC` entries still clip severely mid-transition: **`MOUNT.bot → GUARD` bridge sweep (`28.1 cm` torso-torso)**, **`HALF.bot → HALF` sweep (`23.3 cm`)**, **`MOUNT → BACK` (`23.3 cm`)**, **`BACK → MOUNT` (`23.3 cm`)**, **`GUARD.bot → MOUNT` sweep (`23.0 cm`)**, **`SIDE.bot → GUARD` (`20.1 cm`)**, **`GUARD → SIDE` (`16.8 cm`)**, **`GUARD → HALF` (`16.4 cm`)**, **`HALF → MOUNT` (`15.9 cm`)**, and **`SIDE → MOUNT` (`14.8 cm`)**—where `ARC['SIDE.top.MOUNT']` (line 150) actually applies **`-0.15 m` downward** to Top's right foot instead of lifting it over Bottom's abdomen!
+- **Why it is wrong:**
+  - Real MMA/BJJ transitions depend on physical clearance: lifting the crossing leg *high over* the opponent's hips/stomach on `SIDE ↔ MOUNT` and `HALF → MOUNT`, opening the guard legs early on `GUARD → SIDE/HALF`, and rolling an opponent *over* the shoulder rather than passing torso-through-torso on sweeps.
+- **Likely cause:**
+  - `src/grapple.js` — `ARC`/`ARCP` (lines 141–180) apply small static 19-float offsets (`±0.05–0.20 m`) onto linear `Pose.toward()` interpolation; `MOUNT.top.SIDE` is absent from both tables, `SIDE.top.HALF` and `SIDE.bot.HALF` are absent from `ARCP`, and `ARC['SIDE.top.MOUNT']` pushes Top's right foot downward (`-0.15 m`) into the mat rather than clearing Bottom's waist.
+- **Suggested fix:**
+  - Add `MOUNT.top.SIDE` to `ARC`/`ARCP` (and `SIDE.top.HALF` / `SIDE.bot.HALF` to `ARCP`), replace the downward `-0.15` foot offset on `SIDE ↔ MOUNT` and `HALF → MOUNT` with a true high-step clearance arc (`Q.f[crossing].y += 0.38..0.45 m`, `Q.kp[crossing].y += 0.6`), and add a brief torso-capsule repulsion pass during sweeps (`swT`) so bodies roll around rather than through each other.
+
+#### 2. [OPEN] Static `BACK` (`11.4 cm` Shin-Through-Thigh), `CLINCH` (`5.7 cm` Chest Overlap + Forehead Clip), `MOUNT` (`6.9 cm`), and Remaining Submissions (`5.2–8.5 cm`) Still Interpenetrate
+
+- **What you saw:**
+  - Measured on settled static positions and all 17 submission slots with `SUBP` (`src/grapple.js`) in `v0.12.299`:
+    - **Static `BACK`:** Top's shins still cut **`11.4 cm`** straight through Bottom's thighs (`3.1 cm` centerline distance vs. `14.5 cm` combined shin+thigh radius).
+    - **Static `CLINCH`:** Fighters still stand at `±0.27 m` (`0.54 m` apart) with `pitch = 0.38` and zero lateral head offset, producing **`5.7 cm` chest-into-chest overlap** (`24.3 cm`) and **`20.5 cm` head-center distance** (forehead-into-forehead clipping).
+    - **Static `MOUNT`:** `6.9 cm` torso-torso overlap (`23.1 cm`).
+    - **Submissions with `SUBP`:** While `GUARD` Armbar (`0.5 cm`), `MOUNT` Arm Triangle (`4.2 cm`), and `BACK` RNC (`0.0 cm`) are fixed, **`SIDE` Arm Triangle (`8.5 cm` torso-torso)**, **`HALF` bot Kimura (`7.1 cm` thigh-thigh)**, **`BACK` Body Triangle Armbar (`7.0 cm` shin-thigh)**, **`SIDE` Americana (`6.4 cm` torso-torso)**, **`GUARD` bot Kimura (`5.3 cm`)**, and **`MOUNT` Armbar (`5.2 cm`)** still visibly interpenetrate.
+- **Why it is wrong:**
+  - Real back-control hooks tuck inside the inner thighs/hip crease rather than bisecting the femurs; real clinch fighters work ear-to-ear (head-to-temple) at ~`0.62–0.66 m` spacing instead of fusing foreheads and chests; and side-control submissions apply chest pressure against the far shoulder/ribcage rather than sinking `6–8.5 cm` inside the opponent's torso.
+- **Likely cause:**
+  - `src/grapple.js` — `buildPos()` `case 'BACK'` (lines 80–91) sets `tp.f` at `y = +0.27` above `HIPL/R` while Bottom's knees sit at `y ≈ 0.36`, routing Top's shins straight across Bottom's thighs; `case 'CLINCH'` / `clinchPose()` (lines 93–95, 314–316) retains `±0.27 m` spacing and centered `hq`; `subPose()` / `SUBP` (lines 184–194, 265–305) leave `SIDE` Arm Triangle and Americana pelvices too close to `df`'s chest and inherit `BACK`'s shin-thigh clip in Body Triangle Armbar.
+- **Suggested fix:**
+  - In `BACK`, flex Bottom's knees wider (`bp.f` X = `±0.28`, Z = `0.62`) and tuck Top's hooks cleanly inside the inner thighs (`±0.10, y = 0.20, z = 0.42`) with knees outside Bottom's hips. In `CLINCH`, widen spacing to `±0.32 m` with `±0.06 m` opposing lateral head offsets (ear-to-ear). Add `+0.08–0.10 m` vertical/lateral pelvis clearance in `SUBP` for `SIDE` Arm Triangle / Americana and widen trapped-leg clearance on `HALF` bot Kimura.
+
+#### 3. [OPEN] Ground & Clinch Elbows Still Whiff `18–27 cm` Short of the Head at Impact, and Bottom Guard Elbows Silently Turn Into Short Punches While Dealing Full Damage
+
+- **What you saw:**
+  - Multi-frame runtime simulation of `Grapple.update()` + `gsArm()` (`src/grapple.js`, lines 102–134) shows that even after `gsArm()` added wind-up and folded-arm posture, ground/clinch elbows still stop well short in empty air at the exact impact frame (`gs.t >= st`):
+    - **`GUARD` top elbow:** elbow joint is **`24.1 cm`** from Bottom's head center (`min 19.3 cm`, ~`9 cm` visible air gap).
+    - **`SIDE` top elbow:** **`25.0 cm`** at hit (`min 18.5 cm`, ~`10 cm` air gap).
+    - **`HALF` top elbow:** **`20.8 cm`** at hit (`min 19.7 cm`, ~`6 cm` air gap).
+    - **`CLINCH` top / bot elbow:** **`22.9 cm` / `27.1 cm`** at hit—the **hand (`15.2 / 18.3 cm`) is still closer to the head than the elbow**.
+    - **`GUARD` bot elbow:** triggers `gs.far = true` (lines 111–112), **silently replacing the elbow button (`LB + X/Y`) with a punch** that still stops **`20.9 cm`** short of Top's head (`min 17.6 cm`), while `gsHit()` (lines 415–434) deals full unconditional elbow damage (`GS_DMG.GUARD.bot.elbow = 4`).
+    - Bottom punches in `GUARD` (`23.3 cm`) and `MOUNT` (`19.2 cm`) similarly land full damage while punching empty air.
+- **Why it is wrong:**
+  - Real MMA ground elbows from Guard, Half, and Side drop the torso low enough to drive the point of the elbow across the opponent's brow/cheek; clinch elbows step the shoulder into the jaw; and bottom Guard elbows break Top's posture down with a collar tie before slashing—never swinging 20–25 cm short in air while opening cuts.
+- **Likely cause:**
+  - `src/grapple.js` — `gsArm()` (lines 111–128) adds `tgt.y += .13` on top elbows (pushing the target `13 cm` above head center), caps `lean` at `1.0 rad` (`0.45 rad` for bottom), and places the elbow strictly along `S + DIM.up * dir` (`31 cm`) while the shoulder stays `45–50 cm` away; meanwhile `updateGS()` (line 412) fires `gsHit()` purely on a timer (`gs.t >= st`) without accounting for `blendK = 9` spring lag or verifying spatial reach.
+- **Suggested fix:**
+  - Reduce the `tgt.y` offset on top elbows (`+0.13 → +0.05 m`) and drop Top's pelvis/chest closer during `GUARD`/`HALF`/`SIDE` elbows (and step/rotate the shoulder forward in `CLINCH`) so `|S - tgt| <= 0.35 m` by impact. For `GUARD` bot elbows, pull Top's posture down (`o.tp.sp` pitch forward via Bottom's non-striking hand) instead of setting `gs.far = true` to downgrade into a punch, and delay `gsHit()` by ~`0.04 s` (or sync to peak pose reach) so visual contact matches audio/FX.
+
+#### 4. [OPEN] New Human Mesh (`src/body.js:469`) Also Erases All Grappling & Standing MMA Head Roll (Choke Defense, Clinch Head Position, Takedown/GnP Head Snaps)
+
+- **What you saw:**
+  - Because `Mannequin.update()` (`src/body.js`, line 469) reconstructs `b.head.quaternion` via `frameZX(Jt[J.NOSE] - Jt[J.HEAD], chestX)`, **all independent head roll is erased in MMA grappling and stand-up** just as in Kickboxing (Kickboxing #1):
+    - Head-position battles in clinch/takedowns, slip/duck roll (`lat * 0.2`), GnP jaw impacts, and submission neck twists (RNC, Arm Triangle, D'Arce, Guillotine) lose their Z-roll relative to the chest.
+    - Whenever a grappler's head turns strongly sideways (`75°–90°` relative to the chest, e.g., defending an arm triangle or looking over the shoulder during a scramble/sprawl), `NOSE - HEAD` approaches parallel to `chestX`, making `frameZX`'s cross product `_z × chestX` ill-conditioned and prone to sudden head-roll snaps.
+- **Why it is wrong:**
+  - Expressive 3-DOF neck pitch, yaw, and roll are essential to reading head pressure on takedowns, chin-tuck / ear-to-shoulder choke defense, and heavy ground-and-pound snaps on the new realistic human model.
+- **Likely cause:**
+  - `src/body.js` — `solvePose()` (lines 331–332) discards head roll when projecting `_hq` onto `J.HEAD` and `J.NOSE`, and `Mannequin.update()` (line 469) locks `b.head.quaternion`'s horizontal axis to `chestX`.
+- **Suggested fix:**
+  - Carry the full solved world head quaternion `_hq` (or a head-up marker joint) from `solvePose()` / `jb` / `Ragdoll` into `Mannequin.update()` so `b.head.quaternion` renders true 3-DOF orientation across standing, clinch, takedowns, and submissions.
+
+#### 5. [OPEN] MMA `LB + RB` Special-Move Chord Conflicts With Hook/Uppercut Modifiers, and `Game.pounce()` Still Warps Cage-Side Knockdowns `1.0 m` Inward
+
+- **What you saw:**
+  - **MMA `LB + RB` specials (`v0.12.290`):** Exposing all 8 Kickboxing specials in MMA via **`LB + RB`** (keyboard **`U + O`**) + **`RS↓`/`RS↑`** (`ArrowDown`/`ArrowUp`) + face button (`J/I/K/L`) requires a 4-key simultaneous chord (`U + O + ArrowDown + L` for Flying Knee, `U + O + ArrowUp + L` for Jumping Front Kick). Pressing or releasing `LB` or `RB` even 1 frame early silently fires a normal **Hook** (`LB`) or **Uppercut** (`RB`), holding `ArrowDown` pre-ducks into `lean.y = -0.92`, and standard laptop keyboards suffer 3-key rollover ghosting on `U + O + Arrow + K/L`.
+  - **Cage-side `pounce()` warp (`src/game.js`, lines 112–115):** While `Game.takedown()` (`lines 92–98`) was updated to search for a cage-parallel yaw and tighten margin to `0.7 m`, `Game.pounce()` (chasing a knocked-down opponent into `MOUNT`/`SIDE` GnP) still uses raw `yaw: a.yaw + PI` and **`arenaClamp(c, 1.0)`**, warping cage-side knockdowns up to **`0.65 m` back toward the center** of the octagon.
+- **Why it is wrong:**
+  - In real MMA, following a hurt opponent down against the cage leads to wall-side ground-and-pound right against the fence (not teleporting 65 cm toward center mat). And a 4-input right-hand modifier chord causes frequent mis-inputs into unintended hooks, uppercuts, or ducks during fast exchanges.
+- **Likely cause:**
+  - `src/fighter.js` — `Fighter.readStrike()` (line 394) checks exact simultaneous `lb && rb` with zero chord-grace window, and `src/input.js` (line 51) maps both `LB`/`RB` (`KeyU`/`KeyO`) and all four strike buttons (`J/I/K/L`) to the same right-hand cluster.
+  - `src/game.js` — `Game.pounce()` (lines 113–114) was not updated alongside `Game.takedown()` (lines 92–98) with cage-parallel yaw search and `0.7 m` clamp.
+- **Suggested fix:**
+  - Extract `Game.takedown()`'s cage-parallel yaw search + `0.7 m` clamp into a shared helper and call it in `Game.pounce()` (`src/game.js`, lines 112–115) so knockdown chases stay pinned along the fence.
+  - Add an ~`80 ms` `LB+RB` chord-release grace window in `readStrike()` and offer a single dedicated keyboard modifier key (e.g., `KeyH` or `AltLeft`) for MMA specials so keyboard players aren't forced into 4-key right-hand chords.
+
+---
+
+## 2026-12-26 (Pass 2) — v0.12.265 (`c28a569`)
+
+> **Review method:** Live browser playtest of `https://01092420868a-lang.github.io/cage-mma/` — one full Kickboxing fight (3-round ring rules, completed 2R 0:34 via 3-knockdown TKO) and one full MMA fight (3-round octagon rules, completed 3R 1:30 via Unanimous Decision) — cross-checked with kinematic and code analysis of `origin/main` (`v0.12.265`, `c28a569`). Note: no version string is shown in the live UI.
+> **Status updated as of v0.12.299 (`4bba6a2`):** Kickboxing — 4 fixed, 1 partially fixed (still open); MMA — 2 fixed, 3 partially fixed (still open).
+
+---
+
+### Kickboxing
+
+#### 1. [FIXED] New Mocap Stances (`src/mocap.js`) Are Over-Bladed / Low-Guard and Break Kick Hip Rotation
+
+> *v0.12.299 check:* **Fixed.** `GSTANCE.POSE` (`src/mocap.js`, lines 78–83) re-authored `boxing` (`ph .95`, `py .55`, cheek/chin guard), `kick` (`py .34`, `33 cm` width, temple guard), and `mma` (`py .62`, `30 cm` width), and `this.gsk` (`src/fighter.js`, line 1068) blends stance blading back to neutral during strikes.
 
 - **What you saw:**
   - The new `스탠스` menu (`기본` / `복싱` / `킥복싱` / `MMA`) updates stances cleanly and 75% of CPU opponents randomly spawn in one of the three mocap stances (`src/game.js`, line 55).
@@ -26,7 +190,9 @@
   - Clamp/re-author mocap stance parameters in `GSTANCE`: keep `kick` squarer (`py ≈ 0.25–0.38`, `footWidth ≥ 0.28 m`, hands `gy ≥ 0.10`), lift `boxing` hands to cheek/chin height (`gy ≈ 0.10–0.14`), and widen `mma` (`footWidth ≥ 0.26 m`, `py ≤ 0.50`, `ph ≤ 0.97`).
   - In `Fighter.buildStand()` (line 876), lerp `gpy` toward `0.4` by `Math.min(1, kick.kr)` during kicks so every stance turns the hips to the proper target angle on both lead and rear kicks.
 
-#### 2. [OPEN] Kickboxing Specials & Knees: Flying Knee Double-Lifts Takeoff Foot, Back Spin Kick Inverts Knee/Toe Poles, and Spinning Strikes Skate Flat on the Mat
+#### 2. [STILL OPEN — PARTIALLY FIXED] Kickboxing Specials & Knees: Flying Knee Double-Lifts Takeoff Foot, Back Spin Kick Inverts Knee/Toe Poles, and Spinning Strikes Skate Flat on the Mat
+
+> *v0.12.299 check:* **Mostly fixed, partially open.** `fknee` double-lift is fixed (`st.d.limb === 'h'`, `src/fighter.js:1199`), open-space knees now guard chin and swing the kicking arm back (`lines 1503–1513`), `bsk` knee/toe poles are fixed (`lines 1656, 1675`), and `sbf` now lifts its rear foot (`line 297`). **Still open:** `sbf` and `bsk` still skate their pivot foot `54.7 cm` flat at `y = 0.07 m` (`lines 293–298`), and `ArrowDown + K/L` still pre-ducks `lean.y = -0.92` on frame 0 (`line 303`). Tracked in Pass 3 Kickboxing #4.
 
 - **What you saw:**
   - **Flying Knee (`fknee`)**: the lead/takeoff leg's foot gets lifted twice (`+0.34 m` and then `+0.44 m` again = `+0.78 m` total on top of `0.105 m`), jamming the takeoff foot straight up under the hip (`0.885 m`).
@@ -43,7 +209,9 @@
   - For `d.path === 'knee'` in open space (`dist > 0.95` or `this.g.cfg.kb`), keep the opposite hand on a high facial guard and swing the kicking-side arm back/down for balance rather than grabbing empty air; also decay `this.lean.y` immediately when an `obliq`/`rknee` starts so the torso stays tall.
   - In `strikePose()` (lines 1282, 1299), split `'back'` from `'front'` so `bsk` sets `P.kp[i]` downward (`flDir(ky, s * .15, -1, .2)`) and `P.td[i]` downward (`flDir(ky, 0, -1, -.25)`). Lift the rear foot in a step arc during `sbf`.
 
-#### 3. [OPEN] K-1 Knockdown Count & Stand-Up: Attacker Moonwalks Backward With Zero Velocity While Downed Fighter Levitates & Can Flip Torso
+#### 3. [FIXED] K-1 Knockdown Count & Stand-Up: Attacker Moonwalks Backward With Zero Velocity While Downed Fighter Levitates & Can Flip Torso
+
+> *v0.12.299 check:* **Fixed.** `Game.kbTick()` (`src/game.js`, line 175) now drives the standing attacker back via velocity `a.bkV` (real backsteps), and `Fighter.risePose()` (`src/fighter.js`, lines 800–895) replaces linear world-space rise with quaternion-slerped pelvis/chest rigid frames, a mat-posting hand waypoint, and stepped feet.
 
 - **What you saw:**
   - During the K-1 knockdown count (observed across 3 knockdowns in the live Kickboxing match), the standing attacker backs away to 2 m with feet dragging/crossing behind like a moonwalk rather than taking clean backsteps.
@@ -57,7 +225,9 @@
   - In `Game.kbTick()` (line 168), drive the backing-away fighter via `a.vel` (e.g., smoothly setting `a.vel.set(dx / d * 1.4, 0, dz / d * 1.4)` before `updateStand` integrates `pos` and `updateFeet`), so real walking steps and bobbing play while backing to a neutral spot.
   - In `Fighter.finalize()` (`jb`), blend pelvis/chest/head via quaternion `slerp` + rigid `DIM` offsets so shoulder/hip widths never collapse, and add a mat-posting hand + stepped foot waypoint to `jb.rise`.
 
-#### 4. [OPEN] Ring Ropes Feel Rigid, Fading Corner Pads Write Depth Over Fighters, and Shoulder Camera Pinches Against the Ropes
+#### 4. [FIXED] Ring Ropes Feel Rigid, Fading Corner Pads Write Depth Over Fighters, and Shoulder Camera Pinches Against the Ropes
+
+> *v0.12.299 check:* **Fixed** (with a new corner-post fade regression). Per-strand rope deflection (`r.sx`/`r.pn`) and spacer tie sag were added (`src/arena.js`, lines 100–124), `q.extra.depthWrite = q.o > .98` was added (`line 238`), and shoulder camera wall-clamp elevation was added (`src/camera.js`, line 80). However, hiding posts via `min(p0.o, p1.o)^2` now leaves adjacent opaque ropes floating in mid-air without a post (tracked in Pass 3 Kickboxing #5).
 
 - **What you saw:**
   - In the live Kickboxing ring fight, fighters backed into the ropes visibly grazed/overlapped the ropes with little visible localized rope give.
@@ -74,7 +244,9 @@
   - Track per-rope deflection `sx[k]` by joint height band in `ropeTick()` and adjust `P.ties` vertical position with rope sag.
   - Apply a proportional elevation + slight lateral offset in `CamRig.update()` (lines 77–78) when `mode === 'shoulder'` is compressed by `arenaClamp`, keeping the opponent clear of P1's silhouette.
 
-#### 5. [OPEN] Kickboxing HUD Displays `LT 레슬링`, Hides All 7 Kickboxing Specials, and Uppercut Combos Still Snap
+#### 5. [FIXED] Kickboxing HUD Displays `LT 레슬링`, Hides All 7 Kickboxing Specials, and Uppercut Combos Still Snap
+
+> *v0.12.299 check:* **Fixed.** `Game.ctxFor()` (`src/game.js`, lines 568–578) now shows `LT 특수기` and lists all 8 specials (including `점프 앞차기`), and `punchE` (`src/fighter.js`, lines 47–51) + radial clamp (`line 1436`) reduced lead uppercut snap from `140 mm` to `95 mm` (rear uppercut `61 mm`).
 
 - **What you saw:**
   - Observed directly in the live Kickboxing match: the bottom-left context HUD (`#ctx0`) still displays **`LT 레슬링`** even though wrestling does not exist in Kickboxing, and holding `Shift` (`LT`) never updates `#ctx0` to display the 7 Kickboxing specials (`슈퍼맨 펀치`, `오버핸드`, `스피닝 백 피스트`, `스위치 킥`, `백 스핀 킥`, `뒷발 팁킥`, `플라잉 니`).
@@ -92,7 +264,9 @@
 
 ### MMA
 
-#### 1. [OPEN] Ground-and-Pound: Elbows Strike With the Fist (Elbow 33–36 cm Away), Zero Wind-Up/Torque, and Back GnP Punches the Back of the Skull
+#### 1. [STILL OPEN — PARTIALLY FIXED] Ground-and-Pound: Elbows Strike With the Fist (Elbow 33–36 cm Away), Zero Wind-Up/Torque, and Back GnP Punches the Back of the Skull
+
+> *v0.12.299 check:* **Largely improved, partially open.** `gsArm()` (`src/grapple.js`, lines 102–134) added wind-up, torso lean/twist, Back side-hook arc around the ear/jaw, and folded-arm elbow posture (`MOUNT` top elbow now reaches `9.1 cm` min / `13.5 cm` at hit). **Still open:** at hit time (`gs.t >= st`), ground/clinch elbows still stop well short in mid-air (`GUARD` `24.1 cm`, `SIDE` `25.0 cm`, `HALF` `20.8 cm`, `CLINCH` `22.9 / 27.1 cm`), and `GUARD` bot elbow (`gs.far = true`) silently downgrades into a short punch (`20.9 cm` away) while dealing full elbow damage. Tracked in Pass 3 MMA #3.
 
 - **What you saw:**
   - Ground-and-pound punches and elbows in `GUARD`, `HALF`, `SIDE`, `MOUNT`, and `BACK` have no cocking/wind-up and no torso rotation; the arm moves straight out from its resting grip to `o.J[J.HEAD]` and straight back, looking like gentle forehead pokes.
@@ -108,7 +282,9 @@
   - For `gs.n === 'elbow'`, tuck the hand toward the opposite chest/neck and set `P.ep` toward `o.J[J.HEAD]` while dropping the shoulder/chest so the actual elbow joint (`EL_IDX[li]`) lands on the target.
   - In `BACK`, route GnP punches through a lateral control point outside Bottom's ear (`±0.25 m` in X) to hook into the side of the jaw rather than punching the back of the skull, and offset Top's head slightly to one side of Bottom's neck/ear.
 
-#### 2. [OPEN] Submissions Clip Severely Through Torsos and Thighs (Up to 19.3 cm Penetration)
+#### 2. [STILL OPEN — PARTIALLY FIXED] Submissions Clip Severely Through Torsos and Thighs (Up to 19.3 cm Penetration)
+
+> *v0.12.299 check:* **Improved, partially open.** `SUBP` (`src/grapple.js`, lines 182–195) fixed the worst `19 cm` clips (`GUARD` Armbar `19.2 → 0.5 cm`, `MOUNT` Arm Triangle `19.3 → 4.2 cm`, `BACK` RNC `11.5 → 0.0 cm`). **Still open:** `SIDE` Arm Triangle (`8.5 cm`), `HALF` bot Kimura (`7.1 cm`), `BACK` Body Triangle Armbar (`7.0 cm`), `SIDE` Americana (`6.4 cm`), `GUARD` bot Kimura (`5.3 cm`), and `MOUNT` Armbar (`5.2 cm`) still visibly interpenetrate. Tracked in Pass 3 MMA #2.
 
 - **What you saw:**
   - Kinematic checks of `subPose()` across all 14 submissions show extreme interpenetration:
@@ -127,7 +303,9 @@
   - On `GUARD` Armbar, rotate `ap.pq` ~`1.2 rad` (70°), shift `ap.pel` slightly away (`z = 0.25`), and route `ap.f[0]` high over `dp.J[J.HEAD]` (`y ≈ 0.85`, knee pole up-out) so the leg clears the chest.
   - On `SIDE` Arm Triangle / `HALF` Kimura, keep `ap.pel.y` and lateral offset outside the `0.30 m` torso-torso capsule radius.
 
-#### 3. [OPEN] Takedowns & Sprawl: Single-Leg and Double-Leg Shoots Look Identical, Cage Takedowns Warp Inward, and `stuffed` Fighters Can Take Illegal Grounded Head Knees
+#### 3. [FIXED] Takedowns & Sprawl: Single-Leg and Double-Leg Shoots Look Identical, Cage Takedowns Warp Inward, and `stuffed` Fighters Can Take Illegal Grounded Head Knees
+
+> *v0.12.299 check:* **Fixed** (with `pounce()` follow-up tracked in Pass 3 MMA #5). Single-leg now wraps one knee (`src/fighter.js`, lines 1251–1252), `Game.takedown()` searches cage-parallel yaw with `0.7 m` margin (`src/game.js`, lines 92–98), and grounded head knees on `stuffed` are blocked in both `startStrike()` (`src/fighter.js`, line 457) and `checkHits()` (`src/game.js`, line 462). *(Note: `Game.pounce()` on `src/game.js`, line 114 still uses `arenaClamp(c, 1.0)` without cage-parallel yaw alignment.)*
 
 - **What you saw:**
   - Shooting a **Single Leg (`LT + X`)** and a **Double Leg (`LT + A`)** produce the exact same animation—both hands always reach for both of the opponent's knees.
@@ -144,7 +322,9 @@
   - Reduce the `arenaClamp` margin on takedowns (`0.65–0.75 m` along the grapple spine axis, or orient `A.yaw` parallel to the nearest octagon panel when near the fence) so cage takedowns stay against the fence without clipping limbs outside.
   - Exclude `o.state === 'stuffed'` from head-knee auto-targeting in `startStrike()` (line 385) and disallow `kn && best.zn === 'head'` when `o.state === 'stuffed'` in `checkHits()` (line 440), redirecting to body knees or front-headlock/sprawl follow-ups.
 
-#### 4. [OPEN] Ground Transitions, Half/Back Control & Clinch Still Clip Severely (10–15 cm) + Back-Control Stalling Loop
+#### 4. [STILL OPEN — PARTIALLY FIXED] Ground Transitions, Half/Back Control & Clinch Still Clip Severely (10–15 cm) + Back-Control Stalling Loop
+
+> *v0.12.299 check:* **Stalling fixed, clipping still open.** Back-control stalling is fixed via damage-scaled `idle` reduction and `this.hold > 40` (`src/grapple.js`, lines 367–370, 420). **Still open:** `MOUNT → SIDE` is missing from `ARC`/`ARCP` (`16.6 cm`), other transitions still clip `14.5–28.1 cm` (`ARC['SIDE.top.MOUNT']` pushes right foot `-0.15 m` downward), static `BACK` hooks still cut `11.4 cm` through Bottom's thighs, static `MOUNT` overlaps `6.9 cm`, and `CLINCH` remains at `±0.27 m` with `5.7 cm` chest overlap + `20.5 cm` forehead clipping. Tracked in Pass 3 MMA #1 & #2.
 
 - **What you saw:**
   - Confirmed live in the full MMA playtest (including `final_step_192.png` in Half Guard and extended Back Control/Clinch sequences) and in code:
@@ -162,7 +342,9 @@
   - Add mid-transition leg-clearance arcs for `SIDE ↔ MOUNT` / `HALF → MOUNT` and guard-opening arcs for `GUARD → HALF/SIDE`; bend knees and tuck hooks inside the hips in `BACK`; widen `CLINCH` spacing to `±0.32 m` with slight opposing lateral head offsets (`±0.07 m`) so fighters fight ear-to-ear instead of forehead-into-forehead.
   - Only reset `this.idle` fully on significant unblocked damage or transition/submission attempts (or reduce `this.idle` by a capped amount on light punches) so Back Control cannot stall indefinitely.
 
-#### 5. [OPEN] Octagon Fence Foreground Occlusion in Grappling Camera & Ground Stand-Up Levitation / Torso Collapse
+#### 5. [FIXED] Octagon Fence Foreground Occlusion in Grappling Camera & Ground Stand-Up Levitation / Torso Collapse
+
+> *v0.12.299 check:* **Fixed.** `Octagon.update()` (`src/arena.js`, lines 229–235) now fades foreground octagon panels down to `0.0` with camera-proximity fade, and `Fighter.risePose()` (`src/fighter.js`, lines 800–895) replaces linear rise with quaternion-slerped pelvis/chest frames, a mat-posting hand waypoint, and stepped feet.
 
 - **What you saw:**
   - Observed live in the MMA fight: when grappling near the octagon fence in Broadcast (and near-fence) view, the near-side chain-link mesh, top rail, and corner post remain visible in front of the camera and partially obscure the fighters.
@@ -181,13 +363,14 @@
 ## 2026-12-26 — v0.12.261 (`7d2f18e`)
 
 > **Review method:** Code and kinematic evaluation of `src/fighter.js`, `src/grapple.js`, `src/body.js`, `src/moves.js`, and `src/game.js` (browser session was unavailable/canceled).
-> **Status updated as of v0.12.265 (`c28a569`):** 1 fixed, 2 partially fixed (still open), 2 still open.
+> **Status updated as of v0.12.299 (`4bba6a2`):** 1 fixed, 1 reopened (head roll erased in `v0.12.295`), 2 partially fixed (still open), 1 still open.
 
 ---
 
 ### 1. [STILL OPEN] Ground Transitions & Static Back Control Clip Limbs Straight Through the Opponent (11–15 cm Penetration)
 
 > *v0.12.265 check:* Still open (`src/grapple.js` unchanged; confirmed visually in live MMA playtest and `final_step_192.png`). Tracked in Pass 2 MMA #4.
+> *v0.12.299 check:* **Still open.** Static `BACK` still clips `11.4 cm` (`shL-thL`), `MOUNT → SIDE` is missing from `ARC`/`ARCP` (`16.6 cm`), and transitions with `ARC` still clip `14.5–28.1 cm`. Tracked in Pass 3 MMA #1 & #2.
 
 - **What you saw:**
   - Transitioning between `SIDE` and `MOUNT` (`SIDE → MOUNT` and `MOUNT → SIDE`) drags the top fighter's right foot linearly across the canvas at floor height (`y = 0.07 m`, lifted at most 5 cm by `footPlant`) from `x = -1.00 m` to `x = +0.30 m`. Mid-transition (`t = 0.6`), the top fighter's right thigh passes within **0.4 cm** of the bottom fighter's left thigh centerline (**14.6 cm interpenetration**).
@@ -208,6 +391,7 @@
 ### 2. [STILL OPEN — PARTIALLY FIXED] Roundhouse Kicks Never Pivot the Standing Knee (83° Knee/Ankle Twist) & Back Spin Kick Uses Inverted Knee/Toe Poles
 
 > *v0.12.265 check:* Standing knee pivot was **improved** in `v0.12.263` (`15fc5fc`: rotates `P.kp[i]` by 75% of `d.turn`, cutting `rhead` knee–foot twist from 70° to ~31°, though `lhead` still retains ~58° twist and live playtest noted minimal visible standing-foot pivot on high kicks). **Still open:** Back Spin Kick (`bsk`) in `src/fighter.js` (lines 1282, 1299) still uses `yaw` instead of `ky` (`yaw + PI`). Tracked in Pass 2 Kickboxing #2.
+> *v0.12.299 check:* `bsk` knee/toe poles are **fixed** (`src/fighter.js`, lines 1656, 1675) and roundhouse standing knee twist is `22°–44°`, **but** `clipArms` (`line 1357`) now introduces a **`73.3°` opposite-direction standing knee-to-foot twist on `rteep`**. Tracked in Pass 3 Kickboxing #3.
 
 - **What you saw:**
   - On all roundhouse kicks (`rhead`, `rbody`, `rkick`, `lhead`, `swk`), the pelvis turns strongly sideways (`+68.8°` on `rhead`) and the standing foot rotates to `+91.8°` (target `+100.3°`), **yet the standing knee remains bent `45°–51°` pointing straight forward (`+8.7°`) toward the opponent**. That creates an ~83° twist between the standing knee plane and foot, and a ~60° twist between the pelvis and standing thigh.
@@ -227,6 +411,7 @@
 ### 3. [STILL OPEN — PARTIALLY FIXED] Walking, Lunging Punches & Spinning Strikes Pull Planted Feet Off the Mat and Slide Them Across the Canvas
 
 > *v0.12.265 check:* Lunging-punch rear-foot lift was **largely fixed** in `v0.12.263` (`15fc5fc`: dynamic pelvis drop up to 7 cm when a planted foot exceeds `0.87 m`, cutting jab rear-foot miss from `4.0 cm` to `1.2 cm`). **Still open:** `s360` spinning strikes (`sbf`, `bsk`) still skate both feet flat on `y = 0.07 m`, and `Game.kbTick()` causes zero-velocity backward foot sliding during knockdown counts. Tracked in Pass 2 Kickboxing #2 & #3.
+> *v0.12.299 check:* `kbTick()` moonwalk is **fixed** and `sbf` now lifts its rear foot, **but** `sbf`/`bsk` pivot feet still skate `54.7 cm` flat at `y = 0.07 m`, and `v0.12.297`'s moving bounce sends **both feet airborne for 49%–51% of forward/lateral walking** with `5.0–5.3 cm` planted-foot IK miss and `20.1 mm` landing slide. Tracked in Pass 3 Kickboxing #2 & #4.
 
 - **What you saw:**
   - During normal forward walking (`2.2 m/s`), the planted trailing foot is repeatedly yanked up to **6.9 cm off the mat** (`8.3 cm` IK reach miss) and **drags forward at 0.59 m/s** while the other foot is mid-step.
@@ -246,9 +431,10 @@
 
 ---
 
-### 4. [STILL OPEN] Knockdown Get-Ups & Ground Stand-Ups Levitate Without Posting Hands and Can Collapse/Flip the Torso Inside-Out
+### 4. [FIXED] Knockdown Get-Ups & Ground Stand-Ups Levitate Without Posting Hands and Can Collapse/Flip the Torso Inside-Out
 
 > *v0.12.265 check:* Still open (`jb.rise` linear blending unchanged; queued in `DEVLOG.md`). Tracked in Pass 2 Kickboxing #3 & MMA #5.
+> *v0.12.299 check:* **Fixed.** `Fighter.risePose()` (`src/fighter.js`, lines 800–895) replaces linear world-space blending with cubic quaternion-slerped pelvis/chest rigid frames, a mat-posting hand waypoint, and stepped feet.
 
 - **What you saw:**
   - During knockdown recovery (`getUp`) and bottom ground stand-ups (`separate`), the fighter rises straight off their back into a floating crouch and then into standing guard without ever planting a hand on the mat, while both feet slide linearly across the floor without stepping.
@@ -264,9 +450,10 @@
 
 ---
 
-### 5. [FIXED] Hooks & Uppercuts Lack Lower-Body Kinetic Chain (Frozen Hips/Feet, Dropped Guard) & Head Hit Roll Tilts Into Strikes
+### 5. [REOPENED — PARTIALLY BROKEN IN v0.12.295] Hooks & Uppercuts Lack Lower-Body Kinetic Chain (Frozen Hips/Feet, Dropped Guard) & Head Hit Roll Tilts Into Strikes
 
 > *v0.12.265 check:* **Fixed.** Head hit roll sign was flipped in `v0.12.263` (`15fc5fc`), and hip `pivot`, striking-foot pivot, and opposite-hand facial guard were added to `lhook`/`rhook`/`lupp`/`rupp` in `v0.12.265` (`c28a569`, verified live in Kickboxing hooks). Remaining uppercut hand snap (`0.140`) is tracked in Pass 2 Kickboxing #5.
+> *v0.12.299 check:* Hook/uppercut kinetic chain remains **fixed**, **but** the `v0.12.295` human mesh rig (`src/body.js`, line 469) reconstructs `b.head.quaternion` from `frameZX(NOSE - HEAD, chestX)`, which completely discards head Z-roll—erasing `fk.hr` hit roll (`25.4° → 0.0°`), slip roll, and `kickHead` tilt. Tracked in Pass 3 Kickboxing #1 & MMA #4.
 
 - **What you saw:**
   - Unlike the `cross` (which drives foot pivot → hip rotation → shoulder twist → chin tuck → opposite-hand cheek guard via `chain: 1`), all four hooks and uppercuts (`lhook`, `rhook`, `lupp`, `rupp`) have **zero pelvis rotation (`pivot = 0`) and zero foot pivot**. Up to `0.7 rad` (40° on `rhook`) is dumped solely into thoracic spine twist while the lower body stands frozen, and the non-striking hand stays dropped at chest height (`gy = 0.04–0.07`, 15–18 cm below head center) instead of snapping up to protect the chin.
