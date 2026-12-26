@@ -219,7 +219,7 @@ class Fighter {
     if (p.pressed(BTN.RT)) { this.rtT = 0;
       // 다리 킥이 들어오는 중에 가드를 누르면 앞다리를 들어 정강이로 받는다(체크). 판정(0.3초 안)과 같은 창이다
       const os = this.opp && this.opp.strike; if (os && os.ph < 2 && os.d.limb === 'f' && (os.tgt === 'leg' || os.tgt === 'calf') && this.state === 'stand' && !this.strike) this.startCheck(); }
-    this.chkT -= dt;
+    this.chkT -= dt; if (this.hsT > 0) this.hsT -= dt;
     if (p.pressed(BTN.LT)) this.ltT = 0;
     this.stun = Math.max(0, this.stun - (this.rockT > 0 ? 3 : 6) * (.5 + .5 * clamp(this.hp.head / 100, 0, 1)) * dt); // 머리가 상할수록 충격이 늦게 가신다
     // 자연 회복: 마지막 피격 후 잠시 뒤부터 회복. 영구 손상(cap)까지만 돌아온다
@@ -392,6 +392,7 @@ class Fighter {
     // 시작하면 새 킥이 그 공중 위치를 출발점으로 잡아, 초속 12m로 내려오던 발이 한 프레임에 멈췄다. 발이 닿을 때까지 입력은 버퍼에 남는다
     const d = n && STR[n];
     // 회전 기술이 끊기거나 다 돌기 전에 이으면 등을 돌린 채 뒤에 있는 상대에게 펀치를 냈다(팔이 몸을 가로질러 0.26~0.74 튐): 상대를 50° 안으로 볼 때까지 기다린다
+    if (this.hsT > 0) return false;
     if (this.away()) return false;
     if (d && d.limb === 'f') { const li = (d.lead ? this.stance : -this.stance) > 0 ? 0 : 1, f = this.ft[li]; if (f.t < 1 && f.a.y > .12) return false;
       // 같은 다리로 이어 차면 새 킥이 바닥 디딤점에서 출발해 아직 0.5m 떠 있던 발이 한 프레임에 바닥으로 떨어졌다. 앞 킥이 끝날 때까지 기다린다
@@ -471,7 +472,9 @@ class Fighter {
     // 몸통 돌려차기(미들킥·스위치 킥)는 가슴 쪽 90%를 노린다. 60%(손 기술과 같은 곳)를 노리면 다리가 다 펴지기 전에 정강이가 먼저 닿아
     // 배꼽·허리띠 높이(정강이 1.05~1.1m)를 찼다. 90%면 맞는 순간 발이 1.18~1.22m(갈비뼈)까지 올라가고, 무릎이 덜 급하게 멈춰 튐도 0.184 → 0.156
     else if (st.tgt === 'body') st.aim.lerpVectors(oj[J.PEL], oj[J.CHE], st.d.path === 'kick' ? .9 : .6);
-    else if (st.tgt === 'knee') { const li = o.stance > 0 ? 0 : 1; st.aim.lerpVectors(oj[KN_IDX[li]], oj[HIP_IDX[li]], .14); }
+    else if (st.tgt === 'knee') { const li = o.stance > 0 ? 0 : 1; st.aim.lerpVectors(oj[KN_IDX[li]], oj[HIP_IDX[li]], .14); 
+      // 상대가 킥을 차려고 앞무릎을 들면 목표가 1.02m까지 따라 올라가 밟는 킥이 허리 높이로 솟았다(무릎 0.22 튐): 선 다리의 무릎 높이(0.55m쯤)를 넘지 않게 한다
+      if (st.aim.y > .55) st.aim.y = .55 + .06 * Math.tanh((st.aim.y - .55) / .06); }
     else if (st.tgt === 'calf') { const li = o.stance > 0 ? 0 : 1; st.aim.lerpVectors(oj[KN_IDX[li]], oj[FT_IDX[li]], .35); }
     else { const li = o.stance > 0 ? 0 : 1; st.aim.lerpVectors(oj[HIP_IDX[li]], oj[KN_IDX[li]], .7); } // 로우킥은 허벅지 아래쪽(무릎 위)을 친다
   }
@@ -689,6 +692,7 @@ class Fighter {
     // 휘청이는 채 가드만 올리고 맞고만 있는 것도 심판은 '방어 의사 없음'으로 본다
     if (blocked) { if (zone === 'head' && this.rockT > 0 && this.hurtHit(att, dir, .3, d)) return 'ko'; return 'block'; }
     this.dropStrike();
+    if (zone === 'head') this.hsT = .08; // 머리를 깨끗이 맞으면 5프레임 동안 새 공격을 시작하지 못한다(고개가 젖혀지는 바로 그 순간 훅이 나가 손이 0.2 튀었다). 누른 버튼은 남아 있다 나간다
     if (d.lock) { this.lockT = Math.max(this.lockT, d.lock); if (this.state === 'stand') { const fw = fwdV(this.yaw, _f1), v = this.vel.dot(fw); if (v > 0) this.vel.addScaledVector(fw, -v); } } // 전진을 끊고 잠깐 굳는다
     if (this.state === 'shoot') { this.state = 'stuffed'; this.stuffT = .6; this.sprw = false; this.sh.done = true; }
     const imp = { pos: this.J[zone === 'head' ? J.HEAD : J.CHE].clone(), vec: dir.clone().multiplyScalar(2 + dmg * .18) };
@@ -1328,7 +1332,8 @@ class Fighter {
         if (cD.lengthSq() > D.lengthSq()) D.lerp(cD, .75);
         // 거두는 중(ph2)에는 미는 양이 커지거나 방향이 바뀌는 것도 프레임당 3cm로 묶는다: 뻗은 손이 상대 머리 옆에 걸친 채 상대가 움직이면
         // 미는 방향이 한 프레임에 바뀌어 손이 0.09m, 팔꿈치가 0.17m 튀었다(거둘 때는 손이 상대에서 멀어지므로 조금 파고들어도 보이지 않는다)
-        if (st.ph === 2) { const dd = _fc2.subVectors(D, cD), l = dd.length(); if (l > .03) D.copy(cD).addScaledVector(dd, .03 / l); }
+        // 맞힌 뒤(st.hit)에도 묶는다(프레임당 5cm): 상대 머리가 밀려나며 미는 방향이 한 프레임에 반대로 바뀌어 주먹이 옆으로 12cm 튀었다(최대 0.27)
+        if (st.ph === 2 || st.hit) { const dd = _fc2.subVectors(D, cD), l = dd.length(), q = st.ph === 2 ? .03 : .05; if (l > q) D.copy(cD).addScaledVector(dd, q / l); }
         cD.copy(D); P.h[i].add(h0);
       }
       if (d.s360) { const w = st.ph < 2 ? sstep(clamp((st.e - .3) / .5, 0, 1)) : sstep(st.e); flDir(yaw, st.s * lerp(.6, .25, w), lerp(-1, -.5, w), lerp(-.2, -1, w), P.ep[i]); } // 팔꿈치가 먼저 돌고 손이 뒤따라 휘둘러진다
