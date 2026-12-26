@@ -85,14 +85,19 @@ class Game {
     top.startJB(.45); bot.startJB(.5);
     this.gr = new Grapple(this, top, bot, pos, A);
   }
+  // (x, z)에 엉덩이를 둔 선수가 yaw 쪽으로 누울 때 머리가 철망 안에 들어오는 가장 가까운 방향
+  cageYaw(x, z, yaw) {
+    let yw = yaw;
+    for (let k = 0; k <= 26; k++) { const y = yaw + (k & 1 ? 1 : -1) * Math.ceil(k / 2) * PI / 18, d = fwdV(y, _c1); let ok = true;
+      for (const e of ARENA_N) { const n0 = x * e.nx + z * e.nz - ARENA_A, dn = d.x * e.nx + d.z * e.nz, dt = Math.abs(d.x * e.nz - d.z * e.nx); if (n0 + dn * 1.05 > -.12 || n0 + dn * .6 + dt * .35 > -.05) { ok = false; break; } } // 뒤는 가로로 벌어진 어깨·팔꿈치
+      if (ok) { yw = y; break; } }
+    return yw;
+  }
   takedown(a, o, kind) {
     const v0 = new V3(a.vel.x, 0, a.vel.z);
     // 철망 앞에서는 넘어지는 쪽에 자리가 없어 머리가 철망 밖으로 0.4m 나갔다가 안으로 0.6m 끌려왔다.
     // 실제 선수처럼 모서리를 돌아 철망을 따라 옆으로 넘긴다: 머리가 닿을 곳(1.05m)이 철망 안인 가장 가까운 방향(10°씩)을 고른다
-    let yw = a.yaw;
-    for (let k = 0; k <= 26; k++) { const y = a.yaw + (k & 1 ? 1 : -1) * Math.ceil(k / 2) * PI / 18, d = fwdV(y, _c1); let ok = true;
-      for (const e of ARENA_N) { const n0 = o.pos.x * e.nx + o.pos.z * e.nz - ARENA_A, dn = d.x * e.nx + d.z * e.nz, dt = Math.abs(d.x * e.nz - d.z * e.nx); if (n0 + dn * 1.05 > -.12 || n0 + dn * .6 + dt * .35 > -.05) { ok = false; break; } } // 뒤는 가로로 벌어진 어깨·팔꿈치
-      if (ok) { yw = y; break; } }
+    const yw = this.cageYaw(o.pos.x, o.pos.z, a.yaw);
     const fw = fwdV(yw, _c1);
     const A = { x: o.pos.x + fw.x * .3, z: o.pos.z + fw.z * .3, yaw: yw + PI };
     const c = _c2.set(A.x, 0, A.z); arenaClamp(c, .7); A.x = c.x; A.z = c.z;
@@ -110,8 +115,8 @@ class Game {
     this.event(a, '클린치'); this.startGrapple(a, o, 'CLINCH', A);
   }
   pounce(a, o) {
-    const A = { x: o.rag.p[0].x, z: o.rag.p[0].z, yaw: a.yaw + PI };
-    const c = _c2.set(A.x, 0, A.z); arenaClamp(c, 1.0); A.x = c.x; A.z = c.z;
+    const A = { x: o.rag.p[0].x, z: o.rag.p[0].z, yaw: this.cageYaw(o.rag.p[0].x, o.rag.p[0].z, a.yaw) + PI };
+    const c = _c2.set(A.x, 0, A.z); arenaClamp(c, .7); // 1m로 안쪽에 묶어 철망 앞에서 쓰러진 상대가 가운데로 끌려왔다 A.x = c.x; A.z = c.z;
     this.rs(a).score += 3; this.event(a, '파운딩 추격!');
     o.state = 'grapple';
     this.startGrapple(a, o, chance(.35) ? 'MOUNT' : 'SIDE', A);
