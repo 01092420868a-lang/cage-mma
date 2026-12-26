@@ -1116,7 +1116,12 @@ class Fighter {
       // 실제 오소독스 스탠스: 무릎은 발끝 방향을 따라간다(앞무릎은 거의 정면, 45° 돌린 뒷발의 무릎은 그 사이쯤). 뒤꿈치는 뒷발만 살짝 든다(앞꿈치로 딛기)
       // 뒤꿈치 높이는 스탠스를 바꿔도 튀지 않게 0.2초에 걸쳐 옮긴다
       const hl = this.hl || (this.hl = [0, 0]); hl[i] += clamp((!lead && live ? 1 : 0) + (lead && live ? .8 * this.legHurt() : 0) - hl[i], -5 * (this.g.dt || 1 / 60), 5 * (this.g.dt || 1 / 60));
-      P.f[i].copy(this.ft[i].p); P.f[i].y += .02 * hl[i] + (this.ft[i].t >= 1 ? .018 * hup : .018 * hup * (1 - Math.sin(PI * this.ft[i].t)));
+      P.f[i].copy(this.ft[i].p);
+      // 스프링은 움직이는 목표를 2/w초(약 0.04초)만큼 늦게 따라간다. 그만큼 앞선 자리를 목표로 줘서 발이 계획한 순간에 내려앉게 한다
+      //   (전에는 디딘 뒤에도 3프레임 동안 8cm쯤 미끄러지며 도착했다). 차는 동안에는 0.1초에 걸쳐 뺀다
+      { const F = this.ft[i], fv = this.ffv || (this.ffv = [0, 0]); fv[i] += clamp((kick ? 0 : .8) - fv[i], -.13, .13);
+        if (F.t < 1 && !F.air && F.a.y < .1) { const q = fv[i] * .0388 * 6 * F.t * (1 - F.t) / F.d; P.f[i].x += (F.b.x - F.a.x) * q; P.f[i].z += (F.b.z - F.a.z) * q; } }
+      P.f[i].y += .02 * hl[i] + (this.ft[i].t >= 1 ? .018 * hup : .018 * hup * (1 - Math.sin(PI * this.ft[i].t)));
       // 슈퍼맨 펀치: 뒷발로 차는 시늉을 하며 앞발로 뛰어오른다. 뒷발은 뒤·위로 차 올리고 앞발은 몸과 함께 뜬다
       //   손 기술만: 플라잉 니는 아래 킥 쪽에서 디딤발을 따로 띄우는데 여기까지 걸려 디딤발이 0.78m로 두 번 떴다
       if (st && st.hj && st.d.fly && st.d.limb === 'h') { const r = st.hj / st.d.fly; P.f[i].y += st.hj + (lead ? .04 : .3) * r; if (!lead) P.f[i].addScaledVector(fwdV(yaw, _gk1), -.18 * r); }
@@ -1362,16 +1367,17 @@ class Fighter {
         P.td[i].lerp(flDir(yaw, 0, -1, .3, _f2), kc);
         // MMA에서 붙어 있을 때: 두 손은 앞으로 뻗어 상대 목·어깨를 잡고 무릎 쪽으로 끌어내린다.
         // 킥복싱(잡기 없음)이나 떨어져서 찰 때: 반대 손은 턱을 가리고, 차는 쪽 손은 아래·뒤로 휘둘러 골반을 밀어 준다(전에는 허공을 잡아당겼다)
-        const ch = Jn[J.CHE], lf = leftV(yaw, _f2), op = this.opp, open = this.g.cfg.kb || !op || Math.hypot(op.pos.x - px, op.pos.z - pz) > .95;
-        if (open) {
-          _fc.copy(ch).addScaledVector(fw, .2).addScaledVector(lf, -s * .05); _fc.y += .16; P.h[1 - i].lerp(_fc, .85 * ka);
-          _fc.copy(ch).addScaledVector(fw, .16 - .34 * Math.min(1, st.kx)).addScaledVector(lf, s * .36); _fc.y -= .46; P.h[i].lerp(_fc, .8 * ka);
-          P.ep[i].lerp(flDir(yaw, s * .7, 0, -1, _fc), ka); // 팔이 거의 아래로 펴지므로 팔꿈치는 바깥·뒤를 향하게 잡아 둔다(기본 방향인 아래와 겹치면 팔꿈치가 뒤집혔다)
-        } else
+        const ch = Jn[J.CHE], lf = leftV(yaw, _f2), op = this.opp, open = this.g.cfg.kb || !op || Math.hypot(op.pos.x - px, op.pos.z - pz) > .95 ? 1 : 0;
+        // 차는 도중 거리가 0.95m를 넘나들면 두 손이 한 프레임에 다른 자세로 건너뛰었다(MMA 팔꿈치 0.21): 두 자세를 0.25초에 걸쳐 섞는다
+        { const dq = 4 * Math.max(0, st.t - (st.opT ?? st.t)); st.opT = st.t; st.opn = st.opn == null ? open : st.opn + clamp(open - st.opn, -dq, dq); }
+        const wo = sstep(st.opn), dn = Math.min(1, st.kx);
         for (let j = 0; j < 2; j++) {
-          _fc.copy(ch).addScaledVector(fw, .34).addScaledVector(lf, (j ? -1 : 1) * .13); _fc.y += .1 - .2 * Math.min(1, st.kx);
-          P.h[j].lerp(_fc, .7 * ka);
+          _fc.copy(ch).addScaledVector(fw, .34).addScaledVector(lf, (j ? -1 : 1) * .13); _fc.y += .1 - .2 * dn;
+          if (j === i) { _fc2.copy(ch).addScaledVector(fw, .16 - .34 * dn).addScaledVector(lf, s * .36); _fc2.y -= .46; }
+          else { _fc2.copy(ch).addScaledVector(fw, .2).addScaledVector(lf, -s * .05); _fc2.y += .16; }
+          P.h[j].lerp(_fc.lerp(_fc2, wo), lerp(.7, j === i ? .8 : .85, wo) * ka);
         }
+        P.ep[i].lerp(flDir(yaw, s * .7, 0, -1, _fc), ka * wo); // 떨어져서 찰 때는 팔이 거의 아래로 펴지므로 팔꿈치는 바깥·뒤를 향하게 잡아 둔다(기본 방향인 아래와 겹치면 팔꿈치가 뒤집혔다)
       }
     } else {
       // 백 스핀 킥(path 'back'): 몸이 반 바퀴 돌아 등을 보인 채 뒷발 뒤꿈치를 등 뒤(상대 쪽)로 곧게 민다. 팁킥 궤적을 등 뒤 방향(ky = yaw + π)으로 쓴다
