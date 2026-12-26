@@ -1,3 +1,4 @@
+const MVF = .2, MVL = .15, MVH = .04, MVB = .9, MVP = .93, MVU = .005, MVD = .022; // 이동 중 통통 튀기: 걸음 늘림, 두 발 겹침, 함께 딛는 시간(s), 세기, 앞발이 떠날 때의 위상, 올라가는·눌리는 높이(m)
 'use strict';
 // ---------- 파이터: 스탠딩 이동, 타격, 태클, 데미지, 다운/KO ----------
 const STAND_H = .99, BOB_H = .02, KBK_B = 1.3, KBK_H = 1.4; // BOB_H: 걸음 오르내림 최고 높이(m). KBK_B·KBK_H: 미들킥·하이킥을 찰 때 확보하는 거리(m) // 걸음 오르내림 최고 높이(m)
@@ -920,10 +921,13 @@ class Fighter {
   hopTick(dt) {
     const spd = Math.hypot(this.vel.x, this.vel.z), free = this.state === 'stand' && !this.strike && !this.block && this.rockT <= 0 && this.chkT <= 0 && this.flk.sp * this.flk.sp + this.flk.hp * this.flk.hp < .01 && !(this.hrc && this.hrc.t < .5);
     const hz = 1.9 + .25 * Math.sin(this.idx * 2.4 + 1) + .3 * Math.min(1, spd);
-    this.hopP = (this.hopP ?? this.idx * .37) + dt * hz;
+    // 이동 중에도 튄다: 짝 스텝의 박자(stHz)에 맞춰, 두 발이 떠 있을 때 몸이 올라가고 함께 디딜 때 무릎이 눌린다. 박자는 앞서 가는 발이 떠나는 순간(updateFeet)마다 맞춘다
+    const mv = free ? sstep(clamp((spd - .5) / .6, 0, 1)) : 0; this.bncM = (this.bncM || 0) + (mv - (this.bncM || 0)) * (1 - Math.exp(-dt / (mv > (this.bncM || 0) ? .15 : .1)));
+    const hq = (this.hopE || 0) * (1 - Math.exp(-dt / .07)); this.hopE = (this.hopE || 0) - hq;
+    this.hopP = (this.hopP ?? this.idx * .37) + dt * lerp(hz, this.stHz || 3.3, this.bncM) + hq;
     // 쉬었다 튀었다: 3~5초 튀고 1~2초 붙어 있는 흐름(주기가 다른 두 물결을 겹쳐 되풀이가 티 나지 않게)
     const t = this.g.time + this.idx * 5.3, mood = sstep(clamp(.75 + .8 * Math.sin(t * 1.05) + .55 * Math.sin(t * .63 + 2), 0, 1));
-    const want = free ? (.18 + .82 * mood) * (.45 + .55 * this.stamF) * (1 - .6 * this.legHurt()) * clamp(1.3 - spd, 0, 1) : 0;
+    const lull = lerp(.18, .7, mv), want = free ? (lull + (1 - lull) * mood) * (.45 + .55 * this.stamF) * (1 - .6 * this.legHurt()) * Math.max(clamp(1.3 - spd, 0, 1), mv * MVB) : 0;
     this.bnc = (this.bnc || 0) + (want - (this.bnc || 0)) * (1 - Math.exp(-dt / (want > (this.bnc || 0) ? .4 : .07)));
     // 자리 고치기: 3박자마다 새 자리(앞뒤 ±7cm, 옆 ±3cm). 떨어져 있을 때만 하고, 발은 updateFeet이 박자에 맞춰 한 발씩 옮긴다
     const n = Math.floor(this.hopP / 3), o = this.hopO || (this.hopO = [0, 0]), g = this.hopG || (this.hopG = [0, 0]);
@@ -971,10 +975,10 @@ class Fighter {
     }
     // 푸시 스텝: 가는 쪽 발이 먼저 나가고, 3분의 1쯤 갔을 때 뒤따르는 발이 떠서 두 발이 '타닥' 짝지어 옮겨진 뒤 잠깐 함께 딛는다(실제 선수의 전진·후진·옆 스텝).
     //   전에는 두 발이 같은 간격으로 번갈아 나가 종종걸음처럼 보였다. 느린 걸음(초속 0.8m 아래)은 한 발씩 옮긴다
-    const pu = clamp((spd - .8) / .6, 0, 1), fdur = clamp(.2 - spd * .02, .13, .2); let ld = false;
+    const pu = clamp((spd - .8) / .6, 0, 1), hbs = pu * (this.bnc || 0) * (this.bncM || 0), fdur = clamp(.2 - spd * .02, .13, .2) * (1 + MVF * hbs); let ld = false;
     if (worst >= 0 && spd > .3) { const [ax, az] = this.footLocal(worst), [bx, bz] = this.footLocal(1 - worst), fw = fwdV(yaw, _f4), dx = ax - bx, dz = az - bz; ld = (dx * fw.z + dz * fw.x) * vx + (dz * fw.z - dx * fw.x) * vz > 0; }
     if (this.ft[0].t >= 1 && this.ft[1].t >= 1) this.ftH = (this.ftH || 0) + dt; else this.ftH = 0; // 두 발이 함께 딛고 있은 시간
-    const lap = ld ? 0 : .65 * pu, hold = ld ? .045 * pu : 0, T = fdur * (1 + .35 * pu) + .06 * pu; // T: 한 발이 다시 나갈 때까지의 시간(짝 스텝)
+    const lap = ld ? 0 : .65 * pu + MVL * hbs, hold = ld ? .045 * pu + MVH * hbs : 0, T = fdur * (1 + .35 * pu - MVL * hbs) + .06 * pu + MVH * hbs; // T: 한 발이 다시 나갈 때까지의 시간(짝 스텝)
     const ahead = lerp(fdur * 1.5, (T + fdur) / 2, pu);
     if (worst >= 0 && this.ft[1 - worst].t >= 1 - lap && (!hold || this.ftH >= hold) && !(this.strike && this.strike.d.limb === 'f') && !(this.state !== 'stand' && this.state !== 'idle' && this.state !== 'grapple')) {
       const f = this.ft[worst], [lx, lz] = this.footLocal(worst);
@@ -988,6 +992,8 @@ class Fighter {
       // 다른 발에 막혀 제자리걸음이 되는 걸음은 떼지 않는다: 그 5cm 걸음을 걷는 동안 정작 나가야 할 발이 못 나갔다
       const sd = Math.hypot(f.b.x - f.a.x, f.b.z - f.a.z); if (spd > .3 && sd < .08 && f.a.y < .1) return;
       f.hd = Math.max(0, ahead - fdur); // 내려앉은 뒤에도 몸이 앞서 갈 시간
+      // 앞서 가는 발이 떠나는 순간이 튀는 박자의 기준이다: 걸음 간격으로 빠르기를, 어긋난 만큼 위상을 고친다
+      if (ld && pu > .2) { const c = this.g.time - (this.ldT || 0); this.ldT = this.g.time; if (c > .2 && c < .6) this.stHz = (this.stHz || 3.3) + (1 / c - (this.stHz || 3.3)) * .5; const e = MVP - this.hopP; this.hopE = e - Math.round(e); }
       f.t = 0; f.air = false; f.d = fdur * (1 + (1 - clamp(this.hp.legs / 100, 0, 1)) * .8) * Math.max(1, Math.sqrt(sd / .7)); // 큰 걸음은 그만큼 오래 걸린다
     }
   }
@@ -1067,10 +1073,10 @@ class Fighter {
     // 로우킥이 쌓여 다리 체력이 55 밑으로 내려가도 절뚝인다(관절 과부하는 로우킥 28번쯤 맞아야 차서, 다리가 다 꺾일 때까지 멀쩡히 걸었다)
     const lw = Math.max(this.legW(0), this.legW(1), .7 * this.legHurt()), limp = lw > 0 && (S === 'stand' || S === 'idle') ? lw * clamp(Math.hypot(this.vel.x, this.vel.z) / 1.2, .25, 1) * Math.max(0, Math.sin(this.g.time * 8.5)) : 0;
     // 바운스(hopTick): 무릎으로 눌렀다가 앞꿈치로 떠오른다. 골반이 3cm쯤 오르내리고, 떠오를 때 뒤꿈치가 2cm 들리며(발끝은 바닥), 어깨·손은 조금 늦게 따라온다
-    const hb = this.bnc || 0, hop = this.hopP || 0 /* 경기 시작 첫 자세는 hopTick보다 먼저 만든다: 비어 있으면 NaN이 몸 메시 뼈에 남아 몸이 사라졌다 */, hs = Math.sin(hop * 2 * PI), hup = hb * sstep(clamp((hs + .1) / 1.1, 0, 1)), hlag = hb * Math.sin(hop * 2 * PI - 1.1), bn = hb * (.5 - .5 * hs);
+    const hb = this.bnc || 0, hop = this.hopP || 0 /* 경기 시작 첫 자세는 hopTick보다 먼저 만든다: 비어 있으면 NaN이 몸 메시 뼈에 남아 몸이 사라졌다 */, hs = Math.sin(hop * 2 * PI), hup = hb * sstep(clamp((hs + .1) / 1.1, 0, 1)), hlag = hb * Math.sin(hop * 2 * PI - 1.1), bn = hb * (.5 - .5 * hs), hmv = hb * (this.bncM || 0);
     // 높이 서는 스탠스(MMA 1.01m)는 움직일 때 무릎을 굽혀 0.96m까지 낮춘다: 다리가 다 펴진 높이라 옆으로 걸을 때 발이 벌어질 때마다 골반이 6cm씩 꺼졌다 올라왔다
     const phS = lerp(gv('ph'), GSTANCE.base.ph, this.gsk), phM = Math.min(phS, lerp(phS, .96, sstep(clamp((Math.hypot(this.vel.x, this.vel.z) - .15) / 1, 0, 1))));
-    let ph = phM - duck * .2 - drop - (this.stam < 15 ? .03 : 0) - kb - .045 * limp - .03 * bn;
+    let ph = phM - duck * .2 - drop - (this.stam < 15 ? .03 : 0) - kb - .045 * limp - .03 * bn + hmv * (MVU * (.5 + .5 * hs) - MVD * (.5 - .5 * hs));
     // 걸음 오르내림: 걸을 때 골반 높이가 0.3~0.7cm밖에 안 변해 미끄러지듯 움직였다(v0.12.30 비교 녹화). 발을 드는 동안 디딤발 위로 몸이 조금 올라섰다가
     //   딛으며 내려앉게 한다(최고 BOB_H). 발차기 중에는 디딤발 동작이 따로 있어 넣지 않는다
     if ((S === 'stand' || S === 'idle') && !kick) for (const F of this.ft) if (F.t < 1) ph += BOB_H * Math.sin(PI * clamp(F.t, 0, 1)) ** 2; // 제곱: 시작·끝에서 속도 0(그냥 sin이면 발을 떼고 디딜 때마다 몸 전체가 5mm/프레임²로 꺾였다)
