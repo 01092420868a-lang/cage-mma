@@ -169,7 +169,7 @@ class Fighter {
     this.stun = 0; this.rockT = 0; this.rockS = 9; this.stumT = 0; this.stumX = 0; this.stumZ = 0; this.block = false; this.cover = false;
     this.rtT = 9; this.ltT = 9; this.chkT = 0; this.chkD = .45; this.chkLi = 0; this.slipT = 9; this.prevLm = 0; this.dashCd = 0; this.lockT = 0; this.sprawlLock = 0; this.sprw = false;
     this.downT = 0; this.kdRound = 0; this.counterT = 0; this.unans = 0; this.unansT = 0; this.subDefLock = 0; this.riseT = 0; this.pnT = 0; this.jb = null; this.tapAx = null; this.tapT = 0; this.tapLim = null;
-    this.lean.x = this.lean.y = 0; for (const k in this.flk) this.flk[k] = 0;
+    this.lean.x = this.lean.y = 0; for (const k in this.flk) this.flk[k] = 0; this.hrc = this.hr0 = this.hrV = null; this.hrw = 1;
     // 무릎·팔꿈치·발끝 방향 기억도 지운다: 새 라운드가 같은 자리에서 시작되면 지난 자세의 방향이 남아 무릎을 0.3m 비틀었다
     if (this.swh) this.swh.fill(false); if (this.tdh) this.tdh[0] = this.tdh[1] = false; this.rtdOn = false; this.sbT = 0; this.kdOk = false;
     // 지난 라운드·경기의 움직임 기억(골반 속도·가속, 가드 섞기, 들썩임, 손 흔들림 타이머, 팔꿈치·무릎 방향 기억, 거리)도 지운다.
@@ -586,7 +586,7 @@ class Fighter {
     if (d.path === 'hook' || d.path === 'kick') dir.multiplyScalar(.5).addScaledVector(alf, -st.s * .85);
     if (d.path === 'upp') dir.multiplyScalar(.5).y = .8;
     dir.normalize();
-    const mfw = fwdV(this.yaw, _f3), mlf = leftV(this.yaw, _f4), fk = this.flk, pw = dmg * (blocked ? .3 : 1);
+    const mfw = fwdV(this.yaw, _f3), mlf = leftV(this.yaw, _f4), mlf0 = mlf.clone(), fk = this.flk, pw = dmg * (blocked ? .3 : 1);
     dmg *= zone === 'head' ? .62 : zone === 'body' ? .5 : .75 * (d.legx || 1); // 몸통은 더 천천히 쌓인다
     if (zone === 'head') {
       this.applyDmg('head', dmg);
@@ -655,7 +655,28 @@ class Fighter {
     if (zone === 'body' && this.hp.body <= 0) { this.hp.body = 14; return this.knockdown(att, imp, 'body'); }
     if (zone === 'legs' && this.hp.legs <= 0) { this.hp.legs = 14; return this.knockdown(att, imp, 'legs'); }
     if (zone === 'head' && this.stun >= 26 && this.rockT <= 0) { this.rockT = ROCK_T; this.rockS = 0; g.event(this, '휘청!'); }
+    this.hitReact(d, zone, dir.dot(mlf0), pw);
     return 'hit';
+  }
+  // 깨끗이 맞은 강타에 모캡 피격 동작을 건다. 약한 잽은 고개만 젖히는 지금 반동(flk)으로 충분해 빼고, 세기만큼 크게 얹는다. lt: 맞은 힘의 왼쪽 성분
+  hitReact(d, zone, lt, pw) {
+    if (this.state !== 'stand' || zone === 'legs') return;
+    const amp = Math.min(.65, clamp((pw - 4) / 10, 0, 1) * .55 * (1.25 - .25 * this.hp[zone] / 100)); if (amp < .06) return;
+    const k = zone === 'body' ? 'body' : d.path === 'hook' || d.path === 'kick' ? 'side' : 'up';
+    // 앞 동작이 남아 있으면 그 자세(hrV)를 h0에 옮겨 두고 0.09초 시간상수로 지우며 새 동작을 얹는다
+    const V = this.hrV, H = this.hr0 || (this.hr0 = new Array(15).fill(0)); for (let i = 0; i < 15; i++) H[i] = V ? V[i] : 0;
+    this.hrc = { k, t: 0, amp: k === 'body' ? amp * .85 : amp, mir: k === 'body' ? lt < 0 : lt > 0, lat: k === 'up' ? 1 : clamp(Math.abs(lt) * 1.4, .25, 1) };
+  }
+  // 피격 동작 진행. 치거나 막거나 피하기 시작하면 0.06초에 걷어 내 조작을 방해하지 않는다. 돌려주는 값: 얹을 15채널(없으면 null)
+  hitReactTick(dt) {
+    const c = this.hrc, V = this.hrV || (this.hrV = new Array(15).fill(0)), H = this.hr0; if (!c && !H) return null;
+    const on = this.state === 'stand' && !this.strike && !this.block && this.slipT > .3; V.fill(0);
+    this.hrw = on ? Math.min(1, (this.hrw ?? 1) + dt / .12) : (this.hrw ?? 1) * Math.exp(-dt / .06);
+    if (c) { c.t += dt; const x = c.t * 34; // 원본(30fps)보다 조금 빠르게
+      if (x >= HREACT[c.k].length - 1 || this.hrw < .02) { this.hrc = null; } else hreactAdd(V, c.k, x, c.amp * this.hrw, c.mir, c.lat); }
+    if (H) { const q = Math.exp(-dt / .09); let m = 0; for (let i = 0; i < 15; i++) { H[i] *= q; V[i] += H[i]; m = Math.max(m, Math.abs(H[i])); } if (m < 1e-3) this.hr0 = null; }
+    if (!this.hrc && !this.hr0) this.hrw = 1;
+    return V;
   }
   // 휘청이는 중에 받은 타격을 '받아치지 못한 타격'으로 센다. 1.8이 차면 심판이 멈춘다. 직접 타격을 내면 0.5씩 깎인다
   hurtHit(att, dir, w, d) {
@@ -739,7 +760,7 @@ class Fighter {
   // 제자리 스텝: 앞꿈치로 통통 튀다가(초당 2번쯤) 잠깐 발을 붙이고, 튀는 사이사이 앞뒤·옆으로 몇 cm씩 자리를 고쳐 딛는다.
   //   치거나 막거나 맞으면 0.1초쯤에 발을 붙이고, 끝나면 0.4초쯤에 걸쳐 다시 튄다. 지칠수록 작고 뜸하다
   hopTick(dt) {
-    const spd = Math.hypot(this.vel.x, this.vel.z), free = this.state === 'stand' && !this.strike && !this.block && this.rockT <= 0 && this.chkT <= 0 && this.flk.sp * this.flk.sp + this.flk.hp * this.flk.hp < .01;
+    const spd = Math.hypot(this.vel.x, this.vel.z), free = this.state === 'stand' && !this.strike && !this.block && this.rockT <= 0 && this.chkT <= 0 && this.flk.sp * this.flk.sp + this.flk.hp * this.flk.hp < .01 && !(this.hrc && this.hrc.t < .5);
     const hz = 1.9 + .25 * Math.sin(this.idx * 2.4 + 1) + .3 * Math.min(1, spd);
     this.hopP = (this.hopP ?? this.idx * .37) + dt * hz;
     // 쉬었다 튀었다: 3~5초 튀고 1~2초 붙어 있는 흐름(주기가 다른 두 물결을 겹쳐 되풀이가 티 나지 않게)
@@ -902,6 +923,7 @@ class Fighter {
     if (S === 'sprawl') this.sprLv = sprL; else if (this.sprLv) { this.sprLv *= Math.exp(-(this.g.dt || 1 / 60) * 10); if (Math.abs(this.sprLv) < 1e-3) this.sprLv = 0; }
     fl(this.pos.x, this.pos.z, yaw, -lat * .07 + rk * .3 + (this.sprLv || 0) + ls * GS.pelX * .5 + (this.hopO ? this.hopO[0] : 0), ph, fwdOff, P.pel);
     P.pel.x += fk.px; P.pel.z += fk.pz;
+    const hr = this.hitReactTick(dtg); if (hr) { P.pel.addScaledVector(leftV(yaw, _f5), hr[0]).addScaledVector(fwdV(yaw, _f5), hr[2]); P.pel.y += hr[1]; }
     // 킥은 골반째 디딤발 쪽으로 더 기운다(실제 하이킥은 골반이 기울어 고관절이 열린다). 몸통 전체 기울기(골반+척추 = 1.6·roll)는 그대로
     // 태클·스프롤 등에서는 몸을 옆으로 튼 스탠스를 0.15초쯤에 걸쳐 기본 각도로 푼다(옆을 본 채 허리를 숙이면 옆으로 접혔다)
     this.gsq = this.gsq == null ? 1 : this.gsq + ((live ? 1 : 0) - this.gsq) * (1 - Math.exp(-dtg / .06));
@@ -912,10 +934,14 @@ class Fighter {
     if (S === 'sprawl') { const a = pitch * .95; P.pq.multiply(qEul(a, 0, 0, _fq)); pitch -= a; }
     // 관성 기울기의 절반: 골반 방향(yaw - ls·gpy + pivot)이 옆을 봐도 움직이는 쪽으로 기울게 축을 돌려 넣는다
     { const f = -ls * gpy + pivot, c = Math.cos(f), n = Math.sin(f), r = iR * IR_SIGN; P.pq.multiply(qEul((iP * c - r * n) * .5, 0, (iP * n + r * c) * .5, _fq)); }
+    // 모캡 피격 동작: 골반을 돌리고, 상체 기울기의 35%는 골반째, 나머지는 허리에서 기울인다(축은 몸이 보는 방향 기준이라 골반·가슴 방향만큼 돌려 넣는다)
+    let hrP = 0, hrR = 0, hrT = 0;
+    if (hr) { const lean = (A, L, f, w) => { const c = Math.cos(f), n = Math.sin(f); hrP = (A * c + L * n) * w; hrR = -(L * c - A * n) * w; };
+      lean(hr[3], hr[4], -ls * gpy + pivot + hr[5], .35); P.pq.multiply(qEul(hrP, hr[5], hrR, _fq)); hrT = hr[6] - hr[5]; lean(hr[3], hr[4], -ls * gcy + hr[6], .65); }
     // 숙이기·피하기·맞은 반동·관성은 몸이 보는 방향(yaw) 기준인데 척추 축은 가슴 방향(스탠스 cy만큼 옆)이다. 가슴을 58° 튼 MMA 스탠스로 앞으로 걸으면
     //   상체가 앞이 아니라 옆으로 16°씩 휘청였다: 기본 스탠스(cy .18)와의 차이만큼 축을 돌려 넣는다. 기본 스탠스는 그대로다
     { const f = -ls * (gcy - GSTANCE.base.cy), c = Math.cos(f), n = Math.sin(f), p0 = gpt, dp = pitch - p0 + iP * .5, dr = lat * .38 + rk + iR * IR_SIGN * .5;
-      qEul(p0 + dp * c - dr * n, ls * (gpy - gcy) + twist, dp * n + dr * c + roll * (kick ? .5 : 1), P.sp); }
+      qEul(p0 + dp * c - dr * n + hrP, ls * (gpy - gcy) + twist + hrT, dp * n + dr * c + roll * (kick ? .5 : 1) + hrR, P.sp); }
     const cq = _fq2.copy(P.pq).multiply(P.sp);
     if (live || S === 'reach') this.balance(P, cq, st);
     // 딛은 발이 다리 길이(0.91m) 밖으로 나가면 다리가 발을 바닥에서 끌어 올렸다: 잽에 뒷발 발목이 목표보다 3.4cm 뜨고 발끝이 들렸다(엉덩이-발 0.943m).
@@ -934,7 +960,7 @@ class Fighter {
     // 훅·어퍼도 크로스처럼 아래에서 돈다: 치는 쪽 발 뒤꿈치를 들어 바깥으로 돌리고(골반 회전 pivot과 같은 방향), 반대 손은 얼굴을 가린다.
     //   전에는 골반·발이 그대로인 채 상체만 최대 0.7rad 비틀고 반대 손이 가슴 높이에 남았다(외부 검토 지적). 손 궤적·타이밍은 그대로 두고 진행도(e)를 따른다
     const hkc = !chn && st && st.d.limb === 'h' && (st.d.path === 'hook' || st.d.path === 'upp') ? st : null, hkw = hkc ? sstep(Math.min(1, (hkc.e || 0) / .7)) : 0;
-    const hq = qYaw(yaw + fk.hy, _fq3).multiply(qEul((S === 'stuffed' && this.sprw ? .75 : S === 'sprawl' ? .55 : 0) + .08 + duck * .15 + fk.hp + ra * .22 + .16 * chin, 0, lat * .2 + fk.hr + rk * 1.6 + (chn ? chn.s : 0) * .12 * chin, _fq4));
+    const hq = qYaw(yaw + fk.hy + (hr ? hr[14] * .7 : 0), _fq3).multiply(qEul((S === 'stuffed' && this.sprw ? .75 : S === 'sprawl' ? .55 : 0) + .08 + duck * .15 + fk.hp + (hr ? hr[13] * .7 : 0) + ra * .22 + .16 * chin, 0, lat * .2 + fk.hr - (hr ? hr[4] * .5 : 0) + rk * 1.6 + (chn ? chn.s : 0) * .12 * chin, _fq4));
     P.nk.copy(cq).invert().multiply(hq);
     const che = _f1.set(0, DIM.spine, 0).applyQuaternion(cq).add(P.pel);
     // 가드: 올리고 내리는 목표를 0.08초에 걸쳐 부드럽게 옮긴다. 목표가 한 프레임에 뛰면 스프링을 거쳐도 손이 튄다. 막기 판정(this.block)은 그대로 즉시다
@@ -952,6 +978,7 @@ class Fighter {
       if (gw > 0) { gx = lerp(gx, s * .085, gw); gy = lerp(gy, .17, gw); gz = lerp(gz, .2, gw); }
       // 휘청일 때 손을 0.14m 내리기만 하면 뒷손 가드가 어깨 11cm까지 붙어, 크로스를 거두며 숙였던 몸이 돌아올 때 팔꿈치가 한 프레임에 0.27m 뒤집혔다: 앞으로도 0.08m 내민다
       if (this.rockT > 0) { gy -= .14; gz += .08; } else if (this.stam < 20) gy -= .07;
+      if (hr) { const q = .6 * (1 - gw), b = i ? 10 : 7; gx += hr[b] * q; gy += hr[b + 1] * q; gz += hr[b + 2] * q; } // 놓친 가드: 손이 벌어지고 처졌다 돌아온다
       P.h[i].set(gx, gy, gz).applyQuaternion(cq).add(che);
       P.ep[i].set(lerp(s * .6, s * .1, gw), -1, lerp(-.2, .25, gw)).applyQuaternion(cq);
       // 실제 오소독스 스탠스: 무릎은 발끝 방향을 따라간다(앞무릎은 거의 정면, 45° 돌린 뒷발의 무릎은 그 사이쯤). 뒤꿈치는 뒷발만 살짝 든다(앞꿈치로 딛기)
@@ -1115,9 +1142,9 @@ class Fighter {
       } else P.h[i].lerpVectors(G, A, st.e);
       // 스피닝 백 피스트: 손을 가슴 앞에 감아 둔 채 돌다가, 어깨 둘레로 안쪽 → 바깥으로 휘둘러 친다. 어깨 기준 방향각과 거리로 몸과 같이 도는 궤적을 만든다.
       //   전에는 몸이 도는 동안에도 상대 쪽으로 곧게 가는 훅 궤적을 써서 손이 어깨 관절 8cm 안쪽(몸속)을 지나가고 팔꿈치가 한 프레임에 0.2~0.4m 뒤집혔다
-      if (d.s360) { const sh = this.J[SH_IDX[i]], fw = fwdV(yaw, _fc2), lf = leftV(yaw, _fc3), ax = A.x - sh.x, az = A.z - sh.z, w = st.ph < 2 ? sstep(clamp((T1s(st) - .1) / .85, 0, 1)) : 1, w0 = st.ph < 2 ? sstep(clamp(st.e / .3, 0, 1)) : st.e;
+      if (d.s360) { const sh = this.J[SH_IDX[i]], fw = fwdV(yaw, _fc2), lf = leftV(yaw, _fc3), ax = A.x - sh.x, az = A.z - sh.z, w = st.ph < 2 ? sstep(clamp((T1s(st) - .3) / .7, 0, 1)) : 1, w0 = st.ph < 2 ? sstep(clamp(T1s(st) / .5, 0, 1)) : st.e;
         let th = Math.atan2(st.s * (ax * lf.x + az * lf.z), ax * fw.x + az * fw.z); if ((st.ya || 0) < PI) th = PI; else if (th < -PI / 2) th += TAU; // 정면 0, 바깥 +90°. 반 바퀴 돌 때까지 상대는 안쪽·뒤에 있으므로 바깥 끝에서 기다린다
-        const a = lerp(-.3, clamp(th, .6, 1.5), w), q = lerp(.26, .52, w), y = lerp(.02, clamp(A.y - sh.y, -.1, .3), w);
+        const a = lerp(.1, clamp(th, .6, 1.3), w), q = lerp(.26, .52, w), y = lerp(.02, clamp(A.y - sh.y, -.1, .3), w);
         _fc4.copy(sh).addScaledVector(fw, Math.cos(a) * q).addScaledVector(lf, st.s * Math.sin(a) * q); _fc4.y += y; P.h[i].lerpVectors(G, _fc4, w0); }
       // 훅·어퍼는 팔을 굽힌 채 친다: 상대가 조금 멀면 손이 팔 길이 끝까지 뻗으며, 굽어 있던 팔꿈치가 어깨-손 직선 위로
       // 한 프레임에 0.18m 솟았다(리드 어퍼 0.14). 어깨-손 거리를 팔 길이의 85%부터 부드럽게 줄여 끝까지 펴지지 않게 한다(닿는 거리는 거의 그대로)

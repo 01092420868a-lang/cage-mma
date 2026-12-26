@@ -373,7 +373,7 @@ class Game {
     if (this.phase !== 'over') this.resShown = false;
   }
   update(dt) {
-    this.time += dt; this.phaseT += dt;
+    this.dt = dt; this.time += dt; this.phaseT += dt;
     const F = this.F;
     if (this.phase === 'intro' && this.introRd && this.phaseT > 1.3) { this.introRd = false; this.flash(`${this.round}라운드`, 1.4); SFX.bell(); }
     if (this.phase === 'intro' && this.phaseT > (this.introLen || 1.5)) { this.phase = 'fight'; this.flash('파이트!', 1); }
@@ -440,9 +440,11 @@ class Game {
       const o = a.opp; if (!['stand', 'shoot', 'stuffed', 'reach', 'sprawl'].includes(o.state)) continue;
       const [p, q, r] = a.strikeSeg(); const p0 = p.clone();
       let best = null; const want = st.tgt === 'leg' || st.tgt === 'calf' || st.tgt === 'knee' ? 'legs' : st.tgt;
-      const kn = st.d.path === 'knee';
+      const kn = st.d.path === 'knee', push = st.d.path === 'front' || st.d.path === 'back';
       for (const [zn, za, zb, zr] of o.zones()) {
         if (kn && zn === 'legs') continue; // 니킥이 허벅지에 먼저 걸려도 막힐 뿐 타격이 아니다: 몸통·머리만 본다
+        // 팁킥·백 스핀 킥은 발이 허벅지 높이를 지나 올라간다: 스친 허벅지를 다리 명중으로 처리해 몸통 차기가 다리 데미지로 끝났다. 하이킥처럼 구간 마지막 프레임까지 몸통에 닿기를 기다린다
+        if (push && zn === 'legs' && want !== 'legs' && st.t + this.dt <= st.st + st.ac) continue;
         const d = segDist(p0, q, za, zb);
         if (d < r + zr) { const pri = zn === want ? 0 : 1; if (!best || pri < best.pri) best = { zn, pri }; }
       }

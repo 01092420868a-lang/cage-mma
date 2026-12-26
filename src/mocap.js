@@ -98,3 +98,31 @@ function gstOverlay(S, t) {
   for (let i = 0; i < 3; i++) { _gstO.lead[i] = cr(a.lead[i], b.lead[i], c.lead[i], d.lead[i]); _gstO.rear[i] = cr(a.rear[i], b.rear[i], c.rear[i], d.rear[i]); }
   return _gstO;
 }
+// ---- 피격 동작 ----
+// Mixamo 피격 클립 3개를 '첫 프레임에서 벗어난 양'으로 바꿔 서 있는 자세 위에 얹는다(fighter.js buildStand의 hr).
+//   side: 고개와 몸통이 오른쪽(-x)으로 돌아가며 앞으로 숙는다(훅·하이킥) / up: 고개와 상체가 뒤로 젖혀졌다 돌아온다(어퍼·직선 공격) / body: 허리가 접히고 골반이 왼쪽으로 밀린다(몸통)
+//   채널: 골반 x·높이·z, 상체 앞기울기·왼기울기, 골반 회전·가슴 회전(왼쪽 +), 왼손 xyz·오른손 xyz(가슴 기준), 고개 숙임(아래 +)·고개 회전(왼쪽 +)
+const HREACT = (() => {
+  const mk = (k, f0, f1) => { const c = MOCAP[k], R = [], w = a => Math.atan2(Math.sin(a), Math.cos(a));
+    for (let f = f0; f <= f1; f++) { const P = i => mocapJ(c, f, i), m = mocapStance(c, f), pel = P(J.PEL), shl = P(J.SHL), shr = P(J.SHR), h = P(J.HEAD), n = P(J.NOSE);
+      const x = (shl[0] + shr[0]) / 2 - pel[0], y = (shl[1] + shr[1]) / 2 - pel[1], z = (shl[2] + shr[2]) / 2 - pel[2], nd = [n[0] - h[0], n[1] - h[1], n[2] - h[2]];
+      R.push([pel[0], pel[1], pel[2], Math.atan2(z, y), Math.atan2(x, y), -m.py, -m.cy, m.lead[0], m.lead[1], m.lead[2], -m.rear[0], m.rear[1], m.rear[2],
+        -Math.atan2(nd[1], Math.hypot(nd[0], nd[2])), Math.atan2(nd[0], Math.max(.05, nd[2]))]); }
+    const o = R[0].slice(), e = R[R.length - 1].map((v, i) => i === 5 || i === 6 ? w(v - o[i]) : v - o[i]), N = R.length - 1;
+    // 끝이 처음 자세로 정확히 돌아오게 남은 차이를 뒤쪽 절반에 나눠 없애고, 모캡 떨림은 [1,2,1]/4로 두 번 깎는다
+    let D = R.map((r, f) => r.map((v, i) => (i === 5 || i === 6 ? w(v - o[i]) : v - o[i]) - e[i] * Math.max(0, f / N * 2 - 1)));
+    for (let it = 0; it < 2; it++) D = D.map((q, f) => f === 0 || f === N ? q : q.map((v, i) => (D[f - 1][i] + 2 * v + D[f + 1][i]) / 4));
+    return D; };
+  return { side: mk('Hit_Reaction', 4, 48), up: mk('Receive_Uppercut_To_The_Face', 0, 37), body: mk('Receive_Stomach_Uppercut', 3, 45) };
+})();
+// 클립 k의 x번째 프레임(실수)을 amp배 해서 out(15칸)에 더한다. mir면 좌우를 뒤집고, lat는 옆 방향 채널에 더 곱하는 값
+const _hrT = new Array(15);
+function hreactAdd(out, k, x, amp, mir, lat) {
+  const D = HREACT[k], n = D.length - 1, f = Math.floor(x), u = x - f; if (f >= n || amp <= 0) return out;
+  const a = D[Math.max(0, f - 1)], b = D[f], c = D[f + 1], d = D[Math.min(n, f + 2)], T = _hrT;
+  for (let i = 0; i < 15; i++) { const p0 = a[i], p1 = b[i], p2 = c[i], p3 = d[i]; T[i] = amp * (p1 + .5 * u * (p2 - p0 + u * (2 * p0 - 5 * p1 + 4 * p2 - p3 + u * (3 * (p1 - p2) + p3 - p0)))); }
+  for (const i of [0, 4, 5, 6, 14]) T[i] *= mir ? -lat : lat;
+  if (mir) for (let i = 7; i < 10; i++) { const l = T[i], s = i === 7 ? -1 : 1; T[i] = s * T[i + 3]; T[i + 3] = s * l; }
+  for (let i = 0; i < 15; i++) out[i] += T[i];
+  return out;
+}
