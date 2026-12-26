@@ -50,7 +50,7 @@ class Pad {
 const KMAP = {
   KeyJ: BTN.X, KeyI: BTN.Y, KeyK: BTN.A, KeyL: BTN.B, KeyU: BTN.LB, KeyO: BTN.RB,
   ShiftLeft: BTN.LT, ShiftRight: BTN.LT, Space: BTN.RT, KeyC: BTN.BACK, Escape: BTN.START, KeyP: BTN.START,
-  KeyQ: BTN.LS, KeyE: BTN.RS
+  KeyQ: BTN.LS, KeyE: BTN.RS, KeyR: BTN.DU
 };
 const Input = {
   keys: new Set(), kbEdge: new Set(),

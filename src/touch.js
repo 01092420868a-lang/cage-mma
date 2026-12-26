@@ -2,7 +2,7 @@
 // ---------- 터치 조작 (갤럭시 탭 가로 화면 기준) ----------
 // 왼쪽: 닿은 자리가 중심이 되는 이동 스틱. 오른쪽: 포지션마다 통째로 바뀌는 기술 버튼(game.touchLayout).
 // 버튼 하나가 조합 입력(LB+X 등)을 한 프레임에 보내므로 한 손가락으로 모든 기술을 쓸 수 있다.
-const TCODE = { A: BTN.A, B: BTN.B, X: BTN.X, Y: BTN.Y, LB: BTN.LB, RB: BTN.RB, LT: BTN.LT, RT: BTN.RT, LS: BTN.LS, RS: BTN.RS, BACK: BTN.BACK, START: BTN.START };
+const TCODE = { A: BTN.A, B: BTN.B, X: BTN.X, Y: BTN.Y, LB: BTN.LB, RB: BTN.RB, LT: BTN.LT, RT: BTN.RT, LS: BTN.LS, RS: BTN.RS, DU: BTN.DU, BACK: BTN.BACK, START: BTN.START };
 const RSDIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const Touch = {
   on: false, pad: null, el: null, sig: '',

@@ -53,7 +53,8 @@ function mocapAvg(list) {
 //   kick: Kicking-1·Kicking-3·Roundhouse Kick → 몸을 옆으로 더 세우고 앞손을 길게 내민 킥복싱 자세
 //   mma: Fighting Idle 전체 평균 + 그 클립의 3.3초 반복 움직임(손·골반·몸통의 흔들림)을 그대로 얹는다
 const GSTANCE = (() => {
-  const S = { base: null,
+  // base: 손으로 짠 원래 자세 값(fighter.js의 예전 상수와 같다). 경기 중에 스탠스를 바꿀 때 이 값들 사이를 섞는다
+  const S = { base: { ph: .99, pitch: .12, py: .4, cy: .18, lead: [.1, .04, .31], rear: [.12, .07, .17], fLead: [.13, .26], fRear: [.18, -.25], pelX: 0 },
     boxing: mocapAvg(['Boxing', 'Boxing_1', 'Boxing_2', 'Boxing_3', 'Boxing_4', 'Boxing_5', 'Boxing_6'].map(k => [k, 0])),
     kick: mocapAvg([['Kicking_1', 0], ['Kicking_3', 0], ['Roundhouse_Kick', 0]]) };
   const c = MOCAP.Fighting_Idle, fr = []; for (let f = 0; f < c.n; f++) fr.push([ 'Fighting_Idle', f ]);
@@ -71,6 +72,14 @@ const GSTANCE = (() => {
   m.ov = ov;
   return S;
 })();
+// 지금 자세 값(o)을 목표 스탠스(T) 쪽으로 k(0~1)만큼 옮긴다. o가 비면 T를 복사한다
+function gstBlend(o, T, k) {
+  if (!o) { o = {}; for (const key in T) if (key !== 'ov') o[key] = Array.isArray(T[key]) ? T[key].slice() : T[key]; return o; }
+  for (const key in o) { if (Array.isArray(o[key])) for (let i = 0; i < o[key].length; i++) o[key][i] += (T[key][i] - o[key][i]) * k; else o[key] += (T[key] - o[key]) * k; }
+  return o;
+}
+// o = A와 B를 w(0~1)로 섞은 값
+function gstLerp(o, A, B, w) { for (const key in o) { if (Array.isArray(o[key])) for (let i = 0; i < o[key].length; i++) o[key][i] = A[key][i] + (B[key][i] - A[key][i]) * w; else o[key] = A[key] + (B[key] - A[key]) * w; } return o; }
 const GST_KEYS = ['base', 'boxing', 'kick', 'mma'], GST_N = { base: '기본', boxing: '복싱', kick: '킥복싱', mma: 'MMA' };
 // 반복 움직임 t초 시점(30fps 데이터를 Catmull-Rom으로 보간: 선형 보간은 60fps 화면에서 2프레임마다 속도가 꺾여 손이 떨렸다). 반환 객체는 재사용한다
 const _gstO = { ph: 0, pitch: 0, py: 0, cy: 0, lead: [0, 0, 0], rear: [0, 0, 0] };
