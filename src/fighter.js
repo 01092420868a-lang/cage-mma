@@ -1417,7 +1417,9 @@ class Fighter {
           if (st.ph < 2) { const tg = sstep((al - .3) / .55); st.xg = tg > (st.xg || 0) ? Math.min(tg, (st.xg || 0) + 15 * dt) : tg; }
           // 회수 중 발이 엉덩이 밑을 지나 뒤로 가면, 펴기가 엉덩이→발 수평 방향(이제 뒤쪽)으로 다리를 밀어 발 목표가 한 프레임에 0.2m 넘게 뒤로 건너뛰었다.
           // 회수 때는 발이 목표 쪽(al > 0)에 있는 만큼만 편다
-          const ex = st.xe * (st.xg || 0) * (st.ph === 2 ? sstep((al + .1) / .5) : 1), want = lerp(L, .89, ex);
+          // 실제 발은 목표를 부드럽게 따라가며 호를 안쪽으로 질러, 목표를 다리 길이(0.89m)에 두면 엉덩이에서 0.80m까지만 나가 무릎이 55~65° 굽은 채 닿았다.
+          // 휘두르는 동안에는 목표를 그만큼 더 멀리 두고, 멈추는 동안(ph1) 되돌린다. 목표가 코앞(0.4m)이면 발이 엉덩이 둘레를 빨리 돌아 더 튀므로 빼 둔다
+          const lk0 = st.tgt === 'leg', ex = st.xe * (st.xg || 0) * (st.ph === 2 ? sstep((al + .1) / .5) : 1), want = lerp(L, .89 + (rk && !lk0 ? (d.lead ? .03 : .09) * sstep((_f2.length() - .4) / .3) * (st.ph === 0 ? 1 : st.ph === 1 ? 1 - sstep(clamp((st.t - st.st) / st.ac, 0, 1)) : 0) : 0), ex);
           if (L < want) {
             // 수평 펴기: 수평 거리가 짧으면 방향이 불안정하니 0으로 줄인다
             const eh = sstep((hz - .04) / .2), wh = lerp(L, want, eh);
