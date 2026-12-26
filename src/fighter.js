@@ -30,6 +30,8 @@ const bmp = x => 16 * x * x * (1 - x) * (1 - x);
 // 킥 마무리: KHD 맞은 돌려차기를 거두기 시작할 때까지(초), KRW·KRE 회수 초반을 당기는 정도와 발이 닿는 시점(회수 비율), KGT 거둔 뒤 클립을 이어 재생하는 시간(초),
 //   CWE·CWA 회수 끝에 남기는 클립 비율(몸통·팔), CLK 킥에서 팔이 클립을 따르는 정도, KGA 그중 가드 손의 비율, HTL 고개가 상체와 같이 기우는 정도, HDW 클립 고개를 따르는 정도
 const KHD = .02, KRW = .5, KRE = .95, KGT = .45, CWE = .55, CWA = .2, CLK = .9, KGA = .5, HTL = .45, HDW = .6;
+// 킥 착지: KLL 디딜 때 엉덩이-발 거리(m, 다리 길이 0.91), KLC 골반을 낮추는 한도(m), KLH·KLO 디딘 뒤 버티고 푸는 시간(초), KSA·KSB 디딤발에서 이만큼 벗어나면 몸을 멈춘다(m)
+const KLL = .78, KLC = .14, KLH = .1, KLO = .4, KSA = .1, KSB = .15;
 const CHS = .4, GHT = .25, CN0 = .85, CLIN = .4, CLOUT = .35, CLB = .85, CLA = .7, CLL = .9, CLQ = .5;
 const _cl1 = new QT(), _cl2 = new QT(), _cl3 = new QT(), _cv1 = new V3(), _cv2 = new V3();
 const LIMB_J = [J.KNL, J.FTL, J.TOEL, J.KNR, J.FTR, J.TOER, J.ELL, J.HAL, J.ELR, J.HAR];
@@ -345,6 +347,9 @@ class Fighter {
     if (this.strike) this.updateStrike(dt, o);
     if (this.shB) { this.shB.t -= dt; if (this.shB.t <= 0 || this.state !== 'stand') this.shB = null; else if (!this.kickUp()) this.startShoot(this.shB.kind); }
     if (this.buf) { if (!this.away()) this.buf.t -= dt; /* 돌아서는 동안 누른 버튼은 돌아선 뒤 나간다 */ if (this.buf.t <= 0) this.buf = null; else if (this.state === 'stand' && this.canChain(this.buf.n)) { this.startStrike(this.buf.n); this.buf = null; } }
+    // 킥을 거두며 한 발로 서 있을 때는 디딤발에서 멀어지는 쪽으로 미끄러지지 않는다: 회수하는 동안 몸만 0.3~0.5m 흘러가, 내려설 때 뒤에 남은 디딤 다리가 끝까지 펴졌다(킥의 20~30%)
+    { const st = this.strike; if (st && st.d.limb === 'f' && st.ph === 2 && !st.d.fly && !st.d.s360) { const F = this.ft[1 - st.li]; if (F.t >= 1) { const [lx, lz] = this.footLocal(1 - st.li), e = fl(this.pos.x, this.pos.z, this.yaw, lx, 0, lz, _f3).sub(F.p).setY(0), l = e.length();
+      if (l > KSA) { const c = (this.vel.x * e.x + this.vel.z * e.z) / l; if (c > 0) { const k = c * sstep((l - KSA) / KSB) / l; this.vel.x -= e.x * k; this.vel.z -= e.z * k; } } } } }
     this.pos.addScaledVector(this.vel, dt);
     if (ARENA_N === RING_N) { const r = ropeBounce(this.pos, this.vel, .35); if (r) this.g.oct.rope(r.i, r.v, this.pos.x, this.pos.z); }
     arenaClamp(this.pos, .35);
@@ -1117,14 +1122,18 @@ class Fighter {
     // 딛은 발이 다리 길이(0.91m) 밖으로 나가면 다리가 발을 바닥에서 끌어 올렸다: 잽에 뒷발 발목이 목표보다 3.4cm 뜨고 발끝이 들렸다(엉덩이-발 0.943m).
     //   골반을 앞으로 내밀거나 걸음 오르내림으로 올라간 만큼, 딛은 발(걷는 중이 아니고 차는 다리가 아닌 발)에 닿도록 골반을 낮춘다(외부 검토 지적, 재현 확인).
     //   엉덩이-발 거리 0.87m부터 부드럽게 낮추고 최대 7cm까지만
+    // 킥을 디딜 때는 무릎으로 받는다: 골반을 KLL(엉덩이-발 거리)까지 더 낮췄다가 디딘 뒤 KLH초부터 KLO초에 걸쳐 푼다. 발이 닿기 전부터 낮추기 시작한다
+    const lk = kick && st.ph === 2 && !st.d.s360 ? st : null;
+    if (lk) { this.lndT = 0; this.lndW = sstep((lk.r - .5) / .4); this.lndI = lk.li; } else if (this.lndW > 0 && !(kick && !lk)) { this.lndT += dtg; if (this.lndT > KLH + KLO) this.lndW = 0; } else this.lndW = 0;
+    const lkw = (this.lndW || 0) * (1 - sstep((this.lndT - KLH) / KLO));
     if (live || S === 'reach') { let low = 0;
-      for (let i = 0; i < 2; i++) { const F = this.ft[i]; if (F.t < 1 || F.air || (kick && i === kick.li) || (st && st.hj)) continue;
-        const H = _fr1.set(i ? -DIM.hipX : DIM.hipX, DIM.hipY, 0).applyQuaternion(P.pq).add(P.pel), dh = Math.hypot(H.x - F.p.x, H.z - F.p.z), dv = H.y - F.p.y - .01;
-        const L0 = .87, d = Math.hypot(dh, dv); if (d <= L0 || dv <= 0) continue;
-        const Lt = L0 + .035 * Math.tanh((d - L0) / .035), need = dv - Math.sqrt(Math.max(0, Lt * Lt - dh * dh)); low = Math.max(low, need); }
+      for (let i = 0; i < 2; i++) { const F = this.ft[i], kf = lk && i === lk.li; if (F.t < 1 || F.air || (kick && i === kick.li && !(kf && lkw > 0 && !lk.spin)) || (st && st.hj)) continue; const Fp = kf ? lk.G : F.p;
+        const H = _fr1.set(i ? -DIM.hipX : DIM.hipX, DIM.hipY, 0).applyQuaternion(P.pq).add(P.pel), dh = Math.hypot(H.x - Fp.x, H.z - Fp.z), dv = H.y - Fp.y - .01;
+        const L0 = lerp(.87, KLL, lkw), d = Math.hypot(dh, dv); if (d <= L0 || dv <= 0) continue;
+        const Lt = L0 + .035 * Math.tanh((d - L0) / .035), need = dv - Math.sqrt(Math.max(0, Lt * Lt - dh * dh)); low = Math.max(low, kf ? need * lkw : need); }
       // 발을 들고 딛을 때마다 켜졌다 꺼져 골반이 덜컥 오르내렸다: 0.06초에 걸쳐 옮긴다
       this.lowS = (this.lowS || 0) + (low - (this.lowS || 0)) * (1 - Math.exp(-dtg / .06));
-      if (this.lowS > 1e-4) P.pel.y -= .07 * Math.tanh(this.lowS / .07); } else this.lowS = 0;
+      const lc = lerp(.07, KLC, lkw); if (this.lowS > 1e-4) P.pel.y -= lc * Math.tanh(this.lowS / lc); } else this.lowS = 0;
     // 크로스: 턱을 당겨 치는 쪽 어깨 뒤로 숨긴다(고개를 숙이고 앞손 쪽으로 살짝 기울인다)
     const chin = chn ? chn.ks : 0;
     // 훅·어퍼도 크로스처럼 아래에서 돈다: 치는 쪽 발 뒤꿈치를 들어 바깥으로 돌리고(골반 회전 pivot과 같은 방향), 반대 손은 얼굴을 가린다.
