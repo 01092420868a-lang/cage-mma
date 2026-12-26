@@ -1484,7 +1484,8 @@ class Fighter {
       // 무릎 방향: 접을 때는 앞·위, 골반이 넘어가면(turn over) 무릎이 차는 방향(가로)을 향해 정강이가 수평으로 눕는다
       // 백 스핀 킥: 무릎 앞면은 다리 방향에 직각으로 둔다(다리를 뒤로 뻗으면 무릎·발끝이 바닥, 내리면 앞). 팁킥처럼 '위'로 두면 무릎이 솟고, 다리를 내릴 때 폴과 나란해져 0.16~0.23m 뒤집혔다
       if (d.path === 'back') { const v = _f3.subVectors(P.f[i], this.J[HIP_IDX[i]]).normalize(), x = leftV(yaw, _f2); P.kp[i].crossVectors(v, x).addScaledVector(x, s * .12); }
-      else if (front) flDir(yaw, 0, 1, .6, P.kp[i]);
+      // 뒷발 팁킥(ko): 다리가 접혀 있을수록 무릎을 바깥으로 연다. 곧장 위로만 두면 가까운 상대를 찰 때 고관절 굽힘 한계(125°)에 닿은 무릎이 안팎으로 0.2m씩 흔들렸다
+      else if (front) flDir(yaw, d.ko ? s * d.ko * (1 - sstep(clamp((P.f[i].distanceTo(this.J[HIP_IDX[i]]) - .5) / .4, 0, 1))) : 0, 1, .6, P.kp[i]);
       else {
         const tov = clamp(.35 + (d.roll || 0) * 1.4, 0, 1) * Math.min(1, st.ph === 2 ? Math.max(st.kx, st.kc) : st.kx * (rk ? sstep((this.J[FT_IDX[i]].distanceTo(this.J[HIP_IDX[i]]) - .45) / .3) : 1)); // 다리가 아직 접혀 있으면 무릎을 눕히지 않는다(무릎만 안쪽으로 넘어갔다) // 회수 때는 kx(r 0.3~0.5에서 가장 빨리 줄어 발이 몸 앞을 지나는 순간과 겹친다) 대신 더 늦게 줄어드는 kc를 따라 무릎을 천천히 세운다 // 접어 올릴 때는 무릎이 앞·위, 펼 때 가로로 눕는다(골반 회전 kr에 맞추면 무릎이 일찍 옆으로 누워 발만 뒤로 튀어 올랐다)
         // 다리 킥(로우·카프)은 무릎을 위로 접어 올리지 않는다: 폴이 위(0.6)를 향하면 발이 낮은 목표로 가는 동안 무릎이 엉덩이 위(1.1m)로 솟아
