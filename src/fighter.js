@@ -1,4 +1,4 @@
-const MVF = .2, MVL = .15, MVH = .04, MVB = .9, MVP = .93, MVU = .005, MVD = .022; // 이동 중 통통 튀기: 걸음 늘림, 두 발 겹침, 함께 딛는 시간(s), 세기, 앞발이 떠날 때의 위상, 올라가는·눌리는 높이(m)
+const MVF = .2, MVL = .15, MVH = .04, MVB = .9, MVP = .93, MVU = .005, MVD = .022, TDA = 300; // 이동 중 통통 튀기: 걸음 늘림, 두 발 겹침, 함께 딛는 시간(s), 세기, 앞발이 떠날 때의 위상, 올라가는·눌리는 높이(m)
 'use strict';
 // ---------- 파이터: 스탠딩 이동, 타격, 태클, 데미지, 다운/KO ----------
 const STAND_H = .99, BOB_H = .02, KBK_B = 1.3, KBK_H = 1.4; // BOB_H: 걸음 오르내림 최고 높이(m). KBK_B·KBK_H: 미들킥·하이킥을 찰 때 확보하는 거리(m) // 걸음 오르내림 최고 높이(m)
@@ -1970,19 +1970,23 @@ class Fighter {
     for (let i = 0; i < 2; i++) this.swh[2 + i] = limitSwivel(this.J[SH_IDX[i]], this.J[EL_IDX[i]], this.J[HA_IDX[i]], null, this.swv[2 + i], this.swh[2 + i], mA);
     // 발끝 방향 돌림 속도 제한(초당 25rad): 발목 제한이 '정강이 뒤를 보는 발끝'을 한 번에 앞으로 뒤집어, 스프롤에서 일어설 때 발끝이 2프레임에 180° 돌았다.
     // 쓰러진 상태는 위에서 따로 부드럽게 한다
-    if (!this.tdv) this.tdv = [new V3(), new V3()], this.tdh = [false, false];
+    if (!this.tdv) this.tdv = [new V3(), new V3()], this.tdw = [new V3(), new V3()], this.tdh = [false, false];
     if (this.state === 'down' || this.state === 'ko' || this.J[J.PEL].distanceTo(this.Jp[J.PEL]) > .3) this.tdh[0] = this.tdh[1] = false;
     else for (let i = 0; i < 2; i++) {
       const Fo = this.J[FT_IDX[i]], To = this.J[TOE_IDX[i]], d = _f4.subVectors(To, Fo), dl = d.length(); if (dl < 1e-5) continue; d.multiplyScalar(1 / dl);
       const pv = this.tdv[i];
-      if (this.tdh[i]) {
-        const ang = Math.acos(clamp(pv.dot(d), -1, 1)), mx = 15 * Math.min(dt || 1 / 60, 1 / 30);
-        if (ang > mx) {
-          const ax = _f5.crossVectors(pv, d); if (ax.lengthSq() < 1e-8) ax.crossVectors(pv, _fv.subVectors(Fo, this.J[KN_IDX[i]])); if (ax.lengthSq() < 1e-8) ax.set(0, 1, 0);
-          d.copy(pv).applyQuaternion(_fq.setFromAxisAngle(ax.normalize(), mx)).normalize();
+      // 속도만 묶으면 앞차기를 시작하는 첫 프레임에 멈춰 있던 발이 바로 상한으로 돌고(발목 15mm, 발끝 42mm), 목표에 닿으면 한 번에 멈췄다.
+      // 돌림 속도(벡터 tdw)가 초당 TDA씩만 바뀌게 하고, 남은 각에 맞춰 미리 줄인다
+      const wv = this.tdw[i]; if (this.tdh[i]) {
+        const dd = clamp(dt || 1 / 60, 1 / 240, 1 / 30), ang = Math.acos(clamp(pv.dot(d), -1, 1)), ax = _f5.crossVectors(pv, d); if (ax.lengthSq() < 1e-8 && ang > .1) ax.crossVectors(pv, _fv.subVectors(Fo, this.J[KN_IDX[i]])); if (ax.lengthSq() < 1e-8 && ang > .1) ax.set(0, 1, 0);
+        if (ax.lengthSq() > 0) ax.normalize();
+        const dw = ax.multiplyScalar(Math.min(15, ang / dd, Math.sqrt(2 * TDA * ang) * .9 + 1)).sub(wv), dl0 = dw.length(), mw = TDA * dd;
+        if (dl0 > mw || ang > 15 * dd) {
+          if (dl0 > mw) dw.multiplyScalar(mw / dl0); wv.add(dw); const wl0 = wv.length();
+          d.copy(pv); if (wl0 > 1e-6) d.applyQuaternion(_fq.setFromAxisAngle(_fv.copy(wv).multiplyScalar(1 / wl0), wl0 * dd)).normalize();
           To.copy(Fo).addScaledVector(d, dl); if (To.y < .01) To.y = .01;
-        }
-      }
+        } else wv.add(dw);
+      } else wv.set(0, 0, 0);
       pv.copy(d); this.tdh[i] = true;
     }
     // 관성 보간: 타격이 중간에 끊기면(맞음·태클 전환 등) 자세 목표가 한 프레임에 바뀌어 팔꿈치가 0.17m 튀었다.
