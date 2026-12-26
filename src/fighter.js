@@ -1,5 +1,12 @@
-const MVF = .2, MVL = .15, MVH = .04, MVB = .9, MVP = .93, MVU = .005, MVD = .022, TDA = 300, KFF = [1.8, .75, .5], GRW = .8, XKD = .3, KFK = [1.5, .82, .3], KFL = [1.8, .88, .5], KTA = .35, LKF = 30, HFE = .85, KTW = 2.5, PGC = .04, PVL = .035, PVB = .12, _pvb = new V3(); // 이동 중 통통 튀기: 걸음 늘림, 두 발 겹침, 함께 딛는 시간(s), 세기, 앞발이 떠날 때의 위상, 올라가는·눌리는 높이(m)
+const MVF = .2, MVL = .15, MVH = .04, MVB = .9, MVP = .93, MVU = .005, MVD = .022, TDA = 300, KFF = [1.8, .75, .5], GRW = .8, XKD = .3, KFK = [1.5, .82, .3], KFR = [1.6, .79, .2], KFL = [1.8, .88, .5], KTA = .35, LKF = 30, HFE = .85, KTW = 2.5, PGC = .04, PVL = .035, PVB = .12, _pvb = new V3(); // 이동 중 통통 튀기: 걸음 늘림, 두 발 겹침, 함께 딛는 시간(s), 세기, 앞발이 떠날 때의 위상, 올라가는·눌리는 높이(m)
 'use strict';
+// 3차 베지어를 길이 비율 f만큼 간 곳의 매개변수. 매개변수를 그대로 쓰면 조절점 간격에 따라 발이 빨라졌다 느려졌다 한다
+const _baL = new Float64Array(17), _baP = new V3(), _baQ = new V3();
+function bezArc(A, B, C, D, f) {
+  _baQ.copy(A); for (let i = 1; i <= 16; i++) { bez3(A, B, C, D, i / 16, _baP); _baL[i] = _baL[i - 1] + _baP.distanceTo(_baQ); _baQ.copy(_baP); }
+  const L = clamp(f, 0, 1) * _baL[16]; let i = 1; while (i < 16 && _baL[i] < L) i++;
+  return (i - 1 + (L - _baL[i - 1]) / Math.max(_baL[i] - _baL[i - 1], 1e-6)) / 16;
+}
 // ---------- 파이터: 스탠딩 이동, 타격, 태클, 데미지, 다운/KO ----------
 const STAND_H = .99, BOB_H = .02, KBK_B = 1.3, KBK_H = 1.4; // BOB_H: 걸음 오르내림 최고 높이(m). KBK_B·KBK_H: 미들킥·하이킥을 찰 때 확보하는 거리(m) // 걸음 오르내림 최고 높이(m)
 // 타격 템포: 모든 타격의 준비·회수 시간에 곱한다(1 = moves.js 그대로). 사용자 요청 '박진감 넘치게 스피드하게'로 0.8
@@ -582,7 +589,7 @@ class Fighter {
       // 무릎·발이 튀었다(팁킥 0.18). 끝 기울기가 m인 3차 곡선(시작 기울기 0)으로 바꿔 두 단계의 발 속도를 잇는다
       // 킥(돌려차기·앞차기): 전에는 발이 준비 중간에 가장 빠르고 목표 앞에서 미리 느려져, 맞는 순간 속도가 최고 속도의 35~59%였다(갖다 대고 미는 모양).
       //   준비 끝 진행도를 FE로 낮추고 끝 속도(m)를 높여 닿을 때까지 빨라지게 한다. 두 구간(kc·kx) 사이에서 발이 멈칫하지 않게 뻗는 구간도 일찍(xf) 시작한다
-      { const sn = st.d.path === 'kick' || st.d.path === 'front' || st.d.path === 'back', kf = st.d.path === 'front' || st.d.path === 'back' ? KFF : st.d.tgt === 'leg' ? KFL : KFK, xf = sn ? x0 * kf[2] : x0, x = clamp((v - xf) / (1 - xf), 0, 1), m = sn ? kf[0] : clamp(.12 * (1 - x0) * (1 - u0) * st.st / (.88 * (1 - ka) * (st.ac || .1)), 0, 1), FE = sn ? kf[1] : .88;
+      { const sn = st.d.path === 'kick' || st.d.path === 'front' || st.d.path === 'back', kf = st.d.path === 'front' || st.d.path === 'back' ? KFF : st.d.tgt === 'leg' ? KFL : rk && !st.d.lead ? KFR : KFK, xf = sn ? x0 * kf[2] : x0, x = clamp((v - xf) / (1 - xf), 0, 1), m = sn ? kf[0] : clamp(.12 * (1 - x0) * (1 - u0) * st.st / (.88 * (1 - ka) * (st.ac || .1)), 0, 1), FE = sn ? kf[1] : .88;
         st.fE = FE; if (sn) st.fS = FE * (1 - ka) * m / ((1 - xf) * (1 - u0) * st.st);
         st.fp = FE * (ka * st.kc + (1 - ka) * ((3 - m) * x * x + (m - 2) * x * x * x)); }
     } else if (st.ph === 1) { st.kc = st.kx = 1; st.kr = st.d.path === 'kick' && st.d.turn > 1.3 ? sstep((T / st.st - .15) / .9) : 1; { const w = clamp((T - st.st) / st.ac, 0, 1); st.fp = st.fS ? st.fE + (1 - st.fE) * (1 - Math.pow(1 - w, clamp(st.fS * st.ac / (1 - st.fE), 1, 8))) : .88 + .12 * w; } }
@@ -1559,7 +1566,7 @@ class Fighter {
       // 발이 실제 엉덩이 0.2m 옆을 지나 다리가 다 접히고 무릎이 한 프레임에 0.54m 튀었다(하이킥이 맞은 뒤). 골반은 부드럽게 움직여 경로도 연속이다
       const qx = this.J[J.PEL].x, qz = this.J[J.PEL].z;
       if (st.ph === 2 && st.Fp) A.copy(st.Fp); // 맞고 멈춘 킥은 멈춘 자리에서 회수한다
-      if (st.ph < 2) { bez3(st.G, P1, P2, A, st.fp, P.f[i]); if (st.vs && st.t < KVR) { P.f[i].addScaledVector(st.vs, KVT * (1 - Math.exp(-st.t / KVT)) * (1 - sstep(st.t / KVR))); if (P.f[i].y < .07) P.f[i].y = .07; } if (st.fpH != null) (st.Fp || (st.Fp = new V3())).copy(P.f[i]); }
+      if (st.ph < 2) { bez3(st.G, P1, P2, A, rk && !d.lead && st.tgt !== 'leg' ? lerp(st.fp, bezArc(st.G, P1, P2, A, st.fp), .5) : st.fp, P.f[i]); if (st.vs && st.t < KVR) { P.f[i].addScaledVector(st.vs, KVT * (1 - Math.exp(-st.t / KVT)) * (1 - sstep(st.t / KVR))); if (P.f[i].y < .07) P.f[i].y = .07; } if (st.fpH != null) (st.Fp || (st.Fp = new V3())).copy(P.f[i]); }
       // 빗나간 킥도 맞은 킥과 같은 길로 접어 돌아온다. 전에는 다리가 몸 앞을 가로질러 반대쪽에 떨어져, 두 발을 모으고 무릎을 거의 편 채 0.2초쯤 서 있다가 뒤늦게 발을 뺐다
       else if (front || hk <= 0) bez(A, front ? fl(qx, qz, ky, s * .12, ch * (d.path === 'front' ? .6 : .7), d.path === 'front' ? .45 : .12, _fc) : fl(qx, qz, yaw, s * .26, ch * .65, .14, _fc), st.G, 1 - st.fp, P.f[i]);
       else {
@@ -1595,8 +1602,8 @@ class Fighter {
           // 회수 중 발이 엉덩이 밑을 지나 뒤로 가면, 펴기가 엉덩이→발 수평 방향(이제 뒤쪽)으로 다리를 밀어 발 목표가 한 프레임에 0.2m 넘게 뒤로 건너뛰었다.
           // 회수 때는 발이 목표 쪽(al > 0)에 있는 만큼만 편다
           // 실제 발은 목표를 부드럽게 따라가며 호를 안쪽으로 질러, 목표를 다리 길이(0.89m)에 두면 엉덩이에서 0.80m까지만 나가 무릎이 55~65° 굽은 채 닿았다.
-          // 휘두르는 동안에는 목표를 그만큼 더 멀리 두고, 멈추는 동안(ph1) 되돌린다. 목표가 코앞(0.4m)이면 발이 엉덩이 둘레를 빨리 돌아 더 튀므로 빼 둔다
-          const lk0 = st.tgt === 'leg', ex = st.xe * (st.xg || 0) * (st.ph === 2 ? sstep((al + .1) / .5) : 1), want = lerp(L, .89 + (rk && !lk0 ? (d.lead ? .03 : .09) * sstep((_f2.length() - .4) / .3) * (st.ph < 2 ? st.xk = 1 - XKD * sstep(clamp((st.t - st.st) / st.ac, 0, 1)) : (st.xk || 0) * (1 - sstep(clamp(st.r / .3, 0, 1)))) : 0), ex);
+          // 휘두르는 동안에는 목표를 그만큼 더 멀리 두고, 멈추는 동안(ph1) 되돌린다. 처음부터 더 멀리 두면 맞기 3프레임 전에 무릎이 다 펴져 발이 거기 걸려 느려졌다가 다시 튀어 나갔다: 준비 40%부터 맞을 때까지 서서히 늘린다. 목표가 코앞(0.4m)이면 발이 엉덩이 둘레를 빨리 돌아 더 튀므로 빼 둔다
+          const lk0 = st.tgt === 'leg', ex = st.xe * (st.xg || 0) * (st.ph === 2 ? sstep((al + .1) / .5) : 1), want = lerp(L, .89 + (rk && !lk0 ? (d.lead ? .03 : st.ph === 2 ? st.xo ?? .09 : st.xo = .09 * sstep((st.t / st.st - .4) / .7)) * sstep((_f2.length() - .4) / .3) * (st.ph < 2 ? st.xk = 1 - XKD * sstep(clamp((st.t - st.st) / st.ac, 0, 1)) : (st.xk || 0) * (1 - sstep(clamp(st.r / .3, 0, 1)))) : 0), ex);
           if (L < want) {
             // 수평 펴기: 수평 거리가 짧으면 방향이 불안정하니 0으로 줄인다
             const eh = sstep((hz - .04) / .2), wh = lerp(L, want, eh);

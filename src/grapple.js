@@ -112,7 +112,7 @@ function gsArm(gr, f, o, gs, st, ext) {
   if (gs.far) el = false; // 가드 아래에서 상대가 멀리 앉아 있으면 팔꿈치가 닿지 않는다: 아래팔·주먹으로 휘두른다
   const ed = el && gr.pos !== 'MOUNT'; // 마운트 밖에서는 팔꿈치가 얼굴 10cm 앞 허공에서 멈췄다: 더 깊이 숙이고 골반을 더 넣는다
   if (el && top) tgt.y += ed ? .06 : .13; // 팔꿈치 끝이 머리 속이 아니라 이마·광대에 닿게
-  const lean = Math.min(top || cl ? (ed ? 1.25 : el ? 1 : .75) : .45, (cl ? .04 : .15) + gs.sf * (ed ? 2.4 : 1.7)), Q = _gb.copy(P.pq).multiply(P.sp);
+  const lean = Math.min(top || cl ? (ed ? 1.25 : el ? 1 : .75) : .75, (cl ? .04 : .15) + gs.sf * (ed ? 2.4 : 1.7)), Q = _gb.copy(P.pq).multiply(P.sp);
   const tl = _ga[1].subVectors(tgt, P.pel).applyQuaternion(_gc.copy(Q).conjugate()), hl = Math.hypot(tl.x, tl.z) || 1, ax = _ga[2].set(tl.z / hl, 0, -tl.x / hl);
   P.sp.multiply(_gq.setFromAxisAngle(ax, lean * (hit - .25 * wd)));
   P.sp.multiply(_gq.setFromAxisAngle(UPV, s * (cl ? .3 : .5) * (.7 * wd - hit) * (top || cl ? 1 : .7)));
