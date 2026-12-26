@@ -17,14 +17,23 @@ function twoBone(root, tgt, a, b, pole, mid, end, sw, k, mn, soft) {
   // 다 펴질 무렵에는 목표가 조금만 움직여도 무릎·팔꿈치가 크게 튀기 때문(뒷발이 끌려가며 펴질 때 무릎이 한 프레임에 몇 cm씩 움직였다)
   if (soft) { const ds = a + b - soft; if (reach > ds) reach = ds + soft * (1 - Math.exp((ds - L) / soft)); }
   const ca = clamp((a * a + reach * reach - b * b) / (2 * a * reach), -1, 1), sa = Math.sqrt(1 - ca * ca);
-  const p = _tb.p.copy(pole).addScaledVector(dir, -pole.dot(dir));
+  const p = _tb.p.copy(pole).addScaledVector(dir, -pole.dot(dir)), pl = p.length() / (pole.length() || 1);
   if (p.lengthSq() < 1e-8) { p.set(dir.y, -dir.x, 0); if (p.lengthSq() < 1e-8) p.set(1, 0, 0); }
   p.normalize();
   // 팔꿈치·무릎이 꺾이는 방향(스위블)을 직전 방향에서 조금씩만 돌린다. 손이 어깨 가까이 있으면 손이 조금만 움직여도 팔꿈치가 크게 튀기 때문
   if (sw) {
     // 직전 방향이 지금 폴과 90° 넘게 어긋나면(누웠다 일어난 직후처럼 예전 자세의 방향이 남은 경우) 천천히 돌리지 않고 바로 맞춘다.
     // 그대로 두면 무릎이 한동안 뒤로 꺾여 있다
-    if (sw.lengthSq() > .5) { const q = _tb.q.copy(sw).addScaledVector(dir, -sw.dot(dir)); if (q.lengthSq() > 1e-6) { q.normalize(); if (q.dot(p) > 0) p.lerpVectors(q, p, k).normalize(); } }
+    if (sw.lengthSq() > .5) { const q = _tb.q.copy(sw).addScaledVector(dir, -sw.dot(dir)); if (q.lengthSq() > 1e-6) { q.normalize(); 
+      // 폴이 팔(다리) 축과 거의 나란하면(수직 성분 35% 아래) 축에 수직인 방향이 조금만 돌아도 뒤집혀 믿을 수 없다. 이때는 직전 방향을 지킨다.
+      //   몸째 도는 스피닝 백 피스트에서 폴이 팔 축을 지나며 뒤집혀(직전과 내적 -0.99) 아래 '90° 넘게 어긋나면 바로 맞춘다'에 걸려
+      //   팔꿈치가 한 프레임에 반대편으로 넘어갔다(2차 차분 0.12)
+      //   그 뒤 폴이 다시 커져도 반대편이라 결국 한 프레임에 넘어갔으므로, 폴이 축에 가까웠던(수직 성분 60% 아래) 반대 방향은
+      //   팔 축 둘레로 프레임당 0.35rad씩 돌려 넘긴다(그보다 큰 폴의 반대 방향은 예전처럼 바로 맞춘다: 누웠다 일어난 직후 등)
+      const dq = q.dot(p);
+      if (dq > 0) p.lerpVectors(q, p, k * sstep(pl / .35)).normalize();
+      else if (pl < .6) { const c = _tb.c || (_tb.c = new V3()); c.crossVectors(dir, q); const an = Math.atan2(c.dot(p), dq), st = clamp(an, -.35, .35);
+        p.copy(q).multiplyScalar(Math.cos(st)).addScaledVector(c, Math.sin(st)).normalize(); } } }
     sw.copy(p);
   }
   mid.copy(root).addScaledVector(dir, a * ca).addScaledVector(p, a * sa);
