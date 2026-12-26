@@ -143,7 +143,8 @@ const RKTW = (() => {
 })();
 // 타격 st의 지금 시점 비틀기. 준비(st)는 12~30(먼저 닿는 가까운 거리에서도 맞는 순간 감기게 2프레임 이르게), 적중(ac)은 30~33, 회수(rc)는 33~57프레임에 맞춘다
 function rkTwist(st) {
-  const x = st.ph === 0 ? 18 * clamp(st.t / st.st, 0, 1) : st.ph === 1 ? 18 + 3 * clamp((st.t - st.st) / st.ac, 0, 1) : 21 + 24 * clamp(st.r, 0, 1), n = RKTW.length - 1, f = Math.min(n - 1, Math.floor(x)), u = x - f;
+  const x = st.ph === 0 ? 18 * clamp(st.t / st.st, 0, 1) : st.ph === 1 ? 18 + 3 * clamp((st.t - st.st) / st.ac, 0, 1) : lerp(st.te != null && st.rx != null ? st.rx : 21, 45, clamp(st.r, 0, 1)), n = RKTW.length - 1, f = Math.min(n - 1, Math.floor(x)), u = x - f;
+  if (st.ph < 2) st.rx = x;
   const p0 = RKTW[Math.max(0, f - 1)], p1 = RKTW[f], p2 = RKTW[f + 1], p3 = RKTW[Math.min(n, f + 2)];
   return p1 + .5 * u * (p2 - p0 + u * (2 * p0 - 5 * p1 + 4 * p2 - p3 + u * (3 * (p1 - p2) + p3 - p0)));
 }
@@ -157,12 +158,13 @@ const SCLIP = {
   cross: { k: 'Boxing_6', side: -1, f: [13, 19, 21, 29], h: 0.5 }, bcross: { k: 'Boxing_2', side: -1, f: [14, 20, 21, 29], h: 0.5 },
   lhook: { k: 'Punching', side: 1, f: [9.7, 16.5, 19, 28.7], h: 0.55 }, rhook: { k: 'Boxing_4', side: -1, f: [12.4, 20.7, 23, 34], h: 0.25 },
   lupp: { k: 'Boxing_5', side: 1, f: [14.2, 21, 23, 33], h: 0.2, b: .5 }, rupp: { k: 'Boxing_3', side: -1, f: [12, 20, 22, 33], h: 0.2, b: .5 },
-  teep: { k: 'Kicking_1', side: 1, f: [18, 35, 38, 50], kw: 0 }, rteep: { k: 'Kicking_2', side: -1, f: [13, 28, 30.5, 44], kw: 0 },
+  teep: { k: 'Kicking_1', side: 1, f: [18, 35, 38, 50], kw: 0 }, rteep: { k: 'Kicking_2', side: -1, f: [13, 28, 30.5, 44], kw: 0, a: .8 },
   rbody: { k: 'Kicking_3', side: -1, f: [8, 20, 22, 36] }, swk: { k: 'Kicking_3', side: -1, f: [8, 20, 22, 36] },
+  rkick: { k: 'Kicking_3', side: -1, f: [8, 20, 22, 36], l: 0, b: .6, a: .8 }, lkick: { k: 'Kicking_3', side: -1, f: [11, 20, 22, 34], l: 0, b: .4, a: .5 }, // 다리는 원래 궤적, 몸통·팔·고개만
   fkick: { k: 'Kicking', side: -1, f: [21, 38, 40.5, 55], air: 1, in: .6, kw: 0, a: .6 },
-  rhead: { k: 'Roundhouse_Kick', side: -1, f: [14, 28, 31, 52], a: .6 }, lhead: { k: 'Roundhouse_Kick', side: -1, f: [17, 28, 31, 52], l: .75, a: .6 },
+  rhead: { k: 'Roundhouse_Kick', side: -1, f: [14, 28, 31, 52], a: .9 }, lhead: { k: 'Roundhouse_Kick', side: -1, f: [17, 28, 31, 52], l: .75, a: .6 },
 };
-// 클립마다 프레임별 39개 값: 골반 회전(4)·가슴 회전(4)·골반 높이(1), 그다음 왼쪽·오른쪽마다 어깨→손, 팔꿈치 방향, 엉덩이→발목, 무릎 방향, 발끝 방향(각 3). 몸이 보는 쪽이 +z
+// 클립마다 프레임별 43개 값(끝 4개는 머리 회전): 골반 회전(4)·가슴 회전(4)·골반 높이(1), 그다음 왼쪽·오른쪽마다 어깨→손, 팔꿈치 방향, 엉덩이→발목, 무릎 방향, 발끝 방향(각 3). 몸이 보는 쪽이 +z
 const CLIPD = {};
 const CLSM = 2;
 function clipData(k) {
@@ -178,27 +180,31 @@ function clipData(k) {
     const cq = basis(v(P(J.SHL), P(J.SHR)), up.clone()), pq = basis(v(P(J.HIPL), P(J.HIPR)), v(P(J.PEL), hm).normalize().add(up.normalize())), r = [pq.x, pq.y, pq.z, pq.w, cq.x, cq.y, cq.z, cq.w, hm[1] + .094], po = [];
     for (let i = 0; i < 2; i++) { const sh = P(SH_IDX[i]), ha = P(HA_IDX[i]), hi = P(HIP_IDX[i]), ft = P(FT_IDX[i]), a = v(ha, sh), e = v(P(EL_IDX[i]), mid(sh, ha)), l = v(ft, hi), kn = v(P(KN_IDX[i]), mid(hi, ft)), t = v(P(TOE_IDX[i]), ft).normalize();
       r.push(a.x, a.y, a.z, 0, 0, 0, l.x, l.y, l.z, 0, 0, 0, t.x, t.y, t.z); po.push(e, kn); }
+    { // 머리: 코 방향 + 목 기울기로 좌우 갸웃
+      const z = v(P(J.NOSE), P(J.HEAD)).normalize(), x = new V3().crossVectors(v(P(J.HEAD), sm).normalize().add(new V3(0, 1, 0)), z).normalize(), y = new V3().crossVectors(z, x), h = new QT().setFromRotationMatrix(m.makeBasis(x, y, z)); r.push(h.x, h.y, h.z, h.w); }
     R.push(r); pole.push(po);
   }
   // 팔다리가 다 펴진 프레임은 팔꿈치·무릎 방향이 정해지지 않는다: 굽은 정도를 무게로 앞뒤 4프레임을 평균해 잇는다
   for (let f = 0; f < n; f++) for (let b = 0; b < 4; b++) { const a = new V3(); for (let g = Math.max(0, f - 4); g <= Math.min(n - 1, f + 4); g++) a.addScaledVector(pole[g][b], Math.exp(-((g - f) ** 2) / 5)); a.normalize(); const o = 9 + (b >> 1) * 15 + (b & 1 ? 9 : 3); R[f][o] = a.x; R[f][o + 1] = a.y; R[f][o + 2] = a.z; }
-  for (let f = 1; f < n; f++) for (const o of [0, 4]) { let d = 0; for (let i = 0; i < 4; i++) d += R[f][o + i] * R[f - 1][o + i]; if (d < 0) for (let i = 0; i < 4; i++) R[f][o + i] *= -1; }
+  for (let f = 1; f < n; f++) for (const o of [0, 4, 39]) { let d = 0; for (let i = 0; i < 4; i++) d += R[f][o + i] * R[f - 1][o + i]; if (d < 0) for (let i = 0; i < 4; i++) R[f][o + i] *= -1; }
   return CLIPD[k] = R;
 }
 for (const k in SCLIP) clipData(SCLIP[k].k); // 경기 중 처음 칠 때 멈칫하지 않게 미리 계산한다
-const _csT = new Float64Array(39);
-const mkClipPose = () => ({ pq: new QT(), cq: new QT(), y: 0, h: [new V3(), new V3()], ep: [new V3(), new V3()], f: [new V3(), new V3()], kp: [new V3(), new V3()], td: [new V3(), new V3()] });
+const _csT = new Float64Array(43);
+const mkClipPose = () => ({ pq: new QT(), cq: new QT(), hq: new QT(), y: 0, h: [new V3(), new V3()], ep: [new V3(), new V3()], f: [new V3(), new V3()], kp: [new V3(), new V3()], td: [new V3(), new V3()] });
 // 클립 k의 x번째 프레임(실수)을 out에 담는다. mir면 좌우를 뒤집는다
 function clipSample(k, x, mir, out) {
   const D = clipData(k), n = D.length - 1, X = clamp(x, 0, n - 1e-6), f = Math.floor(X), u = X - f, a = D[Math.max(0, f - 1)], b = D[f], c = D[f + 1], d = D[Math.min(n, f + 2)], T = _csT;
-  for (let i = 0; i < 39; i++) { const p0 = a[i], p1 = b[i], p2 = c[i], p3 = d[i]; T[i] = p1 + .5 * u * (p2 - p0 + u * (2 * p0 - 5 * p1 + 4 * p2 - p3 + u * (3 * (p1 - p2) + p3 - p0))); }
-  const g = mir ? -1 : 1; out.pq.set(T[0], g * T[1], g * T[2], T[3]).normalize(); out.cq.set(T[4], g * T[5], g * T[6], T[7]).normalize(); out.y = T[8];
+  for (let i = 0; i < 43; i++) { const p0 = a[i], p1 = b[i], p2 = c[i], p3 = d[i]; T[i] = p1 + .5 * u * (p2 - p0 + u * (2 * p0 - 5 * p1 + 4 * p2 - p3 + u * (3 * (p1 - p2) + p3 - p0))); }
+  const g = mir ? -1 : 1; out.pq.set(T[0], g * T[1], g * T[2], T[3]).normalize(); out.cq.set(T[4], g * T[5], g * T[6], T[7]).normalize(); out.hq.set(T[39], g * T[40], g * T[41], T[42]).normalize(); out.y = T[8];
   for (let i = 0; i < 2; i++) { let o = 9 + (mir ? 1 - i : i) * 15; for (const q of ['h', 'ep', 'f', 'kp', 'td']) { out[q][i].set(g * T[o], T[o + 1], T[o + 2]); o += 3; } }
   return out;
 }
 // 타격 st의 시각 T에 맞는 클립 프레임. 맞고 멈춘 킥(tH)은 클립도 거기서 멈췄다가 돌아온다
+// 회수가 시작되는 시각과 회수 길이: 맞은 돌려차기는 KHD초 뒤 바로 거두기 시작한다(st.te). 끝나는 시각은 그대로다
+const strTe = st => st.te != null ? st.te : st.st + st.ac, strRc = st => st.st + st.ac + st.rc - strTe(st);
 function clipX(st, T) {
-  const f = st.clip.f, Te = st.st + st.ac, at = t => t < st.st ? lerp(f[0], f[1], t / st.st) : lerp(f[1], f[2], clamp((t - st.st) / st.ac, 0, 1));
+  const f = st.clip.f, Te = strTe(st), at = t => t < st.st ? lerp(f[0], f[1], t / st.st) : lerp(f[1], f[2], clamp((t - st.st) / st.ac, 0, 1));
   let hold = null, xe = f[2]; if (st.tH != null) { const v = (st.tH < st.st ? (f[1] - f[0]) / st.st : (f[2] - f[1]) / st.ac) * .03; hold = at(st.tH) + v * (1 - Math.exp(-Math.max(0, T - st.tH) / .03)); xe = at(st.tH) + v; }
-  return T < Te ? (hold != null && T > st.tH ? Math.min(at(T), hold) : at(T)) : lerp(xe, f[3], clamp((T - Te) / st.rc, 0, 1));
+  return T < Te ? (hold != null && T > st.tH ? Math.min(at(T), hold) : at(T)) : lerp(xe, f[3], clamp((T - Te) / strRc(st), 0, 1));
 }
