@@ -38,7 +38,7 @@ const STR = {
   // 스위치 킥: 앞발로 차는 미들킥(발을 바꿔 디디며 골반을 돌린다). 뒷발 미들보다 빠르고 약하다
   swk:   { n: '스위치 킥', kb: 1, limb: 'f', lead: 1, sw: 1, path: 'kick', tgt: 'body', st: .4, ac: .1, rc: .34, dmg: 11, stam: 8, pivot: 1.15, roll: .35, lunge: 0.22, turn: 1.5, arm: .85, bk: .12, ch: .55, rise: 1, hwin: .9 },
   // 뒷발 팁킥: 뒷다리로 배를 밀어 찬다. 앞발 팁킥보다 멀리 세게 밀어낸다
-  rteep: { n: '뒷발 팁킥', kb: 1, limb: 'f', lead: 0, path: 'front', tgt: 'body', st: .28, ac: .12, rc: .32, dmg: 7, stam: 6, push: 3.2, lunge: 0.1, ko: 1.6, pivot: .7, roll: .22, twist: -.5, lean: -.15, turn: .2, arm: .45, bk: .25, ch: .42, rise: .3, hwin: 1.1 },
+  rteep: { n: '뒷발 팁킥', kb: 1, limb: 'f', lead: 0, path: 'front', tgt: 'body', st: .28, ac: .12, rc: .32, dmg: 7, stam: 6, push: 3.2, lunge: 0.1, ko: 2.2, pivot: .7, roll: .22, twist: -.5, lean: -.15, turn: .2, arm: .45, bk: .25, ch: .42, rise: .3, hwin: 1.1 },
   // 스피닝 백 피스트: 앞발을 축으로 뒤로 한 바퀴 돌며 뒷손 손등을 옆으로 휘둘러 친다. 크지만 느리고, 빗나가면 등을 보인 채 회수가 길다
   //   s360 몸 전체가 한 바퀴 돈다(앞발 축, 뒷발은 앞발 둘레로 따라 돈다)
   sbf:   { n: '스피닝 백 피스트', kb: 1, s360: 1, limb: 'h', lead: 0, path: 'hook', tgt: 'head', st: .42, ac: .08, rc: .34, dmg: 14, stam: 8, stun: 18, lunge: 0.12, twist: .1, lean: .05, over: .06 },

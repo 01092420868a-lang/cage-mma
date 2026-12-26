@@ -169,7 +169,7 @@ function jbArmRel(Jn, F, k, w) {
 const HK_REF = [.66, .2]; // 헤드킥 반사 가드 확률 [사람, CPU] (hkGuard)
 // 킥 디딤 무릎: 차는 발이 뜨는 동안 KLOAD(m)만큼 눌렀다가, 골반이 돌며 KEXT(m)만큼 펴고 선다.
 //   모캡 돌려차기는 68°까지 굽혔다가 맞는 순간 41°로 편다. 전에는 거꾸로 36°에서 58°로 점점 주저앉으며 찼다
-const SPIN_R = .18; // 백 피스트 회전을 붙이는 구간(비율)
+const SPIN_R = .1; // 백 피스트 회전을 붙이는 구간(비율)
 const ARM_MIN = .2; // 관성 보간 중이나 펀치 준비 중에 손이 어깨에 다가갈 수 있는 최소 거리(m)
 const KLOAD = .07, KEXT = .085;
 function kickLoad(st) { return st.ph === 0 ? Math.sin(PI * clamp(st.t / st.st / .7, 0, 1)) ** 2 : 0; }
@@ -282,7 +282,7 @@ class Fighter {
       // 백 스핀 킥은 먼저 돌고(등이 상대 쪽, 어깨 너머로 본다) 그다음 뒤꿈치를 민다: 치기 단계 80%에 반 바퀴를 마친다.
       //   치는 순간(T1)에 맞춰 돌면 발이 닿을 때 몸이 140°쯤만 돌아 있어 옆차기처럼 보였다
       const Tr = sp.d.s360 === .5 ? sp.st * .9 : T1;
-      let a = T < T1 ? A1 * sstep(Math.min(1, T / Tr)) : A1 + (TAU - A1) * sstep(Math.min(1, (T - T1) / Math.max(.05, sp.rc * .8)));
+      let a = T < T1 ? A1 * sstep(Math.min(1, T / Tr)) : A1 + (TAU - A1) * lerp(sstep(Math.min(1, (T - T1) / Math.max(.05, sp.rc * .8))), Math.min(1, (T - T1) / Math.max(.05, sp.rc * .8)), .3);
       // 백 피스트는 처음 18% 동안 속도를 붙인 뒤 같은 속도로 돌고, 치는 순간 멈추지 않고 지나가며 감속한다. S곡선은 가운데 한순간에 회전이 몰리고 치는 순간 섰다가 다시 돌아 손이 0.19 튀었다
       if (sp.d.s360 !== .5) { const T0 = SPIN_R * T1, w = A1 / (T1 - T0 / 2), Td = 2 * (TAU - A1) / w, u = Math.min(T - T1, Td);
         a = T < T0 ? w * T * T / (2 * T0) : T < T1 ? w * (T - T0 / 2) : A1 + w * (u - u * u / (2 * Td)); }
@@ -1414,11 +1414,12 @@ class Fighter {
       } else P.h[i].lerpVectors(G, A, st.e);
       // 스피닝 백 피스트: 손을 가슴 앞에 감아 둔 채 돌다가, 어깨 둘레로 안쪽 → 바깥으로 휘둘러 친다. 어깨 기준 방향각과 거리로 몸과 같이 도는 궤적을 만든다.
       //   전에는 몸이 도는 동안에도 상대 쪽으로 곧게 가는 훅 궤적을 써서 손이 어깨 관절 8cm 안쪽(몸속)을 지나가고 팔꿈치가 한 프레임에 0.2~0.4m 뒤집혔다
-      if (d.s360) { const sh = this.J[SH_IDX[i]], fw = fwdV(yaw, _fc2), lf = leftV(yaw, _fc3), ax = A.x - sh.x, az = A.z - sh.z, w = st.ph < 2 ? sstep(clamp((T1s(st) - .3) / .7, 0, 1)) : 1, w0 = st.ph < 2 ? sstep(clamp(T1s(st) / .5, 0, 1)) : st.e;
+      // 손은 일찍부터 천천히 바깥으로 풀리고(15%부터), 팔은 늦게 뻗는다(w^1.5): 늦게 한꺼번에 풀면 몸 회전과 겹쳐 손이 0.09~0.14m 튀었다
+      if (d.s360) { const sh = this.J[SH_IDX[i]], fw = fwdV(yaw, _fc2), lf = leftV(yaw, _fc3), ax = A.x - sh.x, az = A.z - sh.z, w = st.ph < 2 ? sstep(clamp((T1s(st) - .15) / .85, 0, 1)) : 1, w0 = st.ph < 2 ? sstep(clamp(T1s(st) / .5, 0, 1)) : st.e;
         let th = Math.atan2(st.s * (ax * lf.x + az * lf.z), ax * fw.x + az * fw.z); if ((st.ya || 0) < PI) th = PI; else if (th < -PI / 2) th += TAU; // 정면 0, 바깥 +90°. 반 바퀴 돌 때까지 상대는 안쪽·뒤에 있으므로 바깥 끝에서 기다린다
         // 상대가 옆·뒤 경계에 있으면 목표 각이 한 프레임에 0.6 ↔ 1.3으로 바뀌어 손이 0.33m 튀었다: 초당 4rad까지만 옮긴다
         { const g = clamp(th, .6, 1.3), dq = 4 * Math.max(0, st.t - (st.thT ?? st.t)); st.thT = st.t; st.thS = st.thS == null ? g : st.thS + clamp(g - st.thS, -dq, dq); }
-        const a = lerp(.1, st.thS, w), q = lerp(.26, .57, w), y = lerp(.02, clamp(A.y - sh.y, -.1, .3), w);
+        const a = lerp(.4, st.thS, w), q = lerp(.26, .57, w ** 1.5), y = lerp(.02, clamp(A.y - sh.y, -.1, .3), w);
         _fc4.copy(sh).addScaledVector(fw, Math.cos(a) * q).addScaledVector(lf, st.s * Math.sin(a) * q); _fc4.y += y; P.h[i].lerpVectors(G, _fc4, w0); }
       // 훅·어퍼는 팔을 굽힌 채 친다: 상대가 조금 멀면 손이 팔 길이 끝까지 뻗으며, 굽어 있던 팔꿈치가 어깨-손 직선 위로
       // 한 프레임에 0.18m 솟았다(리드 어퍼 0.14). 어깨-손 거리를 팔 길이의 85%부터 부드럽게 줄여 끝까지 펴지지 않게 한다(닿는 거리는 거의 그대로)
@@ -1592,7 +1593,7 @@ class Fighter {
       // 팁킥은 회수 때만 지킨다: 상대가 가까우면(0.7m) 발이 엉덩이 앞 0.2m에서 내려오며 다리가 다 접혀 무릎이 0.4m 튀었다(걸으며 스탠스를 바꾸고 바로 찰 때).
       // 차는 중(접어 올리기)에는 원래 발이 엉덩이 가까이 오는 동작이라 밀면 오히려 무릎이 튀었다(0.25)
       {
-        const H = this.J[HIP_IDX[i]], v = _f3.subVectors(P.f[i], H), L = v.length(), m = (st.ph === 2 ? d.path === 'back' ? .65 : .5 : front ? 0 : .4) * Math.min(1, st.kc * 1.5); // 백 스핀 킥은 뒤로 길게 거두며 엉덩이 옆을 지난다: 0.5m면 무릎이 접혀 바깥으로 0.2m 휘둘렸다
+        const H = this.J[HIP_IDX[i]], v = _f3.subVectors(P.f[i], H), L = v.length(), m = (st.ph === 2 ? d.path === 'back' ? .86 : .5 : front ? 0 : .4) * Math.min(1, st.kc * 1.5); // 백 스핀 킥은 뒤로 길게 거두며 엉덩이 옆을 지난다: 0.5m면 무릎이 접혀 바깥으로 0.2m 휘둘렸고, 0.65m도 무릎이 113°까지 접힌 채 도는 몸에 휘둘렸다. 다리를 덜 접고 낮게 돌려 온다
         // 엉덩이→발 방향으로만 밀면 발 경로가 엉덩이 바로 옆(0.12m)을 지날 때 미는 방향이 한 프레임에 앞→아래로 바뀌어 발 목표가 0.55m 건너뛰고
         // 무릎이 0.37m 튀었다. 회수 시작 때 엉덩이→목표 수평 방향(ru)을 정해 두고, 안쪽 깊이 들어올수록 미는 방향을 그쪽으로 기울인다(경계에서는 원래 방향이라 연속)
         if (!st.ru) { st.ru = new V3(st.aim.x - H.x, 0, st.aim.z - H.z); if (st.ru.lengthSq() < 1e-4) fwdV(yaw, st.ru); st.ru.normalize(); }
@@ -1644,8 +1645,8 @@ class Fighter {
       // 무릎 방향: 접을 때는 앞·위, 골반이 넘어가면(turn over) 무릎이 차는 방향(가로)을 향해 정강이가 수평으로 눕는다
       // 백 스핀 킥: 무릎 앞면은 다리 방향에 직각으로 둔다(다리를 뒤로 뻗으면 무릎·발끝이 바닥, 내리면 앞). 팁킥처럼 '위'로 두면 무릎이 솟고, 다리를 내릴 때 폴과 나란해져 0.16~0.23m 뒤집혔다
       if (d.path === 'back') { const v = _f3.subVectors(P.f[i], this.J[HIP_IDX[i]]).normalize(), x = leftV(yaw, _f2); P.kp[i].crossVectors(v, x).addScaledVector(x, s * .12); }
-      // 뒷발 팁킥(ko): 다리가 접혀 있을수록 무릎을 바깥으로 연다. 곧장 위로만 두면 가까운 상대를 찰 때 고관절 굽힘 한계(125°)에 닿은 무릎이 안팎으로 0.2m씩 흔들렸다
-      else if (front) flDir(yaw, d.ko ? s * d.ko * (1 - sstep(clamp((P.f[i].distanceTo(this.J[HIP_IDX[i]]) - .5) / .4, 0, 1))) : 0, 1, .6, P.kp[i]);
+      // 뒷발 팁킥(ko): 다리가 접혀 있을수록 무릎을 바깥으로 연다. 곧장 위로만 두면 가까운 상대를 찰 때 고관절 굽힘 한계(125°)에 닿은 무릎이 안팎으로 0.2m씩 흔들렸다. 다 뻗어도 6할은 열어 둔다: 뻗는 몇 프레임 사이에 다 닫으면 무릎이 안으로 0.14m 튀었다
+      else if (front) flDir(yaw, d.ko ? s * d.ko * (1 - .4 * sstep(clamp((P.f[i].distanceTo(this.J[HIP_IDX[i]]) - .5) / .4, 0, 1))) : 0, 1, .6, P.kp[i]);
       else {
         const tov = clamp(.35 + (d.roll || 0) * 1.4, 0, 1) * Math.min(1, st.ph === 2 ? Math.max(st.kx, st.kc) : st.kx * (rk ? sstep((this.J[FT_IDX[i]].distanceTo(this.J[HIP_IDX[i]]) - .45) / .3) : 1)); // 다리가 아직 접혀 있으면 무릎을 눕히지 않는다(무릎만 안쪽으로 넘어갔다) // 회수 때는 kx(r 0.3~0.5에서 가장 빨리 줄어 발이 몸 앞을 지나는 순간과 겹친다) 대신 더 늦게 줄어드는 kc를 따라 무릎을 천천히 세운다 // 접어 올릴 때는 무릎이 앞·위, 펼 때 가로로 눕는다(골반 회전 kr에 맞추면 무릎이 일찍 옆으로 누워 발만 뒤로 튀어 올랐다)
         // 다리 킥(로우·카프)은 무릎을 위로 접어 올리지 않는다: 폴이 위(0.6)를 향하면 발이 낮은 목표로 가는 동안 무릎이 엉덩이 위(1.1m)로 솟아
