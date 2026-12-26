@@ -890,6 +890,9 @@ class Fighter {
       if (low > 0) P.pel.y -= .07 * Math.tanh(low / .07); }
     // 크로스: 턱을 당겨 치는 쪽 어깨 뒤로 숨긴다(고개를 숙이고 앞손 쪽으로 살짝 기울인다)
     const chin = chn ? chn.ks : 0;
+    // 훅·어퍼도 크로스처럼 아래에서 돈다: 치는 쪽 발 뒤꿈치를 들어 바깥으로 돌리고(골반 회전 pivot과 같은 방향), 반대 손은 얼굴을 가린다.
+    //   전에는 골반·발이 그대로인 채 상체만 최대 0.7rad 비틀고 반대 손이 가슴 높이에 남았다(외부 검토 지적). 손 궤적·타이밍은 그대로 두고 진행도(e)를 따른다
+    const hkc = !chn && st && st.d.limb === 'h' && (st.d.path === 'hook' || st.d.path === 'upp') ? st : null, hkw = hkc ? sstep(Math.min(1, (hkc.e || 0) / .7)) : 0;
     const hq = qYaw(yaw + fk.hy, _fq3).multiply(qEul((S === 'stuffed' && this.sprw ? .75 : S === 'sprawl' ? .55 : 0) + .08 + duck * .15 + fk.hp + ra * .22 + .16 * chin, 0, lat * .2 + fk.hr + rk * 1.6 + (chn ? chn.s : 0) * .12 * chin, _fq4));
     P.nk.copy(cq).invert().multiply(hq);
     const che = _f1.set(0, DIM.spine, 0).applyQuaternion(cq).add(P.pel);
@@ -929,6 +932,9 @@ class Fighter {
           fwdV(yaw - ls * (lead ? .25 : .85) - chn.s * .8 * chn.kf, P.td[i]).y = -.15 - .45 * chn.kf;
           P.f[i].y += .03 * chn.kf;
         } else { _f2.set(s * .05, .15, .2).applyQuaternion(cq).add(che); P.h[i].lerp(_f2, .85 * chn.ks); } // 반대 손은 얼굴 가드
+      } else if (hkc && hkw > 0) {
+        if (i === hkc.li) { fwdV(yaw - ls * (lead ? .25 : .85) - hkc.s * .6 * hkw, P.td[i]).y = -.15 - .35 * hkw; P.f[i].y += .02 * hkw; }
+        else { _f2.set(s * .05, .15, .2).applyQuaternion(cq).add(che); P.h[i].lerp(_f2, .8 * hkw); }
       }
       if (kick) {
         const d = kick.d, k = kick.kr, ka = Math.min(1, k); // 스핀 스루 때는 kr이 1을 넘는다: 몸통·디딤발만 더 돌고 팔은 끝 자세에 머문다
