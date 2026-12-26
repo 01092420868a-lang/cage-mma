@@ -1,4 +1,4 @@
-const MVF = .2, MVL = .15, MVH = .04, MVB = .9, MVP = .93, MVU = .005, MVD = .022, TDA = 300, KFF = [1.8, .75, .5], GRW = .8, XKD = .3, KFK = [1.5, .82, .3], KFR = [1.6, .79, .2], KFH = [1.2, .78, 0], KFL = [1.8, .88, .5], KTA = .35, LKF = 30, HFE = .85, KTW = 2.5, PGC = .04, PVL = .035, PVB = .12, _pvb = new V3(); // 이동 중 통통 튀기: 걸음 늘림, 두 발 겹침, 함께 딛는 시간(s), 세기, 앞발이 떠날 때의 위상, 올라가는·눌리는 높이(m)
+const MVF = .2, MVL = .15, MVH = .04, MVB = .9, MVP = .93, MVU = .005, MVD = .022, TDA = 300, KFF = [1.8, .75, .5], GRW = .8, XKD = .3, KFK = [1.5, .82, .3], KFR = [1.8, .78, .2], KFH = [1.8, .78, 0], KFL = [1.8, .88, .5], KTA = .35, LKF = 30, HFE = .85, KTW = 2.5, PGC = .04, PVL = .035, PVB = .12, _pvb = new V3(); // 이동 중 통통 튀기: 걸음 늘림, 두 발 겹침, 함께 딛는 시간(s), 세기, 앞발이 떠날 때의 위상, 올라가는·눌리는 높이(m)
 'use strict';
 // 3차 베지어를 길이 비율 f만큼 간 곳의 매개변수. 매개변수를 그대로 쓰면 조절점 간격에 따라 발이 빨라졌다 느려졌다 한다
 const _baL = new Float64Array(17), _baP = new V3(), _baQ = new V3();
@@ -592,7 +592,9 @@ class Fighter {
       { const sn = st.d.path === 'kick' || st.d.path === 'front' || st.d.path === 'back', kf = st.d.path === 'front' || st.d.path === 'back' ? KFF : st.d.tgt === 'leg' ? KFL : rk && !st.d.lead ? st.d.tgt === 'head' ? KFH : KFR : KFK, xf = sn ? x0 * kf[2] : x0, x = clamp((v - xf) / (1 - xf), 0, 1), m = sn ? kf[0] : clamp(.12 * (1 - x0) * (1 - u0) * st.st / (.88 * (1 - ka) * (st.ac || .1)), 0, 1), FE = sn ? kf[1] : .88;
         st.fE = FE; if (sn) st.fS = FE * (1 - ka) * m / ((1 - xf) * (1 - u0) * st.st);
         st.fp = FE * (ka * st.kc + (1 - ka) * ((3 - m) * x * x + (m - 2) * x * x * x)); }
-    } else if (st.ph === 1) { st.kc = st.kx = 1; st.kr = st.d.path === 'kick' && st.d.turn > 1.3 ? sstep((T / st.st - .15) / .9) : 1; { const w = clamp((T - st.st) / st.ac, 0, 1); st.fp = st.fS ? st.fE + (1 - st.fE) * (1 - Math.pow(1 - w, clamp(st.fS * st.ac / (1 - st.fE), 1, 8))) : .88 + .12 * w; } }
+    // 치는 단계: 준비 끝의 발 속도(q)에서 이어서 시작한다. q < 1이면 3차 곡선(끝 기울기 1.4)으로 맞을 때까지 빨라진다
+    //   (전에는 바로 일정한 속도로 넘어가 발이 한 프레임에 두 배로 빨라지며 발끝·무릎이 0.1m 튀었다)
+    } else if (st.ph === 1) { st.kc = st.kx = 1; st.kr = st.d.path === 'kick' && st.d.turn > 1.3 ? sstep((T / st.st - .15) / .9) : 1; { const w = clamp((T - st.st) / st.ac, 0, 1); const q = st.fS ? st.fS * st.ac / (1 - st.fE) : 0; st.fp = !st.fS ? .88 + .12 * w : st.fE + (1 - st.fE) * (q < 1 ? w * ((1 - w) * (1 - w) * q + w * (3 - 2 * w) + 1.4 * w * (w - 1)) : 1 - Math.pow(1 - w, clamp(q, 1, 8))); } }
     else {
       // 회수: 무릎을 먼저 다시 접고, 골반은 조금 늦게 풀리며, 마지막에 발을 내려놓는다
       // 다 편 다리를 접는 데 조금 더 걸린다(0.6이면 무릎이 한 프레임에 40° 접혔다)
@@ -1551,7 +1553,8 @@ class Fighter {
         } else if (L > R0) A.copy(H).addScaledVector(v, (R0 + (R1 - R0) * Math.tanh((L - R0) / (R1 - R0))) / L); }
       st.dir.subVectors(A, st.G).normalize();
       // 3차 베지어: 발을 엉덩이 옆으로 접어 올린 뒤(P1), 옆으로 크게 돌아(P2) 목표를 가로지른다. 팁킥은 무릎을 가슴 앞으로 올렸다가 곧게 민다
-      const h = st.tgt === 'head' ? 1.05 : st.tgt === 'body' ? .8 : st.tgt === 'calf' ? .38 : .55;
+      // 뒷발 헤드킥은 도는 중간점을 1.15m로 높인다(뻗는 속도를 올리니 발이 덜 올라온 채 지나가 몸통에 걸리는 킥이 늘었다. 1.3m면 머리에 너무 잘 맞는다)
+      const h = st.tgt === 'head' ? (rk && !d.lead && st.ph < 2 ? 1.15 : 1.05) : st.tgt === 'body' ? .8 : st.tgt === 'calf' ? .38 : .55;
       let P1, P2;
       // 팁킥은 차는 동안 골반이 몸 기준점(pos)보다 0.3m 넘게 앞으로 나간다. 접어 올리는 점을 pos 기준으로 잡으면 P2가 실제 골반 0.1m 앞이라
       // 다리가 다 접혀 무릎이 엉덩이 위 뒤로 올라가고 양옆으로 0.2m씩 흔들렸다(걸으며 스탠스를 바꾸고 바로 찰 때 0.24). 지금 골반 위치를 기준으로 잡는다
@@ -1656,9 +1659,10 @@ class Fighter {
             st.wk = (st.wk || 0) + st.wkv * dtk; if ((want - st.wk) * st.wkv < 0 && Math.abs(want - st.wk) < Math.abs(st.wkv * dtk)) { st.wk = want; st.wkv = 0; } }
           if (st.wk) { const th = st.wk, c = Math.cos(th), sn = Math.sin(th), vx = P.f[i].x - H.x, vz = P.f[i].z - H.z; P.f[i].x = H.x + vx * c - vz * sn; P.f[i].z = H.z + vx * sn + vz * c; st.wkC = c; st.wkS = sn; } else st.wkC = null;
         }
+        // 미들킥은 발끝보다 정강이로 막는다: 발끝을 엉덩이 쪽으로 밀어내면 편 다리가 두 프레임 만에 접혀 무릎이 튀어 나갔다(평균 60 → 49mm). 발은 몸을 감고 돈다
         // 백 스핀 킥은 회수 중에도 발을 막는다(맞은 상대가 접혔다 펴지며 상체가 발 쪽으로 0.23m 돌아와 발이 배 속 0.15m에 묻혔다)
-        if (dn) { /* 막을 몸이 없다 */ } else if (st.ph < 2) softContact(P.f[i], this.J[HIP_IDX[i]], o.J, Math.min(1, st.kx), 1); else if (d.path === 'back') softContact(P.f[i], this.J[HIP_IDX[i]], o.J, st.kc, 1);
-        if (!dn) shinContact(P.f[i], this.J[KN_IDX[i]], this.J[FT_IDX[i]], o.J, st.ph < 2 ? 1 : st.kc);
+        if (dn) { /* 막을 몸이 없다 */ } else if (st.ph < 2) softContact(P.f[i], this.J[HIP_IDX[i]], o.J, Math.min(1, st.kx) * (d.path === 'kick' && st.tgt === 'body' ? .3 : 1), 1); else if (d.path === 'back') softContact(P.f[i], this.J[HIP_IDX[i]], o.J, st.kc, 1);
+        if (!dn) shinContact(P.f[i], this.J[KN_IDX[i]], this.J[FT_IDX[i]], o.J, (st.ph < 2 ? 1 : st.kc) * (d.path === 'kick' && st.tgt === 'body' ? 1.7 : 1));
         // 펀치처럼, 맞은 상대 머리·몸통이 빠져도 눌려 있던 발이 한 프레임에 튀어 나가지 않게 밀어낸 양을 프레임마다 25%씩만 줄인다
         const D = P.f[i].sub(f0), cD = st.cD || (st.cD = new V3());
         // 헤드킥으로 상대가 쓰러지면 밀어낸 양이 0.8m까지 커서 25%도 0.2m라 발이 건너뛰었다: 한 번에 6cm까지만 푼다
