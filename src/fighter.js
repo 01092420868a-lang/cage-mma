@@ -758,17 +758,19 @@ class Fighter {
       const sc = err + (spd > .3 ? .5 * ((_f3.x - this.pos.x) * vx + (_f3.z - this.pos.z) * vz) / spd : 0);
       if (err > (spd > .3 ? .13 : this.gsStep > 0 ? .04 : .2) && sc > we) { we = sc; worst = i; }
     }
-    if (worst >= 0 && this.ft[1 - worst].t >= 1 && !(this.strike && this.strike.d.limb === 'f') && !(this.state !== 'stand' && this.state !== 'idle' && this.state !== 'grapple')) {
+    // 빠를수록 다음 발을 조금 일찍 뗀다(앞 발이 70% 갔을 때부터): 한 발이 다 내려앉은 뒤에만 떼면 보폭이 커져 옆걸음에서 발이 1m까지 벌어졌다
+    const fdur = clamp(.2 - spd * .025, .11, .2), lap = .3 * clamp((spd - .8) / 1, 0, 1);
+    if (worst >= 0 && this.ft[1 - worst].t >= 1 - lap && !(this.strike && this.strike.d.limb === 'f') && !(this.state !== 'stand' && this.state !== 'idle' && this.state !== 'grapple')) {
       const f = this.ft[worst], [lx, lz] = this.footLocal(worst);
       f.a.copy(f.p);
       // 태클·스터프·스프롤처럼 발을 자세로 직접 놓는 상태에서는 디딤점 기록(p)이 갱신되지 않는다. 그 사이 몸이 멀리 가면
       // 서기로 돌아와 첫 걸음을 2m 넘게 떨어진 옛 자리에서 시작해 발이 한 프레임에 0.5m 튀었다: 실제 발과 15cm 넘게 다르면 실제 발에서 출발한다
-      { const Fj = this.J[FT_IDX[worst]]; if (_f3.set(Fj.x - f.p.x, 0, Fj.z - f.p.z).lengthSq() > .0225) f.a.set(Fj.x, Math.max(.07, Math.min(Fj.y, .3)), Fj.z); } fl(this.pos.x + vx * .2, this.pos.z + vz * .2, yaw, lx, .07, lz, f.b);
+      { const Fj = this.J[FT_IDX[worst]]; if (_f3.set(Fj.x - f.p.x, 0, Fj.z - f.p.z).lengthSq() > .0225) f.a.set(Fj.x, Math.max(.07, Math.min(Fj.y, .3)), Fj.z); } fl(this.pos.x + vx * fdur * (1.5 - lap), this.pos.z + vz * fdur * (1.5 - lap), yaw, lx, .07, lz, f.b); // 딛고 있는 동안의 가운데에서 몸이 제자리를 지나게 앞질러 딛는다
       // 내딛는 발이 다른 발 옆을 넘어가 엇갈리지 않게 한다: 몸 좌우 방향으로 원래 자리 쪽에 다른 발보다 10cm 넘게 남긴다
       //   (옆으로 빨리 돌 때 앞질러 보는 거리(속도×0.2초)가 스탠스 폭보다 커서 뒤쪽 발이 다른 발 너머에 내려앉았다)
       { const o = this.ft[1 - worst].p, [ox] = this.footLocal(1 - worst), sg = Math.sign(lx - ox) || 1, lv = leftV(yaw, _f4), c = ((f.b.x - o.x) * lv.x + (f.b.z - o.z) * lv.z) * sg;
         if (c < .1) f.b.addScaledVector(lv, (.1 - c) * sg); }
-      f.t = 0; f.air = false; f.d = clamp(.2 - spd * .025, .11, .2) * (1 + (1 - clamp(this.hp.legs / 100, 0, 1)) * .8);
+      f.t = 0; f.air = false; f.d = fdur * (1 + (1 - clamp(this.hp.legs / 100, 0, 1)) * .8);
     }
   }
   // ---- 탭아웃 뒤 ----
@@ -835,7 +837,9 @@ class Fighter {
     const lw = Math.max(this.legW(0), this.legW(1), .7 * this.legHurt()), limp = lw > 0 && (S === 'stand' || S === 'idle') ? lw * clamp(Math.hypot(this.vel.x, this.vel.z) / 1.2, .25, 1) * Math.max(0, Math.sin(this.g.time * 8.5)) : 0;
     // 제자리 바운스: 두 발을 딛은 채 무릎으로 초당 1.7번 1.8cm쯤 오르내리고 어깨가 살짝 따라 숙는다(사람마다 박자가 다르다)
     const bn = (this.bnc || 0) * (.5 + .5 * Math.sin(tm * 10.7 + this.idx * 2.1));
-    let ph = gv('ph') - duck * .2 - drop - (this.stam < 15 ? .03 : 0) - kb - .045 * limp - .018 * bn;
+    // 높이 서는 스탠스(MMA 1.01m)는 움직일 때 무릎을 굽혀 0.96m까지 낮춘다: 다리가 다 펴진 높이라 옆으로 걸을 때 발이 벌어질 때마다 골반이 6cm씩 꺼졌다 올라왔다
+    const phS = gv('ph'), phM = Math.min(phS, lerp(phS, .96, sstep(clamp((Math.hypot(this.vel.x, this.vel.z) - .15) / 1, 0, 1))));
+    let ph = phM - duck * .2 - drop - (this.stam < 15 ? .03 : 0) - kb - .045 * limp - .018 * bn;
     // 걸음 오르내림: 걸을 때 골반 높이가 0.3~0.7cm밖에 안 변해 미끄러지듯 움직였다(v0.12.30 비교 녹화). 발을 드는 동안 디딤발 위로 몸이 조금 올라섰다가
     //   딛으며 내려앉게 한다(최고 BOB_H). 발차기 중에는 디딤발 동작이 따로 있어 넣지 않는다
     if ((S === 'stand' || S === 'idle') && !kick) for (const F of this.ft) if (F.t < 1) ph += BOB_H * Math.sin(PI * clamp(F.t, 0, 1));
@@ -866,17 +870,24 @@ class Fighter {
     }
     // 관성: 앞으로 가속하면 상체가 앞으로 숙고 골반은 뒤에 남는다(멈출 때는 반대). 옆으로도 같은 원리
     const af = this.acc.dot(fwdV(yaw, _f5)), al = this.acc.dot(leftV(yaw, _f5)), live = S === 'stand' || S === 'idle';
-    const iP = live ? clamp(af * .028, -.13, .13) : 0, iR = live ? clamp(al * .026, -.11, .11) : 0;
-    pitch += iP; fwdOff -= live ? clamp(af * .005, -.035, .035) : 0;
+    //   크기는 tanh로 부드럽게 막고(최대 4.6°·3.4°), 절반은 골반째 기울인다: 허리에서만 최대 7.4° 꺾여 걷기 시작하고 멈출 때마다 몸이 휘어 보였다
+    const iP = live ? .08 * Math.tanh(af * .2) : 0, iR = live ? .06 * Math.tanh(al * .2) : 0; fwdOff -= live ? clamp(af * .005, -.035, .035) : 0;
     // 스프롤이 끝나도 옆으로 비킨 몫은 한 번에 0으로 돌리지 않고 약 0.1초 시간상수로 줄인다
     if (S === 'sprawl') this.sprLv = sprL; else if (this.sprLv) { this.sprLv *= Math.exp(-(this.g.dt || 1 / 60) * 10); if (Math.abs(this.sprLv) < 1e-3) this.sprLv = 0; }
     fl(this.pos.x, this.pos.z, yaw, -lat * .07 + rk * .3 + (this.sprLv || 0) + ls * GS.pelX * .5, ph, fwdOff, P.pel);
     P.pel.x += fk.px; P.pel.z += fk.pz;
     // 킥은 골반째 디딤발 쪽으로 더 기운다(실제 하이킥은 골반이 기울어 고관절이 열린다). 몸통 전체 기울기(골반+척추 = 1.6·roll)는 그대로
-    const gpy = gv('py'); qYaw(yaw - ls * gpy + pivot, P.pq); if (roll) P.pq.multiply(qEul(0, 0, roll * (kick ? 1.1 : .6), _fq));
+    // 태클·스프롤 등에서는 몸을 옆으로 튼 스탠스를 0.15초쯤에 걸쳐 기본 각도로 푼다(옆을 본 채 허리를 숙이면 옆으로 접혔다)
+    this.gsq = this.gsq == null ? 1 : this.gsq + ((live ? 1 : 0) - this.gsq) * (1 - Math.exp(-dtg / .06));
+    const gpy = lerp(GSTANCE.base.py, gv('py'), this.gsq), gcy = lerp(GSTANCE.base.cy, gv('cy'), this.gsq); qYaw(yaw - ls * gpy + pivot, P.pq); if (roll) P.pq.multiply(qEul(0, 0, roll * (kick ? 1.1 : .6), _fq));
     // 스프롤은 골반째 앞으로 엎어진다(허리만 숙이면 뒤로 뺀 다리가 고관절 뒤쪽 한계 35°를 넘는다)
     if (S === 'sprawl') { const a = pitch * .95; P.pq.multiply(qEul(a, 0, 0, _fq)); pitch -= a; }
-    qEul(pitch, ls * (gpy - gv('cy')) + twist, lat * .38 + roll * (kick ? .5 : 1) + rk + iR * IR_SIGN, P.sp);
+    // 관성 기울기의 절반: 골반 방향(yaw - ls·gpy + pivot)이 옆을 봐도 움직이는 쪽으로 기울게 축을 돌려 넣는다
+    { const f = -ls * gpy + pivot, c = Math.cos(f), n = Math.sin(f), r = iR * IR_SIGN; P.pq.multiply(qEul((iP * c - r * n) * .5, 0, (iP * n + r * c) * .5, _fq)); }
+    // 숙이기·피하기·맞은 반동·관성은 몸이 보는 방향(yaw) 기준인데 척추 축은 가슴 방향(스탠스 cy만큼 옆)이다. 가슴을 58° 튼 MMA 스탠스로 앞으로 걸으면
+    //   상체가 앞이 아니라 옆으로 16°씩 휘청였다: 기본 스탠스(cy .18)와의 차이만큼 축을 돌려 넣는다. 기본 스탠스는 그대로다
+    { const f = -ls * (gcy - GSTANCE.base.cy), c = Math.cos(f), n = Math.sin(f), p0 = gv('pitch'), dp = pitch - p0 + iP * .5, dr = lat * .38 + rk + iR * IR_SIGN * .5;
+      qEul(p0 + dp * c - dr * n, ls * (gpy - gcy) + twist, dp * n + dr * c + roll * (kick ? .5 : 1), P.sp); }
     const cq = _fq2.copy(P.pq).multiply(P.sp);
     if (live || S === 'reach') this.balance(P, cq, st);
     // 딛은 발이 다리 길이(0.91m) 밖으로 나가면 다리가 발을 바닥에서 끌어 올렸다: 잽에 뒷발 발목이 목표보다 3.4cm 뜨고 발끝이 들렸다(엉덩이-발 0.943m).
@@ -887,7 +898,9 @@ class Fighter {
         const H = _fr1.set(i ? -DIM.hipX : DIM.hipX, DIM.hipY, 0).applyQuaternion(P.pq).add(P.pel), dh = Math.hypot(H.x - F.p.x, H.z - F.p.z), dv = H.y - F.p.y - .01;
         const L0 = .87, d = Math.hypot(dh, dv); if (d <= L0 || dv <= 0) continue;
         const Lt = L0 + .035 * Math.tanh((d - L0) / .035), need = dv - Math.sqrt(Math.max(0, Lt * Lt - dh * dh)); low = Math.max(low, need); }
-      if (low > 0) P.pel.y -= .07 * Math.tanh(low / .07); }
+      // 발을 들고 딛을 때마다 켜졌다 꺼져 골반이 덜컥 오르내렸다: 0.06초에 걸쳐 옮긴다
+      this.lowS = (this.lowS || 0) + (low - (this.lowS || 0)) * (1 - Math.exp(-dtg / .06));
+      if (this.lowS > 1e-4) P.pel.y -= .07 * Math.tanh(this.lowS / .07); } else this.lowS = 0;
     // 크로스: 턱을 당겨 치는 쪽 어깨 뒤로 숨긴다(고개를 숙이고 앞손 쪽으로 살짝 기울인다)
     const chin = chn ? chn.ks : 0;
     // 훅·어퍼도 크로스처럼 아래에서 돈다: 치는 쪽 발 뒤꿈치를 들어 바깥으로 돌리고(골반 회전 pivot과 같은 방향), 반대 손은 얼굴을 가린다.
@@ -1023,17 +1036,19 @@ class Fighter {
   balance(P, cq, st) {
     const up = _fb.set(0, DIM.spine * .45, 0).applyQuaternion(cq), cx = P.pel.x + up.x, cz = P.pel.z + up.z;
     const kick = st && st.d.limb === 'f' ? st.li : -1, A = this.ft[0], B = this.ft[1];
-    const s0 = kick !== 0 && A.t >= 1, s1 = kick !== 1 && B.t >= 1;
     let tx, tz, beta;
     // 킥 중 디딤발이 아직 걸음 중이면(걸어가다 바로 찰 때, 카프킥 미끄러져 들어가기·뒷발 킥 스텝) 내려앉는 순간에야 체중 이동(0.75)이 한꺼번에 들어가
     //   골반이 디딤발 쪽으로 프레임당 0.1m(6m/s) 튀었다(옆걸음 중 카프킥 발끝 0.22). 걸음 진행만큼 지금 디딤발 자리로 서서히 옮긴다
     if (kick >= 0) { const S = kick === 0 ? B : A; tx = S.p.x; tz = S.p.z; beta = .75 * clamp(st.e * 1.5, 0, 1) * (S.t < 1 ? sstep(S.t) : 1); P.pel.x += (tx - cx) * beta; P.pel.z += (tz - cz) * beta; return; }
-    // 두 발로 딛고 있을 때는 기본 자세가 이미 두 발 사이에 무게중심이 오게 짜여 있어 손대지 않는다
-    if (s0 !== s1) {
-      // 걸음 중이면 발을 든 정도(sin)만큼만 디딤발로 체중을 옮겨, 발을 들고 내리는 순간 골반이 튀지 않게 한다
-      const F = s0 ? A.p : B.p, sw = s0 ? B : A; tx = F.x; tz = F.z; beta = kick >= 0 ? .75 * clamp(st.e * 1.5, 0, 1) : .3 * Math.sin(Math.PI * clamp(sw.t, 0, 1));
-    } else return;
-    P.pel.x += (tx - cx) * beta; P.pel.z += (tz - cz) * beta;
+    // 두 발로 딛고 있을 때는 기본 자세가 이미 두 발 사이에 무게중심이 오게 짜여 있어 손대지 않는다.
+    // 걸음 중이면 발을 든 정도(sin)만큼만 디딤발(다른 발)로 체중을 옮겨, 발을 들고 내리는 순간 골반이 튀지 않게 한다. 두 발이 잠깐 겹쳐 떠도 이어지게 발마다 따로 더한다
+    // 움직이는 방향으로는 옮기지 않는다(초속 0.6m부터 전부 뺀다): 뒤에 남은 디딤발로 당겼다 놓아, 고르게 걷는데도 골반 속도가 40~70%씩 출렁였다
+    let mx = 0, mz = 0;
+    for (let i = 0; i < 2; i++) { const sw = this.ft[i], F = this.ft[1 - i]; if (sw.t >= 1) continue; const w = .3 * Math.sin(Math.PI * clamp(sw.t, 0, 1)); mx += (F.p.x - cx) * w; mz += (F.p.z - cz) * w; }
+    if (!mx && !mz) return;
+    const vx = this.vel.x, vz = this.vel.z, v2 = vx * vx + vz * vz;
+    if (v2 > 1e-4) { const a = (mx * vx + mz * vz) / v2 * clamp(Math.sqrt(v2) / .6, 0, 1); mx -= vx * a; mz -= vz * a; }
+    P.pel.x += mx; P.pel.z += mz;
   }
   strikePose(P, duck) {
     const st = this.strike, d = st.d, i = st.li, yaw = this.yaw, px = this.pos.x, pz = this.pos.z;
