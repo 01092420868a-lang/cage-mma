@@ -35,7 +35,7 @@ const KLL = .78, KLC = .14, KLH = .1, KLO = .4, KSA = .1, KSB = .15;
 const KVT = .1, KVR = .2, JVT = .05, JVR = .4;
 const XH = .25, KDW = .25; // 끊긴 킥 뒤 KDW초 동안은 손이 어깨보다 XH(m) 앞에 와야 펀치를 낸다
 // 다 뻗은 다리가 허공에 멈춰 보이던 것: KAC 적중 단계 길이 배율, KXK·KXKS 회수에서 무릎을 다 접는 시점(맞음 / 헛침), KRS 헛친 킥의 회수 초반 당김
-const KAC = { d: .6, rhead: .7, lhead: .8 }, KXK = .7, KXKS = .5, KRS = { d: .9, rhead: .6, lhead: .7 }; // 하이킥은 발이 높아 서두르면 발목이 튄다
+const KAC = { d: .6, rhead: .7, lhead: .8 }, KXK = .7, KXKS = { rbody: .5, rhead: .5, swk: .5, rkick: .8 }, KRS = { d: .9, rhead: .6, lhead: .7, rkick: .5 }; // 하이킥은 발이 높아 서두르면 발목이 튀고, 로우킥은 발이 낮아 서두르면 편 다리로 딛는다
 const CHS = .4, GHT = .25, CN0 = .85, CLIN = .4, CLOUT = .35, CLB = .85, CLA = .7, CLL = .9, CLQ = .5;
 const _cl1 = new QT(), _cl2 = new QT(), _cl3 = new QT(), _cv1 = new V3(), _cv2 = new V3();
 const LIMB_J = [J.KNL, J.FTL, J.TOEL, J.KNR, J.FTR, J.TOER, J.ELL, J.HAL, J.ELR, J.HAR];
@@ -578,7 +578,7 @@ class Fighter {
       // 회수: 무릎을 먼저 다시 접고, 골반은 조금 늦게 풀리며, 마지막에 발을 내려놓는다
       // 다 편 다리를 접는 데 조금 더 걸린다(0.6이면 무릎이 한 프레임에 40° 접혔다)
       const r = st.d.path === 'back' ? st.r : Math.min(1, st.r / KRE * (1 + (st.spin ? lerp(KRW, KRS[st.n] || KRS.d, st.cz) : KRW) * (1 - Math.min(1, st.r / KRE)))); // 백 스핀 킥은 몸이 반 바퀴 도는 중이라 서두르면 무릎이 튄다
-      st.kx = 1 - sstep(r / lerp(.8, st.spin && st.n !== 'lhead' ? KXKS : KXK, st.cz)); st.kr = 1 - sstep((r - .08) / .8); st.kc = 1 - sstep((r - .3) / .7);
+      st.kx = 1 - sstep(r / lerp(.8, st.spin && KXKS[st.n] || KXK, st.cz)); st.kr = 1 - sstep((r - .08) / .8); st.kc = 1 - sstep((r - .3) / .7);
       if (st.spin) st.kr = 1 - sstep((r - .3) / .7) + .25 * Math.sin(PI * clamp(r / .75, 0, 1));
       if (st.te != null) st.kr *= st.krE;
       st.fp = .4 * st.kc + .6 * st.kx;
@@ -1141,10 +1141,11 @@ class Fighter {
     if (lk) { this.lndT = 0; this.lndW = sstep((lk.r - .5) / .4); this.lndI = lk.li; } else if (this.lndW > 0 && !(kick && !lk)) { this.lndT += dtg; if (this.lndT > KLH + KLO) this.lndW = 0; } else this.lndW = 0;
     const lkw = (this.lndW || 0) * (1 - sstep((this.lndT - KLH) / KLO));
     if (live || S === 'reach') { let low = 0;
-      for (let i = 0; i < 2; i++) { const F = this.ft[i], kf = lk && i === lk.li; if (F.t < 1 || F.air || (kick && i === kick.li && !(kf && lkw > 0)) || (st && st.hj)) continue; const Fp = kf ? lk.G : F.p;
-        const H = _fr1.set(i ? -DIM.hipX : DIM.hipX, DIM.hipY, 0).applyQuaternion(P.pq).add(P.pel), dh = Math.hypot(H.x - Fp.x, H.z - Fp.z), dv = H.y - Fp.y - .01;
+      for (let i = 0; i < 2; i++) { const F = this.ft[i], kf = lk && i === lk.li, sg = F.t < 1 && !kf, sw = sg ? lkw : 1; /* 킥 직후 첫 걸음: 발을 떼는 순간부터 딛을 자리에 맞춰 낮춘다(빠르게 전진하면 0.5m 앞에 편 다리로 딛었다) */ if (sw <= 0 || F.air || (kick && i === kick.li && !(kf && lkw > 0)) || (st && st.hj)) continue; const Fp = kf ? lk.G : F.p;
+        const H = _fr1.set(i ? -DIM.hipX : DIM.hipX, DIM.hipY, 0).applyQuaternion(P.pq).add(P.pel); if (sg) H.addScaledVector(this.vel, (1 - F.t) * F.d);
+        const dh = Math.hypot(H.x - Fp.x, H.z - Fp.z), dv = H.y - Fp.y - .01;
         const L0 = lerp(.87, KLL, lkw), d = Math.hypot(dh, dv); if (d <= L0 || dv <= 0) continue;
-        const Lt = L0 + .035 * Math.tanh((d - L0) / .035), need = dv - Math.sqrt(Math.max(0, Lt * Lt - dh * dh)); low = Math.max(low, kf ? need * lkw : need); }
+        const Lt = L0 + .035 * Math.tanh((d - L0) / .035), need = dv - Math.sqrt(Math.max(0, Lt * Lt - dh * dh)); low = Math.max(low, kf ? need * lkw : need * sw); }
       // 발을 들고 딛을 때마다 켜졌다 꺼져 골반이 덜컥 오르내렸다: 0.06초에 걸쳐 옮긴다
       this.lowS = (this.lowS || 0) + (low - (this.lowS || 0)) * (1 - Math.exp(-dtg / .06));
       const lc = lerp(.07, KLC, lkw); if (this.lowS > 1e-4) P.pel.y -= lc * Math.tanh(this.lowS / lc); } else this.lowS = 0;
