@@ -109,10 +109,15 @@ function gsArm(gr, f, o, gs, st, ext) {
   if (bk) { _ga[1].subVectors(o.J[J.NOSE], o.J[J.HEAD]).normalize(); tgt.addScaledVector(_ga[1], .06).addScaledVector(leftV(f.yaw, _ga[2]), s * .1); }
   // 상체: 팔이 모자라는 만큼 숙이고 치는 어깨를 돌려 넣는다. 모자란 거리는 시작할 때 한 번만 잰다(숙인 결과를 다시 재면 흔들린다)
   if (gs.sf == null) { const D0 = S.distanceTo(tgt); gs.far = el && !top && D0 > .8; gs.sf = Math.max(0, D0 - (el && !gs.far ? DIM.up + .1 : .66)); }
-  if (gs.far) el = false; // 가드 아래에서 상대가 멀리 앉아 있으면 팔꿈치가 닿지 않는다: 아래팔·주먹으로 휘두른다
+  // 가드 아래에서 상대가 멀리 앉아 있으면 팔꿈치가 닿지 않는다: 반대 손으로 목덜미를 잡아 끌어내리며 친다
+  if (gs.far) {
+    const k = gs.t < st ? sstep(u / .6) : ext, q = o.tp;
+    q.sp.multiply(_gq.setFromAxisAngle(XV, .8 * k)); q.pel.addScaledVector(fwdV(o.yaw, _ga[2]), .06 * k);
+    _ga[2].subVectors(o.J[J.HEAD], o.J[J.NOSE]).normalize(); P.h[1 - i].lerp(_ga[1].copy(o.J[J.HEAD]).addScaledVector(_ga[2], .08).addScaledVector(UPV, -.06), k);
+  }
   const ed = el && gr.pos !== 'MOUNT'; // 마운트 밖에서는 팔꿈치가 얼굴 10cm 앞 허공에서 멈췄다: 더 깊이 숙이고 골반을 더 넣는다
   if (el && top) tgt.y += ed ? .06 : .13; // 팔꿈치 끝이 머리 속이 아니라 이마·광대에 닿게
-  const lean = Math.min(top || cl ? (ed ? 1.25 : el ? 1 : .75) : .75, (cl ? .04 : .15) + gs.sf * (ed ? 2.4 : 1.7)), Q = _gb.copy(P.pq).multiply(P.sp);
+  const lean = Math.min(top || cl ? (ed ? 1.25 : el ? 1 : .75) : gs.far ? 1 : .75, (cl ? .04 : .15) + gs.sf * (ed ? 2.4 : 1.7)), Q = _gb.copy(P.pq).multiply(P.sp);
   const tl = _ga[1].subVectors(tgt, P.pel).applyQuaternion(_gc.copy(Q).conjugate()), hl = Math.hypot(tl.x, tl.z) || 1, ax = _ga[2].set(tl.z / hl, 0, -tl.x / hl);
   P.sp.multiply(_gq.setFromAxisAngle(ax, lean * (hit - .25 * wd)));
   P.sp.multiply(_gq.setFromAxisAngle(UPV, s * (cl ? (el ? .8 : .3) : .5) * (.7 * wd - hit) * (top || cl ? 1 : .7)));
@@ -135,10 +140,11 @@ function gsArm(gr, f, o, gs, st, ext) {
 }
 // 기술별 몸·다리 자세. 손 위치는 buildPoses에서 따로 잡고, 여기서는 기술마다 달라 보이는 부분(다리로 감기, 눕기, 머리 끌어내리기)만 덧붙인다.
 // k: 0~1 진입 정도. 좌표는 포지션 앵커 기준(아래 선수 머리가 -z).
-// 백→마운트: 0.7초 동안 위 선수가 옆(-x)으로 0.9m·위로 0.05m 비켜 다리를 넘기고, 아래 선수는 옆으로 굴러(-1.3rad) 등을 대며 눕는다. BMB(뒤로 젖힘)는 +면 물구나무처럼 뒤집혀 쓰지 않는다
-const BMD = .7, BMY = .05, BMZ = 0, BMB = 0, BMX = -.9, BMR = -1.3;
+
 // 전환 궤적(키: 이전 포지션.누가.다음 포지션, s = 위아래 바뀜). 관통 깊이가 가장 작아지는 값을 자동 탐색으로 찾았다(기준점 좌표, m):
 // [위 선수 골반 x,y,z | 왼발 x,y,z,무릎 들기 | 오른발 x,y,z,무릎 들기 | 아래 선수 왼발 x,y,z,무릎 벌리기 | 오른발 x,y,z,무릎 벌리기]
+const BMD = .50, BMY = .04, BMZ = -.22, BMB = 1.16, BMX = .68, BMR = .22, BMI = .12, BMO = .31, BMH = .14; // 백→마운트: 위 선수가 옆으로 돌아 나와 올라탄다(시간, 위·앞·옆 이동, 아래 선수 눕기·구르기, 시작·끝·눕기 시점). ARC와 함께 자동 탐색한 값.
+// 반대쪽으로 0.9m 비키면 상대 몸을 뚫고 지나갔다. 탐색할 때는 끝난 뒤 자세도 봐야 한다(무릎이 안으로 뒤집힌 채 굳는 해가 있다)
 const ARC_D = .6, ARC = {
   'GUARD.top.HALF': [0.02, 0.01, 0, 0.01, 0.02, -0.02, -0.02, 0.01, 0, -0.04, 0, 0.03, 0.02, 0.02, -0.02, -0.05, 0.01, -0.07, 0.01],
   'GUARD.top.SIDE': [-0.06, -0.04, -0.05, -0.01, -0.02, -0.01, 0.01, -0.04, 0, -0.06, -0.02, -0.01, -0.02, 0, 0, 0.12, 0.19, 0.09, 0.04],
@@ -157,7 +163,7 @@ const ARC_D = .6, ARC = {
   'MOUNT.top.BACK': [0.16, 0.07, 0.08, 0.12, 0.1, 0.06, -0.12, 0.14, 0.25, 0.18, -0.06, -0.03, -0.03, 0.22, 0.02, 0.05, -0.07, 0.09, -0.03],
   'MOUNT.bot.HALF': [-0.04, 0.08, -0.06, -0.09, 0.03, 0.03, 0.07, 0.08, -0.11, 0.1, 0.06, 0.11, -0.3, 0.3, -0.08, -0.08, 0.06, 0.13, -0.21],
   'MOUNT.bot.GUARDs': [0.04, -0.05, -0.19, -0.08, 0.01, 0.13, -0.04, -0.3, 0.02, 0.03, 0.13, 0.05, -0.15, 0.02, 0.03, 0.02, -0.24, -0.15, 0.14],
-  'BACK.top.MOUNT': [0.15, 0.07, 0.05, -0.3, 0.2, 0.13, 0, -0.14, 0.26, -0.3, 0.06, 0.13, 0.01, -0.03, 0.12, 0.12, -0.03, -0.3, -0.11],
+  'BACK.top.MOUNT': [-0.05, 0.11, -0.11, 0.01, 0.21, -0.09, 0.07, -0.18, -0.09, -0.22, 0.07, 0.05, 0.04, 0.04, 0.02, -0.06, 0.01, -0.12, 0.13],
   'BACK.bot.GUARDs': [-0.06, -0.05, -0.2, 0.06, 0.02, 0.2, -0.17, 0.3, -0.24, 0.09, 0, 0.3, -0.14, 0.1, 0.24, -0.12, 0.09, 0.04, 0.29],
   'MOUNT.top.SIDE': [-0.06, -0.01, -0.04, 0, -0.02, 0.01, 0, -0.11, 0, -0.14, 0.04, 0.02, -0.01, 0, -0.02, -0.02, 0.07, -0.03, 0.02],
 };
@@ -629,8 +635,8 @@ class Grapple {
           for (const v of [Q.pel, Q.h[0], Q.h[1], Q.f[0], Q.f[1]]) v.add(o);
           const qb = qAx(flDir(this.A.yaw, 1, 0, 0, _g4), -MKB * (1 - sstep((u - .15) / .6)), _gq); for (const v of [P.h[0], P.h[1]]) v.sub(P.pel).applyQuaternion(qb).add(P.pel); P.pq.premultiply(qb); } } }
     if (this.bmT != null) { const u = (this.t - this.bmT) / BMD; if (u >= 1 || this.pos !== 'MOUNT') this.bmT = null;
-      else { const w = sstep(u / .2) * (1 - sstep((u - .45) / .55)), Q = T.tp, P = B.tp; for (const v of [Q.pel, Q.h[0], Q.h[1], Q.f[0], Q.f[1]]) { v.y += BMY * w; } { const o = flDir(this.A.yaw, BMX * w, 0, BMZ * w, _g4); for (const v of [Q.pel, Q.h[0], Q.h[1], Q.f[0], Q.f[1]]) v.add(o); }
-        const qb = qAx(flDir(this.A.yaw, 1, 0, 0, _g4), BMB * (1 - sstep((u - .1) / .6)), _gq).premultiply(qAx(fwdV(this.A.yaw, _g4), BMR * Math.sin(PI * u), _gq2)); for (const v of [P.h[0], P.h[1]]) v.sub(P.pel).applyQuaternion(qb).add(P.pel); P.pq.premultiply(qb); } }
+      else { const w = sstep(u / BMI) * (1 - sstep((u - BMO) / (1 - BMO))), Q = T.tp, P = B.tp; for (const v of [Q.pel, Q.h[0], Q.h[1], Q.f[0], Q.f[1]]) { v.y += BMY * w; } { const o = flDir(this.A.yaw, BMX * w, 0, BMZ * w, _g4); for (const v of [Q.pel, Q.h[0], Q.h[1], Q.f[0], Q.f[1]]) v.add(o); }
+        const qb = qAx(flDir(this.A.yaw, 1, 0, 0, _g4), BMB * (1 - sstep((u - BMH) / .6)), _gq).premultiply(qAx(fwdV(this.A.yaw, _g4), BMR * Math.sin(PI * u), _gq2)); for (const v of [P.h[0], P.h[1]]) v.sub(P.pel).applyQuaternion(qb).add(P.pel); P.pq.premultiply(qb); } }
     // 전환 직후 두 자세를 곧장 섞으면 다리가 상대 다리·몸통을 뚫고 지나갔다(최대 22cm). 그동안 발을 들어 넘기고 골반을 비키고 무릎을 벌린다
     if (this.arc) { const u = (this.t - this.arc.t) / ARC_D, a = this.arc.a; if (u >= 1) this.arc = null;
       else arcApply(this, a, sstep(u / .3) * (1 - sstep((u - .4) / .6))); }
