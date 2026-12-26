@@ -15,10 +15,10 @@
 const STR = {
   jab:   { n: '잽', limb: 'h', lead: 1, path: 'str', tgt: 'head', st: .12, ac: .07, rc: .17, dmg: 4, stam: 2.5, stun: 3, lunge: 0.27, twist: .15, lean: .1, over: .09 },
   cross: { n: '크로스', limb: 'h', lead: 0, path: 'str', tgt: 'head', st: .17, ac: .08, rc: .22, dmg: 8, stam: 4.5, stun: 8, lunge: 0.22, pivot: .5, twist: .38, lean: .15, over: .09, chain: 1 },
-  lhook: { n: '리드 훅', limb: 'h', lead: 1, path: 'hook', tgt: 'head', st: .19, ac: .08, rc: .27, dmg: 9, stam: 5.5, stun: 10, lunge: 0.2, pivot: .35, twist: .3, lean: .05, over: .06 }, // pivot: 골반 회전(전에는 0, 상체 비틀기 twist만 .5)
-  rhook: { n: '리어 훅', limb: 'h', lead: 0, path: 'hook', tgt: 'head', st: .23, ac: .08, rc: .3, dmg: 11, stam: 6.5, stun: 12, lunge: 0.24, pivot: .5, twist: .4, lean: .05, over: .06 }, // 전에는 twist .7만
-  lupp:  { n: '리드 어퍼', limb: 'h', lead: 1, path: 'upp', tgt: 'head', st: .19, ac: .08, rc: .27, dmg: 8, stam: 5, stun: 10, lunge: 0.1, pivot: .25, twist: .2, lean: -.05, drop: .06, over: .07 }, // 전에는 twist .3만
-  rupp:  { n: '리어 어퍼', limb: 'h', lead: 0, path: 'upp', tgt: 'head', st: .22, ac: .08, rc: .3, dmg: 10, stam: 6, stun: 12, lunge: 0.12, pivot: .4, twist: .3, lean: -.05, drop: .08, over: .07 }, // 전에는 twist .5만
+  lhook: { n: '리드 훅', limb: 'h', lead: 1, path: 'hook', tgt: 'head', st: .19, ac: .08, rc: .27, dmg: 9, stam: 5.5, stun: 10, lunge: 0.2, pivot: .65, cht: .9, lean: .05, over: .06 }, // pivot: 골반 회전(전에는 0, 상체 비틀기 twist만 .5)
+  rhook: { n: '리어 훅', limb: 'h', lead: 0, path: 'hook', tgt: 'head', st: .23, ac: .08, rc: .3, dmg: 11, stam: 6.5, stun: 12, lunge: 0.24, pivot: .65, cht: 1.05, lean: .05, over: .06 }, // 전에는 twist .7만
+  lupp:  { n: '리드 어퍼', limb: 'h', lead: 1, path: 'upp', tgt: 'head', st: .19, ac: .08, rc: .27, dmg: 8, stam: 5, stun: 10, lunge: 0.1, pivot: .45, cht: .6, lean: -.05, drop: .06, over: .07 }, // 전에는 twist .3만
+  rupp:  { n: '리어 어퍼', limb: 'h', lead: 0, path: 'upp', tgt: 'head', st: .22, ac: .08, rc: .3, dmg: 10, stam: 6, stun: 12, lunge: 0.12, pivot: .55, cht: .8, lean: -.05, drop: .08, over: .07 }, // 전에는 twist .5만
   lkick: { n: '카프킥', limb: 'f', lead: 1, path: 'kick', tgt: 'calf', st: .19, ac: .08, rc: .24, dmg: 6, legx: 1.35, stam: 4.5, pivot: .3, roll: 0, lunge: 0.03, turn: .25, arm: .15, bk: 0, ch: .2, rise: 0, hwin: .6, kw: 190, wide: .6 },
   rkick: { n: '로킥', limb: 'f', lead: 0, path: 'kick', tgt: 'leg', st: .3, ac: .1, rc: .34, dmg: 11, stam: 7.5, pivot: 1.4, roll: .2, lunge: 0.18, turn: 1.3, arm: .8, bk: .04, ch: .3, rise: .5, stepx: .07, stepz: .13 }, // ch 0.42면 접어 올릴 때 무릎이 엉덩이 높이로 앞으로 들려 니킥처럼 보였다
   teep:  { n: '팁 킥', limb: 'f', lead: 1, path: 'front', tgt: 'body', st: .25, ac: .1, rc: .3, dmg: 5, stam: 5, push: 2.4, lunge: 0.06, lean: -.15, turn: .15, arm: .45, bk: .08, ch: .42, rise: .3 }, // ch .62면 무릎을 1.21까지 올렸다가 뻗으며 0.2 내리고 회수 때 다시 0.17 올렸다 내려 위아래로 출렁였다

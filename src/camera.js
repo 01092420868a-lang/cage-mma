@@ -76,6 +76,8 @@ class CamRig {
     // 막혀 줄어든 비율만큼 카메라를 올리고 보는 점을 낮춰 내려다보게 한다(3.9m → 1.8m면 높이 1.65 → 2.5m)
     if (mode === 'broadcast' || !f) { const d0 = Math.hypot(bpx - tl.x, bpz - tl.z), d1 = Math.hypot(tp.x - tl.x, tp.z - tl.z);
       if (d0 > .5 && d1 < d0) { const q = 1 - d1 / d0; tp.y += q * 1.6; if (tl.y > .6) tl.y -= q * .5; } }
+    // 어깨 시점: 내 선수가 로프·철장을 등지면 카메라가 바로 뒤 1.5m까지 붙어 내 등이 상대를 가렸다. 줄어든 만큼 카메라를 올려 머리 너머로 내려다본다
+    else if (mode === 'shoulder' && f && !g.gr) { const d0 = Math.hypot(bpx - f.pos.x, bpz - f.pos.z), d1 = Math.hypot(tp.x - f.pos.x, tp.z - f.pos.z); if (d1 < d0) { const q = 1 - d1 / d0; tp.y += q * 1.3; tl.y -= q * .15; } }
     if (!this.init) { this.pos.copy(tp); this.look.copy(tl); this.vp.set(0, 0, 0); this.vl.set(0, 0, 0); this.init = true; (this.tpf || (this.tpf = new V3())).copy(tp); (this.tlf || (this.tlf = new V3())).copy(tl); }
     // 목표가 한 번에 바뀌면(가드→사이드에서 내려다보는 축이 45° 돎) 스프링이 첫 프레임에 바로 큰 가속으로 출발해 화면이 툭 움직였다.
     // 목표를 짧게(시간상수 1/(4k)) 한 번 더 걸러 가속이 0에서부터 붙게 한다

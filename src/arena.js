@@ -98,29 +98,29 @@ class Octagon {
   }
   // 로프 휨: P.sx(바깥으로 휜 양, m)와 P.mx(닿은 점의 면 방향 위치)로 로프 토막과 묶음 끈을 놓는다. 가운데가 휠수록 조금 처진다
   ropeSet(P) {
-    const L = P.L, mx = clamp(P.mx, -L + .4, L - .4), s = P.sx;
-    for (const r of P.ropes) {
+    const L = P.L, mx = clamp(P.mx, -L + .4, L - .4); let av = 0;
+    for (const r of P.ropes) { const s = r.sx || 0; av += s / P.ropes.length;
       _rp0.set(-L, r.h, 0); _rp1.set(mx, r.h - Math.abs(s) * .25, s); _rp2.set(L, r.h, 0);
       for (let i = 0; i < 2; i++) { const a = i ? _rp1 : _rp0, b = i ? _rp2 : _rp1, m = r.seg[i];
         _rp3.subVectors(b, a); const len = _rp3.length(); m.position.addVectors(a, b).multiplyScalar(.5); m.scale.set(1, len, 1); m.quaternion.setFromUnitVectors(UPV, _rp3.divideScalar(len)); }
     }
-    for (const t of P.ties) { const x = t.position.x; t.position.z = s * (x < mx ? (x + L) / (mx + L) : (L - x) / (L - mx)); }
+    for (const t of P.ties) { const x = t.position.x; t.position.z = av * (x < mx ? (x + L) / (mx + L) : (L - x) / (L - mx)); }
   }
   // 링 로프 움직임: 선수 관절이 로프 면 밖으로 나간 만큼 로프가 밀려 휘고(기대기), rope()로 받은 충격은 스프링처럼 출렁이다 가라앉는다
   ropeTick(dt, F) {
     if (!this.rgp.visible) return;
     for (const P of this.rS.panels) {
-      let pen = 0, px = 0, w = 0;
+      let px = 0, w = 0; for (const r of P.ropes) r.pn = 0;
       for (const f of F) for (const j of f.J) { if (j.y < .25 || j.y > 1.6) continue; const d = j.x * P.nx + j.z * P.nz - (RING_APO - .04); // 관절 중심이 로프 4cm 앞이면 살(두께)이 로프에 닿는다
-        if (d > 0) { pen = Math.max(pen, d); px += (j.x * P.nz - j.z * P.nx) * d; w += d; } }
+        if (d > 0) { for (const r of P.ropes) r.pn = Math.max(r.pn, d * clamp(1.25 - Math.abs(j.y - r.h) / .4, 0, 1)); /* 닿은 높이의 로프가 가장 많이 휘고 위아래 로프는 덜 휜다 */ px += (j.x * P.nz - j.z * P.nx) * d; w += d; } }
       if (w > 0) P.mx += (px / w - P.mx) * Math.min(1, dt * 12);
-      const tgt = Math.min(.22, pen);
-      P.sv += (140 * (tgt - P.sx) - 5 * P.sv) * dt; P.sx += P.sv * dt; if (P.sx < -.06) { P.sx = -.06; P.sv = Math.max(0, P.sv); }
+      for (const r of P.ropes) { r.sx = r.sx || 0; r.sv = r.sv || 0;
+        r.sv += (140 * (Math.min(.26, r.pn) - r.sx) - 5 * r.sv) * dt; r.sx += r.sv * dt; if (r.sx < -.06) { r.sx = -.06; r.sv = Math.max(0, r.sv); } }
       this.ropeSet(P);
     }
   }
   // 로프에 부딪힘: 면 번호 i, 바깥으로 들어온 속도 v(m/s), 닿은 점 세계 좌표 x,z
-  rope(i, v, x, z) { const P = this.rS && this.rS.panels[i]; if (!P) return; P.mx = x * P.nz - z * P.nx; P.sv += Math.min(2.5, .6 + v * 1.5); }
+  rope(i, v, x, z) { const P = this.rS && this.rS.panels[i]; if (!P) return; P.mx = x * P.nz - z * P.nx; for (const r of P.ropes) r.sv = (r.sv || 0) + Math.min(2.5, .6 + v * 1.5) * clamp(1.2 - Math.abs(r.h - 1.05) / .7, .15, 1); } // 등이 닿는 가운데·위 로프가 크게 출렁인다
   // 링 캔버스 무늬: 밝은 회청색 캔버스, 가운데 게임 로고, 가장자리 짙은 띠
   ringTex(H) {
     const N = 1024, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), px = N / (2 * H);
