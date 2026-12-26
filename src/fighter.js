@@ -1,4 +1,4 @@
-const MVF = .2, MVL = .15, MVH = .04, MVB = .9, MVP = .93, MVU = .005, MVD = .022, TDA = 300, KFF = [1.8, .75, .5], GRW = .8, XKD = .3, KFK = [1.5, .82, .3], KFL = [1.8, .88, .5]; // 이동 중 통통 튀기: 걸음 늘림, 두 발 겹침, 함께 딛는 시간(s), 세기, 앞발이 떠날 때의 위상, 올라가는·눌리는 높이(m)
+const MVF = .2, MVL = .15, MVH = .04, MVB = .9, MVP = .93, MVU = .005, MVD = .022, TDA = 300, KFF = [1.8, .75, .5], GRW = .8, XKD = .3, KFK = [1.5, .82, .3], KFL = [1.8, .88, .5], KTA = .35, LKF = 30; // 이동 중 통통 튀기: 걸음 늘림, 두 발 겹침, 함께 딛는 시간(s), 세기, 앞발이 떠날 때의 위상, 올라가는·눌리는 높이(m)
 'use strict';
 // ---------- 파이터: 스탠딩 이동, 타격, 태클, 데미지, 다운/KO ----------
 const STAND_H = .99, BOB_H = .02, KBK_B = 1.3, KBK_H = 1.4; // BOB_H: 걸음 오르내림 최고 높이(m). KBK_B·KBK_H: 미들킥·하이킥을 찰 때 확보하는 거리(m) // 걸음 오르내림 최고 높이(m)
@@ -33,6 +33,7 @@ const bmp = x => 16 * x * x * (1 - x) * (1 - x);
 const KHD = .02, KRW = .5, KRE = .95, KGT = .45, CWE = .55, CWA = .2, CLK = .9, KGA = .5, HTL = .45, HDW = .6;
 // 킥 착지: KLL 디딜 때 엉덩이-발 거리(m, 다리 길이 0.91), KLC 골반을 낮추는 한도(m), KLH·KLO 디딘 뒤 버티고 푸는 시간(초), KSA·KSB 디딤발에서 이만큼 벗어나면 몸을 멈춘다(m)
 const KLL = .78, KLC = .14, KLH = .1, KLO = .4, KSA = .1, KSB = .15;
+const HUW = 14, _hu1 = new V3(), _hu2 = new V3(), _hu3 = new V3();
 const KVT = .1, KVR = .2, JVT = .05, JVR = .4;
 const XH = .25, KDW = .25; // 끊긴 킥 뒤 KDW초 동안은 손이 어깨보다 XH(m) 앞에 와야 펀치를 낸다
 // 다 뻗은 다리가 허공에 멈춰 보이던 것: KAC 적중 단계 길이 배율, KXK·KXKS 회수에서 무릎을 다 접는 시점(맞음 / 헛침), KRS 헛친 킥의 회수 초반 당김
@@ -301,7 +302,7 @@ class Fighter {
     let rx = live && S === 'stand' ? p.rx : 0, ry = live && S === 'stand' ? p.ry : 0;
     if (this.rockT > 0) { rx *= .5; ry *= .5; }
     if (this.strike && (this.strike.d.limb === 'f' || this.strike.d.s360)) ry = Math.max(0, ry); // 오른스틱 아래 + 버튼으로 내는 발 기술(니킥·오블리크·백 스핀 등)은 숙이기로 읽지 않는다: 차면서 몸이 웅크러졌다
-    const lk = kexp(15 * (.55 + .45 * this.stamF), dt);
+    const lk = this.strike && this.strike.d.limb === 'f' && this.lean.y < 0 ? kexp(LKF, dt) : kexp(15 * (.55 + .45 * this.stamF), dt);
     this.lean.x += (rx - this.lean.x) * lk; this.lean.y += (ry - this.lean.y) * lk;
     const lm = Math.hypot(rx, ry);
     if (lm > .6 && this.prevLm <= .6) { this.slipT = 0; this.stam -= 1.2; }
@@ -1354,7 +1355,10 @@ class Fighter {
       P.ep[i].lerp(_cv1.copy(c.ep[i]).applyQuaternion(q), w); }
     if (kick && !(st && c === this.cg)) { const i = 1 - li, w = wk, yq = qYaw(this.yaw, _cl3);
       if (st && st.clip.air) { _cv1.copy(c.f[i]).applyQuaternion(yq).add(this.J[HIP_IDX[i]]); if (_cv1.y < .07) _cv1.y = .07; P.f[i].lerp(_cv1, w); } // 뛰어 차는 기술은 디딤발도 뜬다
-      P.td[i].normalize().lerp(_cv1.copy(c.td[i]).applyQuaternion(yq), w); P.kp[i].normalize().lerp(_cv1.copy(c.kp[i]).applyQuaternion(yq), w); }
+      P.td[i].normalize().lerp(_cv1.copy(c.td[i]).applyQuaternion(yq), w); P.kp[i].normalize().lerp(_cv1.copy(c.kp[i]).applyQuaternion(yq), w);
+      // 디딤다리 무릎은 발끝 쪽으로 KTA 넘게 틀어지지 않게 한다: 다리가 거의 펴진 클립에서는 무릎 방향이 부정확해, 뒷발 앞차기는 무릎이 안쪽·발끝이 바깥쪽으로 77° 어긋나 있었다
+      const k = P.kp[i], td = P.td[i], hk = Math.hypot(k.x, k.z), ht = Math.hypot(td.x, td.z);
+      if (hk > .05 && ht > .05) { const a = Math.atan2(k.z * td.x - k.x * td.z, k.x * td.x + k.z * td.z), m = Math.max(0, Math.abs(a) - KTA) * Math.sign(a) * w; if (m) k.applyAxisAngle(UPV, m); } }
   }
   // 치는 손·차는 발: 준비 동안과 회수 때는 클립 궤적을 따르고, 맞을 무렵에는 상대를 겨눈 궤적(strikePose)으로 넘어간다
   clipLimb(P, st) {
@@ -1362,7 +1366,8 @@ class Fighter {
     const q = st.ph < 2 ? st.qE = sstep((u - CLQ) / (1 - CLQ)) : (st.te != null ? st.qE ?? 1 : 1) * (1 - sstep(r / .35)), w = h ? st.clip.h * st.chs * (st.ph < 2 ? bmp(clamp(u, 0, 1)) : bmp(r)) : sstep(u / (st.clip.in || CLIN)) * (1 - q) * (1 - sstep((r - CLOUT) / (1 - CLOUT))) * CLL * (st.clip.l ?? 1) * st.cn, yq = qYaw(this.yaw, _cl1); if (w <= 0) return;
     if (h) { P.h[i].lerp(_cv1.copy(c.h[i]).applyQuaternion(yq).add(this.J[SH_IDX[i]]), w); P.ep[i].lerp(_cv1.copy(c.ep[i]).applyQuaternion(yq), w); return; }
     const N = _cv1.copy(c.f[i]).applyQuaternion(yq).add(this.J[HIP_IDX[i]]); if (N.y < .07) N.y = .07;
-    P.f[i].lerp(N, w); P.kp[i].normalize().lerp(_cv1.copy(c.kp[i]).applyQuaternion(yq), w * (st.clip.kw ?? 1));
+    P.f[i].lerp(N, w);
+    P.kp[i].normalize().lerp(_cv1.copy(c.kp[i]).applyQuaternion(yq), w * (st.clip.kw ?? 1));
     P.td[i].normalize().lerp(_cv1.copy(c.td[i]).applyQuaternion(yq), w);
   }
   // 무게중심(골반과 상체 질량)을 발이 딛고 있는 범위 안으로 옮긴다. 킥을 찰 때는 디딤발 위로, 걸음 중에는 딛고 있는 발 쪽으로
@@ -2058,7 +2063,18 @@ class Fighter {
       }
       this.kdOk = this.J[J.PEL].distanceTo(this.Jp[J.PEL]) < .3;
     }
-    this.mq.update(this.J); this.mq.setDamage(this.hp.head); this.mq.setInjury(this.inj);
+    this.headUp(dt || 1 / 60); this.mq.update(this.J, this.hup); this.mq.setDamage(this.hp.head); this.mq.setInjury(this.inj);
+  }
+  // 머리 위쪽 방향(월드). 관절 두 점(머리·코)에는 고개의 옆 기울기가 남지 않아 훅에 꺾이는 고개·슬립·킥할 때 고개 세우기가 새 몸에서 전부 사라졌다.
+  //   자세에서 구한 방향을 따라가되, 쓰러진 동안은 가슴 기준으로 되돌리고, 상태가 바뀔 때 튀지 않게 코 방향 둘레로 초당 HUW까지만 돌린다
+  headUp(dt, u) {
+    const Jn = this.J, z = _hu1.subVectors(Jn[J.NOSE], Jn[J.HEAD]).normalize(), up = this.hup || (this.hup = new V3()), t = _hu2, rg = this.state === 'down' || this.state === 'ko'; if (!(z.lengthSq() > .5)) return;
+    if (u) t.copy(u);
+    else if (!rg) t.set(0, 1, 0).applyQuaternion(this.pose.nk).applyQuaternion(this.pose.sp).applyQuaternion(this.pose.pq);
+    else { _hu3.subVectors(Jn[J.SHL], Jn[J.SHR]).normalize(); if (Math.abs(_hu3.dot(z)) > .94 && up.lengthSq() > .5) t.copy(up); else t.crossVectors(z, _hu3); }
+    t.addScaledVector(z, -t.dot(z)); if (t.lengthSq() < 1e-4) return; t.normalize();
+    up.addScaledVector(z, -up.dot(z)); if (up.lengthSq() < 1e-4 || Jn[J.PEL].distanceTo(this.Jp[J.PEL]) > .3) { up.copy(t); return; } up.normalize();
+    const a = Math.atan2(_hu3.crossVectors(up, t).dot(z), up.dot(t)), m = (rg ? 7 : HUW) * dt; if (Math.abs(a) <= m) up.copy(t); else up.applyAxisAngle(z, Math.sign(a) * m);
   }
   // 그라운드·클린치에서 맞은 반동. 이 상태의 자세 보간은 느려서(초당 약 19rad) 0.1초짜리 반동을 지워 버리므로 관절에 직접 얹는다.
   // 몸통: 골반을 축으로 상체가 앞으로 접힌다(누워 있으면 웅크리듯 말린다). 머리: 가슴을 축으로 고개가 젖혀지고 돌아간다

@@ -463,10 +463,11 @@ class Mannequin {
     this.paint();
   }
   setDamage(head) { const h = Math.round(clamp((100 - head) / 100, 0, 1) * 25) / 25; if (h === this._hd) return; this._hd = h; this.paint(); }
-  update(Jt) {
+  // hu: 머리 위쪽 방향(선수가 넘긴다). 관절은 머리 가운데·코 두 점뿐이라 옆 기울기가 없어, 없으면 가슴 옆축에 맞춰 세운다
+  update(Jt, hu) {
     const b = this.b, up = _bz.subVectors(Jt[J.CHE], Jt[J.PEL]), S = (n, p, q) => { const o = b[n]; o.position.copy(p); if (q) o.quaternion.copy(q); };
     frameXY(_a.subVectors(Jt[J.HIPL], Jt[J.HIPR]), up, b.pelv.quaternion); frameXY(_a.subVectors(Jt[J.SHL], Jt[J.SHR]), up, b.chest.quaternion);
-    const qP = b.pelv.quaternion, qC = b.chest.quaternion; _bc.set(1, 0, 0).applyQuaternion(qC); frameZX(_a.subVectors(Jt[J.NOSE], Jt[J.HEAD]), _bc, b.head.quaternion);
+    const qP = b.pelv.quaternion, qC = b.chest.quaternion; _bc.set(1, 0, 0).applyQuaternion(qC); _a.subVectors(Jt[J.NOSE], Jt[J.HEAD]); if (hu) _bc.crossVectors(hu, _a); frameZX(_a, _bc, b.head.quaternion);
     S('pelv', Jt[J.PEL]); S('chest', Jt[J.CHE]); S('head', Jt[J.HEAD]);
     b.abd.position.lerpVectors(Jt[J.PEL], Jt[J.CHE], .45); b.abd.quaternion.copy(qP).slerp(qC, .5);
     _bq2.copy(qC).slerp(b.head.quaternion, .5); S('neck', Jt[J.CHE]); swingQ(_bq2, this.nk0, _bd.subVectors(Jt[J.HEAD], Jt[J.CHE]).normalize(), b.neck.quaternion);

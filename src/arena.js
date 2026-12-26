@@ -4,6 +4,7 @@
 // 카메라가 철망 밖에 서면(선수가 철망 가까이 있을 때 어깨 시점) 카메라 쪽 철망 면·기둥·패딩을 흐리게 해 시야를 가리지 않는다.
 const OCT_H = 1.78, OCT_POST_R = .085;
 const _ropeGeo = new THREE.CylinderGeometry(.022, .022, 1, 8), _rp0 = new V3(), _rp1 = new V3(), _rp2 = new V3(), _rp3 = new V3();
+const _pv = new V3();
 class Octagon {
   constructor(scene) {
     this.R = ARENA_APO / Math.cos(PI / 8); // 꼭짓점(기둥) 반지름
@@ -235,7 +236,11 @@ class Octagon {
       for (let j = 0; j < p.mats.length; j++) { p.mats[j].opacity = p.o; if (j || p.apo) p.mats[j].depthWrite = p.o > .98; } // 옥타곤 철망(0번)은 늘 깊이를 쓰지 않는다
     }
     // 기둥은 카메라 가까이 오면 화면에 굵은 기둥이 남으므로 면보다 더 빨리(제곱) 사라지게 하고 거의 투명하면 아예 그리지 않는다
-    for (const q of this.posts) { const o = Math.min(this.panels[q.a[0]].o, this.panels[q.a[1]].o); q.o = o * o; q.m.opacity = q.o; q.m.depthWrite = q.o > .98; if (q.extra) { q.extra.opacity = q.o; q.extra.depthWrite = q.o > .98; } q.p.visible = q.o > .04; }
+    // 링은 한 면만 흐려져도 기둥이 사라져, 남은 옆면 로프 네 줄이 허공에서 뚝 끊겼다: 두 면이 다 흐려졌거나, 기둥이 카메라에 가깝거나(1~2m), 카메라 앞 가운데(8~16°)를 가릴 때만 숨긴다
+    const vd = cam.getWorldDirection(_pv), vl = Math.hypot(vd.x, vd.z) || 1;
+    for (const q of this.posts) { const p0 = this.panels[q.a[0]], p1 = this.panels[q.a[1]]; let o = Math.min(p0.o, p1.o); o *= o;
+      if (p0.apo) { const dx = q.p.position.x - cx, dz = q.p.position.z - cz, D = Math.hypot(dx, dz) || 1, an = Math.acos(clamp((dx * vd.x + dz * vd.z) / (D * vl), -1, 1)) * 57.3, w = Math.max(p0.o, p1.o) * sstep(clamp(D - 1, 0, 1)) * lerp(sstep(clamp((an - 8) / 8, 0, 1)), 1, sstep(clamp(D - 4, 0, 1))); q.po = (q.po ?? w) + (w - (q.po ?? w)) * k; o = Math.max(o, q.po); }
+      q.o = o; q.m.opacity = q.o; q.m.depthWrite = q.o > .98; if (q.extra) { q.extra.opacity = q.o; q.extra.depthWrite = q.o > .98; } q.p.visible = q.o > .04; }
   }
   // 관중 환호: v(0~1)만큼 dur초 동안 크게 들썩이고, 그 뒤 1.5초에 걸쳐 가라앉는다
   cheer(v, dur) { if (v >= this.ex) { this.ex = v; this.exT = dur || 2; } else this.exT = Math.max(this.exT, (dur || 2) * .5); }
