@@ -19,6 +19,8 @@ lipm=np.clip((tdisp('mouth/mouth-lowerlip-volume-incr')+tdisp('mouth/mouth-upper
 rng=np.random.default_rng(7)
 def noise(S,n,seed): # 이음매 있는 흐린 잡음
     r=np.random.default_rng(seed).random((n,n)); im=Image.fromarray((r*255).astype('uint8')).resize((S,S),Image.BICUBIC); return np.asarray(im)/255.
+def hairline(ph): # 눈높이에서 잰 머리선 높이(m). ph: 앞 0°, 귀 90°, 뒤 180°
+    return np.interp(ph,[0,20,34,44,53,62,70,78,86,96,108,122,136,150,180],[.070,.072,.077,.074,.060,.040,.018,.000,.000,.013,.012,-.006,-.028,-.045,-.052])
 S=int(os.environ.get('TEX','2048')); tri=np.concatenate([Q[:,[0,1,2]],Q[:,[0,2,3]]]); trt=np.concatenate([QT[:,[0,1,2]],QT[:,[0,2,3]]])
 def raster(attr): # attr: NV×C → S×S×C
     out=np.zeros((S,S,attr.shape[1])); hit=np.zeros((S,S),bool); uv=T*[S,-S]+[0,S]
@@ -94,9 +96,9 @@ for si in(0,1):
     # 눈꺼풀 가장자리: 속눈썹 그늘
     for sx in(1,): d=np.sqrt(((ax-ey[0])/.0165)**2+((y-ey[1]-.0005)/.0068)**2); w=(np.exp(-((d-1.0)/.22)**2)*.5*face*ss((y-ey[1]+.004)/.006))[...,None]; col=col*(1-w)+np.array([.09,.055,.045])*w
     # 머리카락(짧게 민 머리): 이마선은 눈 위, 관자놀이에서 들어가고 귀 앞뒤로 내려온다
-    ph=np.degrees(np.arctan2(ax,zz-hc[2]+.0)); hy=np.interp(ph,[0,22,38,50,58,66,76,84,94,106,120,134,150,180],[.070,.072,.076,.070,.052,.030,-.012,-.016,.030,.038,.012,-.03,-.055,-.062])
+    ph=np.degrees(np.arctan2(ax,zz-hc[2]+.0)); hy=hairline(ph)
     hw=ss((y-(ey[1]+hy+(n4-.5)*.003+(n2-.5)*.003))/(.016))*ss((hd-.5)/.3)*(ax<.2)
-    fade=(.5+.5*ss((y-ey[1]-.02)/.07)) if pal['fade'] else (.72+.28*ss((y-ey[1]-.0)/.06))
+    sd=ss((ph-48)/16); up=y-(ey[1]+hy); fade=(1-sd)+sd*(.22+.78*ss((up+.004)/(.062 if pal['fade'] else .048))) # 옆과 뒤는 아래로 갈수록 짧아져 살이 비친다
     w=np.clip(hw*fade*(.80+.32*n4)*(.92+.16*n3),0,.97)[...,None]; col=col*(1-w)+hair*(.75+.6*n4)[...,None]*w
     # 손톱은 생략. 빈 텍셀은 이웃 색으로 번지게
     col=np.clip(col,0,1); im=col.copy(); h=hit.copy()

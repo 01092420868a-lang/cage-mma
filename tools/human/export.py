@@ -49,6 +49,9 @@ for si in(0,1):
     SHX.append(P); print('shorts',len(su),'loosest',round(float(((P-X)*nq(P,SQ)).sum(1).max()),3),'min',round(float(((P-X)*nq(P,SQ)).sum(1).min()),4))
 AS=avg(E1,n)
 for _ in range(4): SW=.5*SW+.5*(AS@SW)
+# 가랑이 가운데는 골반, 1cm 옆은 허벅지만 따라가면 깊이 숙일 때 가운데가 혹처럼 남는다: 그 부근만 더 푼다
+_c=np.clip((.085-np.abs(SHX[0][:,0]))/.05,0,1)*np.clip((GJ['HIP0'][1]+.05-SHX[0][:,1])/.06,0,1)*.9
+for _ in range(26): SW=SW+_c[:,None]*.5*(AS@SW-SW)
 P=SHX[0]; su_u=(np.arctan2(P[:,0],P[:,2])/np.pi*.5+.5); hemy=np.where(P[:,0]>0,1,1); 
 tt=tpar(X0[su],GJ); vlow=np.clip((GJ['PEL'][1]+.082-P[:,1])/(GJ['PEL'][1]+.082-P[bd&(X0[su][:,1]<GJ['PEL'][1])][:,1].mean()),0,1); suv=np.column_stack([su_u,1-vlow])
 # 옆솔기에서 u가 -π↔π로 넘어가는 뒤쪽 면: 정점을 복제한다
@@ -103,6 +106,15 @@ put('ref',ref.astype('<u2')); put('uv',np.round(uv*65535).astype('<u2')); put('w
 for n_,a in(('qb',g_body),('qh',g_hand),('qf',g_head),('qa',Qp),('sq',SQ2)): put(n_,a.astype('<u2'))
 put('sref',sref.astype('<u2')); put('suv',np.round(suv2*30000).astype('<u2')); put('si',si_); put('sw',sw_)
 for (v,fc,nn,zn),nm in zip(GL,('gb','gm')): put(nm+'p',qz(v)); put(nm+'n',np.round(nn*127).astype('i1')); put(nm+'z',zn.astype('u1')); put(nm+'i',fc.astype('<u2'))
+# ---- 머리카락: 두피 면과 정점마다의 털 길이 비율(0~255)
+HL=[]
+for k in(0,1):
+    X=XA[k][used][ref]; mt=BD[k][1]; hc=BD[k][0]['HEAD']; ph=np.degrees(np.arctan2(np.abs(X[:,0]),X[:,2]-hc[2])); up=X[:,1]-mt['eyeC'][1]-hairline(ph); sd=ss((ph-48)/16)
+    HL.append(ss((up+.003)/.012)*((1-sd)+sd*(.15+.85*ss(up/.07)))*(HEADW[ref]>.8))
+hqf=np.array([(HL[0][q].max()>0) or (HL[1][q].max()>0) for q in g_head]); hq=g_head[hqf]; hs=np.unique(hq); hm=-np.ones(len(ref),int); hm[hs]=np.arange(len(hs))
+put('hs',hs.astype('<u2')); put('hq',hm[hq].astype('<u2'))
+for k in(0,1): put(f'h{k}',np.round(HL[k][hs]*255).astype('u1'))
+print('hair',len(hs),len(hq))
 b64=base64.b64encode(b''.join(buf)).decode()
 import os
 TS=int(os.environ.get('OUT','1024')); tx=[]

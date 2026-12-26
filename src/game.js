@@ -18,7 +18,7 @@ class Game {
     // 경기장 조명: 케이지 바로 위 조명틀에서 거의 수직으로 내리쬔다(그림자가 선수 발밑에 짧게 진다). 조금 비스듬히 둬서 얼굴 앞면에도 빛이 든다
     const dl = new THREE.DirectionalLight(0xfff4e8, 1.3); dl.position.set(1.6, 10, 3); dl.castShadow = true;
     dl.shadow.mapSize.set(2048, 2048); const sc = dl.shadow.camera; sc.left = sc.bottom = -6; sc.right = sc.top = 6; sc.near = 1; sc.far = 25;
-    dl.shadow.bias = -.0005; s.add(dl);
+    dl.shadow.bias = -.0005; dl.shadow.normalBias = .012; s.add(dl); // 법선 편차: 비스듬히 빛을 받는 옷 앞면에 제 그림자가 물결무늬로 찍혔다
     const fill = new THREE.DirectionalLight(0x9fb4ff, .3); fill.position.set(-5, 4, -3); s.add(fill);
     const rim = new THREE.DirectionalLight(0xffe2c4, .35); rim.position.set(2, 3, -6); s.add(rim); // 뒤에서 오는 테두리 빛: 어두운 객석 앞에서 선수 윤곽이 산다
     this.oct = new Octagon(s); // 옥타곤(매트·철망·기둥·조명·객석)

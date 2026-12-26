@@ -368,7 +368,7 @@ const HM = (() => {
   const T = { '<i2': Int16Array, '<u2': Uint16Array, '|u1': Uint8Array, '|i1': Int8Array }, o = {};
   for (const k in HUMAN.map) { const [off, n, t] = HUMAN.map[k]; o[k] = new T[t](u8.buffer, off, n); }
   const tri = q => { const r = new Uint16Array(q.length / 4 * 6); for (let i = 0, j = 0; i < q.length; i += 4) { r[j++] = q[i]; r[j++] = q[i + 1]; r[j++] = q[i + 2]; r[j++] = q[i]; r[j++] = q[i + 2]; r[j++] = q[i + 3]; } return r; };
-  o.tb = tri(o.qb); o.th = tri(o.qh); o.tf = tri(o.qf); o.ts = tri(o.sq); o.ta = tri(o.qa); o.B = {}; HUMAN.bones.forEach((n, i) => o.B[n] = i); return o;
+  o.tb = tri(o.qb); o.th = tri(o.qh); o.tf = tri(o.qf); o.ts = tri(o.sq); o.ta = tri(o.qa); o.ti = tri(o.hq); o.B = {}; HUMAN.bones.forEach((n, i) => o.B[n] = i); return o;
 })();
 const QZ = 1 / 16000;
 // 정점 위치(이어 붙은 메쉬)에서 법선을 구한다
@@ -413,6 +413,12 @@ class Mannequin {
     skin.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(1., roughnessFactor, smoothstep(.02, .16, dot(texture2D(map, vUv).rgb, vec3(.5))));'); };
     const mk = (attr, index, mat, head) => { const G = new THREE.BufferGeometry(); for (const k in attr) G.setAttribute(k, attr[k]); G.setIndex(new THREE.BufferAttribute(index, 1)); const m = new THREE.SkinnedMesh(G, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; if (head) m.layers.set(1 + idx); this.g.add(m); m.bind(this.skel, new THREE.Matrix4()); return m; };
     this.body = mk(A, H.tb, skin); this.hands = mk(A, H.th, skin); this.head = mk(A, H.tf, skin, 1); this.gl = [[], []];
+    // ---- 머리카락: 두피를 조금씩 띄운 껍질을 겹치고, 껍질마다 털 끝이 닿지 않는 점은 버린다. 뿌리는 어둡고 끝은 밝다
+    { const hs = H.hs, n = hs.length, Ly = idx % 2 ? 6 : 3, len = idx % 2 ? .013 : .0045, hp = new Float32Array(n * Ly * 3), hn = new Float32Array(n * Ly * 3), hu = new Float32Array(n * Ly * 2), hl = new Float32Array(n * Ly * 2), si = new Uint8Array(n * Ly * 4), sw = new Uint8Array(n * Ly * 4), ix = new Uint16Array(H.ti.length * Ly), hh = H['h' + sfx];
+      for (let l = 0; l < Ly; l++) { const t = (l + 1) / Ly; for (let v = 0; v < n; v++) { const u = hs[v], k = H.ref[u], o = l * n + v, w = hh[v] / 255; for (let c = 0; c < 3; c++) { hn[o * 3 + c] = N[k * 3 + c]; hp[o * 3 + c] = P[k * 3 + c] + (N[k * 3 + c] + (c === 2 ? .35 : c === 1 ? -.1 : 0) * t) * len * t * (.35 + .65 * w); } hu[o * 2] = H.uv[u * 2] / 65535; hu[o * 2 + 1] = H.uv[u * 2 + 1] / 65535; hl[o * 2] = t; hl[o * 2 + 1] = w; for (let c = 0; c < 4; c++) { si[o * 4 + c] = H.wi[k * 4 + c]; sw[o * 4 + c] = H.ww[k * 4 + c]; } } for (let q = 0; q < H.ti.length; q++) ix[l * H.ti.length + q] = H.ti[q] + l * n; }
+      const hm = new THREE.MeshStandardMaterial({ color: lin(idx % 2 ? 0x5a3d28 : 0x1b1614), map: hairTex(), roughness: .78, skinning: true });
+      hm.onBeforeCompile = sh => { sh.vertexShader = 'attribute vec2 lay;varying vec2 vLay;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n  vLay = lay;'); sh.fragmentShader = 'varying vec2 vLay;\n' + sh.fragmentShader.replace('#include <map_fragment>', 'float sd = texture2D(map, vec2(vUv.x * 5.5, vUv.y * 4.)).g; if (sd * vLay.y < .09 + vLay.x * .78) discard; diffuseColor.rgb *= (.38 + .7 * vLay.x) * (.25 + 1.25 * sd * sd);'); };
+      this.hair = mk({ position: new THREE.BufferAttribute(hp, 3), normal: new THREE.BufferAttribute(hn, 3), uv: new THREE.BufferAttribute(hu, 2), lay: new THREE.BufferAttribute(hl, 2), skinIndex: new THREE.BufferAttribute(si, 4), skinWeight: new THREE.BufferAttribute(sw, 4, true) }, ix, hm, 1); this.hair.castShadow = false; }
     // ---- 반바지
     const Ps = new Float32Array(H['s' + sfx].length); for (let i = 0; i < Ps.length; i++) Ps[i] = H['s' + sfx][i] * QZ;
     const ws = new Uint16Array(H.ts.length); for (let i = 0; i < ws.length; i++) ws[i] = H.sref[H.ts[i]];
@@ -500,6 +506,12 @@ function shortsTex(col) {
   x.fillStyle = '#111316'; x.fillRect(0, 0, 1024, 44); x.fillStyle = '#f2efe8'; x.fillRect(0, 40, 1024, 5); x.fillRect(0, 240, 1024, 6);
   x.fillStyle = '#f2efe8'; x.font = '900 30px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('CAGE', 512, 21);
   const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
+}
+// 털 씨앗: 점마다 털 길이(0~1). 밉맵에서 뭉개져도 아래 껍질은 남아 멀리서는 매끈한 짧은 머리가 된다
+let _hairT = null;
+function hairTex() {
+  if (_hairT) return _hairT; const n = 256, d = new Uint8Array(n * n * 4); let s = 7; for (let i = 0; i < n * n; i++) { s = (s * 16807) % 2147483647; const v = 60 + 195 * Math.pow(s / 2147483647, .7); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+  const t = _hairT = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
 function eyeTex(idx) {
   const c = document.createElement('canvas'); c.width = 8; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256), A = a => a / 180; // 위 끝 = 앞쪽 극
