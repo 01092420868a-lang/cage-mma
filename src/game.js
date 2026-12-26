@@ -165,7 +165,7 @@ class Game {
       else if (Math.floor(c.rise * 10) !== Math.floor(r0 * 10)) this.kbLine();
     }
     const a = c.att, f = c.f; // 때린 쪽은 쓰러진 선수에게서 2m쯤 떨어진다
-    { const dx = a.pos.x - f.pos.x, dz = a.pos.z - f.pos.z, d = Math.hypot(dx, dz) || 1; if (d < 2 && a.state === 'stand') { a.pos.x += dx / d * 1.4 * dt; a.pos.z += dz / d * 1.4 * dt; arenaClamp(a.pos, .5); } }
+    { const dx = a.pos.x - f.pos.x, dz = a.pos.z - f.pos.z, d = Math.hypot(dx, dz) || 1; if (a.state === 'stand') { const v = 1.4 * clamp((2.1 - d) / .4, 0, 1); if (v > .02) a.bkV = [dx / d * v, dz / d * v]; } }
     if (f.kbStay) { if (c.t >= 10 * .55 + .3) { this.kbc = null; f.kbStay = false; this.kbHud(''); this.finish(a, 'KO', '10 카운트'); } return; }
     if (c.t >= 8 * .55 + .3 && f.state === 'stand') { this.kbc = null; this.kbHud(''); this.flash('파이트!', .8); f.lockT = Math.max(f.lockT, .3); }
   }
@@ -554,12 +554,17 @@ class Game {
       c.face = { A: ['더블렉 태클', sOK(10)], X: ['싱글렉 태클', sOK(10)], Y: ['클린치', sOK(6)] };
       return c;
     }
+    if (lt) { // 킥복싱 특수기(LT를 누른 채). 머리를 숙이면(RS 아래) 다른 기술
+      const dn = f.lean.y < -.45; c.t += ' · 특수기';
+      c.face = { X: ['슈퍼맨 펀치', sOK(7)], Y: [dn ? '스피닝 백 피스트' : '오버핸드', sOK(7)], A: [dn ? '백 스핀 킥' : '스위치 킥', sOK(8)], B: [dn ? '플라잉 니' : '뒷발 팁킥', sOK(8)] };
+      return c;
+    }
     const body = f.lean.y < -.45;
     if (lb) c.face = { X: [body ? '리드 바디 훅' : '리드 훅', sOK(2)], Y: [body ? '리어 바디 훅' : '리어 훅', sOK(2)], A: ['리드 하이킥', sOK(5)], B: ['헤드킥', sOK(6)] };
     else if (rb) c.face = { X: ['리드 어퍼', sOK(2)], Y: ['리어 어퍼', sOK(2)], A: ['팁킥', sOK(3)], B: ['미들킥', sOK(5)] };
     else c.face = { X: [body ? '바디 잽' : '잽', true], Y: [body ? '바디 크로스' : '크로스', sOK(2)], A: [body ? '오블리크 킥' : '카프킥', sOK(3)], B: [body ? '니킥' : '로킥', sOK(4)] };
     c.rs.any = '머리 움직임';
-    c.mods.push(['LB', '훅·하이킥'], ['RB', '어퍼·바디'], ['LT', '레슬링'], ['RT', '가드']);
+    c.mods.push(['LB', '훅·하이킥'], ['RB', '어퍼·바디'], ['LT', this.cfg.kb ? '특수기' : '레슬링'], ['RT', '가드']);
     if (f.hp.legs > 30) c.mods.push(['LS 클릭', '대시']);
     return c;
   }

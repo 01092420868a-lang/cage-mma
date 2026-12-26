@@ -234,7 +234,7 @@ class Octagon {
       for (let j = 0; j < p.mats.length; j++) { p.mats[j].opacity = p.o; if (j || p.apo) p.mats[j].depthWrite = p.o > .98; } // 옥타곤 철망(0번)은 늘 깊이를 쓰지 않는다
     }
     // 기둥은 카메라 가까이 오면 화면에 굵은 기둥이 남으므로 면보다 더 빨리(제곱) 사라지게 하고 거의 투명하면 아예 그리지 않는다
-    for (const q of this.posts) { const o = Math.min(this.panels[q.a[0]].o, this.panels[q.a[1]].o); q.o = o * o; q.m.opacity = q.o; q.m.depthWrite = q.o > .98; if (q.extra) q.extra.opacity = q.o; q.p.visible = q.o > .04; }
+    for (const q of this.posts) { const o = Math.min(this.panels[q.a[0]].o, this.panels[q.a[1]].o); q.o = o * o; q.m.opacity = q.o; q.m.depthWrite = q.o > .98; if (q.extra) { q.extra.opacity = q.o; q.extra.depthWrite = q.o > .98; } q.p.visible = q.o > .04; }
   }
   // 관중 환호: v(0~1)만큼 dur초 동안 크게 들썩이고, 그 뒤 1.5초에 걸쳐 가라앉는다
   cheer(v, dur) { if (v >= this.ex) { this.ex = v; this.exT = dur || 2; } else this.exT = Math.max(this.exT, (dur || 2) * .5); }

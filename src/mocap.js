@@ -59,6 +59,13 @@ const GSTANCE = (() => {
     kick: mocapAvg([['Kicking_1', 0], ['Kicking_3', 0], ['Roundhouse_Kick', 0]]) };
   const c = MOCAP.Fighting_Idle, fr = []; for (let f = 0; f < c.n; f++) fr.push([ 'Fighting_Idle', f ]);
   const m = S.mma = mocapAvg(fr), A = fr.map(([k, f]) => mocapStance(MOCAP[k], f));
+  // 모캡 평균은 몸을 튼 각도·손 높이가 실제 경기 자세와 다르다: '킥복싱'은 가라테식 차기 준비 동작이라 53° 옆서기에 발 폭 19cm, 앞손이 가슴 높이였고,
+  //   복싱은 두 손이 명치 높이, MMA는 73° 옆서기에 발 폭 7cm였다. 흔들림(ov)은 모캡 그대로 쓰고 서 있는 자세만 실제 자세에 맞춘다
+  //   복싱: 낮고 조금 옆, 앞뒤로 긴 발, 손은 턱·볼 높이 / 킥복싱: 정면에 가깝고 꼿꼿하며 발 폭이 넓고 앞뒤가 짧다(체크·양발 킥), 손은 관자놀이 / MMA: 조금 더 옆, 앞손을 낮게 뻗는다
+  const POSE = {
+    boxing: { ph: .95, pitch: .1, py: .55, cy: .33, lead: [.1, .08, .28], rear: [.09, .1, .17], fLead: [.12, .28], fRear: [.17, -.28], pelX: 0 },
+    kick: { ph: .985, pitch: .07, py: .34, cy: .14, lead: [.12, .11, .28], rear: [.12, .13, .18], fLead: [.15, .21], fRear: [.18, -.21], pelX: 0 },
+    mma: { ph: .97, pitch: .11, py: .62, cy: .38, lead: [.13, 0, .36], rear: [.12, .06, .21], fLead: [.13, .29], fRear: [.17, -.28], pelX: 0 } };
   // 반복 움직임: 평균에서 벗어난 양. 끝 8프레임은 처음 프레임 쪽으로 섞어 이어지게 한다
   const keys = ['ph', 'pitch', 'py', 'cy', 'lead', 'rear'], n = A.length, ov = [];
   for (let f = 0; f < n; f++) { const d = {}; for (const k of keys) d[k] = Array.isArray(m[k]) ? A[f][k].map((v, i) => v - m[k][i]) : A[f][k] - m[k]; ov.push(d); }
@@ -69,6 +76,7 @@ const GSTANCE = (() => {
   for (let it = 0; it < 2; it++) { const c0 = ov.map(d => JSON.parse(JSON.stringify(d)));
     for (let f = 0; f < n; f++) { const p = c0[(f + n - 1) % n], q = c0[f], r = c0[(f + 1) % n];
       for (const k of keys) ov[f][k] = Array.isArray(q[k]) ? q[k].map((v, i) => (p[k][i] + 2 * v + r[k][i]) / 4) : (p[k] + 2 * q[k] + r[k]) / 4; } }
+  for (const k in POSE) Object.assign(S[k], POSE[k]);
   m.ov = ov;
   return S;
 })();
