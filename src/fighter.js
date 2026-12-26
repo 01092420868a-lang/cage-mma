@@ -152,6 +152,7 @@ function jbArmRel(Jn, F, k, w) {
     }
   }
 }
+const HK_REF = [.66, .2]; // 헤드킥 반사 가드 확률 [사람, CPU] (hkGuard)
 // 킥 디딤 무릎: 차는 발이 뜨는 동안 KLOAD(m)만큼 눌렀다가, 골반이 돌며 KEXT(m)만큼 펴고 선다.
 //   모캡 돌려차기는 68°까지 굽혔다가 맞는 순간 41°로 편다. 전에는 거꾸로 36°에서 58°로 점점 주저앉으며 찼다
 const KLOAD = .07, KEXT = .085;
@@ -285,7 +286,7 @@ class Fighter {
     const lm = Math.hypot(rx, ry);
     if (lm > .6 && this.prevLm <= .6) { this.slipT = 0; this.stam -= 1.2; }
     this.prevLm = lm;
-    this.block = live && S === 'stand' && !this.strike && p.held(BTN.RT);
+    this.block = live && S === 'stand' && !this.strike && (p.held(BTN.RT) || this.hkGuard());
     // 이동 (스틱 위 = 상대 쪽)
     let mx = live && S === 'stand' ? p.lx : 0, my = live && S === 'stand' ? p.ly : 0;
     if (this.lockT > 0) { mx *= .3; my *= .3; }
@@ -387,6 +388,14 @@ class Fighter {
       // 같은 다리로 이어 차면 새 킥이 바닥 디딤점에서 출발해 아직 0.5m 떠 있던 발이 한 프레임에 바닥으로 떨어졌다. 앞 킥이 끝날 때까지 기다린다
       if (s && s.d.limb === 'f' && s.li === li) return false; }
     return true;
+  }
+  // 헤드킥은 위력이 커서 쉽게 맞으면 안 된다(사용자 요청: 10번에 3번꼴): 서서 상대를 보고 있으면 가드를 누르지 않아도 HK_REF 확률로 팔이 올라가 막는다.
+  //   킥 하나에 한 번만 정하고, 준비 동작의 35%쯤(0.15초)에 반응한다. 치는 중·휘청일 때·옆이나 뒤에서 차이면 못 막는다. CPU는 스스로 막고 피하므로 조금만 더한다
+  hkGuard() {
+    const o = this.opp, st = o && o.strike; if (!st || st.d.path !== 'kick' || st.tgt !== 'head' || st.ph > 1 || st.t < st.st * .35 || this.rockT > 0) return false;
+    if (Math.abs(wrapA(Math.atan2(o.pos.x - this.pos.x, o.pos.z - this.pos.z) - this.yaw)) > 1.1) return false;
+    if (st.hkR == null) st.hkR = chance(this.ai ? HK_REF[1] : HK_REF[0]);
+    return st.hkR;
   }
   startStrike(n) {
     const d = STR[n]; if (!d || this.stam < 2) return;
