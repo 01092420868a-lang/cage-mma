@@ -6,7 +6,7 @@ const CACHE = 'cage-mma-v2';
 const THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600&display=swap';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png',
-  'src/util.js', 'src/input.js', 'src/audio.js', 'src/body.js', 'src/moves.js', 'src/fighter.js', 'src/grapple.js',
+  'src/util.js', 'src/input.js', 'src/audio.js', 'src/body.js', 'src/mocap.js', 'src/moves.js', 'src/fighter.js', 'src/grapple.js',
   'src/ai.js', 'src/camera.js', 'src/touch.js', 'src/net.js', 'src/physics.js', 'src/arena.js', 'src/game.js', 'src/vendor/peerjs.min.js', 'src/vendor/jolt-physics.js'];
 const STATIC_HOSTS = ['cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 

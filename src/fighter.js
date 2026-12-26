@@ -181,6 +181,7 @@ class Fighter {
   footLocal(i) { // 스탠스상 발 위치(로컬)
     const s = i === 0 ? 1 : -1, lead = s === this.stance;
     const k = .72 + .28 * clamp(this.hp.legs / 100, 0, 1); // 다리가 상하면 보폭이 줄어든다
+    const GS = this.gst ? GSTANCE[this.gst] : null; if (GS) { const f = lead ? GS.fLead : GS.fRear; return [s * f[0], f[1] * k]; } // 고른 스탠스의 발 위치(모캡 준비 자세)
     return lead ? [s * .13, .26 * k] : [s * .18, -.25 * k]; // 발 사이: 옆 31cm(어깨너비쯤), 앞뒤 51cm
   }
   initFeet() {
@@ -799,6 +800,12 @@ class Fighter {
     const duck = Math.max(0, -this.lean.y), sway = Math.max(0, this.lean.y), lat = this.lean.x;
     let lunge = 0, twist = 0, leanF = 0, pivot = 0, roll = 0, drop = 0;
     let kick = null;
+    // 고른 스탠스(mocap.js GSTANCE: 모캡 준비 자세에서 뽑은 골반 높이·숙임·몸 비틀기·가드 손 위치). base는 null(원래 값)
+    //   MMA 스탠스는 Fighting Idle 클립의 반복 움직임을 얹는다: 치거나 막지 않고 서 있을 때만, 0.25초에 걸쳐 들어오고 빠지며 걸을수록 줄인다
+    const GS = this.gst ? GSTANCE[this.gst] : null, gl = (S === 'stand' || S === 'idle') && !st && !this.block && this.rockT <= 0;
+    this.gstW = clamp((this.gstW || 0) + (gl ? 1 : -1) * (this.g.dt || 1 / 60) / .25, 0, 1);
+    const gow = GS && GS.ov ? sstep(this.gstW) * clamp(1.2 - Math.hypot(this.vel.x, this.vel.z) / 1.5, .35, 1) : 0, go = gow ? gstOverlay(GS, this.g.time + this.idx * 1.37) : null;
+    const gv = k => GS ? GS[k] + (go ? go[k] * gow : 0) : 0;
     if (st) { const d = st.d, e = st.e; lunge = (d.lunge || 0) * e * (st.lm ?? 1); twist = -st.s * (d.twist || 0) * e; leanF = (d.lean || 0) * e; pivot = -st.s * (d.pivot || 0) * e; roll = st.s * (d.roll || 0) * e; drop = (d.drop || 0) * e;
       // 바디 펀치: 실제처럼 무릎을 굽혀 높이를 낮추고(0.1m) 상체를 조금 숙여 친다. 허리를 세운 채 팔만 내리면 어깨에서 손이 아래로 꺾여 보였다
       if (d.limb === 'h' && st.tgt === 'body') { drop += .1 * e; leanF += .06 * e; }
@@ -817,7 +824,7 @@ class Fighter {
     const lw = Math.max(this.legW(0), this.legW(1), .7 * this.legHurt()), limp = lw > 0 && (S === 'stand' || S === 'idle') ? lw * clamp(Math.hypot(this.vel.x, this.vel.z) / 1.2, .25, 1) * Math.max(0, Math.sin(this.g.time * 8.5)) : 0;
     // 제자리 바운스: 두 발을 딛은 채 무릎으로 초당 1.7번 1.8cm쯤 오르내리고 어깨가 살짝 따라 숙는다(사람마다 박자가 다르다)
     const bn = (this.bnc || 0) * (.5 + .5 * Math.sin(tm * 10.7 + this.idx * 2.1));
-    let ph = STAND_H - duck * .2 - drop - (this.stam < 15 ? .03 : 0) - kb - .045 * limp - .018 * bn;
+    let ph = (GS ? gv('ph') : STAND_H) - duck * .2 - drop - (this.stam < 15 ? .03 : 0) - kb - .045 * limp - .018 * bn;
     // 걸음 오르내림: 걸을 때 골반 높이가 0.3~0.7cm밖에 안 변해 미끄러지듯 움직였다(v0.12.30 비교 녹화). 발을 드는 동안 디딤발 위로 몸이 조금 올라섰다가
     //   딛으며 내려앉게 한다(최고 BOB_H). 발차기 중에는 디딤발 동작이 따로 있어 넣지 않는다
     if ((S === 'stand' || S === 'idle') && !kick) for (const F of this.ft) if (F.t < 1) ph += BOB_H * Math.sin(PI * clamp(F.t, 0, 1));
@@ -830,7 +837,7 @@ class Fighter {
     if (st && st.hj) ph += st.hj;
     // 머리를 맞으면 고개만 젖히지 않고 상체도 같이 뒤로 젖힌다(fk.hp의 45%). 전에는 머리·가슴·골반이 거의 한 덩어리로 같은 거리(잽 6cm)를 밀려나
     //   맞은 게 아니라 통째로 떠밀린 것처럼 보였다
-    let sprL = 0, pitch = .12 + duck * .5 - sway * .35 + leanF + fkSp + .45 * fk.hp + kb * 1.5 + .025 * bn, fwdOff = lunge - sway * .08, k = 0;
+    let sprL = 0, pitch = (GS ? gv('pitch') : .12) + duck * .5 - sway * .35 + leanF + fkSp + .45 * fk.hp + kb * 1.5 + .025 * bn, fwdOff = lunge - sway * .08, k = 0;
     if (S === 'shoot') { k = sstep(this.sh.t / .26); ph = lerp(ph, .52, k); pitch = lerp(pitch, 1.0, k); fwdOff += k * .12; }
     else if (S === 'stuffed') { if (this.sprw) { ph = .34; pitch = 1.45; } else { ph = .45; pitch = 1.15; } }
     // 스프롤: 다리를 뒤로 쭉 빼고 골반을 바닥 쪽으로 떨어뜨려, 가슴으로 상대 등(어깻죽지)을 위에서 누른다
@@ -852,13 +859,13 @@ class Fighter {
     pitch += iP; fwdOff -= live ? clamp(af * .005, -.035, .035) : 0;
     // 스프롤이 끝나도 옆으로 비킨 몫은 한 번에 0으로 돌리지 않고 약 0.1초 시간상수로 줄인다
     if (S === 'sprawl') this.sprLv = sprL; else if (this.sprLv) { this.sprLv *= Math.exp(-(this.g.dt || 1 / 60) * 10); if (Math.abs(this.sprLv) < 1e-3) this.sprLv = 0; }
-    fl(this.pos.x, this.pos.z, yaw, -lat * .07 + rk * .3 + (this.sprLv || 0), ph, fwdOff, P.pel);
+    fl(this.pos.x, this.pos.z, yaw, -lat * .07 + rk * .3 + (this.sprLv || 0) + (GS ? ls * GS.pelX * .5 : 0), ph, fwdOff, P.pel);
     P.pel.x += fk.px; P.pel.z += fk.pz;
     // 킥은 골반째 디딤발 쪽으로 더 기운다(실제 하이킥은 골반이 기울어 고관절이 열린다). 몸통 전체 기울기(골반+척추 = 1.6·roll)는 그대로
-    qYaw(yaw - ls * .4 + pivot, P.pq); if (roll) P.pq.multiply(qEul(0, 0, roll * (kick ? 1.1 : .6), _fq));
+    const gpy = GS ? gv('py') : .4; qYaw(yaw - ls * gpy + pivot, P.pq); if (roll) P.pq.multiply(qEul(0, 0, roll * (kick ? 1.1 : .6), _fq));
     // 스프롤은 골반째 앞으로 엎어진다(허리만 숙이면 뒤로 뺀 다리가 고관절 뒤쪽 한계 35°를 넘는다)
     if (S === 'sprawl') { const a = pitch * .95; P.pq.multiply(qEul(a, 0, 0, _fq)); pitch -= a; }
-    qEul(pitch, ls * .22 + twist, lat * .38 + roll * (kick ? .5 : 1) + rk + iR * IR_SIGN, P.sp);
+    qEul(pitch, ls * (GS ? gpy - gv('cy') : .22) + twist, lat * .38 + roll * (kick ? .5 : 1) + rk + iR * IR_SIGN, P.sp);
     const cq = _fq2.copy(P.pq).multiply(P.sp);
     if (live || S === 'reach') this.balance(P, cq, st);
     // 크로스: 턱을 당겨 치는 쪽 어깨 뒤로 숨긴다(고개를 숙이고 앞손 쪽으로 살짝 기울인다)
@@ -875,7 +882,9 @@ class Fighter {
     for (let i = 0; i < 2; i++) {
       const s = i === 0 ? 1 : -1, lead = s === ls;
       let gx, gy, gz;
-      if (lead) { gx = s * .1; gy = .04 + .08 * cl; gz = .31 - .12 * cl; } else { gx = s * .12; gy = .07; gz = .17; }
+      if (GS) { const G = lead ? GS.lead : GS.rear, o = go ? (lead ? go.lead : go.rear) : null; gx = s * (G[0] + (o ? o[0] * gow : 0)); gy = G[1] + (o ? o[1] * gow : 0); gz = G[2] + (o ? o[2] * gow : 0);
+        if (lead) { gy += .08 * cl; gz -= .12 * cl; } }
+      else if (lead) { gx = s * .1; gy = .04 + .08 * cl; gz = .31 - .12 * cl; } else { gx = s * .12; gy = .07; gz = .17; }
       if (gw > 0) { gx = lerp(gx, s * .085, gw); gy = lerp(gy, .17, gw); gz = lerp(gz, .2, gw); }
       // 휘청일 때 손을 0.14m 내리기만 하면 뒷손 가드가 어깨 11cm까지 붙어, 크로스를 거두며 숙였던 몸이 돌아올 때 팔꿈치가 한 프레임에 0.27m 뒤집혔다: 앞으로도 0.08m 내민다
       if (this.rockT > 0) { gy -= .14; gz += .08; } else if (this.stam < 20) gy -= .07;
