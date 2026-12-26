@@ -868,7 +868,7 @@ class Fighter {
     const H = this.J[HIP_IDX[i]]; f.u = f.u || new V3(); f.u.set(f.a.x - H.x, 0, f.a.z - H.z);
     if (f.u.lengthSq() < .0025) fwdV(this.yaw, f.u); f.u.normalize();
     fl(this.pos.x, this.pos.z, this.yaw, lx, .07, lz, f.b);
-    f.t = 0; f.d = clamp(.14 + (f.a.y - .07) * .2, .14, .28);
+    f.t = 0; f.d = clamp(.14 + (f.a.y - .07) * .25, .14, .33);
     // 끊긴 순간 발이 움직이던 속도를 이어받는다: 공중 스텝이 정지 상태에서 출발하면 회수하던 하이킥 발이 한 프레임에 멈춰 무릎이 0.16m 튀었다
     const ddt = Math.max(this.g.dt || 1 / 60, 1 / 120); f.v0 = f.v0 || new V3(); f.v0.subVectors(this.J[FT_IDX[i]], this.Jp[FT_IDX[i]]).multiplyScalar(1 / ddt);
     if (f.v0.lengthSq() > 64) f.v0.setLength(8); f.air = true; f.te = 0;
@@ -913,6 +913,9 @@ class Fighter {
           const dx = _f3.x - f.b.x, dz = _f3.z - f.b.z, L = Math.hypot(dx, dz), m = 5 * dt * (1 - f.t); if (L > .02) { const k = Math.min(1, m / L); f.b.x += dx * k; f.b.z += dz * k; }
         }
         f.t = Math.min(1, f.t + dt / f.d); f.p.lerpVectors(f.a, f.b, sstep(f.t)); f.p.y = lerp(f.a.y, .07, sstep(f.t)) + Math.sin(PI * f.t) * .07 * clamp(Math.hypot(f.b.x - f.a.x, f.b.z - f.a.z) / .2, .4, 1); // 짧은 걸음은 낮게 든다. 공중에서 시작한 스텝(끊긴 킥)은 그 높이에서 내려온다
+        // 끊긴 킥의 발은 몸 앞에서 무릎을 접어 아래로 내린 뒤 디딜 자리로 간다(골반 앞 45cm, 바닥 쪽 조절점을 지나는 곡선).
+        //   전에는 머리 높이에서 뒤쪽 디딜 자리까지 곧장 내려와 골반 24cm 옆을 스치며 무릎이 몸 뒤로 뒤집혔다(헤드킥이 끊긴 뒤 크로스를 치면 0.32 튐)
+        if (f.air && f.a.y > .35) { const w = 2 * sstep(f.t) * (1 - sstep(f.t)) * clamp((f.a.y - .35) / .4, 0, 1), H = this.J[HIP_IDX[i]]; f.p.x += (H.x + f.u.x * .45 - (f.a.x + f.b.x) / 2) * w; f.p.z += (H.z + f.u.z * .45 - (f.a.z + f.b.z) / 2) * w; f.p.y += (-.15 - (f.a.y + f.b.y) / 2) * w; }
         if (f.air) { f.te += dt; f.p.addScaledVector(f.v0, .05 * (1 - Math.exp(-f.te / .05)) * (1 - sstep(f.t))); if (f.p.y < .07) f.p.y = .07; if (f.t >= 1) f.air = false; }
         if (f.a.y > .12 && f.u) { const H = this.J[HIP_IDX[i]], w = _f3.subVectors(f.p, H), c = w.lengthSq() - .32 * .32; if (c < 0) { const b = w.dot(f.u); f.p.addScaledVector(f.u, -b + Math.sqrt(b * b - c)); } }
         continue;

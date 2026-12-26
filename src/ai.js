@@ -24,6 +24,9 @@ const REACH = { jab: 1.16, cross: 1.2, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp:
 const STRIKE_KEYS = { jab: ['X'], cross: ['Y'], lhook: ['LB', 'X'], rhook: ['LB', 'Y'], lupp: ['RB', 'X'], rupp: ['RB', 'Y'], lkick: ['A'], rkick: ['B'], lhead: ['LB', 'A'], rhead: ['LB', 'B'], teep: ['RB', 'A'], rbody: ['RB', 'B'], bjab: ['X'], bcross: ['Y'], blhook: ['LB', 'X'], brhook: ['LB', 'Y'], obliq: ['A'], rknee: ['B'], sman: ['LT', 'X'], ovh: ['LT', 'Y'], swk: ['LT', 'A'], rteep: ['LT', 'B'], fknee: ['LT', 'B'], sbf: ['LT', 'Y'], bsk: ['LT', 'A'] };
 
 const _ai1 = new V3(), _ai2 = new V3();
+// 킥복싱 CPU 스텝: RG_L 유지하려는 거리를 바꾸는 폭(m), RG_C 옆돌기(0이면 안 돎), RG_OUT 치고 나서 빠져나올 확률,
+//   RG_D 공격 결정 간격 배율(드나드느라 줄어든 타격 수를 예전만큼 맞춘다), RG_P 들어가서 치기까지 기다리는 시간(초)
+const RG_L = [-.08, 0, .15, .3, .4], RG_C = [-1, -.5, 0, 0, 0, .5, 1], RG_OUT = .6, RG_D = .8, RG_P = .95;
 class AI {
   constructor(f, diff) {
     this.f = f; this.p = typeof diff === 'object' && diff ? diff : AIP[diff] || AIP.normal; this.pad = new Pad('ai', -1); f.pad = this.pad;
@@ -68,10 +71,19 @@ class AI {
     if (this.holdRT > 0) { this.holdRT -= dt; this.press('RT'); }
     if (this.slip.t > 0) { this.slip.t -= dt; this.stick('R', this.slip.x, this.slip.y); }
     // 거리 관리
-    const want = this.style === 'grappler' ? 1.05 : this.style === 'striker' ? 1.22 : 1.12;
-    let my = dist > want + .06 ? 1 : dist < want - .22 ? -1 : 0;
+    let want = this.style === 'grappler' ? 1.05 : this.style === 'striker' ? 1.22 : 1.12, my;
+    const kb = f.g.cfg.kb;
+    if (kb) {
+      // 킥복싱: 한 거리에 서서 옆으로만 돌지 않고, 유지하려는 거리를 0.4~1.2초마다 바꿔 들어갔다 빠진다. 치고 나면 자주 빠져나온다
+      // (전에는 서 있는 시간의 74%가 옆돌기, 앞뒤 움직임은 8%였다)
+      this.rgT = (this.rgT || 0) - dt;
+      if (this.wasS && !f.strike && !this.plan.length && chance(RG_OUT)) { this.rgO = rnd(.3, .5); this.rgT = rnd(.4, .8); }
+      this.wasS = !!f.strike;
+      if (this.rgT <= 0) { this.rgO = pick(RG_L); this.rgT = rnd(.4, 1.2); }
+      want += this.rgO; const e = dist - want; my = Math.abs(e) < .07 ? 0 : Math.sign(e) * clamp(Math.abs(e) / .2, .5, 1);
+    } else my = dist > want + .06 ? 1 : dist < want - .22 ? -1 : 0;
     if (this.plan.length && this.planT > 0) { this.planT -= dt; if (dist > REACH[this.plan[0]] - .02) my = 1; if (this.planT <= 0) this.plan = []; }
-    this.circT -= dt; if (this.circT <= 0) { this.circ = pick([-1, -.5, 0, .5, 1]); this.circT = rnd(.6, 1.8); }
+    this.circT -= dt; if (this.circT <= 0) { this.circ = pick(kb ? RG_C : [-1, -.5, 0, .5, 1]); this.circT = rnd(.6, 1.8); }
     if (this.backT > 0) { this.backT -= dt; my = -1; }
     if (f.stam < 25 && dist < 1.6) my = -.8;
     // 휘청이면 가드를 올리고 물러나거나 붙잡아 버틴다. 가끔은 받아친다(심판에게 방어 의사를 보여야 한다)
@@ -98,7 +110,9 @@ class AI {
           if (Math.abs(lv) > .5 && chance(dt * 6 * (p.read ?? .3))) { this.circ = -Math.sign(lv) * 1.3; this.circT = .35; } // 스틱 x가 +면 오른쪽(-lf)으로 걷는다
           if (dist > want - .05 && !(f.stam < 25)) my = Math.max(my, .7);
         } } }
-    this.stick('L', clamp(this.circ * .7, -1, 1), my);
+    // 스틱을 0.2초에 걸쳐 옮긴다: 사람 손처럼 방향이 한 프레임에 뒤집히지 않는다
+    if (kb) { const c = clamp(this.circ * .7, -1, 1), m = 5 * dt; this.mvY = (this.mvY || 0) + clamp(my - (this.mvY || 0), -m, m); this.mvX = (this.mvX || 0) + clamp(c - (this.mvX || 0), -m, m); this.stick('L', this.mvX, this.mvY); }
+    else this.stick('L', clamp(this.circ * .7, -1, 1), my);
     if (o.state === 'down' && dist < 1.9 && !f.g.cfg.kb && chance(dt * 2)) { this.press('LT'); return; }
     if (f.state !== 'stand') return;
     // 공격
@@ -120,7 +134,7 @@ class AI {
     if (this.decT <= 0 && dist < 1.7 && f.stam > 18) {
       // 실제 경기처럼 거리 재기·페인트 시간을 둔다(예전엔 초당 1회 넘게 쳐서 라운드당 유효타가 너무 많았다)
       // 4~10초면 CPU끼리 둘이 합쳐 분당 14번쯤밖에 안 쳐서 밋밋했다(사용자: '박진감 넘치게'). 2.8~7초로 줄인다
-      this.decT = rnd(2.8, 7) / p.aggr * (1.25 - .25 * f.stamF);
+      this.decT = rnd(2.8, 7) / p.aggr * (1.25 - .25 * f.stamF) * (kb ? RG_D : 1);
       const shootW = this.style === 'grappler' ? 2.5 : this.style === 'striker' ? .5 : 1;
       // 라운드 초반 10초는 거리를 재느라 태클을 거의 안 한다
       const feel = (f.g.cfg.rtime - f.g.timer) < 10 ? .15 : 1;
@@ -140,7 +154,7 @@ class AI {
       if (f.g.cfg.kb) { const r = rnd(0, 1);
         if (r < .28) c = pick([['sman'], ['jab', 'ovh'], ['swk'], ['rteep'], ['fknee'], ['jab', 'cross', 'swk'], ['ovh', 'lhook'], ['sbf'], ['lkick', 'sbf'], ['bsk'], ['jab', 'bsk']]);
         else if (r < .6) { c = pick(KB_COMBOS); if (!chance(p.combo)) c = c.slice(-1); if (c.some(bad)) c = pick([['jab', 'cross'], ['jab'], ['cross', 'lhook']]); } }
-      this.plan = c.slice(); this.planT = .7;
+      this.plan = c.slice(); this.planT = kb ? RG_P : .7;
     }
   }
   // 게이지: 상대 막대 위치는 반응 시간만큼 늦게 본다. 거는 쪽은 쫓고, 막는 쪽은 도망치다 구석에 몰리면 반대쪽으로 빠져나간다
