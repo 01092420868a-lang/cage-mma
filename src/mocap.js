@@ -126,3 +126,19 @@ function hreactAdd(out, k, x, amp, mir, lat) {
   for (let i = 0; i < 15; i++) out[i] += T[i];
   return out;
 }
+// ---- 라운드킥 비틀기 ----
+// Roundhouse_Kick 클립에서 뽑은 '가슴이 골반보다 앞서 돈 각'(rad, 차는 방향 +). 가슴이 먼저 돌며 골반을 끌고(+40°대), 맞는 순간 뒤로 감기며 다리를 던진다(-40°대).
+//   클립 프레임: 12 발을 떼기 전, 28 맞는 순간, 32 뻗은 끝, 57 발을 내린 뒤
+const RKTW = (() => {
+  const c = MOCAP.Roundhouse_Kick, yw = (f, a, b) => { const p = mocapJ(c, f, a), q = mocapJ(c, f, b); return Math.atan2(-(p[2] - q[2]), p[0] - q[0]); }, w = a => Math.atan2(Math.sin(a), Math.cos(a));
+  let R = []; for (let f = 12; f <= 57; f++) R.push(w(yw(f, J.SHL, J.SHR) - yw(f, J.HIPL, J.HIPR)));
+  const a = R[0], b = R[R.length - 1], n = R.length - 1; R = R.map((v, i) => v - a - (b - a) * i / n);
+  for (let it = 0; it < 3; it++) R = R.map((v, i) => i === 0 || i === n ? v : (R[i - 1] + 2 * v + R[i + 1]) / 4);
+  return R;
+})();
+// 타격 st의 지금 시점 비틀기. 준비(st)는 12~30(먼저 닿는 가까운 거리에서도 맞는 순간 감기게 2프레임 이르게), 적중(ac)은 30~33, 회수(rc)는 33~57프레임에 맞춘다
+function rkTwist(st) {
+  const x = st.ph === 0 ? 18 * clamp(st.t / st.st, 0, 1) : st.ph === 1 ? 18 + 3 * clamp((st.t - st.st) / st.ac, 0, 1) : 21 + 24 * clamp(st.r, 0, 1), n = RKTW.length - 1, f = Math.min(n - 1, Math.floor(x)), u = x - f;
+  const p0 = RKTW[Math.max(0, f - 1)], p1 = RKTW[f], p2 = RKTW[f + 1], p3 = RKTW[Math.min(n, f + 2)];
+  return p1 + .5 * u * (p2 - p0 + u * (2 * p0 - 5 * p1 + 4 * p2 - p3 + u * (3 * (p1 - p2) + p3 - p0)));
+}

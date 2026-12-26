@@ -22,14 +22,14 @@ const STR = {
   lkick: { n: '카프킥', limb: 'f', lead: 1, path: 'kick', tgt: 'calf', st: .19, ac: .08, rc: .24, dmg: 6, legx: 1.35, stam: 4.5, pivot: .3, roll: 0, lunge: 0.03, turn: .25, arm: .15, bk: 0, ch: .2, rise: 0, hwin: .6, kw: 190, wide: .6 },
   rkick: { n: '로킥', limb: 'f', lead: 0, path: 'kick', tgt: 'leg', st: .3, ac: .1, rc: .34, dmg: 11, stam: 7.5, pivot: 1.4, roll: .2, lunge: 0.18, turn: 1.3, arm: .8, bk: .04, ch: .3, rise: .5, stepx: .07, stepz: .13 }, // ch 0.42면 접어 올릴 때 무릎이 엉덩이 높이로 앞으로 들려 니킥처럼 보였다
   teep:  { n: '팁 킥', limb: 'f', lead: 1, path: 'front', tgt: 'body', st: .25, ac: .1, rc: .3, dmg: 5, stam: 5, push: 2.4, lunge: 0.06, lean: -.15, turn: .15, arm: .45, bk: .08, ch: .42, rise: .3 }, // ch .62면 무릎을 1.21까지 올렸다가 뻗으며 0.2 내리고 회수 때 다시 0.17 올렸다 내려 위아래로 출렁였다
-  rbody: { n: '미들킥', limb: 'f', lead: 0, path: 'kick', tgt: 'body', st: .34, ac: .1, rc: .36, dmg: 14, stam: 9, pivot: 1.5, roll: .32, lunge: 0.17, turn: 1.9, arm: 1, bk: .1, ch: .55, rise: 1, hwin: .9, stepx: .08, stepz: .15 },
-  lhead: { n: '리드 하이킥', limb: 'f', lead: 1, path: 'kick', tgt: 'head', st: .36, ac: .1, rc: .38, dmg: 13, stam: 9, stun: 21, pivot: 1.15, roll: .45, lunge: 0.18, turn: 1.6, arm: .85, bk: .2, ch: .7, rise: 1, hwin: .93 },
+  rbody: { n: '미들킥', limb: 'f', lead: 0, path: 'kick', tgt: 'body', st: .34, ac: .1, rc: .36, dmg: 14, stam: 9, pivot: 1.5, roll: .4, lunge: 0.17, turn: 1.9, arm: 1, bk: .1, ch: .55, rise: 1, hwin: .9, stepx: .08, stepz: .15 },
+  lhead: { n: '리드 하이킥', limb: 'f', lead: 1, path: 'kick', tgt: 'head', st: .36, ac: .1, rc: .38, dmg: 13, stam: 9, stun: 21, pivot: 1.15, roll: .52, lunge: 0.18, turn: 1.6, arm: .85, bk: .2, ch: .7, rise: 1, hwin: .93 },
   // 오블리크 킥: 앞발 무릎을 들고 발끝을 바깥으로 돌린 채 뒤꿈치(발바닥)로 상대 앞다리 무릎 위를 아래로 밟듯 찍는다. 전진을 끊는 견제기
   //   lock 맞은 쪽이 잠깐 굳는 시간(초)
   obliq: { n: '오블리크 킥', limb: 'f', lead: 1, path: 'obl', tgt: 'knee', st: .2, ac: .08, rc: .22, dmg: 3.5, stam: 3.5, push: 1.6, lunge: 0.05, pivot: .22, roll: 0, turn: .35, arm: .2, bk: .1, ch: .5, rise: 0, hwin: .6, kw: 180, lock: .35 },
   // 니킥: 뒷다리 무릎을 골반으로 밀어 올린다(어깨는 살짝 뒤, 골반은 앞). 상대가 숙이거나 태클로 들어오면 머리를 노리고, 태클 카운터는 크게 들어간다
   rknee: { n: '니킥', limb: 'f', lead: 0, path: 'knee', tgt: 'body', st: .26, ac: .09, rc: .3, dmg: 13, stam: 6.5, stun: 17, push: 1.2, lunge: 0.24, pivot: .25, roll: 0, turn: .3, arm: 0, bk: .12, ch: .6, rise: .6, hwin: .65, kw: 150 },
-  rhead: { n: '헤드킥', limb: 'f', lead: 0, path: 'kick', tgt: 'head', st: .42, ac: .1, rc: .42, dmg: 17, stam: 12, stun: 30, pivot: 1.6, roll: .5, lunge: 0.22, turn: 2.0, arm: 1, bk: .26, ch: .72, rise: 1, hwin: .93, stepx: .09, stepz: .15 },
+  rhead: { n: '헤드킥', limb: 'f', lead: 0, path: 'kick', tgt: 'head', st: .42, ac: .1, rc: .42, dmg: 17, stam: 12, stun: 30, pivot: 1.6, roll: .58, lunge: 0.22, turn: 2.0, arm: 1, bk: .26, ch: .72, rise: 1, hwin: .93, stepx: .09, stepz: .15 },
   // ---- 킥복싱 전용(LT 자리: 킥복싱엔 잡기가 없다) ----
   // 슈퍼맨 펀치: 뒷발로 바닥을 차며 몸을 앞으로 던져 크로스를 꽂는다. 멀리서 들어오고 크지만 빗나가면 몸이 쏠린다
   sman:  { n: '슈퍼맨 펀치', kb: 1, limb: 'h', lead: 0, path: 'str', tgt: 'head', fly: .14, st: .24, ac: .08, rc: .3, dmg: 12, stam: 7.5, stun: 13, lunge: 0.55, pivot: .6, twist: .42, lean: .28, over: .09, chain: 1 },
