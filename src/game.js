@@ -565,7 +565,7 @@ class Game {
       c.face = { A: ['더블렉 태클', sOK(10)], X: ['싱글렉 태클', sOK(10)], Y: ['클린치', sOK(6)] };
       return c;
     }
-    if (lt) { // 킥복싱 특수기(LT를 누른 채). 머리를 숙이면(RS 아래) 다른 기술
+    if (lt || lb && rb) { // 특수기(LB+RB, 킥복싱은 LT도). 머리를 숙이면(RS 아래) 다른 기술
       const dn = f.lean.y < -.45, up = f.lean.y > .45; c.t += ' · 특수기';
       c.face = { X: ['슈퍼맨 펀치', sOK(7)], Y: [dn ? '스피닝 백 피스트' : '오버핸드', sOK(7)], A: [dn ? '백 스핀 킥' : '스위치 킥', sOK(8)], B: [dn ? '플라잉 니' : up ? '점프 앞차기' : '뒷발 팁킥', sOK(8)] };
       return c;
@@ -575,7 +575,7 @@ class Game {
     else if (rb) c.face = { X: ['리드 어퍼', sOK(2)], Y: ['리어 어퍼', sOK(2)], A: ['팁킥', sOK(3)], B: ['미들킥', sOK(5)] };
     else c.face = { X: [body ? '바디 잽' : '잽', true], Y: [body ? '바디 크로스' : '크로스', sOK(2)], A: [body ? '오블리크 킥' : '카프킥', sOK(3)], B: [body ? '니킥' : '로킥', sOK(4)] };
     c.rs.any = '머리 움직임';
-    c.mods.push(['LB', '훅·하이킥'], ['RB', '어퍼·바디'], ['LT', this.cfg.kb ? '특수기' : '레슬링'], ['RT', '가드']);
+    c.mods.push(['LB', '훅·하이킥'], ['RB', '어퍼·바디'], ['LT', this.cfg.kb ? '특수기' : '레슬링'], ...(this.cfg.kb ? [] : [['LB+RB', '특수기']]), ['RT', '가드']);
     if (f.hp.legs > 30) c.mods.push(['LS 클릭', '대시']);
     return c;
   }
@@ -650,14 +650,14 @@ class Game {
     L.rows.push([
       B('왼발', 'G', 'k', ok(3), { big: 1, s: '탭 카프 · ↑ 하이킥 · ↔ 팁킥 · ↓ 오블리크', g: G('A', '카프킥', { k: { up: 'LB+A', side: 'RB+A', down: 'A@d' }, n: { up: '리드 하이킥', side: '팁킥', down: '오블리크 킥' } }) }),
       B('오른발', 'G', 'k', ok(4), { big: 1, s: '탭 로킥 · ↔ 미들 · ↑ 헤드킥 · ↓ 니킥', g: G('B', '로킥', { k: { side: 'RB+B', up: 'LB+B', down: 'B@d' }, n: { side: '미들킥', up: '헤드킥', down: '니킥' } }) })]);
-    // 킥복싱: 잡기 버튼 대신 킥복싱 전용 기술 두 버튼
-    if (this.cfg.kb) { L.id += 'kb'; L.side.push(B('스탠스', 'DU', 'd', true, { s: GST_N[f.gst || 'base'] }),
-      B('특수 손', 'G', 'p', ok(7), { s: '탭 슈퍼맨 · ↔ 오버핸드 · ↑ 백 피스트', g: G('LT+X', '슈퍼맨 펀치', { k: { side: 'LT+Y', up: 'LT+Y@d' }, n: { side: '오버핸드', up: '스피닝 백 피스트' } }) }),
-      B('특수 발', 'G', 'k', ok(8), { s: '탭 스위치 킥 · ↓ 팁킥 · ↑ 니 · ← 백스핀 · → 점프킥', g: G('LT+A', '스위치 킥', { k: { down: 'LT+B', up: 'LT+B@d', left: 'LT+A@d', right: 'LT+B@u' }, n: { down: '뒷발 팁킥', up: '플라잉 니', left: '백 스핀 킥', right: '점프 앞차기' } }) }),
-      B('가드', 'G', 'd', true, { big: 1, s: '누른 채 밀면 피하기', g: { hold: 'RT', drag: 1 } })); return L; }
-    L.side.push(B('스탠스', 'DU', 'd', true, { s: GST_N[f.gst || 'base'] }),
-      B('잡기', 'G', 'w', ok(6), { s: '탭 클린치 · ↓ 더블렉 · ↔ 싱글렉', g: G('LT+Y', '클린치', { k: { down: 'LT+A', side: 'LT+X' }, n: { down: '더블렉', side: '싱글렉' } }) }),
-      B('가드', 'G', 'd', true, { big: 1, s: '누른 채 밀면 피하기', g: { hold: 'RT', drag: 1 } }));
+    // 특수기 두 버튼은 두 종목이 같다. MMA에서는 LT가 레슬링이라 LB+RB로 보낸다
+    const q = this.cfg.kb ? 'LT+' : 'LB+RB+',
+      sh = B('특수 손', 'G', 'p', ok(7), { s: '탭 슈퍼맨 · ↔ 오버핸드 · ↑ 백 피스트', g: G(q + 'X', '슈퍼맨 펀치', { k: { side: q + 'Y', up: q + 'Y@d' }, n: { side: '오버핸드', up: '스피닝 백 피스트' } }) }),
+      sf = B('특수 발', 'G', 'k', ok(8), { s: '탭 스위치 킥 · ↓ 팁킥 · ↑ 니 · ← 백스핀 · → 점프킥', g: G(q + 'A', '스위치 킥', { k: { down: q + 'B', up: q + 'B@d', left: q + 'A@d', right: q + 'B@u' }, n: { down: '뒷발 팁킥', up: '플라잉 니', left: '백 스핀 킥', right: '점프 앞차기' } }) }),
+      gd = B('가드', 'G', 'd', true, { big: 1, s: '누른 채 밀면 피하기', g: { hold: 'RT', drag: 1 } }), sb = B('스탠스', 'DU', 'd', true, { s: GST_N[f.gst || 'base'] });
+    if (this.cfg.kb) { L.id += 'kb'; L.side.push(sb, sh, sf, gd); return L; }
+    L.rows.unshift([sh, sf]);
+    L.side.push(sb, B('잡기', 'G', 'w', ok(6), { s: '탭 클린치 · ↓ 더블렉 · ↔ 싱글렉', g: G('LT+Y', '클린치', { k: { down: 'LT+A', side: 'LT+X' }, n: { down: '더블렉', side: '싱글렉' } }) }), gd);
     return L;
   }
   drawSub() {
@@ -895,7 +895,7 @@ class Menu {
 const HELP_HTML = `<h2>조작법</h2><div class="help">
 <h3>스탠딩</h3><p><kbd>LS</kbd> 이동 (위 = 상대 쪽) · <kbd>LS 클릭</kbd> 대시 · <kbd>RS</kbd> 머리 움직임(슬립·덕·스웨이) · <kbd>RS 클릭</kbd> 오소독스·사우스포 바꾸기 · <kbd>D패드 ↑</kbd>(키보드 <kbd>R</kbd>, 터치 '스탠스') 스탠스 바꾸기: 기본 → 복싱 → 킥복싱 → MMA</p>
 <p><kbd>X</kbd> 잽 · <kbd>Y</kbd> 크로스 · <kbd>LB</kbd>+X/Y 훅 · <kbd>RB</kbd>+X/Y 어퍼컷 · RS 아래로 숙이고 펀치 = 바디샷</p>
-<p>킥복싱 전용(<kbd>LT</kbd>를 누른 채): X 슈퍼맨 펀치 · Y 오버핸드 · RS 아래로 + Y 스피닝 백 피스트 · A 스위치 킥 · RS 아래로 + A 백 스핀 킥 · B 뒷발 팁킥 · RS 아래로 + B 플라잉 니 · RS 위로 + B 점프 앞차기. 킥복싱엔 잡기·그라운드가 없고, 다운되면 카운트(8에 재개, 10이면 KO, 한 라운드 3번 다운이면 TKO).</p>
+<p>특수기(<kbd>LB</kbd>+<kbd>RB</kbd>를 함께 누른 채, 킥복싱은 <kbd>LT</kbd>로도 된다. 터치 '특수 손'·'특수 발'): X 슈퍼맨 펀치 · Y 오버핸드 · RS 아래로 + Y 스피닝 백 피스트 · A 스위치 킥 · RS 아래로 + A 백 스핀 킥 · B 뒷발 팁킥 · RS 아래로 + B 플라잉 니 · RS 위로 + B 점프 앞차기. 킥복싱엔 잡기·그라운드가 없고, 다운되면 카운트(8에 재개, 10이면 KO, 한 라운드 3번 다운이면 TKO).</p>
 <p><kbd>A</kbd>/<kbd>B</kbd> 로킥 · <kbd>LB</kbd>+A/B 하이킥 · <kbd>RB</kbd>+A 팁킥 · <kbd>RB</kbd>+B 미들킥 · 오른스틱 ↓+A 오블리크 킥 · 오른스틱 ↓+B 니킥(숙이거나 태클로 들어오는 상대에겐 머리)</p>
 <p><kbd>RT</kbd> 가드 (맞기 직전에 누르면 패리, 로킥 직전이면 체크)</p>
 <p><kbd>LT</kbd>+<kbd>A</kbd> 더블렉 · <kbd>LT</kbd>+<kbd>X</kbd> 싱글렉 · <kbd>LT</kbd>+<kbd>Y</kbd> 클린치 · 상대 태클 순간 <kbd>LT</kbd> = 스프롤 · 다운된 상대에게 <kbd>LT</kbd> = 추격</p>

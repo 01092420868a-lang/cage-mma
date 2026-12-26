@@ -385,8 +385,8 @@ class Fighter {
   }
   readStrike(p) {
     const lb = p.held(BTN.LB), rb = p.held(BTN.RB);
-    // 킥복싱: LT를 누른 채 = 킥복싱 전용 기술
-    if (this.g.cfg.kb && p.held(BTN.LT)) { if (p.pressed(BTN.X)) return 'sman'; if (p.pressed(BTN.Y)) return p.ry < -.6 ? 'sbf' : 'ovh'; if (p.pressed(BTN.A)) return p.ry < -.6 ? 'bsk' : 'swk'; if (p.pressed(BTN.B)) return p.ry < -.6 ? 'fknee' : p.ry > .6 ? 'fkick' : 'rteep'; return null; }
+    // 특수기(슈퍼맨 펀치·스위치 킥 등): LB+RB를 함께 누른 채. LT가 레슬링이 아닌 킥복싱에서는 LT로도 나간다
+    if (lb && rb || this.g.cfg.kb && p.held(BTN.LT)) { if (p.pressed(BTN.X)) return 'sman'; if (p.pressed(BTN.Y)) return p.ry < -.6 ? 'sbf' : 'ovh'; if (p.pressed(BTN.A)) return p.ry < -.6 ? 'bsk' : 'swk'; if (p.pressed(BTN.B)) return p.ry < -.6 ? 'fknee' : p.ry > .6 ? 'fkick' : 'rteep'; return null; }
     if (p.pressed(BTN.X)) return lb ? 'lhook' : rb ? 'lupp' : 'jab';
     if (p.pressed(BTN.Y)) return lb ? 'rhook' : rb ? 'rupp' : 'cross';
     const dn = !lb && !rb && p.ry < -.6; // 오른스틱을 아래로 내린 채 발 = 오블리크 킥(앞발) / 니킥(뒷발)

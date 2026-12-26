@@ -18,6 +18,8 @@ const COMBOS = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'lhook'], ['cross', 
 // CPU 킥복싱 한 라운드에 미들킥이 0번이었다(잽 29·크로스 21·리드 훅 18번)
 const KB_COMBOS = [['rbody'], ['jab', 'rbody'], ['jab', 'cross', 'rbody'], ['lhook', 'rbody'], ['jab', 'cross', 'rkick'], ['lhook', 'rkick'], ['teep'], ['jab', 'teep'],
   ['cross', 'lhook', 'rhead'], ['jab', 'rhead'], ['lhead'], ['jab', 'rknee']];
+// 특수기(킥복싱·MMA 공통)
+const SP_COMBOS = [['sman'], ['jab', 'ovh'], ['swk'], ['rteep'], ['fknee'], ['jab', 'cross', 'swk'], ['ovh', 'lhook'], ['sbf'], ['lkick', 'sbf'], ['bsk'], ['jab', 'bsk'], ['fkick']];
 // 서 있는 상대에게 실제로 닿는 거리(고정 테스트 kreach)에서 0.02~0.04 뺀 값. 앞다리 킥은 스텝이 없어 뒷다리 킥보다 짧다
 // (예전 값으로는 팁킥·왼 로킥을 닿지 않는 1.2~1.3m에서 차서 헛발질만 했다)
 const REACH = { jab: 1.16, cross: 1.2, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp: 1.0, lkick: 1.14, rkick: 1.3, teep: 1.12, rbody: 1.32, lhead: 1.18, rhead: 1.25, bjab: 1.08, bcross: 1.14, blhook: 1.02, brhook: .96, obliq: 1.06, rknee: .9, sman: 1.5, ovh: 1.12, swk: 1.22, rteep: 1.22, fknee: 1.25, sbf: 1.12, bsk: 1.2, fkick: 1.3 };
@@ -100,7 +102,7 @@ class AI {
         this.ropeT += dt;
         if (behind < .45 && my < 0) my = 0;
         if (this.ropeT > .3 + 3 * (1 - (p.juke ?? .55)) ** 2) { /* 몰린 걸 알아채는 데 걸리는 시간: 쉬움 1.6초, 보통 .9초, 어려움 .5초 */ const lf = leftV(f.yaw, _ai2), s = Math.sign(lf.x * f.pos.x + lf.z * f.pos.z) || 1; this.circ = s * 1.4; this.circT = .4; if (my > 0 && dist < 1.3) my = 0; }
-        if (dist < 1.3 && !this.plan.length && f.canChain && f.canChain() && chance(dt * 1.2 * (p.aggr || 1))) { this.plan = [pick(['teep', 'jab', 'jab', 'rteep'].filter(n => n !== 'rteep' || f.g.cfg.kb))]; this.planT = .4; }
+        if (dist < 1.3 && !this.plan.length && f.canChain && f.canChain() && chance(dt * 1.2 * (p.aggr || 1))) { this.plan = [pick(['teep', 'jab', 'jab', 'rteep'])]; this.planT = .4; }
       } else this.ropeT = 0;
       // 컷오프: 상대가 로프 0.9m 안에 있고 내가 링 가운데 쪽이면, 상대가 옆으로 빠지는 쪽으로 같이 옆걸음해 길을 막고 거리를 좁힌다.
       // 상대 옆걸음을 읽는 정도(read)가 높을수록 자주 따라간다. 상대 옆 속도가 작으면 내 쪽 가운데를 지키며 압박만 한다
@@ -119,7 +121,7 @@ class AI {
     this.decT -= dt;
     if (this.plan.length) {
       if (f.canChain() && dist <= REACH[this.plan[0]] + .02) {
-        const n = this.plan.shift(); this.press(...STRIKE_KEYS[n]);
+        const n = this.plan.shift(); this.press(...STRIKE_KEYS[n].flatMap(k => k === 'LT' && !f.g.cfg.kb ? ['LB', 'RB'] : k)); // MMA에서는 LT가 레슬링이라 특수기를 LB+RB로 낸다
         if (n === 'bjab' || n === 'bcross' || n === 'blhook' || n === 'brhook' || n === 'obliq' || n === 'rknee' || n === 'fknee' || n === 'sbf' || n === 'bsk') this.stick('R', 0, -1); else if (n === 'fkick') this.stick('R', 0, 1);
       }
       return;
@@ -152,8 +154,10 @@ class AI {
       // 킥복싱: 특수기 28%, 킥으로 끝내는 콤보 32%를 한 번에 나눠 고른다(따로 굴리면 뒤의 선택이 앞의 킥 콤보를 덮어써 킥이 17%만 남았다).
       //   킥 콤보를 자를 때는 킥을 남기고, 다친 다리로 차는 콤보면 펀치로 바꾼다
       if (f.g.cfg.kb) { const r = rnd(0, 1);
-        if (r < .28) c = pick([['sman'], ['jab', 'ovh'], ['swk'], ['rteep'], ['fknee'], ['jab', 'cross', 'swk'], ['ovh', 'lhook'], ['sbf'], ['lkick', 'sbf'], ['bsk'], ['jab', 'bsk'], ['fkick']]);
+        if (r < .28) c = pick(SP_COMBOS);
         else if (r < .6) { c = pick(KB_COMBOS); if (!chance(p.combo)) c = c.slice(-1); if (c.some(bad)) c = pick([['jab', 'cross'], ['jab'], ['cross', 'lhook']]); } }
+      // MMA도 특수기를 섞는다. 빗나가면 태클에 걸리기 쉬워 킥복싱(28%)보다 드물게, 그래플러는 더 드물게 쓴다
+      else if (chance(this.style === 'grappler' ? .08 : .16)) { c = pick(SP_COMBOS); if (c.some(bad)) c = pick([['jab', 'ovh'], ['sman'], ['sbf']]); }
       this.plan = c.slice(); this.planT = kb ? RG_P : .7;
     }
   }
