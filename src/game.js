@@ -45,7 +45,7 @@ class Game {
   arenaKind(ring) { setArena(ring); this.oct.setKind(ring); Phys.setWalls(ring); }
   startAttract() { this.newMatch({ mode: 'attract', kb: this.opts.sport === 'kb', gst: 'base', ctrl: ['ai', 'ai'], diff: 'hard', rounds: 1, rtime: 90, tele: true }); this.menu.show('title'); }
   newMatch(cfg) {
-    this.cfg = cfg; this.paused = false; this.arenaKind(cfg.kb);
+    this.cfg = cfg; this.paused = false; this.arenaKind(cfg.kb); for (const f of this.F) f.mq.setMode(cfg.kb);
     const F = this.F;
     this.kbc = null; if ($('kbcnt')) $('kbcnt').classList.remove('on');
     F.forEach((f, i) => {
@@ -327,7 +327,7 @@ class Game {
     if (s.ph !== this.phase) { this.phase = String(s.ph); this.phaseT = num(s.pt, 0, 99); if (this.phase !== 'over' && this.menu.open && this.menu.scr === 'result') this.menu.hide(); }
     else this.phaseT += dt;
     this.timer = num(s.tm, 0, 600); this.round = num(s.rd, 1, 9) | 0; this.cfg.rounds = num(s.n, 1, 9) | 0; this.ext = s.ex ? 1 : 0; this.cfg.tele = !!s.tele;
-    if (!!s.kb !== !!this.cfg.kb) { this.cfg.kb = !!s.kb; this.arenaKind(this.cfg.kb); } // 방장이 고른 종목(경기장·규칙)을 따른다
+    if (!!s.kb !== !!this.cfg.kb) { this.cfg.kb = !!s.kb; this.arenaKind(this.cfg.kb); for (const f of this.F) f.mq.setMode(this.cfg.kb); } // 방장이 고른 종목(경기장·규칙)을 따른다
     const k = 1 - Math.exp(-dt * 22);
     (s.F || []).slice(0, 2).forEach((d, i) => {
       const f = F[i]; if (!d || !Array.isArray(d.J) || d.J.length !== NJ * 3) return;

@@ -347,28 +347,7 @@ function solvePose(P, Jo, M) {
   solvePose.miss = [r0, r1, r2, r3];
 }
 
-// ---------- 마네킹 ----------
-// 팔다리 모양: 단면 반지름 프로필(아래 a쪽 y=-.5 → 위 b쪽 y=+.5, 최대 1)을 돌려 만든 근육 윤곽. 위팔은 이두, 아래팔은 팔꿈치 쪽이 굵고 손목이 가늘다.
-// 넓적다리는 엉덩이 쪽이 굵고, 정강이는 위 1/4의 종아리가 불룩하고 발목이 가늘다
-function lathe(pr0) {
-  // 스키닝으로 관절에서 휠 때 매끄럽도록 프로필을 길이 방향 13단으로 다시 나눈다
-  const pr = []; for (let k = 0; k <= 12; k++) { const y = -.5 + k / 12; let j = 0; while (j < pr0.length - 2 && pr0[j + 1][0] < y) j++; const [y0, r0] = pr0[j], [y1, r1] = pr0[j + 1], t = clamp((y - y0) / (y1 - y0), 0, 1); pr.push([y, r0 + (r1 - r0) * t]); }
-  const pts = pr.map(([y, r]) => new THREE.Vector2(r, y)); pts.unshift(new THREE.Vector2(0, pr[0][0])); pts.push(new THREE.Vector2(0, pr[pr.length - 1][0])); return new THREE.LatheGeometry(pts, 14); }
-// 맨발: 바닥을 깎은 타원체, 뒤꿈치 쪽이 좁다
-function footGeo() {
-  const g = new THREE.SphereGeometry(1, 16, 10), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i); const z = p.getZ(i); if (y < -.55) y = -.55; x *= z < 0 ? .78 + .22 * (1 + z) : 1; p.setXYZ(i, x, y, z); }
-  g.computeVertexNormals(); return g;
-}
-const GEO = {
-  sph: new THREE.SphereGeometry(1, 20, 14), cyl: new THREE.CylinderGeometry(1, 1, 1, 14, 1), box: new THREE.BoxGeometry(1, 1, 1),
-  ua: lathe([[-.5, .9], [-.3, 1], [-.05, 1], [.25, .86], [.5, .78]]),
-  fa: lathe([[-.5, .86], [-.32, 1], [-.1, .9], [.25, .72], [.5, .66]]),
-  th: lathe([[-.5, 1], [-.25, .97], [.1, .85], [.4, .7], [.5, .66]]),
-  shin: lathe([[-.5, .91], [-.36, 1], [-.12, .95], [.2, .66], [.5, .52]]), // 위 끝 굵기를 넓적다리 아래 끝(0.053)에 맞춰 무릎에 턱이 지지 않는다
-  shorts: lathe([[-.5, 1], [.3, 1.08], [.5, 1.13]]), // MMA 반바지: 아래로 갈수록 조금 벌어진다
-  foot: footGeo()
-};
+// ---------- 사람 몸 ----------
 const _x = new V3(), _y = new V3(), _z = new V3(), _a = new V3(), _b = new V3(), _m4 = new THREE.Matrix4();
 function frameXY(xv, yv, out) {
   _x.copy(xv).normalize(); _z.crossVectors(_x, yv).normalize(); _y.crossVectors(_z, _x);
@@ -380,218 +359,152 @@ function frameZX(zv, xv, out) {
 }
 // 두 점 사이에 원통을 놓는다. a·b로 공용 임시 벡터(_a 등)를 넘겨도 깨지지 않게 전용 벡터 _d를 쓴다.
 const _d = new V3();
-// 팔다리 틀: 부모 틀(몸통·골반은 아래쪽 -Y, 위팔·넓적다리는 +Y)을 최소 회전으로 이어 받아 팔다리 축 둘레 비틀림이 이어진다.
-// 축만 맞추는 setFromUnitVectors는 팔이 곧장 아래를 볼 때 비틀림이 한 프레임에 뒤집혀, 스키닝으로 섞는 관절 부위가 꼬였다
-const _tq = new QT(), _tq2 = new QT(), _ta = new V3(), QFLIP = new QT().setFromAxisAngle(ZV, PI);
-function transportQ(qPar, down, a, b, out) {
-  _tq.copy(qPar); if (down) _tq.multiply(QFLIP);
-  _ta.set(0, 1, 0).applyQuaternion(_tq); _d.subVectors(b, a); const L = _d.length();
-  if (L > 1e-5) _tq2.setFromUnitVectors(_ta, _d.multiplyScalar(1 / L)); else _tq2.identity();
-  return out.copy(_tq2).multiply(_tq);
+// 몸은 MakeHuman 기본 인체 메쉬(CC0)를 게임 뼈대 길이에 맞춰 변형한 것(src/human.js, tools/human/). 바인드 자세는 팔을 45° 내린 자세다.
+// 뼈 회전은 모두 "바인드 자세에서 얼마나 돌았나"로 둔다(바인드 = 단위 회전). 관절 위치 18개만으로 정한다:
+//   팔다리는 부모 회전을 이어 받아 뼈 방향으로 최소 회전 → 팔꿈치·무릎이 실제로 접히는 면에 맞춰 축 둘레로 비튼다(비틀림은 어깨 쪽 절반, 팔꿈치 쪽 전부).
+//   관절마다 절반만 도는 뼈(sh·el·hip·kn)를 끼워 접힌 자리의 살이 찌그러지지 않게 한다
+const HM = (() => {
+  const raw = atob(HUMAN.bin), u8 = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) u8[i] = raw.charCodeAt(i);
+  const T = { '<i2': Int16Array, '<u2': Uint16Array, '|u1': Uint8Array, '|i1': Int8Array }, o = {};
+  for (const k in HUMAN.map) { const [off, n, t] = HUMAN.map[k]; o[k] = new T[t](u8.buffer, off, n); }
+  const tri = q => { const r = new Uint16Array(q.length / 4 * 6); for (let i = 0, j = 0; i < q.length; i += 4) { r[j++] = q[i]; r[j++] = q[i + 1]; r[j++] = q[i + 2]; r[j++] = q[i]; r[j++] = q[i + 2]; r[j++] = q[i + 3]; } return r; };
+  o.tb = tri(o.qb); o.th = tri(o.qh); o.tf = tri(o.qf); o.ts = tri(o.sq); o.ta = tri(o.qa); o.B = {}; HUMAN.bones.forEach((n, i) => o.B[n] = i); return o;
+})();
+const QZ = 1 / 16000;
+// 정점 위치(이어 붙은 메쉬)에서 법선을 구한다
+function weldNormals(P, idx) {
+  const N = new Float32Array(P.length);
+  for (let i = 0; i < idx.length; i += 3) { const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const k of [a, b, c]) { N[k] += x; N[k + 1] += y; N[k + 2] += z; } }
+  for (let i = 0; i < N.length; i += 3) { const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1; N[i] /= l; N[i + 1] /= l; N[i + 2] /= l; } return N;
 }
-function placeSegQ(m, a, b, r, qPar, down) {
-  m.position.addVectors(a, b).multiplyScalar(.5); transportQ(qPar, down, a, b, m.quaternion);
-  m.scale.set(r, Math.max(a.distanceTo(b), .001), r);
-}
-function placeSeg(m, a, b, r) {
-  m.position.addVectors(a, b).multiplyScalar(.5);
-  _d.subVectors(b, a); const L = _d.length();
-  if (L > 1e-5) m.quaternion.setFromUnitVectors(UPV, _d.multiplyScalar(1 / L));
-  m.scale.set(r, Math.max(L, .001), r);
-}
+function pick3(A, ref) { const r = new Float32Array(ref.length * 3); for (let i = 0; i < ref.length; i++) { const k = ref[i] * 3; r[i * 3] = A[k]; r[i * 3 + 1] = A[k + 1]; r[i * 3 + 2] = A[k + 2]; } return r; }
+function pick4(A, ref, T) { const r = new T(ref.length * 4); for (let i = 0; i < ref.length; i++) for (let j = 0; j < 4; j++) r[i * 4 + j] = A[ref[i] * 4 + j]; return r; }
+const _bq = new QT(), _bq2 = new QT(), _bu = new V3(), _bv = new V3(), _bw = new V3(), _bc = new V3(), _bd = new V3(), _be = new V3(), _bz = new V3();
+// 부모 회전 qp를 이어 받아 바인드 방향 d0이 지금 방향 d를 향하게 하는 최소 회전
+function swingQ(qp, d0, d, out) { _bu.copy(d0).applyQuaternion(qp); _bq.setFromUnitVectors(_bu, d); return out.copy(_bq).multiply(qp); }
+function twistQ(q, d, a, out) { _bq.setFromAxisAngle(d, a); return out.copy(_bq).multiply(q); }
+// 축 d 둘레로 벡터 a가 c를 향하려면 돌아야 하는 각
+function axAng(d, a, c) { const x = _bv.copy(a).addScaledVector(d, -a.dot(d)), y = _bw.copy(c).addScaledVector(d, -c.dot(d)); return Math.atan2(_be.crossVectors(x, y).dot(d), x.dot(y)); }
+const DFOOT = new V3(0, -.152, .9884); // 딛고 선 발의 발목→발끝 방향(발목 높이 7cm, 발끝 5cm)
 
 class Mannequin {
   constructor(scene, col, idx) {
-    // 색은 sRGB로 적고 선형으로 바꿔 넣는다(r128은 hex를 선형 값으로 받아 그대로 쓰면 밝게 뜬다). 두 선수 피부색을 다르게 해 엉켜도 구분된다
-    const lin = h => new THREE.Color(h).convertSRGBToLinear();
-    this.skinBase = lin(idx ? 0xd9ab8a : 0xa8734f); this.hurt = lin(0xb0483c);
-    const skin = this.skin = new THREE.MeshStandardMaterial({ color: this.skinBase.clone(), roughness: .62, metalness: 0 });
-    const headM = this.headM = skin.clone();
-    const joint = skin.clone(); joint.color.multiplyScalar(.93);
-    const team = new THREE.MeshStandardMaterial({ color: lin(col), roughness: .55 });
-    const gloveM = new THREE.MeshStandardMaterial({ color: lin(0x141414), roughness: .38, metalness: .05 });
-    const hairM = new THREE.MeshStandardMaterial({ color: lin(idx ? 0x3a2a1e : 0x17110d), roughness: .85 });
-    this.g = new THREE.Group(); scene.add(this.g);
-    const M = (geo, mat, headLayer) => {
-      const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; this.g.add(m);
-      if (headLayer) m.layers.set(1 + idx);
-      return m;
-    };
-    // 머리: 짧은 머리카락(머리 위·뒤를 덮는 조금 큰 타원체), 코, 귀. 예전 마네킹의 검은 눈띠 대신 코·귀로 얼굴 방향이 보인다
-    this.head = M(GEO.sph, headM, 1); this.hair = M(GEO.sph, hairM, 1); this.nose = M(GEO.sph, headM, 1); this.ear = [M(GEO.sph, headM, 1), M(GEO.sph, headM, 1)];
-    const eyeM = new THREE.MeshStandardMaterial({ color: lin(0x0d0b0a), roughness: .3 }), browM = hairM;
-    this.eye = [M(GEO.sph, eyeM, 1), M(GEO.sph, eyeM, 1)]; this.brow = [M(GEO.box, browM, 1), M(GEO.box, browM, 1)]; // 눈과 눈썹
-    this.neck = M(GEO.cyl, skin, 1);
-    this.chest = M(GEO.sph, skin); this.abd = M(GEO.sph, skin); this.pelv = M(GEO.sph, team);
-    this.pec = [M(GEO.sph, skin), M(GEO.sph, skin)]; this.trap = M(GEO.sph, skin); // 가슴 근육 두 개와 목 뒤 승모근
-    this.shJ = [M(GEO.sph, skin), M(GEO.sph, skin)];
-    this.ua = [M(GEO.ua, skin), M(GEO.ua, skin)]; this.elJ = [M(GEO.sph, joint), M(GEO.sph, joint)];
-    this.fa = [M(GEO.fa, skin), M(GEO.fa, skin)]; this.glove = [M(GEO.sph, gloveM), M(GEO.sph, gloveM)];
-    this.cuff = [M(GEO.cyl, team), M(GEO.cyl, team)]; // 글러브 손목 띠(팀 색)
-    this.th = [M(GEO.th, skin), M(GEO.th, skin)]; this.shorts = [M(GEO.shorts, team), M(GEO.shorts, team)]; this.team = team;
-    this.belt = M(GEO.cyl, new THREE.MeshStandardMaterial({ color: lin(0x111214), roughness: .6 })); // 허리 밴드
-    this.knJ = [M(GEO.sph, joint), M(GEO.sph, joint)]; this.shin = [M(GEO.shin, skin), M(GEO.shin, skin)];
-    this.foot = [M(GEO.foot, skin), M(GEO.foot, skin)];
-    this.qP = new QT(); this.qA = new QT(); this.qC = new QT(); this.qH = new QT();
-    // 멍: 부위마다 피부 재질을 따로 두고 맞은 만큼 붉은 보라색으로, 관절 과부하는 무릎·팔꿈치가 붉게 부어 보인다
-    const cl = m => m.clone();
-    this.bm = [cl(skin), cl(skin), cl(skin), cl(skin), cl(skin)];
-    this.chest.material = this.abd.material = this.pec[0].material = this.pec[1].material = this.trap.material = this.bm[0];
-    for (let i = 0; i < 2; i++) { this.th[i].material = this.shin[i].material = this.bm[1 + i]; this.ua[i].material = this.fa[i].material = this.bm[3 + i]; }
-    this.jm = [cl(joint), cl(joint), cl(joint), cl(joint)];
-    for (let i = 0; i < 2; i++) { this.knJ[i].material = this.jm[i]; this.elJ[i].material = this.jm[2 + i]; }
-    for (const m of [...this.knJ, ...this.elJ]) m.visible = false;
-    this.jBase = joint.color.clone(); this.bruiseC = lin(0x5e3550); this.swellC = lin(0xa8402f);
-    this._inj = ''; this.kS = [1, 1];
+    // 색은 sRGB로 적고 선형으로 바꿔 넣는다(r128은 hex를 선형 값으로 받아 그대로 쓰면 밝게 뜬다)
+    const lin = h => new THREE.Color(h).convertSRGBToLinear(), md = HUMAN.meta[idx % 2], H = HM, sfx = idx % 2;
+    this.g = new THREE.Group(); scene.add(this.g); this.idx = idx;
+    const vec = a => new V3(a[0], a[1], a[2]), BJ = {}; for (const k in md.j) BJ[k] = vec(md.j[k]);
+    this.BJ = BJ; const dir = (a, b) => new V3().subVectors(BJ[b], BJ[a]).normalize();
+    const nm = HUMAN.bones, bp = { pelv: BJ.PEL, abd: new V3().lerpVectors(BJ.PEL, BJ.CHE, .45), chest: BJ.CHE, neck: BJ.CHE, head: BJ.HEAD };
+    for (const s of '01') Object.assign(bp, { ['sh' + s]: BJ['SH' + s], ['uaT' + s]: BJ['SH' + s], ['ua' + s]: BJ['SH' + s], ['el' + s]: BJ['EL' + s], ['fa' + s]: BJ['EL' + s], ['faT' + s]: BJ['EL' + s], ['hand' + s]: BJ['WR' + s], ['hip' + s]: BJ['HIP' + s], ['thT' + s]: BJ['HIP' + s], ['th' + s]: BJ['HIP' + s], ['kn' + s]: BJ['KN' + s], ['shin' + s]: BJ['KN' + s], ['foot' + s]: BJ['FT' + s], ['toe' + s]: BJ['BALL' + s] });
+    this.b = {}; const bones = nm.map(n => { const b = new THREE.Bone(); b.position.copy(bp[n]); this.g.add(b); this.b[n] = b; return b; });
+    const inv = nm.map(n => new THREE.Matrix4().makeTranslation(-bp[n].x, -bp[n].y, -bp[n].z));
+    this.skel = new THREE.Skeleton(bones, inv);
+    this.L = [0, 1].map(i => { const v = k => vec(md.m[k + i]).normalize(), x = new V3(-1, 0, i ? -.12 : .12).normalize();
+      const o = { ua: dir('SH' + i, 'EL' + i), fa: dir('EL' + i, 'WR' + i), th: dir('HIP' + i, 'KN' + i), sn: dir('KN' + i, 'FT' + i), elA: v('el'), knA: x, hd: v('hd'), tb: v('hs').multiplyScalar(-1), pn: v('hn') };
+      o.psi = axAng(o.fa, o.tb, new V3().crossVectors(o.elA, o.fa)); return o; });
+    this.nk0 = dir('CHE', 'HEAD'); this.tw = [null, null, null, null];
+    // ---- 피부: 몸·손·머리가 정점을 함께 쓴다(면만 나눔). 머리는 1인칭 때 숨기려고 따로 둔 층에 넣는다
+    const P = new Float32Array(H['p' + sfx].length); for (let i = 0; i < P.length; i++) P[i] = H['p' + sfx][i] * QZ;
+    const N = weldNormals(P, H.ta), A = { position: new THREE.BufferAttribute(pick3(P, H.ref), 3), normal: new THREE.BufferAttribute(pick3(N, H.ref), 3), skinIndex: new THREE.BufferAttribute(pick4(H.wi, H.ref, Uint8Array), 4), skinWeight: new THREE.BufferAttribute(pick4(H.ww, H.ref, Uint8Array), 4, true), uv: new THREE.BufferAttribute(new Uint16Array(H.uv), 2, true) };
+    this.P = P; this.colA = A.color = new THREE.BufferAttribute(new Float32Array(H.ref.length * 3).fill(1), 3);
+    const tex = new THREE.Texture(); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4; const im = new Image(); im.onload = () => { tex.image = im; tex.needsUpdate = true; }; im.src = 'data:image/jpeg;base64,' + HUMAN.tex[sfx];
+    const skin = this.skin = new THREE.MeshStandardMaterial({ map: tex, roughness: .56, metalness: 0, vertexColors: true, skinning: true });
+    // 머리카락·눈썹·수염(어두운 텍셀)은 무광으로: 피부와 같은 윤기면 머리가 플라스틱 모자처럼 번들거렸다
+    skin.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(1., roughnessFactor, smoothstep(.02, .16, dot(texture2D(map, vUv).rgb, vec3(.5))));'); };
+    const mk = (attr, index, mat, head) => { const G = new THREE.BufferGeometry(); for (const k in attr) G.setAttribute(k, attr[k]); G.setIndex(new THREE.BufferAttribute(index, 1)); const m = new THREE.SkinnedMesh(G, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; if (head) m.layers.set(1 + idx); this.g.add(m); m.bind(this.skel, new THREE.Matrix4()); return m; };
+    this.body = mk(A, H.tb, skin); this.hands = mk(A, H.th, skin); this.head = mk(A, H.tf, skin, 1); this.gl = [[], []];
+    // ---- 반바지
+    const Ps = new Float32Array(H['s' + sfx].length); for (let i = 0; i < Ps.length; i++) Ps[i] = H['s' + sfx][i] * QZ;
+    const ws = new Uint16Array(H.ts.length); for (let i = 0; i < ws.length; i++) ws[i] = H.sref[H.ts[i]];
+    const uvS = new Float32Array(H.suv.length); for (let i = 0; i < uvS.length; i++) uvS[i] = H.suv[i] / 30000;
+    this.team = new THREE.MeshStandardMaterial({ map: shortsTex(col), roughness: .62, side: THREE.DoubleSide, skinning: true });
+    this.shorts = mk({ position: new THREE.BufferAttribute(pick3(Ps, H.sref), 3), normal: new THREE.BufferAttribute(pick3(weldNormals(Ps, ws), H.sref), 3), skinIndex: new THREE.BufferAttribute(pick4(H.si, H.sref, Uint8Array), 4), skinWeight: new THREE.BufferAttribute(pick4(H.sw, H.sref, Uint8Array), 4, true), uv: new THREE.BufferAttribute(uvS, 2) }, H.ts, this.team);
+    // ---- 글러브: 손 뼈에 그대로 붙는다. 국소 축(주먹 앞, 손바닥, 엄지)을 바인드 자세의 손 방향으로 옮긴다
+    for (const kb of [0, 1]) { const g = kb ? 'gb' : 'gm', leather = kb ? lin(col) : lin(0x17181a), strap = kb ? lin(0xe9e6df) : lin(col), gm = new THREE.MeshStandardMaterial({ roughness: kb ? .34 : .5, vertexColors: true });
+    for (let i = 0; i < 2; i++) {
+      const l = this.L[i], d = l.hd, p = _bu.copy(l.pn).addScaledVector(d, -l.pn.dot(d)).normalize().clone(), t = new V3().crossVectors(d, p); if (t.dot(l.tb) < 0) t.multiplyScalar(-1);
+      const flip = _bv.crossVectors(d, p).dot(t) < 0, q = H[g + 'p'], nn = H[g + 'n'], ii = H[g + 'i'], z = H[g + 'z'], n = z.length, gp = new Float32Array(n * 3), gn = new Float32Array(n * 3), gc = new Float32Array(n * 3);
+      for (let k = 0; k < n; k++) { const a = q[k * 3] * QZ, b = q[k * 3 + 1] * QZ, c = q[k * 3 + 2] * QZ, x = nn[k * 3] / 127, y = nn[k * 3 + 1] / 127, w = nn[k * 3 + 2] / 127, cc = z[k] ? strap : leather;
+        gp[k * 3] = d.x * a + p.x * b + t.x * c; gp[k * 3 + 1] = d.y * a + p.y * b + t.y * c; gp[k * 3 + 2] = d.z * a + p.z * b + t.z * c; gn[k * 3] = d.x * x + p.x * y + t.x * w; gn[k * 3 + 1] = d.y * x + p.y * y + t.y * w; gn[k * 3 + 2] = d.z * x + p.z * y + t.z * w; gc[k * 3] = cc.r; gc[k * 3 + 1] = cc.g; gc[k * 3 + 2] = cc.b; }
+      const ix = new Uint16Array(ii); if (flip) for (let k = 0; k < ix.length; k += 3) { const s = ix[k + 1]; ix[k + 1] = ix[k + 2]; ix[k + 2] = s; }
+      const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(gp, 3)); G.setAttribute('normal', new THREE.BufferAttribute(gn, 3)); G.setAttribute('color', new THREE.BufferAttribute(gc, 3)); G.setIndex(new THREE.BufferAttribute(ix, 1));
+      const m = new THREE.Mesh(G, gm); m.castShadow = m.receiveShadow = true; this.b['hand' + i].add(m); this.gl[kb].push(m);
+    } }
+    for (let i = 0; i < 2; i++) { // 눈알
+      const eg = new THREE.SphereGeometry(md.m.eyeRad, 18, 16); eg.rotateX(PI / 2); const em = new THREE.Mesh(eg, new THREE.MeshStandardMaterial({ map: eyeTex(idx), roughness: .12 })); em.position.set(md.m.eyeC[0] * (i ? -1 : 1), md.m.eyeC[1], md.m.eyeC[2]).sub(BJ.HEAD); em.layers.set(1 + idx); this.b.head.add(em);
+    }
+    // ---- 멍: 정점마다 부위 무게를 미리 구해 두고 다칠 때만 색을 다시 칠한다
+    const nv = P.length / 3, B = H.B, R = this.reg = new Float32Array(nv * 9), hc = BJ.HEAD, ec = md.m.eyeC;
+    const grp = {}; const put = (n, k) => grp[B[n]] = k; for (const n of ['abd', 'chest']) put(n, 0); for (let i = 0; i < 2; i++) { for (const n of ['hip', 'thT', 'th', 'shin']) put(n + i, 1 + i); for (const n of ['sh', 'uaT', 'ua', 'fa', 'faT']) put(n + i, 3 + i); put('kn' + i, 5 + i); put('el' + i, 7 + i); }
+    this.fm = new Float32Array(nv);
+    for (let v = 0; v < nv; v++) { const x = P[v * 3], y = P[v * 3 + 1], zz = P[v * 3 + 2], blot = .55 + .45 * Math.sin(x * 47 + 1.3 * Math.sin(y * 31)) * Math.sin(y * 39 + 1.7 * Math.sin(zz * 43)); let hw = 0;
+      for (let j = 0; j < 4; j++) { const w = H.ww[v * 4 + j] / 255, k = grp[H.wi[v * 4 + j]]; if (H.wi[v * 4 + j] === B.head) hw = w; if (k == null) continue; if (k >= 5) { R[v * 9 + k] += w; R[v * 9 + k - (k > 6 ? 4 : 4)] += w * blot; } else R[v * 9 + k] += w * blot; }
+      if (hw > .5 && zz > hc.z + .02) { const f = (cx, cy, r) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (r * r)), s = idx ? 1 : -1; this.fm[v] = clamp(.95 * f(s * (ec[0] + .012), ec[1] - .012, .026) + .6 * f(-s * ec[0], ec[1] - .03, .024) + .45 * f(0, ec[1] - .042, .016) + .5 * f(-s * .03, ec[1] - .085, .02) + .12, 0, 1); } }
+    this.bruiseC = [.62, .36, .47]; this.swellC = [1, .42, .36]; this.hurtC = [.86, .34, .32]; this._inj = ''; this._hd = 0; this.br = [0, 0, 0, 0, 0, 0, 0, 0, 0]; this.setMode(0);
+  }
+  // 킥복싱은 권투 글러브(안의 손은 그리지 않는다), MMA는 손가락이 나온 오픈 핑거 글러브
+  setMode(kb) { this.hands.visible = !kb; this.gl[0].forEach(m => m.visible = !kb); this.gl[1].forEach(m => m.visible = !!kb); }
+  paint() {
+    const n = this.P.length / 3, c = this._pc || (this._pc = new Float32Array(n * 3)), b = this.br, R = this.reg, bc = this.bruiseC, sc = this.swellC, hc = this.hurtC;
+    for (let v = 0; v < n; v++) { let w = 0, s = 0; for (let k = 0; k < 5; k++) w += R[v * 9 + k] * b[k]; for (let k = 5; k < 9; k++) s += R[v * 9 + k] * b[k]; const h = this.fm[v] * this._hd;
+      for (let k = 0; k < 3; k++) c[v * 3 + k] = (1 - w + w * bc[k]) * (1 - s + s * sc[k]) * (1 - h + h * hc[k]); }
+    const A = this.colA.array, ref = HM.ref; for (let i = 0; i < ref.length; i++) { const k = ref[i] * 3; A[i * 3] = c[k]; A[i * 3 + 1] = c[k + 1]; A[i * 3 + 2] = c[k + 2]; } this.colA.needsUpdate = true;
   }
   setInjury(inj) {
-    const k = inj.br.map(v => v | 0).join() + '|' + inj.jt.map(v => v | 0).join(); if (k === this._inj) return; this._inj = k;
-    for (let i = 0; i < 5; i++) this.bm[i].color.copy(this.skinBase).lerp(this.bruiseC, clamp(inj.br[i] / 100, 0, 1) * .75);
-    const jt = inj.jt;
-    for (let i = 0; i < 2; i++) {
-      this.jm[i].color.copy(this.jBase).lerp(this.swellC, clamp((jt[i] - 20) / 80, 0, 1));
-      this.jm[2 + i].color.copy(this.jBase).lerp(this.swellC, clamp((Math.max(jt[2 + i], jt[4 + i]) - 20) / 80, 0, 1));
-      // 관절 구는 다쳐서 붓기 시작할 때만 보인다(스키닝으로 무릎·팔꿈치가 이어진 뒤엔 멀쩡한 관절에 공이 튀어나와 나무 인형처럼 보였다)
-      this.knJ[i].visible = jt[i] > 25; this.elJ[i].visible = Math.max(jt[2 + i], jt[4 + i]) > 25;
-      this.kS[i] = 1 + .25 * clamp((jt[i] - 40) / 60, 0, 1);
-    }
+    const k = inj.br.map(v => v / 4 | 0).join() + '|' + inj.jt.map(v => v / 4 | 0).join(); if (k === this._inj) return; this._inj = k; const jt = inj.jt;
+    for (let i = 0; i < 5; i++) this.br[i] = clamp(inj.br[i] / 100, 0, 1) * .95;
+    for (let i = 0; i < 2; i++) { this.br[5 + i] = clamp((jt[i] - 20) / 80, 0, 1); this.br[7 + i] = clamp((Math.max(jt[2 + i], jt[4 + i]) - 20) / 80, 0, 1); }
+    this.paint();
   }
-  setDamage(head) { this.headM.color.copy(this.skinBase).lerp(this.hurt, clamp((100 - head) / 100, 0, 1) * .65); }
+  setDamage(head) { const h = Math.round(clamp((100 - head) / 100, 0, 1) * 25) / 25; if (h === this._hd) return; this._hd = h; this.paint(); }
   update(Jt) {
-    const up = _b.subVectors(Jt[J.CHE], Jt[J.PEL]);
-    const qP = frameXY(_a.subVectors(Jt[J.HIPL], Jt[J.HIPR]), up, this.qP);
-    const qC = frameXY(_a.subVectors(Jt[J.SHL], Jt[J.SHR]), up, this.qC);
-    const cx = _x.clone();
-    const qH = frameZX(_a.subVectors(Jt[J.NOSE], Jt[J.HEAD]), cx, this.qH);
-    const S = (m, p, q, sx, sy, sz) => { m.position.copy(p); m.quaternion.copy(q); m.scale.set(sx, sy, sz); };
-    S(this.pelv, Jt[J.PEL], qP, .175, .13, .125);
-    this.pelv.position.add(_a.set(0, -.02, 0).applyQuaternion(qP));
-    S(this.belt, Jt[J.PEL], qP, .16, .03, .116); this.belt.position.add(_a.set(0, .07, -.004).applyQuaternion(qP));
-    // 배는 골반과 가슴 방향의 중간으로 둔다(스키닝의 중간 척추 뼈). 가슴 방향 그대로 두고 두 뼈를 직접 섞으면 상체를 틀 때 허리가 꺾이고 가늘어져 몸이 휘어 보였다
-    S(this.abd, _a.lerpVectors(Jt[J.PEL], Jt[J.CHE], .45), this.qA.copy(qP).slerp(qC, .55), .158, .17, .118);
-    S(this.chest, Jt[J.CHE], qC, .2, .155, .125);
-    this.chest.position.add(_a.set(0, -.1, .01).applyQuaternion(qC));
-    for (let i = 0; i < 2; i++) { S(this.pec[i], Jt[J.CHE], qC, .088, .05, .03); this.pec[i].position.add(_a.set(i ? -.068 : .068, -.06, .098).applyQuaternion(qC)); }
-    S(this.trap, Jt[J.CHE], qC, .13, .06, .07); this.trap.position.add(_a.set(0, .01, -.035).applyQuaternion(qC));
-    placeSeg(this.neck, Jt[J.CHE], Jt[J.HEAD], .052);
-    S(this.head, Jt[J.HEAD], qH, .105, .125, .113);
-    S(this.hair, Jt[J.HEAD], qH, .109, .118, .112); this.hair.position.add(_a.set(0, .022, -.012).applyQuaternion(qH));
-    S(this.nose, Jt[J.HEAD], qH, .016, .026, .022); this.nose.position.add(_a.set(0, -.012, .108).applyQuaternion(qH));
+    const b = this.b, up = _bz.subVectors(Jt[J.CHE], Jt[J.PEL]), S = (n, p, q) => { const o = b[n]; o.position.copy(p); if (q) o.quaternion.copy(q); };
+    frameXY(_a.subVectors(Jt[J.HIPL], Jt[J.HIPR]), up, b.pelv.quaternion); frameXY(_a.subVectors(Jt[J.SHL], Jt[J.SHR]), up, b.chest.quaternion);
+    const qP = b.pelv.quaternion, qC = b.chest.quaternion; _bc.set(1, 0, 0).applyQuaternion(qC); frameZX(_a.subVectors(Jt[J.NOSE], Jt[J.HEAD]), _bc, b.head.quaternion);
+    S('pelv', Jt[J.PEL]); S('chest', Jt[J.CHE]); S('head', Jt[J.HEAD]);
+    b.abd.position.lerpVectors(Jt[J.PEL], Jt[J.CHE], .45); b.abd.quaternion.copy(qP).slerp(qC, .5);
+    _bq2.copy(qC).slerp(b.head.quaternion, .5); S('neck', Jt[J.CHE]); swingQ(_bq2, this.nk0, _bd.subVectors(Jt[J.HEAD], Jt[J.CHE]).normalize(), b.neck.quaternion);
+    // 비틀림 각은 앞 프레임 값에서 이어 간다. 팔꿈치·무릎이 거의 펴지면 접히는 면을 알 수 없어 그대로 둔다
+    // 각은 ±π 안에서만 다룬다: 이어 붙여 쌓으면 한 바퀴를 넘어 절반만 도는 뼈가 180° 어긋나고 허벅지가 사탕 껍질처럼 꼬였다
+    const tws = (k, t, w, m) => { t = clamp(t, -m, m); if (this.tw[k] == null) return this.tw[k] = t; return this.tw[k] += clamp((t - this.tw[k]) * w, -.7, .7); };
     for (let i = 0; i < 2; i++) {
-      S(this.eye[i], Jt[J.HEAD], qH, .011, .008, .006); this.eye[i].position.add(_a.set(i ? -.036 : .036, .016, .102).applyQuaternion(qH));
-      S(this.brow[i], Jt[J.HEAD], qH, .03, .007, .008); this.brow[i].position.add(_a.set(i ? -.036 : .036, .034, .1).applyQuaternion(qH));
+      const l = this.L[i], sh = Jt[SH_IDX[i]], el = Jt[EL_IDX[i]], ha = Jt[HA_IDX[i]], du = _a.subVectors(el, sh).normalize(), df = _b.subVectors(ha, el).normalize();
+      const Qs = _hq1; swingQ(qC, l.ua, du, Qs); const cx = _bc.crossVectors(du, df), sn = cx.length(), w = sstep(clamp((sn - .06) / .3, 0, 1)), a0 = _bd.copy(l.elA).applyQuaternion(Qs), ph = tws(i, w > 0 ? axAng(du, a0, cx) : 0, this.tw[i] == null ? 1 : w, 2.4);
+      twistQ(Qs, du, ph * .5, b['uaT' + i].quaternion); twistQ(Qs, du, ph, b['ua' + i].quaternion); const qU = b['ua' + i].quaternion;
+      b['sh' + i].quaternion.copy(qC).slerp(b['uaT' + i].quaternion, .5); S('sh' + i, sh); S('uaT' + i, sh); S('ua' + i, sh);
+      const qF = b['fa' + i].quaternion; swingQ(qU, l.fa, df, qF); b['el' + i].quaternion.copy(qU).slerp(qF, .5); S('el' + i, el); S('fa' + i, el); S('faT' + i, el);
+      // 주먹: 팔을 굽히면 엄지가 위(위팔 쪽), 곧게 뻗으면 손등이 위로 돌아간다
+      const th = Math.acos(clamp(du.dot(df), -1, 1)), psi = l.psi + (i ? -1 : 1) * (.25 + 1.05 * (1 - sstep((th - .45) / 1.1)));
+      twistQ(qF, df, psi * .5, b['faT' + i].quaternion); twistQ(qF, df, psi, _hq2); const wr = _bd.subVectors(this.BJ['WR' + i], this.BJ['EL' + i]).applyQuaternion(qF).add(el); swingQ(_hq2, l.hd, df, b['hand' + i].quaternion); b['hand' + i].position.copy(wr);
+      // 다리
+      const hp = Jt[HIP_IDX[i]], kn = Jt[KN_IDX[i]], ft = Jt[FT_IDX[i]], toe = Jt[TOE_IDX[i]], dt = _a.subVectors(kn, hp).normalize(), ds = _b.subVectors(ft, kn).normalize();
+      swingQ(qP, l.th, dt, Qs); const ff = _hv1.subVectors(toe, ft).normalize(), kx = _bc.crossVectors(ds, dt), kl = kx.length(), kw = sstep(clamp((kl - .08) / .3, 0, 1)), alt = _hv2.crossVectors(ff, _hv3.copy(dt).negate()).normalize();
+      kx.multiplyScalar(kw / (kl || 1)).addScaledVector(alt, 1 - kw); const kp = tws(2 + i, axAng(dt, _bd.copy(l.knA).applyQuaternion(Qs), kx), .6, 1.9);
+      twistQ(Qs, dt, kp * .5, b['thT' + i].quaternion); twistQ(Qs, dt, kp, b['th' + i].quaternion); const qT = b['th' + i].quaternion; b['hip' + i].quaternion.copy(qP).slerp(b['thT' + i].quaternion, .5); S('hip' + i, hp); S('thT' + i, hp); S('th' + i, hp);
+      const qS = b['shin' + i].quaternion; swingQ(qT, l.sn, ds, qS); b['kn' + i].quaternion.copy(qT).slerp(qS, .5); S('kn' + i, kn); S('shin' + i, kn);
+      // 발: 바닥 가까이에서는 발바닥이 바닥을 향하고, 공중에서는 정강이를 따른다. 뒤꿈치가 들리면 발가락은 바닥에 남아 꺾인다
+      const gw = 1 - sstep((ft.y - .12) / .14), qO = b['foot' + i].quaternion; swingQ(qS, DFOOT, ff, qO);
+      if (gw > 0 && Math.abs(ff.y) < .97) { const x = _hv2.crossVectors(UPV, ff).normalize(), y = _hv3.crossVectors(ff, x); _m4.makeBasis(x, y, ff); _hq2.setFromRotationMatrix(_m4).multiply(FOOTI); qO.slerp(_hq2, gw); }
+      S('foot' + i, ft); const bl = b['toe' + i]; bl.position.subVectors(this.BJ['BALL' + i], this.BJ['FT' + i]).applyQuaternion(qO).add(ft);
+      const pt = Math.asin(clamp(-ff.y, -1, 1)) - .1526, fx = clamp(pt, 0, 1) * (1 - sstep((bl.position.y - .06) / .09)); bl.quaternion.copy(qO); if (fx > 0) bl.quaternion.multiply(_bq.setFromAxisAngle(XV, -fx));
     }
-    for (let i = 0; i < 2; i++) { S(this.ear[i], Jt[J.HEAD], qH, .014, .03, .02); this.ear[i].position.add(_a.set(i ? -.102 : .102, 0, -.005).applyQuaternion(qH)); }
-    for (let i = 0; i < 2; i++) {
-      const sh = Jt[SH_IDX[i]], el = Jt[EL_IDX[i]], ha = Jt[HA_IDX[i]];
-      this.shJ[i].position.copy(sh); this.shJ[i].scale.setScalar(.066);
-      placeSegQ(this.ua[i], sh, el, .054, qC, true); this.elJ[i].position.copy(el); this.elJ[i].scale.setScalar(.042); // 팔다리 끝 굵기에 맞춘 관절 구(더 크면 나무 인형처럼 공이 튀어나와 보였다)
-      placeSegQ(this.fa[i], el, ha, .047, this.ua[i].quaternion, false); placeSeg(this.cuff[i], _b.lerpVectors(el, ha, .8), ha, .043);
-      _a.subVectors(ha, el).normalize();
-      this.glove[i].position.copy(ha).addScaledVector(_a, .015);
-      this.glove[i].quaternion.setFromUnitVectors(ZV, _a); this.glove[i].scale.set(.062, .06, .078);
-      const hp = Jt[HIP_IDX[i]], kn = Jt[KN_IDX[i]], ft = Jt[FT_IDX[i]], toe = Jt[TOE_IDX[i]];
-      placeSegQ(this.th[i], hp, kn, .08, qP, true);
-      placeSeg(this.shorts[i], hp, _b.lerpVectors(hp, kn, .5), .09);
-      this.knJ[i].position.copy(kn); this.knJ[i].scale.setScalar(.052 * this.kS[i]);
-      placeSegQ(this.shin[i], kn, ft, .058, this.th[i].quaternion, false);
-      const fm = this.foot[i];
-      fm.position.lerpVectors(ft, toe, .4);
-      _a.subVectors(toe, ft); _b.subVectors(kn, ft).cross(_a);
-      if (_b.lengthSq() < 1e-8) _b.copy(XV);
-      frameZX(_a, _b, fm.quaternion);
-      fm.position.addScaledVector(_y, -.022);
-      fm.scale.set(.046, .055, .118);
-    }
-    if (!this.sk) this.buildSkin(Jt);
-    for (const [bn, m] of this.sk.map) { bn.position.copy(m.position); bn.quaternion.copy(m.quaternion); bn.scale.copy(m.scale); }
-  }
-  // 몸통·팔다리 피부를 스키닝 메시 하나로 합친다. 조각마다 위치를 계산하는 건 그대로 두고(보이지 않는 틀), 그 틀을 뼈로 쓴다.
-  // 팔다리 양 끝 30%는 이웃 뼈와 반반까지 섞어 관절이 끊기지 않고 휜다. 배는 위는 몸통, 아래는 골반을 따른다.
-  // 멍 색은 예전처럼 부위별 재질(몸통·다리 둘·팔 둘)을 그룹으로 나눠 쓴다
-  buildSkin(Jt) {
-    this.g.updateMatrixWorld(true);
-    const B = { chest: this.chest, pelv: this.pelv, abd: this.abd, ua0: this.ua[0], ua1: this.ua[1], fa0: this.fa[0], fa1: this.fa[1], th0: this.th[0], th1: this.th[1], sh0: this.shin[0], sh1: this.shin[1] };
-    const names = Object.keys(B), bi = {}; names.forEach((n, i) => bi[n] = i);
-    const bones = names.map(n => { const b = new THREE.Bone(), m = B[n]; b.position.copy(m.position); b.quaternion.copy(m.quaternion); b.scale.copy(m.scale); this.g.add(b); return b; });
-    this.g.updateMatrixWorld(true);
-    const ss = y => sstep(clamp(y, 0, 1));
-    const end = (self, prox, dist) => y => { const p = prox ? .5 * ss((-.2 - y) / .3) : 0, d = dist ? .5 * ss((y - .2) / .3) : 0; return [[self, 1 - p - d], [prox, p], [dist, d]]; };
-    const P = [ // [틀 메시, 그룹, 무게(국소 y → [[뼈, 무게]])]
-      [this.chest, 0, () => [['chest', 1]]], [this.pec[0], 0, () => [['chest', 1]]], [this.pec[1], 0, () => [['chest', 1]]], [this.trap, 0, () => [['chest', 1]]],
-      [this.abd, 0, y => { const c = .5 * ss((y - .35) / .6), p = .5 * ss((-.35 - y) / .6); return [['abd', 1 - c - p], ['chest', c], ['pelv', p]]; }]
-    ];
-    // 반바지는 넓적다리와 같은 무게로 섞는다(넓적다리 국소 높이로 잰다). 따로 굳어 있으면 다리를 들 때 허벅지 윗부분이 반바지를 뚫고 나왔다
-    for (let i = 0; i < 2; i++) P.push([this.shorts[i], 5, end('th' + i, 'pelv', 'sh' + i), this.th[i]]);
-    // 다리(엉덩이→무릎→발목)와 팔(어깨→팔꿈치→손목)은 한 줄기 관으로 만든다. 두 조각 관이 만나면 무릎·팔꿈치에 이음선이 보였다.
-    // 관의 고리는 각 뼈의 바인드 틀(비틀림을 이어 받은 틀)로 놓고, 관절 앞뒤 6cm에서 두 뼈 무게와 고리 방향을 부드럽게 넘긴다
-    const tube = (A, K, E, qa, qb, pa, pb, boneA, boneB, par, gid) => {
-      const L1 = A.distanceTo(K), L2 = K.distanceTo(E), N = 12, M = 14, rings = [], q = new QT(), X = new V3(), Z = new V3(), c = new V3();
-      const prof = (pr, u) => { let j = 0; while (j < pr.length - 2 && pr[j + 1][0] < u) j++; const [u0, r0] = pr[j], [u1, r1] = pr[j + 1]; return r0 + (r1 - r0) * clamp((u - u0) / (u1 - u0), 0, 1); };
-      for (let k = 0; k <= 2 * N; k++) {
-        const s = k <= N ? L1 * k / N : L1 + L2 * (k - N) / N, wb = ss((s - (L1 - .06)) / .12), wp = .5 * ss((-.2 - (Math.min(s, L1) / L1 - .5)) / .3); // 부모(골반·몸통) 쪽 섞기는 반바지와 같은 식이어야 허벅지가 반바지를 뚫지 않는다
-        if (k <= N) c.lerpVectors(A, K, k / N); else c.lerpVectors(K, E, (k - N) / N);
-        q.copy(qa).slerp(qb, wb); X.set(1, 0, 0).applyQuaternion(q); Z.set(0, 0, 1).applyQuaternion(q);
-        const r = k <= N ? prof(pa, k / N) : prof(pb, (k - N) / N);
-        rings.push({ c: c.clone(), X: X.clone(), Z: Z.clone(), r, w: [[boneA, (1 - wb) * (1 - wp)], [boneB, wb * (1 - wp)], [par, wp]] });
-      }
-      const G = new THREE.BufferGeometry(), gp = [], gi = [], W = [];
-      rings.forEach(R => { for (let m = 0; m < M; m++) { const a = m / M * TAU; gp.push(R.c.x + R.r * (Math.cos(a) * R.X.x + Math.sin(a) * R.Z.x), R.c.y + R.r * (Math.cos(a) * R.X.y + Math.sin(a) * R.Z.y), R.c.z + R.r * (Math.cos(a) * R.X.z + Math.sin(a) * R.Z.z)); W.push(R.w); } });
-      for (let k = 0; k < rings.length - 1; k++) for (let m = 0; m < M; m++) { const a = k * M + m, b = k * M + (m + 1) % M, c2 = a + M, d = b + M; gi.push(a, c2, b, b, c2, d); }
-      const ce = rings.length * M; const R = rings[rings.length - 1]; gp.push(R.c.x, R.c.y, R.c.z); W.push(R.w); // 끝(발목·손목) 마개
-      for (let m = 0; m < M; m++) gi.push((rings.length - 1) * M + m, ce, (rings.length - 1) * M + (m + 1) % M);
-      G.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); G.setIndex(gi); G.computeVertexNormals();
-      return { G, W, gid };
-    };
-    const tubes = [];
-    for (let i = 0; i < 2; i++) {
-      tubes.push(tube(Jt[HIP_IDX[i]], Jt[KN_IDX[i]], Jt[FT_IDX[i]], this.th[i].quaternion, this.shin[i].quaternion,
-        [[0, .08], [.25, .0776], [.6, .068], [.9, .056], [1, .0528]], [[0, .0528], [.14, .058], [.38, .0551], [.7, .0383], [1, .0302]], 'th' + i, 'sh' + i, 'pelv', 1 + i));
-      tubes.push(tube(Jt[SH_IDX[i]], Jt[EL_IDX[i]], Jt[HA_IDX[i]], this.ua[i].quaternion, this.fa[i].quaternion,
-        [[0, .0486], [.2, .054], [.45, .054], [.75, .0464], [1, .0415]], [[0, .0410], [.18, .047], [.4, .0423], [.75, .0338], [1, .031]], 'ua' + i, 'fa' + i, 'chest', 3 + i));
-      for (const m of [this.th[i], this.shin[i], this.ua[i], this.fa[i]]) m.visible = false;
-    }
-    for (const t of tubes) P.push([null, t.gid, null, null, t]);
-    P.sort((a, b) => a[1] - b[1]);
-    const pos = [], nor = [], si = [], sw = [], idx = [], groups = []; let vo = 0;
-    const v = new V3(), nm = new THREE.Matrix3();
-    const ri = new THREE.Matrix4(), v2 = new V3();
-    for (const [m, gid, wf, ref, tb] of P) {
-      if (tb) { // 관: 이미 바인드 자세의 월드 좌표, 무게도 정점마다 정해져 있다
-        const pa = tb.G.attributes.position, na = tb.G.attributes.normal, start = idx.length;
-        for (let k = 0; k < pa.count; k++) {
-          pos.push(pa.getX(k), pa.getY(k), pa.getZ(k)); nor.push(na.getX(k), na.getY(k), na.getZ(k));
-          const w = tb.W[k].filter(e => e[0] && e[1] > 1e-4).sort((a, b) => b[1] - a[1]).slice(0, 4), tw = w.reduce((s, e) => s + e[1], 0);
-          for (let j = 0; j < 4; j++) { si.push(w[j] ? bi[w[j][0]] : 0); sw.push(w[j] ? w[j][1] / tw : 0); }
-        }
-        for (let k = 0; k < tb.G.index.count; k++) idx.push(tb.G.index.getX(k) + vo);
-        vo += pa.count;
-        const last = groups[groups.length - 1]; if (last && last.m === gid) last.n += idx.length - start; else groups.push({ s: start, n: idx.length - start, m: gid });
-        continue;
-      }
-      const g = m.geometry, pa = g.attributes.position, na = g.attributes.normal, start = idx.length; nm.getNormalMatrix(m.matrixWorld); if (ref) ri.copy(ref.matrixWorld).invert();
-      for (let k = 0; k < pa.count; k++) {
-        v.fromBufferAttribute(pa, k); const ly = ref ? v2.copy(v).applyMatrix4(m.matrixWorld).applyMatrix4(ri).y : v.y; const w = wf(ly).filter(e => e[0] && e[1] > 1e-4).sort((a, b) => b[1] - a[1]).slice(0, 4);
-        const tw = w.reduce((s, e) => s + e[1], 0);
-        v.applyMatrix4(m.matrixWorld); pos.push(v.x, v.y, v.z);
-        v.fromBufferAttribute(na, k).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z);
-        for (let j = 0; j < 4; j++) { si.push(w[j] ? bi[w[j][0]] : 0); sw.push(w[j] ? w[j][1] / tw : 0); }
-      }
-      if (g.index) for (let k = 0; k < g.index.count; k++) idx.push(g.index.getX(k) + vo); else for (let k = 0; k < pa.count; k++) idx.push(k + vo);
-      vo += pa.count;
-      const last = groups[groups.length - 1]; if (last && last.m === gid) last.n += idx.length - start; else groups.push({ s: start, n: idx.length - start, m: gid });
-      m.visible = false;
-    }
-    const G = new THREE.BufferGeometry();
-    G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-    G.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); G.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
-    G.setIndex(idx); for (const gr of groups) G.addGroup(gr.s, gr.n, gr.m);
-    const mats = [...this.bm, this.team.clone()]; for (const mt of mats) mt.skinning = true; // 팀 색 재질은 골반·손목 띠(스키닝 아님)도 쓰므로 복제해 쓴다
-    const sm = new THREE.SkinnedMesh(G, mats); sm.castShadow = sm.receiveShadow = true; sm.frustumCulled = false;
-    this.g.add(sm); sm.updateMatrixWorld(true); sm.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
-    this.sk = { sm, map: bones.map((b, i) => [b, B[names[i]]]) };
   }
   visible(v) { this.g.visible = v; }
+}
+const _hq1 = new QT(), _hq2 = new QT(), _hv1 = new V3(), _hv2 = new V3(), _hv3 = new V3();
+const FOOTI = (() => { const x = new V3(1, 0, 0), y = new V3().crossVectors(DFOOT, x); return new QT().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, DFOOT)).invert(); })();
+// 반바지 무늬: 허리 밴드, 옆선, 밑단
+function shortsTex(col) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const x = c.getContext('2d'), h = '#' + new THREE.Color(col).getHexString(); x.fillStyle = h; x.fillRect(0, 0, 1024, 256);
+  for (const u of [256, 768]) { x.fillStyle = '#f2efe8'; x.fillRect(u - 34, 0, 68, 256); x.fillStyle = '#111316'; x.fillRect(u - 22, 0, 44, 256); }
+  x.fillStyle = '#111316'; x.fillRect(0, 0, 1024, 44); x.fillStyle = '#f2efe8'; x.fillRect(0, 40, 1024, 5); x.fillRect(0, 240, 1024, 6);
+  x.fillStyle = '#f2efe8'; x.font = '900 30px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('CAGE', 512, 21);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
+}
+function eyeTex(idx) {
+  const c = document.createElement('canvas'); c.width = 8; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256), A = a => a / 180; // 위 끝 = 앞쪽 극
+  const ir = idx % 2 ? ['#5b7380', '#2f4350'] : ['#4a2d18', '#24140a']; for (const [a, k] of [[0, '#050505'], [10, '#050505'], [12, ir[0]], [24, ir[0]], [28, ir[1]], [31, '#cfc7bf'], [50, '#d9d1c9'], [90, '#c79f95'], [180, '#a06a60']]) g.addColorStop(A(a), k);
+  x.fillStyle = g; x.fillRect(0, 0, 8, 256); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
 }
 
 // ---------- 래그돌 (위치 기반 동역학) ----------

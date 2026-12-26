@@ -8,3 +8,5 @@
 - 구조: `src/` 아래 util → input → audio → body(IK·마네킹·래그돌) → moves(기술 데이터) → fighter → grapple → ai → camera → game 순서로 로드된다.
 - 오프라인: GitHub Pages 판(https://01092420868a-lang.github.io/cage-mma/)을 인터넷이 될 때 한 번 열어 두면 `sw.js`가 게임 파일과 three.js를 기기에 저장해, 그 뒤로는 인터넷 없이도 CPU 대전이 된다. 크롬 메뉴의 '홈 화면에 추가'로 앱처럼 띄울 수 있다(`manifest.webmanifest`). 온라인 2인 대전은 인터넷이 필요하다.
 - 개발 기록: `DEVLOG.md`
+
+선수 메쉬는 [MakeHuman](https://github.com/makehumancommunity/makehuman) 기본 인체 메쉬(CC0)를 변형한 것이다. 만드는 방법은 `tools/human/README.md`에 있다.
