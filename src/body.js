@@ -622,7 +622,7 @@ function hipCone(P, h, k, sd, w) {
   t.copy(X).multiplyScalar(sd * bx).addScaledVector(Y, by).addScaledVector(Z, bz).multiplyScalar(L).add(P[h]);
   P[k].lerp(t, w);
 }
-const RAG_VMAX = 6, RAG_AMAX = 300; // 프레임 사이 이동 변화 한계(m/s²): 60fps에서 한 프레임 0.083m
+const RAG_VMAX = 6, RAG_AMAX = 240; // 프레임 사이 이동 변화 한계(m/s²): 60fps에서 한 프레임 0.067m
 const RAG_LEGJ = [J.KNL, J.FTL, J.TOEL, J.KNR, J.FTR, J.TOER];
 class Ragdoll {
   constructor() {
@@ -652,8 +652,8 @@ class Ragdoll {
       for (let i = 0; i < NJ; i++) { Vv[i].y -= 9.8 * h; Vv[i].multiplyScalar(.996); O[i].copy(P[i]); P[i].addScaledVector(Vv[i], h); }
       for (let it = 0; it < 6; it++) {
         for (const [a, b, L, k] of this.c) this._link(a, b, L, k, 0);
-        for (const [a, b, L] of RAG_MIN) this._link(a, b, L, 1, 1);
-        hipCone(P, J.HIPL, J.KNL, 1, .5); hipCone(P, J.HIPR, J.KNR, -1, .5);
+        for (const [a, b, L] of RAG_MIN) { const lg = a === 10 || a === 14; this._link(a, b, L, lg ? .2 : 1, 1); } // 깔린 다리가 끝까지 접히면 지렛대처럼 엉덩이를 밀어 올려 무릎이 튀었다: 다리는 약하게 밀어 천천히 벌린다
+        hipCone(P, J.HIPL, J.KNL, 1, .06); hipCone(P, J.HIPR, J.KNR, -1, .06); // 0.5면 한 프레임에 18번 거듭 당겨 다리를 휘둘렀다(보여 줄 다리는 refitLeg가 범위에 맞춘다)
         for (let i = 0; i < NJ; i++) {
           if (P[i].y < RAG_R[i]) P[i].y = RAG_R[i];
           arenaClamp(P[i], .15);

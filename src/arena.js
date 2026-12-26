@@ -98,13 +98,13 @@ class Octagon {
   }
   // 로프 휨: P.sx(바깥으로 휜 양, m)와 P.mx(닿은 점의 면 방향 위치)로 로프 토막과 묶음 끈을 놓는다. 가운데가 휠수록 조금 처진다
   ropeSet(P) {
-    const L = P.L, mx = clamp(P.mx, -L + .4, L - .4); let av = 0;
+    const L = P.L, mx = clamp(P.mx, -L + .4, L - .4), R4 = P.ropes; let av = 0;
     for (const r of P.ropes) { const s = r.sx || 0; av += s / P.ropes.length;
       _rp0.set(-L, r.h, 0); _rp1.set(mx, r.h - Math.abs(s) * .25, s); _rp2.set(L, r.h, 0);
       for (let i = 0; i < 2; i++) { const a = i ? _rp1 : _rp0, b = i ? _rp2 : _rp1, m = r.seg[i];
         _rp3.subVectors(b, a); const len = _rp3.length(); m.position.addVectors(a, b).multiplyScalar(.5); m.scale.set(1, len, 1); m.quaternion.setFromUnitVectors(UPV, _rp3.divideScalar(len)); }
     }
-    for (const t of P.ties) { const x = t.position.x; t.position.z = av * (x < mx ? (x + L) / (mx + L) : (L - x) / (L - mx)); }
+    for (const t of P.ties) { const x = t.position.x; const k = x < mx ? (x + L) / (mx + L) : (L - x) / (L - mx); t.position.z = av * k; t.position.y = (R4[0].h + R4[R4.length - 1].h) / 2 - Math.abs(av) * .25 * k; } // 끈도 로프와 함께 처진다
   }
   // 링 로프 움직임: 선수 관절이 로프 면 밖으로 나간 만큼 로프가 밀려 휘고(기대기), rope()로 받은 충격은 스프링처럼 출렁이다 가라앉는다
   ropeTick(dt, F) {

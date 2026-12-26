@@ -155,6 +155,7 @@ function jbArmRel(Jn, F, k, w) {
 const HK_REF = [.66, .2]; // 헤드킥 반사 가드 확률 [사람, CPU] (hkGuard)
 // 킥 디딤 무릎: 차는 발이 뜨는 동안 KLOAD(m)만큼 눌렀다가, 골반이 돌며 KEXT(m)만큼 펴고 선다.
 //   모캡 돌려차기는 68°까지 굽혔다가 맞는 순간 41°로 편다. 전에는 거꾸로 36°에서 58°로 점점 주저앉으며 찼다
+const ARM_F = .24, SPIN_R = .18; // 펀치 준비 중 손이 어깨 축에서 떨어져 있는 거리, 백 피스트 회전을 붙이는 구간(비율)
 const ARM_MIN = .2; // 관성 보간 중이나 펀치 준비 중에 손이 어깨에 다가갈 수 있는 최소 거리(m)
 const KLOAD = .07, KEXT = .085;
 function kickLoad(st) { return st.ph === 0 ? Math.sin(PI * clamp(st.t / st.st / .7, 0, 1)) ** 2 : 0; }
@@ -267,7 +268,10 @@ class Fighter {
       // 백 스핀 킥은 먼저 돌고(등이 상대 쪽, 어깨 너머로 본다) 그다음 뒤꿈치를 민다: 치기 단계 80%에 반 바퀴를 마친다.
       //   치는 순간(T1)에 맞춰 돌면 발이 닿을 때 몸이 140°쯤만 돌아 있어 옆차기처럼 보였다
       const Tr = sp.d.s360 === .5 ? sp.st * .9 : T1;
-      const a = T < T1 ? A1 * sstep(Math.min(1, T / Tr)) : A1 + (TAU - A1) * sstep(Math.min(1, (T - T1) / Math.max(.05, sp.rc * .8)));
+      let a = T < T1 ? A1 * sstep(Math.min(1, T / Tr)) : A1 + (TAU - A1) * sstep(Math.min(1, (T - T1) / Math.max(.05, sp.rc * .8)));
+      // 백 피스트는 처음 18% 동안 속도를 붙인 뒤 같은 속도로 돌고, 치는 순간 멈추지 않고 지나가며 감속한다. S곡선은 가운데 한순간에 회전이 몰리고 치는 순간 섰다가 다시 돌아 손이 0.19 튀었다
+      if (sp.d.s360 !== .5) { const T0 = SPIN_R * T1, w = A1 / (T1 - T0 / 2), Td = 2 * (TAU - A1) / w, u = Math.min(T - T1, Td);
+        a = T < T0 ? w * T * T / (2 * T0) : T < T1 ? w * (T - T0 / 2) : A1 + w * (u - u * u / (2 * Td)); }
       const dy = sp.s * (a - sp.ya); sp.ya = a; this.yaw = sp.y0 + sp.s * a;
       // 축은 앞발에서 몸 중심 쪽으로 30%(앞발도 작은 원을 그리며 0.17m쯤 비스듬히 옮겨 딛는다). 앞발을 축으로 돌면 반 바퀴에서 몸 중심이 0.5m 앞으로 나가
       //   마주 들어오던 상대 몸통에 머리가 6cm 파고들었다(CPU 킥복싱 3판 중 2판). 축을 가운데(50%)까지 옮기면 감는 손의 팔꿈치가 0.18m 튀었다
@@ -1302,8 +1306,9 @@ class Fighter {
         if (st.L0 == null) st.L0 = this.J[HA_IDX[i]].distanceTo(sh);
         const Lm = Math.max(.24 + .38 * st.e, st.L0 * (1 - .2 * sstep(Math.min(1, st.e / .5)))); if (L > Lm) P.h[i].copy(sh).addScaledVector(v, Lm / L); }
       // 숙이거나 물러나며 치면 어깨가 손 자리를 지나가 손이 어깨에 붙고(0.02m) 팔꿈치가 한 프레임에 뒤집혔다(0.31): 어깨에서 0.2m 안으로는 가드 손 쪽 방향으로 밀어 둔다
-      if (st.ph < 2 && !d.s360) { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(P.h[i], sh), L = v.length();
-        if (L < ARM_MIN) { const q = 1 - L / ARM_MIN, u = _fc4.subVectors(G, sh); if (L > 1e-4) v.multiplyScalar(1 / L); v.lerp(u.normalize(), q); if (v.lengthSq() > 1e-6) P.h[i].copy(sh).addScaledVector(v.normalize(), lerp(ARM_MIN, L, .5 * (1 - q))); } }
+      //   어깨 둘레로 밀면 손이 어깨 반대편으로 넘어가며 또 튀었다(훅 0.25): 몸 앞쪽으로만 밀어 앞으로 비켜 가게 한다
+      if (st.ph < 2 && !d.s360) { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(P.h[i], sh), fw = fwdV(yaw, _fc4), f0 = v.dot(fw), p = Math.sqrt(Math.max(0, v.lengthSq() - f0 * f0));
+        if (p < ARM_F) P.h[i].addScaledVector(fw, Math.max(0, Math.sqrt(ARM_F * ARM_F - p * p) - f0) * sstep((ARM_F - p) / (.6 * ARM_F))); }
       // 접촉: 글러브가 상대 얼굴·몸통 속으로 파고들지 않게 한다(전에는 잽·크로스가 머리 속 16cm까지 들어갔다). 판정 거리(머리 .185, 몸통 .225)보다
       // 안쪽까지는 눌려 들어가므로 적중은 그대로 잡힌다. 타격 시작·끝(e가 0 근처)에는 서서히 건다(붙어 있을 때 첫 프레임에 손이 튀었다)
       const o = this.opp;
@@ -1407,7 +1412,7 @@ class Fighter {
         // 스핀 스루: 다리가 몸 앞을 가로질러 계속 돌다가 반대쪽 앞에 떨어진다. 디딤 뒤에는 스텝으로 자세를 되찾는다
         const L = fl(px, pz, yaw, -s * .06, .07, .34, _fc2);
         bez(A, fl(px, pz, yaw, -s * .38, ch * .6, .38, _fc), L, 1 - st.fp, P.f[i]);
-      } else if (front || hk <= 0) bez(A, front ? P1 : fl(qx, qz, yaw, s * .26, ch * .65, .14, _fc), st.G, 1 - st.fp, P.f[i]);
+      } else if (front || hk <= 0) bez(A, front ? fl(qx, qz, ky, s * .12, ch * (d.path === 'front' ? .6 : .7), d.path === 'front' ? .45 : .12, _fc) : fl(qx, qz, yaw, s * .26, ch * .65, .14, _fc), st.G, 1 - st.fp, P.f[i]);
       else {
         // 하이킥 회수: 목표(몸 앞 반대쪽)에서 당김점(엉덩이 뒤 옆)으로 곧장 가면 발이 골반 수평 0.33m 옆을 직선으로 스쳐
         // 골반 둘레를 한 프레임에 58°씩 돌았다(무릎 0.25 튐). 차고 들어온 바깥 호(P2 쪽)를 먼저 되짚어 큰 반지름으로 돌아온다.
