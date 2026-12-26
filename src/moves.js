@@ -18,12 +18,12 @@ const STR = {
   lhook: { n: '리드 훅', limb: 'h', lead: 1, path: 'hook', tgt: 'head', st: .19, ac: .08, rc: .27, dmg: 9, stam: 5.5, stun: 10, lunge: 0.2, pivot: .65, cht: .9, lean: .05, over: .06 }, // pivot: 골반 회전(전에는 0, 상체 비틀기 twist만 .5)
   rhook: { n: '리어 훅', limb: 'h', lead: 0, path: 'hook', tgt: 'head', st: .23, ac: .08, rc: .3, dmg: 11, stam: 6.5, stun: 12, lunge: 0.24, pivot: .65, cht: 1.05, lean: .05, over: .06 }, // 전에는 twist .7만
   lupp:  { n: '리드 어퍼', limb: 'h', lead: 1, path: 'upp', tgt: 'head', st: .19, ac: .08, rc: .27, dmg: 8, stam: 5, stun: 10, lunge: 0.1, pivot: .45, cht: .6, lean: -.05, drop: .06, over: .07 }, // 전에는 twist .3만
-  rupp:  { n: '리어 어퍼', limb: 'h', lead: 0, path: 'upp', tgt: 'head', st: .22, ac: .08, rc: .3, dmg: 10, stam: 6, stun: 12, lunge: 0.12, pivot: .55, cht: .8, lean: -.05, drop: .08, over: .07 }, // 전에는 twist .5만
+  rupp:  { n: '리어 어퍼', limb: 'h', lead: 0, path: 'upp', tgt: 'head', st: .22, ac: .08, rc: .3, dmg: 10, stam: 6, stun: 12, lunge: 0.2, pivot: .55, cht: .8, lean: -.05, drop: .08, over: .07 }, // 전에는 twist .5만
   lkick: { n: '카프킥', limb: 'f', lead: 1, path: 'kick', tgt: 'calf', st: .25, ac: .08, rc: .24, dmg: 6, legx: 1.35, stam: 4.5, pivot: .3, roll: 0, lunge: .25, turn: .25, arm: .15, bk: 0, ch: .2, rise: 0, hwin: .6, kw: 190, wide: .8 },
   rkick: { n: '로킥', limb: 'f', lead: 0, path: 'kick', tgt: 'leg', st: .3, ac: .1, rc: .34, dmg: 11, stam: 7.5, pivot: 1.4, roll: .2, lunge: 0.18, turn: 1.35, arm: .8, bk: .04, ch: .3, rise: .5, stepx: .07, stepz: .13 }, // ch 0.42면 접어 올릴 때 무릎이 엉덩이 높이로 앞으로 들려 니킥처럼 보였다
   teep:  { n: '팁 킥', limb: 'f', lead: 1, path: 'front', tgt: 'body', st: .25, ac: .1, rc: .3, dmg: 5, stam: 5, push: 2.4, lunge: 0.06, pivot: .38, roll: .2, twist: -.12, lean: -.15, turn: .15, arm: .45, bk: .2, ch: .42, rise: .3, hwin: 1.1 }, // ch .62면 무릎을 1.21까지 올렸다가 뻗으며 0.2 내리고 회수 때 다시 0.17 올렸다 내려 위아래로 출렁였다
   rbody: { n: '미들킥', limb: 'f', lead: 0, path: 'kick', tgt: 'body', st: .36, ac: .1, rc: .36, dmg: 14, stam: 9, pivot: 1.5, roll: .4, lunge: 0.17, turn: 1.9, arm: 1, bk: .1, ch: .55, rise: 1, hwin: .9, stepx: .08, stepz: .15 },
-  lhead: { n: '리드 하이킥', limb: 'f', lead: 1, path: 'kick', tgt: 'head', st: .36, ac: .1, rc: .38, dmg: 13, stam: 9, stun: 21, pivot: 1.15, roll: .52, lunge: 0.18, turn: 1.6, arm: .85, bk: .2, ch: .7, rise: 1, hwin: .93 },
+  lhead: { n: '리드 하이킥', limb: 'f', lead: 1, path: 'kick', tgt: 'head', st: .36, ac: .1, rc: .38, dmg: 13, stam: 9, stun: 21, pivot: 1.15, roll: .52, lunge: 0.24, turn: 1.6, arm: .85, bk: .2, ch: .7, rise: 1, hwin: .93 },
   // 오블리크 킥: 앞발 무릎을 들고 발끝을 바깥으로 돌린 채 뒤꿈치(발바닥)로 상대 앞다리 무릎 위를 아래로 밟듯 찍는다. 전진을 끊는 견제기
   //   lock 맞은 쪽이 잠깐 굳는 시간(초)
   obliq: { n: '오블리크 킥', limb: 'f', lead: 1, path: 'obl', tgt: 'knee', st: .24, ac: .08, rc: .22, dmg: 3.5, stam: 3.5, push: 1.6, lunge: 0.05, pivot: .22, roll: 0, turn: .35, arm: .2, bk: .1, ch: .38, rise: 0, hwin: .6, kw: 180, lock: .35 },
@@ -36,7 +36,7 @@ const STR = {
   // 오버핸드: 뒷손을 어깨 위로 크게 돌려 위에서 아래로 내려찍는다(상대 가드 위를 넘는다)
   ovh:   { n: '오버핸드', kb: 1, limb: 'h', lead: 0, path: 'str', ovh: 1, tgt: 'head', st: .25, ac: .08, rc: .3, dmg: 12, stam: 6.5, stun: 14, lunge: 0.26, pivot: .55, twist: .6, lean: .22, over: .07, chain: 1 },
   // 스위치 킥: 앞발로 차는 미들킥(발을 바꿔 디디며 골반을 돌린다). 뒷발 미들보다 빠르고 약하다
-  swk:   { n: '스위치 킥', kb: 1, limb: 'f', lead: 1, sw: 1, path: 'kick', tgt: 'body', st: .4, ac: .1, rc: .34, dmg: 11, stam: 8, pivot: 1.15, roll: .35, lunge: 0.15, turn: 1.5, arm: .85, bk: .12, ch: .55, rise: 1, hwin: .9 },
+  swk:   { n: '스위치 킥', kb: 1, limb: 'f', lead: 1, sw: 1, path: 'kick', tgt: 'body', st: .4, ac: .1, rc: .34, dmg: 11, stam: 8, pivot: 1.15, roll: .35, lunge: 0.22, turn: 1.5, arm: .85, bk: .12, ch: .55, rise: 1, hwin: .9 },
   // 뒷발 팁킥: 뒷다리로 배를 밀어 찬다. 앞발 팁킥보다 멀리 세게 밀어낸다
   rteep: { n: '뒷발 팁킥', kb: 1, limb: 'f', lead: 0, path: 'front', tgt: 'body', st: .28, ac: .12, rc: .32, dmg: 7, stam: 6, push: 3.2, lunge: 0.1, ko: 1.6, pivot: .7, roll: .22, twist: -.5, lean: -.15, turn: .2, arm: .45, bk: .25, ch: .42, rise: .3, hwin: 1.1 },
   // 스피닝 백 피스트: 앞발을 축으로 뒤로 한 바퀴 돌며 뒷손 손등을 옆으로 휘둘러 친다. 크지만 느리고, 빗나가면 등을 보인 채 회수가 길다
@@ -44,6 +44,8 @@ const STR = {
   sbf:   { n: '스피닝 백 피스트', kb: 1, s360: 1, limb: 'h', lead: 0, path: 'hook', tgt: 'head', st: .42, ac: .08, rc: .34, dmg: 14, stam: 8, stun: 18, lunge: 0.12, twist: .1, lean: .05, over: .06 },
   // 백 스핀 킥: 앞발을 축으로 반 바퀴 돌아 등을 보인 채 뒷발 뒤꿈치로 몸통을 곧게 찌르고, 회수하며 나머지 반 바퀴를 돈다. 아주 세게 밀어내지만 느리다
   bsk:   { n: '백 스핀 킥', kb: 1, s360: .5, limb: 'f', lead: 0, path: 'back', tgt: 'body', st: .36, ac: .1, rc: .42, dmg: 15, stam: 9, stun: 16, push: 3.0, lunge: 0.08, lean: -.1, turn: 0, arm: .3, bk: .05, ch: .5, rise: .3, hwin: 1 },
+  // 점프 앞차기: 앞무릎을 먼저 차올리며 뛰어 공중에서 뒷발로 얼굴을 앞차기한다(Mixamo Kicking 클립). 크고 느려서 빗나가면 비어 있다
+  fkick: { n: '점프 앞차기', kb: 1, jump: 1, limb: 'f', lead: 0, path: 'front', tgt: 'head', fly: .3, st: .46, ac: .1, rc: .42, dmg: 14, stam: 10, stun: 20, push: 2, lunge: .08, ko: 1.6, pivot: .5, roll: .1, twist: -.2, turn: .2, arm: .3, bk: .15, ch: .7, rise: .5, hwin: .9 },
   // 플라잉 니: 뛰어들며 뒷무릎을 올려 친다. 니킥보다 멀리서 들어가고 세다
   fknee: { n: '플라잉 니', kb: 1, limb: 'f', lead: 0, path: 'knee', tgt: 'body', fly: .3, st: .32, ac: .09, rc: .34, dmg: 16, stam: 9, stun: 22, push: 1.5, lunge: 0.42, pivot: .25, roll: 0, turn: .3, arm: 0, bk: .1, ch: .7, rise: 1, hwin: .7, kw: 150 },
 };

@@ -133,6 +133,7 @@ const Touch = {
     if (k.startsWith('RS:')) { this.flick = { d: RSDIR[k.slice(3)], n: 3 }; return; }
     // 'X@d': 오른스틱을 아래로 숙인 채 펀치 = 바디샷. 같은 프레임에 스틱도 내려야 몸통을 노린다
     if (k.endsWith('@d')) { this.flick = { d: RSDIR.down, n: 3, now: 1 }; k = k.slice(0, -2); }
+    else if (k.endsWith('@u')) { this.flick = { d: RSDIR.up, n: 3, now: 1 }; k = k.slice(0, -2); }
     this.tapQ.push(k.split('+').map(c => TCODE[c]));
   },
   vib(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } },

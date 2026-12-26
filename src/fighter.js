@@ -24,6 +24,11 @@ let SID = 0;
 const INJ = { oblBreak: .002, subBreak: .06, subRate: 26 };
 const ROCK_T = 4; // 휘청임 지속(초). 맞을 때마다 최소 1.2초로 다시 늘어난다
 const PN_D = .75; // 쓰러진 상대를 바로 덮치는 거리(이보다 멀면 먼저 뛰어 들어간다)
+const bmp = x => 16 * x * x * (1 - x) * (1 - x);
+// 모캡 타격 동작(clipBody·clipArms·clipLimb): CLIN 준비의 이 비율까지 클립으로 넘어가고, CLOUT 회수의 이 비율부터 스탠스로 푼다.
+//   CLB 몸통, CLA 나머지 팔·디딤발, CLL 차는 다리가 클립을 따르는 정도, CLQ 준비의 이 비율부터 손발을 상대에게 겨눈다. CN0 팁킥은 이 거리(m)보다 붙으면 클립을 쓰지 않는다(다리가 접힐 자리가 없어 무릎이 뒤집혔다). CHS 같은 손을 바로 이어 칠 때 치는 손의 클립 비율
+const CHS = .4, GHT = .25, CN0 = .85, CLIN = .4, CLOUT = .35, CLB = .85, CLA = .7, CLL = .9, CLQ = .5;
+const _cl1 = new QT(), _cl2 = new QT(), _cl3 = new QT(), _cv1 = new V3(), _cv2 = new V3();
 const LIMB_J = [J.KNL, J.FTL, J.TOEL, J.KNR, J.FTR, J.TOER, J.ELL, J.HAL, J.ELR, J.HAR];
 const _f1 = new V3(), _f2 = new V3(), _f3 = new V3(), _f4 = new V3(), _fc = new V3(), _fc2 = new V3(), _fd = new V3();
 const _fb1 = new V3(), _fb2 = new V3(), _fb3 = new V3(), _fb4 = new V3(), _fb5 = new V3(), _fb6 = new V3(), _fb7 = new V3(), _fb8 = new V3();
@@ -366,14 +371,14 @@ class Fighter {
     if (p.pressed(BTN.RS) && !this.strike) this.stance = -this.stance;
     // 스탠스 바꾸기(D패드 위·R키·터치 '스탠스' 버튼): 기본 → 복싱 → 킥복싱 → MMA. 자세는 buildStand에서 0.18초 시간상수로 섞인다. 온라인은 양쪽 화면이 어긋나지 않게 막는다
     if (p.pressed(BTN.DU) && !this.strike && !this.g.netMode) { const i = GST_KEYS.indexOf(this.gst || 'base'); this.gst = GST_KEYS[(i + 1) % GST_KEYS.length]; if (this.gst === 'base') this.gst = null; this.g.event(this, GST_N[this.gst || 'base'] + ' 스탠스', true);
-      if (this.gsb) { this.gsF = gstBlend(null, this.gsb, 1); this.gsT = 0; this.gsM0 = this.gsm; } this.gsStep = 1.2; } // 1.2초 동안은 발이 4cm만 어긋나도 새 자리로 한 걸음 옮긴다
+      if (this.gsb) { this.gsF = gstBlend(null, this.gsb, 1); this.gsT = 0; } this.gsStep = 1.2; } // 1.2초 동안은 발이 4cm만 어긋나도 새 자리로 한 걸음 옮긴다
     const n = this.readStrike(p);
     if (n) { if (this.canChain(n)) this.startStrike(n); else this.buf = { n, t: .22 }; }
   }
   readStrike(p) {
     const lb = p.held(BTN.LB), rb = p.held(BTN.RB);
     // 킥복싱: LT를 누른 채 = 킥복싱 전용 기술
-    if (this.g.cfg.kb && p.held(BTN.LT)) { if (p.pressed(BTN.X)) return 'sman'; if (p.pressed(BTN.Y)) return p.ry < -.6 ? 'sbf' : 'ovh'; if (p.pressed(BTN.A)) return p.ry < -.6 ? 'bsk' : 'swk'; if (p.pressed(BTN.B)) return p.ry < -.6 ? 'fknee' : 'rteep'; return null; }
+    if (this.g.cfg.kb && p.held(BTN.LT)) { if (p.pressed(BTN.X)) return 'sman'; if (p.pressed(BTN.Y)) return p.ry < -.6 ? 'sbf' : 'ovh'; if (p.pressed(BTN.A)) return p.ry < -.6 ? 'bsk' : 'swk'; if (p.pressed(BTN.B)) return p.ry < -.6 ? 'fknee' : p.ry > .6 ? 'fkick' : 'rteep'; return null; }
     if (p.pressed(BTN.X)) return lb ? 'lhook' : rb ? 'lupp' : 'jab';
     if (p.pressed(BTN.Y)) return lb ? 'rhook' : rb ? 'rupp' : 'cross';
     const dn = !lb && !rb && p.ry < -.6; // 오른스틱을 아래로 내린 채 발 = 오블리크 킥(앞발) / 니킥(뒷발)
@@ -402,7 +407,7 @@ class Fighter {
   // 헤드킥은 위력이 커서 쉽게 맞으면 안 된다(사용자 요청: 10번에 3번꼴): 서서 상대를 보고 있으면 가드를 누르지 않아도 HK_REF 확률로 팔이 올라가 막는다.
   //   킥 하나에 한 번만 정하고, 준비 동작의 35%쯤(0.15초)에 반응한다. 치는 중·휘청일 때·옆이나 뒤에서 차이면 못 막는다. CPU는 스스로 막고 피하므로 조금만 더한다
   hkGuard() {
-    const o = this.opp, st = o && o.strike; if (!st || st.d.path !== 'kick' || st.tgt !== 'head' || st.ph > 1 || st.t < st.st * .35 || this.rockT > 0) return false;
+    const o = this.opp, st = o && o.strike; if (!st || (st.d.path !== 'kick' && !st.d.jump) || st.tgt !== 'head' || st.ph > 1 || st.t < st.st * .35 || this.rockT > 0) return false;
     if (Math.abs(wrapA(Math.atan2(o.pos.x - this.pos.x, o.pos.z - this.pos.z) - this.yaw)) > 1.1) return false;
     if (st.hkR == null) st.hkR = chance(this.ai ? HK_REF[1] : HK_REF[0]);
     return st.hkR;
@@ -462,6 +467,7 @@ class Fighter {
         sp.a.copy(sp.p); sp.b.lerpVectors(sp.p, st.G0, .45); sp.b.y = .07; sp.t = 0; sp.air = false; sp.d = st.st * .38; st.kd = .36;
       }
     }
+    { const c = SCLIP[st.tgt === 'body' && d.limb === 'h' && SCLIP['b' + n] ? 'b' + n : n]; if (c) { st.clip = c; st.cmir = c.side !== s; st.chs = this.cg && this.cg.st && !this.cg.kick && this.cg.li === st.li ? CHS : 1; /* 같은 손을 이어 칠 때 */ const o = this.opp; st.cn = d.path === 'front' && !d.jump ? sstep((Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z) - CN0) / .25) : 1; } } // 모캡 타격 동작(mocap.js SCLIP)
     this.aimAt(st, this.opp);
     this.stam -= d.stam; this.stats.thr++; this.g.rs(this).thr++; this.unans = Math.max(0, this.unans - .5);
     SFX.whoosh(d.limb === 'f' ? 1 : .4);
@@ -485,9 +491,9 @@ class Fighter {
     // 뛰는 동안 몸이 실제로 앞으로 날아간다(맞는 순간까지 최대 0.45m, 발 사이 0.86m보다는 붙지 않게). 전에는 제자리에서 차서 0.95m까지만 닿았는데
     // CPU는 1.25m에서 써서 헛발질만 했다
     if (st.d.fly) { const u = clamp((st.t - .3 * st.st) / (.7 * st.st + st.ac + .5 * st.rc), 0, 1); st.hj = st.d.fly * Math.sin(PI * u) ** 2;
-      if (st.fD == null) { const o = this.opp; st.fD = o && st.d.limb === 'f' ? clamp(Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z) - .86, 0, .45) : 0; st.fU = 0; }
+      if (st.fD == null) { const o = this.opp; st.fD = o && st.d.limb === 'f' ? clamp(Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z) - (st.d.jump ? 1.15 : .86), st.d.jump ? -.35 : 0, .45) : 0; st.fU = 0; }
       const fu = sstep(clamp((st.t - .12 * st.st) / (.85 * st.st), 0, 1)), dfu = fu - st.fU; st.fU = fu;
-      if (dfu > 0 && st.fD > 0) { const fw = fwdV(this.yaw, _f1), mx = fw.x * st.fD * dfu, mz = fw.z * st.fD * dfu; this.pos.x += mx; this.pos.z += mz; for (const f of this.ft) { f.p.x += mx; f.p.z += mz; } } }
+      if (dfu > 0 && st.fD) { const fw = fwdV(this.yaw, _f1), mx = fw.x * st.fD * dfu, mz = fw.z * st.fD * dfu; this.pos.x += mx; this.pos.z += mz; for (const f of this.ft) { f.p.x += mx; f.p.z += mz; } } }
     // 크게 뛰어드는 손 기술(슈퍼맨 펀치 0.55m)은 뛰어드는 동안에도 거리를 다시 잰다: 시작할 때 거리로만 정하면 상대가 마주 들어올 때
     // 머리끼리 5cm, 몸통 7cm 겹쳤다. 줄일 때는 초당 3(0.55m 기술이면 초속 1.65m)까지만 줄여 몸이 한 프레임에 끌려오지 않게 한다
     if (st.d.lunge > .3 && st.d.limb === 'h' && st.lm != null && st.ph < 2) { const o = this.opp, dd = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); st.lm = Math.min(st.lm, Math.max(bigLungeLm(dd, st.d.lunge), st.lm - 3 * dt)); }
@@ -982,6 +988,13 @@ class Fighter {
     P.ep[1].copy(A.X).multiplyScalar(-1).y = .3;
   }
   // ---- 스탠딩 포즈 생성 ----
+  // 제자리 흔들림(모캡 대기 클립): 지금 스탠스의 클립을 얹고, 스탠스를 바꾸면 앞 클립을 0.5초쯤에 걸쳐 새 클립으로 섞는다
+  gstSway(ov, dt) {
+    const t = this.g.time + this.idx * 1.37, A = gstOverlay(ov, t, this.gsOa || (this.gsOa = mkGstO()));
+    if (this.gsOv !== ov) { if (this.gsOv) { this.gsOp = this.gsOv; this.gsOw = 0; } this.gsOv = ov; }
+    if (this.gsOp) { this.gsOw += dt / .7; if (this.gsOw >= 1) this.gsOp = null; else gstLerp(A, gstOverlay(this.gsOp, t, this.gsOb || (this.gsOb = mkGstO())), gstOverlay(ov, t, _gstO), sstep(this.gsOw)); }
+    return A;
+  }
   buildStand() {
     const P = this.tp, ls = this.stance, yaw = this.yaw, st = this.strike, fk = this.flk, o = this.opp, S = this.state;
     const duck = Math.max(0, -this.lean.y), sway = Math.max(0, this.lean.y), lat = this.lean.x;
@@ -990,15 +1003,15 @@ class Fighter {
     // 고른 스탠스(mocap.js GSTANCE: 모캡 준비 자세에서 뽑은 골반 높이·숙임·몸 비틀기·가드 손 위치). base는 null(원래 값)
     //   MMA 스탠스는 Fighting Idle 클립의 반복 움직임을 얹는다: 치거나 막지 않고 서 있을 때만, 0.25초에 걸쳐 들어오고 빠지며 걸을수록 줄인다
     //   경기 중에 스탠스를 바꾸면(gst) 바꾼 순간의 자세 값(gsF)에서 새 스탠스로 0.4초 동안 sstep으로 섞는다(시작·끝 속도 0: 지수로 따라가면 바꾸는 순간 손이 16.7mm/프레임²로 튀었다).
-    //   MMA 흔들림의 세기(gsm)도 같이 들어오고 빠진다. 라운드 시작(place)에는 섞지 않고 바로 그 스탠스로 선다
-    const dtg = this.g.dt || 1 / 60, GT = GSTANCE[this.gst || 'base'], gm = GT.ov ? 1 : 0;
-    if (!this.gsb) { this.gsb = gstBlend(null, GT, 1); this.gsm = gm; this.gsF = null; }
-    else if (this.gsF) { this.gsT += dtg; const w = sstep(Math.min(1, this.gsT / .7)); gstLerp(this.gsb, this.gsF, GT, w); this.gsm = this.gsM0 + (gm - this.gsM0) * w; if (w >= 1) this.gsF = null; }
-    else { const kg = 1 - Math.exp(-dtg / .18); gstBlend(this.gsb, GT, kg); this.gsm += (gm - this.gsm) * kg; } // 섞기 없이 gst만 바뀐 경우(시험 등)
+    //   제자리 흔들림(모캡 대기 클립)도 같이 섞는다(gstSway). 라운드 시작(place)에는 섞지 않고 바로 그 스탠스로 선다
+    const dtg = this.g.dt || 1 / 60, GT = GSTANCE[this.gst || 'base'];
+    if (!this.gsb) { this.gsb = gstBlend(null, GT, 1); this.gsF = null; }
+    else if (this.gsF) { this.gsT += dtg; const w = sstep(Math.min(1, this.gsT / .7)); gstLerp(this.gsb, this.gsF, GT, w); if (w >= 1) this.gsF = null; }
+    else { const kg = 1 - Math.exp(-dtg / .18); gstBlend(this.gsb, GT, kg); } // 섞기 없이 gst만 바뀐 경우(시험 등)
     const GS = this.gsb;
     const gl = (S === 'stand' || S === 'idle') && !st && !this.block && this.rockT <= 0;
     this.gstW = clamp((this.gstW || 0) + (gl ? 1 : -1) * dtg / .25, 0, 1);
-    const gow = this.gsm > .001 ? this.gsm * sstep(this.gstW) * clamp(1.2 - Math.hypot(this.vel.x, this.vel.z) / 1.5, .35, 1) : 0, go = gow ? gstOverlay(GSTANCE.mma, this.g.time + this.idx * 1.37) : null;
+    const gow = sstep(this.gstW) * clamp(1.2 - Math.hypot(this.vel.x, this.vel.z) / 1.5, .35, 1), go = gow ? this.gstSway(GT.ov, dtg) : null;
     const gv = k => GS[k] + (go ? go[k] * gow : 0);
     if (st) { const d = st.d, e = st.e; lunge = (d.lunge || 0) * e * (st.lm ?? 1); twist = -st.s * (d.twist || 0) * e; leanF = (d.lean || 0) * e; pivot = -st.s * (d.pivot || 0) * e; roll = st.s * (d.roll || 0) * e; drop = (d.drop || 0) * e;
       // 바디 펀치: 실제처럼 무릎을 굽혀 높이를 낮추고(0.1m) 상체를 조금 숙여 친다. 허리를 세운 채 팔만 내리면 어깨에서 손이 아래로 꺾여 보였다
@@ -1085,6 +1098,8 @@ class Fighter {
     //   상체가 앞이 아니라 옆으로 16°씩 휘청였다: 기본 스탠스(cy .18)와의 차이만큼 축을 돌려 넣는다. 기본 스탠스는 그대로다
     { const f = -ls * (gcy - GSTANCE.base.cy), c = Math.cos(f), n = Math.sin(f), p0 = gpt, dp = pitch - p0 + iP * .5, dr = lat * .38 + rk + iR * IR_SIGN * .5;
       qEul(p0 + dp * c - dr * n + hrP, ls * (gpy - gcy) + twist + hrT, dp * n + dr * c + roll * (hrk ? .1 : kick ? .5 : 1) + hrR, P.sp); }
+    this.clipGhost(P, st, live, dtg, yaw);
+    if (st && st.clip) this.clipBody(P, st, drop, yaw);
     const cq = _fq2.copy(P.pq).multiply(P.sp);
     if (live || S === 'reach') this.balance(P, cq, st);
     // 딛은 발이 다리 길이(0.91m) 밖으로 나가면 다리가 발을 바닥에서 끌어 올렸다: 잽에 뒷발 발목이 목표보다 3.4cm 뜨고 발끝이 들렸다(엉덩이-발 0.943m).
@@ -1239,7 +1254,50 @@ class Fighter {
         if (c < 0) { const u = fwdV(yaw, _f2); u.y = -.6; u.normalize(); const b = w.dot(u); P.h[i].addScaledVector(u, -b + Math.sqrt(b * b - c)); }
       }
     }
+    if (this.cgW > 0) this.clipArms(P, st, cq, che, this.cg, this.cgW * CLA * this.cg.w, this.cg.kick, this.cg.li);
+    if (st && st.clip) this.clipArms(P, st, cq, che, this.cpB, st.cw * CLA, st.d.limb === 'f', st.li);
     if (st) this.strikePose(P, duck);
+    if (st && st.clip) this.clipLimb(P, st);
+  }
+  // ---- 모캡 타격 동작 ----
+  // 클립 동작이 끝까지 가지 못하고 끊기면(맞거나 다음 타격으로 이을 때) 마지막 클립 자세를 GHT초에 걸쳐 스탠스(또는 다음 타격)로 푼다.
+  //   바로 놓으면 60~90° 돌아 있던 골반의 목표가 한 프레임에 스탠스로 돌아가 팔까지 같이 튀었다
+  clipGhost(P, st, live, dt, yaw) {
+    const g = this.cg; this.cgW = 0; if (!g || !g.st || g.st === st) return;
+    if (!live) { g.st = null; return; }
+    g.t += dt; const f = 1 - sstep(g.t / GHT); if (f <= 0) { g.st = null; return; }
+    this.cgW = f; const wb = f * g.wb, qy = qYaw(yaw, _cl1), q = _cl2.copy(P.pq).multiply(P.sp).slerp(_cl3.copy(qy).multiply(g.cq), wb);
+    P.pq.slerp(_cl3.copy(qy).multiply(g.pq), wb); P.sp.copy(P.pq).invert().multiply(q); P.pel.y += f * g.y;
+  }
+  // 몸통: 골반·가슴 방향과 골반 높이를 클립 자세로 옮긴다. 준비 40%에 걸쳐 들어오고, 회수 35%부터 스탠스로 풀린다.
+  //   몸통 스프링이 0.035초쯤 늦게 따라오므로 그만큼 앞선 프레임을 목표로 준다
+  clipBody(P, st, drop, yaw) {
+    const c = clipSample(st.clip.k, clipX(st, st.t + .035), st.cmir, this.cpB || (this.cpB = mkClipPose())), u = st.t / st.st, r = clamp((st.t - st.st - st.ac) / st.rc, 0, 1);
+    const w = st.cw = sstep(u / (st.clip.in || CLIN)) * (1 - sstep((r - CLOUT) / (1 - CLOUT))), wb = w * CLB * (st.clip.b ?? 1) * st.cn, qy = qYaw(yaw, _cl1), q = _cl2.copy(P.pq).multiply(P.sp).slerp(_cl3.copy(qy).multiply(c.cq), wb);
+    P.pq.slerp(_cl3.copy(qy).multiply(c.pq), wb); P.sp.copy(P.pq).invert().multiply(q);
+    const y0 = P.pel.y + drop;
+    if (st.d.limb === 'h') P.pel.y += wb * (drop + c.y - (st.cy0 ?? (st.cy0 = clipSample(st.clip.k, st.clip.f[0], st.cmir, mkClipPose()).y)));
+    else P.pel.y += wb * (Math.min(c.y, st.clip.air ? 9 : 1.02) - P.pel.y);
+    const g = this.cg || (this.cg = mkClipPose()); g.pq.copy(c.pq); g.cq.copy(c.cq); g.y = P.pel.y - y0; g.w = w; g.wb = wb; g.kick = st.d.limb === 'f'; g.li = st.li; g.st = st; g.t = 0;
+    for (let i = 0; i < 2; i++) for (const k of ['h', 'ep', 'kp', 'td']) g[k][i].copy(c[k][i]);
+  }
+  // 치지 않는 팔(펀치) 또는 두 팔(킥): 어깨 기준 손 위치와 팔꿈치 방향을 클립에서 가져와 지금 가슴 방향에 붙인다. 디딤발 발끝·무릎 방향도 따라간다
+  clipArms(P, st, cq, che, c, w, kick, li) {
+    const q = _cl1.copy(cq).multiply(_cl2.copy(c.cq).invert());
+    for (let i = 0; i < 2; i++) { if ((!kick && i === li) || (st && st.d.limb === 'h' && i === st.li)) continue;
+      _cv1.copy(c.h[i]).applyQuaternion(q).add(_cv2.set(i ? -DIM.shX : DIM.shX, DIM.shY, -.02).applyQuaternion(cq)).add(che); P.h[i].lerp(_cv1, w); P.ep[i].lerp(_cv1.copy(c.ep[i]).applyQuaternion(q), w); }
+    if (kick && !(st && c === this.cg)) { const i = 1 - li, yq = qYaw(this.yaw, _cl3);
+      if (st && st.clip.air) { _cv1.copy(c.f[i]).applyQuaternion(yq).add(this.J[HIP_IDX[i]]); if (_cv1.y < .07) _cv1.y = .07; P.f[i].lerp(_cv1, w); } // 뛰어 차는 기술은 디딤발도 뜬다
+      P.td[i].normalize().lerp(_cv1.copy(c.td[i]).applyQuaternion(yq), w); P.kp[i].normalize().lerp(_cv1.copy(c.kp[i]).applyQuaternion(yq), w); }
+  }
+  // 치는 손·차는 발: 준비 동안과 회수 때는 클립 궤적을 따르고, 맞을 무렵에는 상대를 겨눈 궤적(strikePose)으로 넘어간다
+  clipLimb(P, st) {
+    const i = st.li, h = st.d.limb === 'h', c = clipSample(st.clip.k, clipX(st, st.t), st.cmir, this.cpL || (this.cpL = mkClipPose())), u = st.t / st.st, r = clamp((st.t - st.st - st.ac) / st.rc, 0, 1);
+    const q = st.ph < 2 ? sstep((u - CLQ) / (1 - CLQ)) : 1 - sstep(r / .35), w = h ? st.clip.h * st.chs * (st.ph < 2 ? bmp(clamp(u, 0, 1)) : bmp(r)) : sstep(u / (st.clip.in || CLIN)) * (1 - q) * (1 - sstep((r - CLOUT) / (1 - CLOUT))) * CLL * st.cn, yq = qYaw(this.yaw, _cl1); if (w <= 0) return;
+    if (h) { P.h[i].lerp(_cv1.copy(c.h[i]).applyQuaternion(yq).add(this.J[SH_IDX[i]]), w); P.ep[i].lerp(_cv1.copy(c.ep[i]).applyQuaternion(yq), w); return; }
+    const N = _cv1.copy(c.f[i]).applyQuaternion(yq).add(this.J[HIP_IDX[i]]); if (N.y < .07) N.y = .07;
+    P.f[i].lerp(N, w); P.kp[i].normalize().lerp(_cv1.copy(c.kp[i]).applyQuaternion(yq), w * (st.clip.kw ?? 1));
+    P.td[i].normalize().lerp(_cv1.copy(c.td[i]).applyQuaternion(yq), w);
   }
   // 무게중심(골반과 상체 질량)을 발이 딛고 있는 범위 안으로 옮긴다. 킥을 찰 때는 디딤발 위로, 걸음 중에는 딛고 있는 발 쪽으로
   balance(P, cq, st) {

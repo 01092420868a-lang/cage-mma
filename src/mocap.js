@@ -57,15 +57,10 @@ const GSTANCE = (() => {
   const S = { base: { ph: .99, pitch: .12, py: .4, cy: .18, lead: [.1, .04, .31], rear: [.12, .07, .17], fLead: [.13, .26], fRear: [.18, -.25], pelX: 0 },
     boxing: mocapAvg(['Boxing', 'Boxing_1', 'Boxing_2', 'Boxing_3', 'Boxing_4', 'Boxing_5', 'Boxing_6'].map(k => [k, 0])),
     kick: mocapAvg([['Kicking_1', 0], ['Kicking_3', 0], ['Roundhouse_Kick', 0]]) };
-  const c = MOCAP.Fighting_Idle, fr = []; for (let f = 0; f < c.n; f++) fr.push([ 'Fighting_Idle', f ]);
-  const m = S.mma = mocapAvg(fr), A = fr.map(([k, f]) => mocapStance(MOCAP[k], f));
-  // 모캡 평균은 몸을 튼 각도·손 높이가 실제 경기 자세와 다르다: '킥복싱'은 가라테식 차기 준비 동작이라 53° 옆서기에 발 폭 19cm, 앞손이 가슴 높이였고,
-  //   복싱은 두 손이 명치 높이, MMA는 73° 옆서기에 발 폭 7cm였다. 흔들림(ov)은 모캡 그대로 쓰고 서 있는 자세만 실제 자세에 맞춘다
-  //   복싱: 낮고 조금 옆, 앞뒤로 긴 발, 손은 턱·볼 높이 / 킥복싱: 정면에 가깝고 꼿꼿하며 발 폭이 넓고 앞뒤가 짧다(체크·양발 킥), 손은 관자놀이 / MMA: 조금 더 옆, 앞손을 낮게 뻗는다
-  const POSE = {
-    boxing: { ph: .95, pitch: .1, py: .55, cy: .33, lead: [.1, .08, .28], rear: [.09, .1, .17], fLead: [.12, .28], fRear: [.17, -.28], pelX: 0 },
-    kick: { ph: .985, pitch: .07, py: .34, cy: .14, lead: [.12, .11, .28], rear: [.12, .13, .18], fLead: [.15, .21], fRear: [.18, -.21], pelX: 0 },
-    mma: { ph: .97, pitch: .11, py: .62, cy: .38, lead: [.13, 0, .36], rear: [.12, .06, .21], fLead: [.13, .29], fRear: [.17, -.28], pelX: 0 } };
+  // 클립 전체의 평균(m)과 거기서 벗어난 양(ov)
+  const loop = name => {
+  const c = MOCAP[name], fr = []; for (let f = 0; f < c.n; f++) fr.push([name, f]);
+  const m = mocapAvg(fr), A = fr.map(([k, f]) => mocapStance(MOCAP[k], f));
   // 반복 움직임: 평균에서 벗어난 양. 끝 8프레임은 처음 프레임 쪽으로 섞어 이어지게 한다
   const keys = ['ph', 'pitch', 'py', 'cy', 'lead', 'rear'], n = A.length, ov = [];
   for (let f = 0; f < n; f++) { const d = {}; for (const k of keys) d[k] = Array.isArray(m[k]) ? A[f][k].map((v, i) => v - m[k][i]) : A[f][k] - m[k]; ov.push(d); }
@@ -73,11 +68,21 @@ const GSTANCE = (() => {
   for (let f = n - 12; f < n; f++) { const w = (f - (n - 13)) / 13; for (const k of keys) { const e = ov[0][k], d = ov[n - 1][k];
     if (Array.isArray(ov[f][k])) ov[f][k] = ov[f][k].map((v, i) => v + w * (e[i] - d[i]) * .92); else ov[f][k] += w * (e - d) * .92; } }
   // 모캡 떨림(손 2차 차분 3.6mm/프레임², 기본 자세 0.5)을 줄이려고 [1,2,1]/4 필터를 원형으로 두 번 건다(약 10Hz 위를 깎는다)
-  for (let it = 0; it < 2; it++) { const c0 = ov.map(d => JSON.parse(JSON.stringify(d)));
+  for (let it = 0; it < (name === 'Fighting_Idle' ? 2 : 5); it++) { const c0 = ov.map(d => JSON.parse(JSON.stringify(d)));
     for (let f = 0; f < n; f++) { const p = c0[(f + n - 1) % n], q = c0[f], r = c0[(f + 1) % n];
       for (const k of keys) ov[f][k] = Array.isArray(q[k]) ? q[k].map((v, i) => (p[k][i] + 2 * v + r[k][i]) / 4) : (p[k] + 2 * q[k] + r[k]) / 4; } }
+  m.ov = ov; return m; };
+  // 모캡 평균은 몸을 튼 각도·손 높이가 실제 경기 자세와 다르다: '킥복싱'은 가라테식 차기 준비 동작이라 53° 옆서기에 발 폭 19cm, 앞손이 가슴 높이였고,
+  //   복싱은 두 손이 명치 높이, MMA는 73° 옆서기에 발 폭 7cm였다. 흔들림(ov)은 모캡 그대로 쓰고 서 있는 자세만 실제 자세에 맞춘다
+  //   복싱: 낮고 조금 옆, 앞뒤로 긴 발, 손은 턱·볼 높이 / 킥복싱: 정면에 가깝고 꼿꼿하며 발 폭이 넓고 앞뒤가 짧다(체크·양발 킥), 손은 관자놀이 / MMA: 조금 더 옆, 앞손을 낮게 뻗는다
+  const POSE = {
+    boxing: { ph: .95, pitch: .1, py: .55, cy: .33, lead: [.1, .08, .28], rear: [.09, .1, .17], fLead: [.12, .28], fRear: [.17, -.28], pelX: 0 },
+    kick: { ph: .985, pitch: .07, py: .34, cy: .14, lead: [.12, .11, .28], rear: [.12, .13, .18], fLead: [.15, .21], fRear: [.18, -.21], pelX: 0 },
+    mma: { ph: .97, pitch: .11, py: .62, cy: .38, lead: [.13, 0, .36], rear: [.12, .06, .21], fLead: [.13, .29], fRear: [.17, -.28], pelX: 0 } };
+  S.mma = loop('Fighting_Idle');
   for (const k in POSE) Object.assign(S[k], POSE[k]);
-  m.ov = ov;
+  // 제자리 흔들림: 복싱은 Boxing(가드한 채 머리·골반을 흔드는 클립), 기본·킥복싱은 Idle(제자리에서 무릎으로 반동을 주는 클립)
+  S.boxing.ov = loop('Boxing').ov; S.base.ov = S.kick.ov = loop('Idle').ov;
   return S;
 })();
 // 지금 자세 값(o)을 목표 스탠스(T) 쪽으로 k(0~1)만큼 옮긴다. o가 비면 T를 복사한다
@@ -90,13 +95,13 @@ function gstBlend(o, T, k) {
 function gstLerp(o, A, B, w) { for (const key in o) { if (Array.isArray(o[key])) for (let i = 0; i < o[key].length; i++) o[key][i] = A[key][i] + (B[key][i] - A[key][i]) * w; else o[key] = A[key] + (B[key] - A[key]) * w; } return o; }
 const GST_KEYS = ['base', 'boxing', 'kick', 'mma'], GST_N = { base: '기본', boxing: '복싱', kick: '킥복싱', mma: 'MMA' };
 // 반복 움직임 t초 시점(30fps 데이터를 Catmull-Rom으로 보간: 선형 보간은 60fps 화면에서 2프레임마다 속도가 꺾여 손이 떨렸다). 반환 객체는 재사용한다
-const _gstO = { ph: 0, pitch: 0, py: 0, cy: 0, lead: [0, 0, 0], rear: [0, 0, 0] };
-function gstOverlay(S, t) {
-  const ov = S.ov, n = ov.length, x = ((t * 30) % n + n) % n, f1 = Math.floor(x), u = x - f1, a = ov[(f1 + n - 1) % n], b = ov[f1], c = ov[(f1 + 1) % n], d = ov[(f1 + 2) % n];
+const mkGstO = () => ({ ph: 0, pitch: 0, py: 0, cy: 0, lead: [0, 0, 0], rear: [0, 0, 0] }), _gstO = mkGstO();
+function gstOverlay(ov, t, O) {
+  const n = ov.length, x = ((t * 30) % n + n) % n, f1 = Math.floor(x), u = x - f1, a = ov[(f1 + n - 1) % n], b = ov[f1], c = ov[(f1 + 1) % n], d = ov[(f1 + 2) % n];
   const cr = (p0, p1, p2, p3) => p1 + .5 * u * (p2 - p0 + u * (2 * p0 - 5 * p1 + 4 * p2 - p3 + u * (3 * (p1 - p2) + p3 - p0)));
-  for (const k of ['ph', 'pitch', 'py', 'cy']) _gstO[k] = cr(a[k], b[k], c[k], d[k]);
-  for (let i = 0; i < 3; i++) { _gstO.lead[i] = cr(a.lead[i], b.lead[i], c.lead[i], d.lead[i]); _gstO.rear[i] = cr(a.rear[i], b.rear[i], c.rear[i], d.rear[i]); }
-  return _gstO;
+  for (const k of ['ph', 'pitch', 'py', 'cy']) O[k] = cr(a[k], b[k], c[k], d[k]);
+  for (let i = 0; i < 3; i++) { O.lead[i] = cr(a.lead[i], b.lead[i], c.lead[i], d.lead[i]); O.rear[i] = cr(a.rear[i], b.rear[i], c.rear[i], d.rear[i]); }
+  return O;
 }
 // ---- 피격 동작 ----
 // Mixamo 피격 클립 3개를 '첫 프레임에서 벗어난 양'으로 바꿔 서 있는 자세 위에 얹는다(fighter.js buildStand의 hr).
@@ -141,4 +146,58 @@ function rkTwist(st) {
   const x = st.ph === 0 ? 18 * clamp(st.t / st.st, 0, 1) : st.ph === 1 ? 18 + 3 * clamp((st.t - st.st) / st.ac, 0, 1) : 21 + 24 * clamp(st.r, 0, 1), n = RKTW.length - 1, f = Math.min(n - 1, Math.floor(x)), u = x - f;
   const p0 = RKTW[Math.max(0, f - 1)], p1 = RKTW[f], p2 = RKTW[f + 1], p3 = RKTW[Math.min(n, f + 2)];
   return p1 + .5 * u * (p2 - p0 + u * (2 * p0 - 5 * p1 + 4 * p2 - p3 + u * (3 * (p1 - p2) + p3 - p0)));
+}
+// ---- 타격 동작 ----
+// Mixamo 타격 클립을 기술에 직접 얹는다: 골반·가슴의 회전, 두 팔, 차는 다리·디딤발 방향을 클립에서 그대로 가져온다(fighter.js clipBody·clipLimb).
+//   맞는 순간의 손·발만 게임이 상대 위치에 맞춘다(클립은 허공을 치므로 그대로 두면 빗나간다). 스탠스가 반대거나 반대쪽 팔다리면 좌우를 뒤집는다
+//   k 클립, side 치는 쪽(왼쪽 1), f 프레임 [시작, 맞는 순간, 다 뻗은 끝, 돌아온 끝]. b가 붙은 것은 몸통을 칠 때
+//   h 치는 손이 클립 궤적을 따르는 정도: 30fps 클립을 2배쯤 빨리 돌리므로 다 따르면 짧은 펀치는 손이 튄다(잽·어퍼는 줄인다). air 두 발이 다 뜨는 기술. in 준비의 이 비율까지 클립으로 넘어간다. b 몸통이 클립을 따르는 비율(기본 1, 어퍼는 연타 이음새에서 팔꿈치가 꺾여 반만). kw 차는 다리 무릎 방향을 클립에서 가져오는 정도(팁킥은 무릎을 위로 세우는 원래 방향이 덜 튀어 0)
+const SCLIP = {
+  jab: { k: 'Boxing_2', side: 1, f: [8, 12, 12.6, 7], h: 0.15 }, bjab: { k: 'Boxing_1', side: 1, f: [9, 13, 14.5, 21], h: 0.4 },
+  cross: { k: 'Boxing_6', side: -1, f: [13, 19, 21, 29], h: 0.5 }, bcross: { k: 'Boxing_2', side: -1, f: [14, 20, 21, 29], h: 0.5 },
+  lhook: { k: 'Punching', side: 1, f: [9.7, 16.5, 19, 28.7], h: 0.8 }, rhook: { k: 'Boxing_4', side: -1, f: [12.4, 20.7, 23, 34], h: 0.45 },
+  lupp: { k: 'Boxing_5', side: 1, f: [14.2, 21, 23, 33], h: 0.2, b: .5 }, rupp: { k: 'Boxing_3', side: -1, f: [12, 20, 22, 33], h: 0.2, b: .5 },
+  teep: { k: 'Kicking_1', side: 1, f: [18, 35, 38, 50], kw: 0 }, rteep: { k: 'Kicking_2', side: -1, f: [13, 28, 30.5, 44], kw: 0 },
+  rbody: { k: 'Kicking_3', side: -1, f: [8, 20, 22, 36] }, swk: { k: 'Kicking_3', side: -1, f: [8, 20, 22, 36] },
+  fkick: { k: 'Kicking', side: -1, f: [21, 38, 40.5, 55], air: 1, in: .6, kw: 0 },
+  rhead: { k: 'Roundhouse_Kick', side: -1, f: [14, 28, 31, 52] }, lhead: { k: 'Roundhouse_Kick', side: -1, f: [14, 28, 31, 52] },
+};
+// 클립마다 프레임별 39개 값: 골반 회전(4)·가슴 회전(4)·골반 높이(1), 그다음 왼쪽·오른쪽마다 어깨→손, 팔꿈치 방향, 엉덩이→발목, 무릎 방향, 발끝 방향(각 3). 몸이 보는 쪽이 +z
+const CLIPD = {};
+function clipData(k) {
+  if (CLIPD[k]) return CLIPD[k];
+  const c = MOCAP[k], n = c.n, v = (a, b) => new V3(a[0] - b[0], a[1] - b[1], a[2] - b[2]), mid = (a, b) => a.map((x, i) => (x + b[i]) / 2), m = new THREE.Matrix4();
+  // 모캡 떨림을 [1,2,1]/4로 두 번 깎는다
+  let S = []; for (let f = 0; f < n; f++) { const r = []; for (let j = 0; j < 18; j++) r.push(...mocapJ(c, f, j)); S.push(r); }
+  for (let it = 0; it < 2; it++) S = S.map((q, f) => f === 0 || f === n - 1 ? q : q.map((x, i) => (S[f - 1][i] + 2 * x + S[f + 1][i]) / 4));
+  const basis = (x, up) => { x.normalize(); const z = new V3().crossVectors(x, up).normalize(), y = new V3().crossVectors(z, x); return new QT().setFromRotationMatrix(m.makeBasis(x, y, z)); };
+  const R = [], pole = [];
+  for (let f = 0; f < n; f++) {
+    const P = j => S[f].slice(j * 3, j * 3 + 3), hm = mid(P(J.HIPL), P(J.HIPR)), sm = mid(P(J.SHL), P(J.SHR)), pel = [hm[0], hm[1] + .08, hm[2]], up = v(sm, pel);
+    const cq = basis(v(P(J.SHL), P(J.SHR)), up.clone()), pq = basis(v(P(J.HIPL), P(J.HIPR)), v(P(J.PEL), hm).normalize().add(up.normalize())), r = [pq.x, pq.y, pq.z, pq.w, cq.x, cq.y, cq.z, cq.w, hm[1] + .094], po = [];
+    for (let i = 0; i < 2; i++) { const sh = P(SH_IDX[i]), ha = P(HA_IDX[i]), hi = P(HIP_IDX[i]), ft = P(FT_IDX[i]), a = v(ha, sh), e = v(P(EL_IDX[i]), mid(sh, ha)), l = v(ft, hi), kn = v(P(KN_IDX[i]), mid(hi, ft)), t = v(P(TOE_IDX[i]), ft).normalize();
+      r.push(a.x, a.y, a.z, 0, 0, 0, l.x, l.y, l.z, 0, 0, 0, t.x, t.y, t.z); po.push(e, kn); }
+    R.push(r); pole.push(po);
+  }
+  // 팔다리가 다 펴진 프레임은 팔꿈치·무릎 방향이 정해지지 않는다: 굽은 정도를 무게로 앞뒤 4프레임을 평균해 잇는다
+  for (let f = 0; f < n; f++) for (let b = 0; b < 4; b++) { const a = new V3(); for (let g = Math.max(0, f - 4); g <= Math.min(n - 1, f + 4); g++) a.addScaledVector(pole[g][b], Math.exp(-((g - f) ** 2) / 5)); a.normalize(); const o = 9 + (b >> 1) * 15 + (b & 1 ? 9 : 3); R[f][o] = a.x; R[f][o + 1] = a.y; R[f][o + 2] = a.z; }
+  for (let f = 1; f < n; f++) for (const o of [0, 4]) { let d = 0; for (let i = 0; i < 4; i++) d += R[f][o + i] * R[f - 1][o + i]; if (d < 0) for (let i = 0; i < 4; i++) R[f][o + i] *= -1; }
+  return CLIPD[k] = R;
+}
+for (const k in SCLIP) clipData(SCLIP[k].k); // 경기 중 처음 칠 때 멈칫하지 않게 미리 계산한다
+const _csT = new Float64Array(39);
+const mkClipPose = () => ({ pq: new QT(), cq: new QT(), y: 0, h: [new V3(), new V3()], ep: [new V3(), new V3()], f: [new V3(), new V3()], kp: [new V3(), new V3()], td: [new V3(), new V3()] });
+// 클립 k의 x번째 프레임(실수)을 out에 담는다. mir면 좌우를 뒤집는다
+function clipSample(k, x, mir, out) {
+  const D = clipData(k), n = D.length - 1, X = clamp(x, 0, n - 1e-6), f = Math.floor(X), u = X - f, a = D[Math.max(0, f - 1)], b = D[f], c = D[f + 1], d = D[Math.min(n, f + 2)], T = _csT;
+  for (let i = 0; i < 39; i++) { const p0 = a[i], p1 = b[i], p2 = c[i], p3 = d[i]; T[i] = p1 + .5 * u * (p2 - p0 + u * (2 * p0 - 5 * p1 + 4 * p2 - p3 + u * (3 * (p1 - p2) + p3 - p0))); }
+  const g = mir ? -1 : 1; out.pq.set(T[0], g * T[1], g * T[2], T[3]).normalize(); out.cq.set(T[4], g * T[5], g * T[6], T[7]).normalize(); out.y = T[8];
+  for (let i = 0; i < 2; i++) { let o = 9 + (mir ? 1 - i : i) * 15; for (const q of ['h', 'ep', 'f', 'kp', 'td']) { out[q][i].set(g * T[o], T[o + 1], T[o + 2]); o += 3; } }
+  return out;
+}
+// 타격 st의 시각 T에 맞는 클립 프레임. 맞고 멈춘 킥(tH)은 클립도 거기서 멈췄다가 돌아온다
+function clipX(st, T) {
+  const f = st.clip.f, Te = st.st + st.ac, at = t => t < st.st ? lerp(f[0], f[1], t / st.st) : lerp(f[1], f[2], clamp((t - st.st) / st.ac, 0, 1));
+  let hold = null, xe = f[2]; if (st.tH != null) { const v = (st.tH < st.st ? (f[1] - f[0]) / st.st : (f[2] - f[1]) / st.ac) * .03; hold = at(st.tH) + v * (1 - Math.exp(-Math.max(0, T - st.tH) / .03)); xe = at(st.tH) + v; }
+  return T < Te ? (hold != null && T > st.tH ? Math.min(at(T), hold) : at(T)) : lerp(xe, f[3], clamp((T - Te) / st.rc, 0, 1));
 }
