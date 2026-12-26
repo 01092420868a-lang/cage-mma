@@ -155,7 +155,7 @@ function jbArmRel(Jn, F, k, w) {
 const HK_REF = [.66, .2]; // 헤드킥 반사 가드 확률 [사람, CPU] (hkGuard)
 // 킥 디딤 무릎: 차는 발이 뜨는 동안 KLOAD(m)만큼 눌렀다가, 골반이 돌며 KEXT(m)만큼 펴고 선다.
 //   모캡 돌려차기는 68°까지 굽혔다가 맞는 순간 41°로 편다. 전에는 거꾸로 36°에서 58°로 점점 주저앉으며 찼다
-const ARM_F = .24, SPIN_R = .18; // 펀치 준비 중 손이 어깨 축에서 떨어져 있는 거리, 백 피스트 회전을 붙이는 구간(비율)
+const SPIN_R = .18; // 백 피스트 회전을 붙이는 구간(비율)
 const ARM_MIN = .2; // 관성 보간 중이나 펀치 준비 중에 손이 어깨에 다가갈 수 있는 최소 거리(m)
 const KLOAD = .07, KEXT = .085;
 function kickLoad(st) { return st.ph === 0 ? Math.sin(PI * clamp(st.t / st.st / .7, 0, 1)) ** 2 : 0; }
@@ -336,7 +336,7 @@ class Fighter {
     else if (S === 'reach') this.updateReach(dt, dist, o);
     if (this.strike) this.updateStrike(dt, o);
     if (this.shB) { this.shB.t -= dt; if (this.shB.t <= 0 || this.state !== 'stand') this.shB = null; else if (!this.kickUp()) this.startShoot(this.shB.kind); }
-    if (this.buf) { this.buf.t -= dt; if (this.buf.t <= 0) this.buf = null; else if (this.state === 'stand' && this.canChain(this.buf.n)) { this.startStrike(this.buf.n); this.buf = null; } }
+    if (this.buf) { if (!this.away()) this.buf.t -= dt; /* 돌아서는 동안 누른 버튼은 돌아선 뒤 나간다 */ if (this.buf.t <= 0) this.buf = null; else if (this.state === 'stand' && this.canChain(this.buf.n)) { this.startStrike(this.buf.n); this.buf = null; } }
     this.pos.addScaledVector(this.vel, dt);
     if (ARENA_N === RING_N) { const r = ropeBounce(this.pos, this.vel, .35); if (r) this.g.oct.rope(r.i, r.v, this.pos.x, this.pos.z); }
     arenaClamp(this.pos, .35);
@@ -381,6 +381,8 @@ class Fighter {
     if (p.pressed(BTN.B)) return lb ? 'rhead' : rb ? 'rbody' : dn ? 'rknee' : 'rkick';
     return null;
   }
+  // 상대를 50° 넘게 벗어나 보고 있나(회전 기술이 끊겨 등을 돌린 채 남았을 때)
+  away() { const o = this.opp; return !!o && this.state === 'stand' && Math.abs(wrapA(Math.atan2(o.pos.x - this.pos.x, o.pos.z - this.pos.z) - this.yaw)) > .87; }
   canChain(n) {
     const s = this.strike; if (s && !(s.ph === 2 && s.r > (s.d.limb === 'f' ? .6 : .35))) return false;
     // 빗나간 킥의 스핀 스루 중에는 잇지 않는다. 몸통이 크게 비틀린 채 다음 타격이 끼어들면 그 비틀림이 한꺼번에 풀려 어깨가 프레임당 0.28m씩 움직였다(팔꿈치 0.33).
@@ -389,6 +391,8 @@ class Fighter {
     // 킥이 끊겨(맞음 등) 발이 공중에서 내려 딛는 중이면 같은 다리로 새 킥을 시작하지 않는다.
     // 시작하면 새 킥이 그 공중 위치를 출발점으로 잡아, 초속 12m로 내려오던 발이 한 프레임에 멈췄다. 발이 닿을 때까지 입력은 버퍼에 남는다
     const d = n && STR[n];
+    // 회전 기술이 끊기거나 다 돌기 전에 이으면 등을 돌린 채 뒤에 있는 상대에게 펀치를 냈다(팔이 몸을 가로질러 0.26~0.74 튐): 상대를 50° 안으로 볼 때까지 기다린다
+    if (this.away()) return false;
     if (d && d.limb === 'f') { const li = (d.lead ? this.stance : -this.stance) > 0 ? 0 : 1, f = this.ft[li]; if (f.t < 1 && f.a.y > .12) return false;
       // 같은 다리로 이어 차면 새 킥이 바닥 디딤점에서 출발해 아직 0.5m 떠 있던 발이 한 프레임에 바닥으로 떨어졌다. 앞 킥이 끝날 때까지 기다린다
       if (s && s.d.limb === 'f' && s.li === li) return false; }
@@ -1310,10 +1314,6 @@ class Fighter {
       if (d.chain) { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(P.h[i], sh), L = v.length();
         if (st.L0 == null) st.L0 = this.J[HA_IDX[i]].distanceTo(sh);
         const Lm = Math.max(.24 + .38 * st.e, st.L0 * (1 - .2 * sstep(Math.min(1, st.e / .5)))); if (L > Lm) P.h[i].copy(sh).addScaledVector(v, Lm / L); }
-      // 숙이거나 물러나며 치면 어깨가 손 자리를 지나가 손이 어깨에 붙고(0.02m) 팔꿈치가 한 프레임에 뒤집혔다(0.31): 어깨에서 0.2m 안으로는 가드 손 쪽 방향으로 밀어 둔다
-      //   어깨 둘레로 밀면 손이 어깨 반대편으로 넘어가며 또 튀었다(훅 0.25): 몸 앞쪽으로만 밀어 앞으로 비켜 가게 한다
-      if (st.ph < 2 && !d.s360) { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(P.h[i], sh), fw = fwdV(yaw, _fc4), f0 = v.dot(fw), p = Math.sqrt(Math.max(0, v.lengthSq() - f0 * f0));
-        if (p < ARM_F) P.h[i].addScaledVector(fw, Math.max(0, Math.sqrt(ARM_F * ARM_F - p * p) - f0) * sstep((ARM_F - p) / (.6 * ARM_F))); }
       // 접촉: 글러브가 상대 얼굴·몸통 속으로 파고들지 않게 한다(전에는 잽·크로스가 머리 속 16cm까지 들어갔다). 판정 거리(머리 .185, 몸통 .225)보다
       // 안쪽까지는 눌려 들어가므로 적중은 그대로 잡힌다. 타격 시작·끝(e가 0 근처)에는 서서히 건다(붙어 있을 때 첫 프레임에 손이 튀었다)
       const o = this.opp;
