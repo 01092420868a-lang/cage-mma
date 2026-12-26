@@ -29,9 +29,9 @@ function buildPos(pos, T, B, A, tp, bp, tjO, bjO) {
       P(0, .14, 0, bp.pel); supine(bp.pq, 0); qEul(.2, 0, 0, bp.sp); qEul(.4, 0, 0, bp.nk);
       bp.h[0].lerpVectors(tj[J.HAR], tj[J.ELR], .25); bp.h[1].lerpVectors(tj[J.HAL], tj[J.ELL], .25);
       D(1, -.3, 0, bp.ep[0]); D(-1, -.3, 0, bp.ep[1]);
-      P(-.08, .48, .68, bp.f[0]); P(.08, .5, .66, bp.f[1]); D(1, .4, .2, bp.kp[0]); D(-1, .4, .2, bp.kp[1]);
+      P(-.03, .49, .7, bp.f[0]); P(.03, .51, .68, bp.f[1]); D(1, .46, .19, bp.kp[0]); D(-1, .46, .19, bp.kp[1]);
       D(0, .2, 1, bp.td[0]); D(0, .2, 1, bp.td[1]);
-      P(0, .5, .44, tp.pel); kneel(tp.pq, PI, .2); qEul(.35, 0, 0, tp.sp); qEul(-.25, 0, 0, tp.nk);
+      P(0, .5, .41, tp.pel); kneel(tp.pq, PI, .2); qEul(.35, 0, 0, tp.sp); qEul(-.25, 0, 0, tp.nk);
       tp.h[0].lerpVectors(bj[J.SHR], bj[J.ELR], .5).y += .05; tp.h[1].lerpVectors(bj[J.SHL], bj[J.ELL], .5).y += .05;
       D(-1, -.5, .3, tp.ep[0]); D(1, -.5, .3, tp.ep[1]);
       P(-.17, .07, .98, tp.f[0]); P(.17, .07, .98, tp.f[1]); D(0, -1, -.7, tp.kp[0]); D(0, -1, -.7, tp.kp[1]);
@@ -41,7 +41,7 @@ function buildPos(pos, T, B, A, tp, bp, tjO, bjO) {
       P(.02, .14, 0, bp.pel); supine(bp.pq, -.35); qEul(.25, 0, 0, bp.sp); qEul(.3, 0, 0, bp.nk);
       at(bp.h[0], tj[J.CHE], 0, .02, .14); at(bp.h[1], tj[J.HEAD], 0, -.12, 0);
       D(1, -.2, 0, bp.ep[0]); D(-1, -.2, 0, bp.ep[1]);
-      at(bp.f[0], tj[J.KNR], -.02, .12, .1); at(bp.f[1], tj[J.KNR], .12, .02, .18); D(1, .5, 0, bp.kp[0]); D(-1, .5, 0, bp.kp[1]);
+      at(bp.f[0], tj[J.KNR], -.02, .12, .1); at(bp.f[1], tj[J.KNR], .1, .05, .2); D(1, .5, 0, bp.kp[0]); D(-1.09, .35, .24, bp.kp[1]);
       D(0, .2, 1, bp.td[0]); D(0, .2, 1, bp.td[1]);
       P(-.1, .42, .34, tp.pel); kneel(tp.pq, PI, .55); qEul(.6, 0, 0, tp.sp); qEul(-.4, .3, 0, tp.nk);
       at(tp.h[0], bj[J.HEAD], 0, -.07, -.06); P(.36, .06, -.2, tp.h[1]);
@@ -77,7 +77,8 @@ function buildPos(pos, T, B, A, tp, bp, tjO, bjO) {
       P(0, .15, -.25, tp.pel); tp.pq.copy(qYaw(A.yaw)).multiply(QX(-.45)); qEul(.35, 0, 0, tp.sp); qEul(.15, 0, 0, tp.nk);
       at(tp.h[0], bj[J.CHE], -.06, -.05, .12); at(tp.h[1], bj[J.CHE], .06, .02, .12);
       D(1, -.2, -.3, tp.ep[0]); D(-1, -.2, -.3, tp.ep[1]);
-      at(tp.f[0], bj[J.KNL], -.06, -.04, -.08); at(tp.f[1], bj[J.KNR], .06, -.04, -.08); D(1, .3, .5, tp.kp[0]); D(-1, .3, .5, tp.kp[1]);
+      // 훅: 무릎을 상대 골반 바깥에 붙이고, 정강이가 허벅지 위를 넘어 발이 두 허벅지 안쪽에 걸린다(전에는 정강이가 뻗은 허벅지를 12cm 뚫고 지나갔다)
+      at(tp.f[0], bj[J.HIPL], -.05, .27, .3); at(tp.f[1], bj[J.HIPR], .05, .27, .3); D(1, .45, 0, tp.kp[0]); D(-1, .45, 0, tp.kp[1]);
       // 백으로 넘어가는 동안(섞기 중)에는 아래 선수 무릎도 서 있던 자세에서 옮겨 가는 중이라, 그 무릎을 따라가는 발(훅)이 자기 엉덩이 0.24m 안까지 들어와
       // 다 접힌 다리의 무릎이 위아래로 뒤집혔다(클린치 백 테이크 무릎 25m/s). 섞기 후반까지는 자리 잡은 훅 위치(앵커 기준 고정점)에서 출발해 넘어간다
       { const ju = f => f.jb && !f.jb.fall ? clamp(f.jb.t / f.jb.dur, 0, 1) : 1, kb = sstep((Math.min(ju(T), ju(B)) - .5) / .5);
@@ -86,8 +87,8 @@ function buildPos(pos, T, B, A, tp, bp, tjO, bjO) {
       P(0, .14, .12, bp.pel); bp.pq.copy(qYaw(A.yaw)).multiply(QX(-.25)); qEul(.15, 0, 0, bp.sp); qEul(.05, 0, 0, bp.nk);
       at(bp.h[0], tj[J.HAL], 0, .04, 0); at(bp.h[1], tj[J.HAR], 0, .04, 0);
       D(1, -.5, 0, bp.ep[0]); D(-1, -.5, 0, bp.ep[1]);
-      P(.2, .07, .95, bp.f[0]); P(-.2, .07, .95, bp.f[1]); D(.3, 1, .4, bp.kp[0]); D(-.3, 1, .4, bp.kp[1]);
-      D(0, .5, 1, bp.td[0]); D(0, .5, 1, bp.td[1]);
+      P(.24, .07, .74, bp.f[0]); P(-.24, .07, .74, bp.f[1]); D(.49, .83, .03, bp.kp[0]); D(-.49, .83, .03, bp.kp[1]);
+      D(0, .3, 1, bp.td[0]); D(0, .3, 1, bp.td[1]);
       break;
     case 'CLINCH':
       clinchPose(T, B, P(0, 0, -.27, _g1), A.yaw, tp, 'top');
@@ -133,14 +134,79 @@ function gsArm(gr, f, o, gs, st, ext) {
 }
 // 기술별 몸·다리 자세. 손 위치는 buildPoses에서 따로 잡고, 여기서는 기술마다 달라 보이는 부분(다리로 감기, 눕기, 머리 끌어내리기)만 덧붙인다.
 // k: 0~1 진입 정도. 좌표는 포지션 앵커 기준(아래 선수 머리가 -z).
-// 백→마운트: 0.7초 동안 위 선수가 옆(-x)으로 0.9m·위로 0.3m 비켜 다리를 넘기고, 아래 선수는 옆으로 굴러(-1.3rad) 등을 대며 눕는다. BMB(뒤로 젖힘)는 +면 물구나무처럼 뒤집혀 쓰지 않는다
-const BMD = .7, BMY = .3, BMZ = 0, BMB = 0, BMX = -.9, BMR = -1.3;
+// 백→마운트: 0.7초 동안 위 선수가 옆(-x)으로 0.9m·위로 0.05m 비켜 다리를 넘기고, 아래 선수는 옆으로 굴러(-1.3rad) 등을 대며 눕는다. BMB(뒤로 젖힘)는 +면 물구나무처럼 뒤집혀 쓰지 않는다
+const BMD = .7, BMY = .05, BMZ = 0, BMB = 0, BMX = -.9, BMR = -1.3;
+// 전환 궤적(키: 이전 포지션.누가.다음 포지션, s = 위아래 바뀜). 관통 깊이가 가장 작아지는 값을 자동 탐색으로 찾았다(기준점 좌표, m):
+// [위 선수 골반 x,y,z | 왼발 x,y,z,무릎 들기 | 오른발 x,y,z,무릎 들기 | 아래 선수 왼발 x,y,z,무릎 벌리기 | 오른발 x,y,z,무릎 벌리기]
+const ARC_D = .6, ARC = {
+  'GUARD.top.HALF': [0.02, 0.01, 0, 0.01, 0.02, -0.02, -0.02, 0.01, 0, -0.04, 0, 0.03, 0.02, 0.02, -0.02, -0.05, 0.01, -0.07, 0.01],
+  'GUARD.top.SIDE': [-0.06, -0.04, -0.05, -0.01, -0.02, -0.01, 0.01, -0.04, 0, -0.06, -0.02, -0.01, -0.02, 0, 0, 0.12, 0.19, 0.09, 0.04],
+  'HALF.top.SIDE': [-0.08, -0.04, -0.01, -0.02, -0.02, 0, 0.02, -0.06, -0.01, -0.01, 0, -0.02, 0.01, 0.01, 0.02, 0.18, 0.1, 0, 0.02],
+  'HALF.top.MOUNT': [0.02, 0.15, -0.07, 0.01, -0.04, -0.01, 0.01, 0.02, -0.11, -0.02, -0.01, 0.11, 0.04, 0.26, 0.02, -0.02, -0.01, -0.04, 0],
+  'GUARD.bot.MOUNTs': [0.24, 0.01, 0.14, 0.03, -0.04, 0, 0.16, 0.03, 0.07, 0.03, -0.08, -0.14, 0.07, -0.22, 0.01, 0.22, 0.1, -0.02, 0.08],
+  'GUARD.bot.BACKs': [0.11, 0.01, 0.01, 0.22, -0.07, -0.15, -0.05, -0.06, 0.01, -0.07, -0.05, 0.05, -0.04, 0.14, 0.01, 0, 0.01, -0.01, 0],
+  'HALF.bot.GUARD': [0.04, -0.05, -0.01, 0.03, 0.02, -0.02, 0.02, 0.05, 0, -0.01, 0, -0.01, -0.01, 0, 0.01, -0.27, 0.07, 0.02, -0.02],
+  'HALF.bot.HALFs': [0.21, -0.05, 0.11, -0.02, 0.08, -0.04, -0.09, 0.01, 0.02, 0, -0.14, 0.02, 0.28, 0.08, -0.04, 0.01, -0.14, 0.16, -0.08],
+  'SIDE.top.MOUNT': [0.09, 0.2, 0.03, 0.02, 0, 0, -0.01, 0.06, -0.15, 0, -0.02, -0.01, 0, -0.02, 0.02, -0.01, -0.03, 0, -0.03],
+  'SIDE.top.BACK': [-0.25, 0.15, 0.04, 0.01, 0.06, -0.3, 0.04, -0.04, 0.19, 0.27, 0.02, 0.05, 0.03, -0.19, -0.02, -0.06, -0.01, 0.02, -0.15],
+  'SIDE.top.HALF': [0, 0.07, -0.06, 0, 0, -0.01, -0.01, 0.06, -0.04, 0, 0, -0.01, 0.06, 0.03, 0, 0.03, -0.06, 0.12, -0.02],
+  'SIDE.bot.HALF': [0.07, 0.05, -0.1, -0.01, 0, 0.1, -0.01, 0.01, -0.08, -0.04, 0, 0.03, 0.06, 0.02, -0.04, 0, -0.09, 0.04, 0.05],
+  'CLINCH.top.BACK': [0.02, 0.03, -0.1, 0.08, 0.07, -0.22, -0.07, -0.11, 0.03, -0.13, -0.03, -0.02, 0.01, 0.15, -0.07, 0.06, -0.04, 0.1, 0.16],
+  'SIDE.bot.GUARD': [0.14, -0.05, 0.01, 0.01, -0.03, 0.09, -0.01, -0.01, 0, 0.02, -0.01, 0.16, 0.01, 0.03, -0.01, -0.3, -0.05, -0.1, -0.04],
+  'MOUNT.top.BACK': [0.17, 0.07, 0.1, 0.16, 0.08, -0.03, 0.01, 0.3, 0.17, 0.11, 0.11, -0.01, -0.05, 0, 0.08, 0.06, -0.09, 0.06, -0.06],
+  'MOUNT.bot.HALF': [-0.11, -0.05, -0.17, -0.15, -0.1, -0.23, 0.08, 0.09, -0.03, 0.14, -0.06, 0.04, -0.13, -0.08, -0.06, -0.04, -0.3, 0.05, 0.02],
+  'MOUNT.bot.GUARDs': [0.11, -0.05, 0, -0.02, 0.01, 0.05, 0.08, -0.18, 0.02, 0.04, 0.01, 0.11, -0.07, 0.02, 0, 0.04, -0.3, -0.1, 0.02],
+  'BACK.top.MOUNT': [0.16, 0.11, 0.02, -0.28, 0.3, 0.03, 0.09, -0.11, 0.3, -0.22, 0.07, 0.22, -0.03, 0.18, 0.25, 0.21, 0, -0.3, -0.02],
+  'BACK.bot.GUARDs': [-0.14, -0.05, 0, 0.07, -0.02, -0.05, -0.08, 0.01, 0.01, 0.09, -0.03, 0.2, -0.3, -0.08, 0.05, -0.23, 0.03, 0.04, 0.04],
+};
+// 힘겨루기 중(두 자세를 최대 45%까지 섞은 상태)에 더하는 같은 꼴의 보정
+const ARCP = {
+  'GUARD.top.HALF': [0.04, 0, -0.03, 0, 0, 0, 0, -0.01, 0.01, 0, 0, -0.01, 0, 0, 0.01, -0.12, 0.06, -0.1, 0.01],
+  'GUARD.top.SIDE': [0.01, 0.03, -0.03, 0.01, 0.03, -0.01, -0.02, -0.04, 0, 0, 0, 0, 0.01, -0.01, 0, 0.09, -0.06, 0.1, -0.02],
+  'HALF.top.MOUNT': [-0.01, 0.01, 0.01, 0.01, 0.02, -0.01, -0.01, -0.04, -0.01, 0.09, 0, 0, 0.01, 0, 0.01, 0.01, 0.06, 0.03, 0.01],
+  'SIDE.top.MOUNT': [-0.04, -0.01, -0.01, 0, 0, -0.01, 0, -0.01, 0, -0.02, 0, 0, -0.02, -0.02, -0.01, 0.03, 0.02, 0, 0.02],
+  'GUARD.bot.MOUNTs': [-0.03, 0.01, -0.03, 0.01, 0, 0, -0.02, 0.11, 0.04, 0.1, 0, -0.02, -0.01, 0, -0.01, 0.19, -0.1, 0.03, -0.02],
+  'GUARD.bot.BACKs': [0.07, 0.11, 0.1, -0.13, 0.01, -0.01, 0, 0.01, -0.02, 0.03, 0.01, 0, -0.14, -0.16, -0.01, -0.01, 0.01, -0.02, 0],
+  'HALF.bot.HALFs': [0.03, 0.03, -0.02, 0.03, -0.03, 0.03, 0.01, 0.06, 0.08, 0.05, 0, 0.03, 0.1, 0.09, 0.02, -0.11, -0.01, 0.04, 0.01],
+  'SIDE.bot.GUARD': [-0.05, 0.01, -0.01, -0.01, 0.01, -0.01, 0.01, 0, 0, 0, 0.01, 0.01, -0.02, 0, 0.01, 0.16, -0.02, 0.03, 0.01],
+  'HALF.bot.GUARD': [0, 0, -0.01, 0.01, 0.01, -0.01, 0, 0, 0, 0, 0, 0.01, 0, 0, 0.01, 0, -0.1, 0.03, -0.02],
+  'MOUNT.top.BACK': [-0.03, 0.27, 0.18, 0.05, -0.12, -0.08, 0, 0.22, 0.14, 0.08, 0, -0.08, 0.01, 0.06, 0.01, -0.03, 0.15, -0.08, -0.03],
+  'MOUNT.bot.HALF': [0.1, 0.1, 0.09, -0.04, 0, -0.15, -0.03, 0.06, 0.05, 0.02, 0.01, -0.03, -0.05, 0.02, 0.03, 0.09, -0.02, 0.06, -0.02],
+  'HALF.top.SIDE': [0.03, 0.03, 0, -0.01, 0.02, 0, 0.01, 0.03, 0, -0.02, 0.01, 0.02, 0.06, 0.07, 0, -0.01, 0.08, 0.01, -0.01],
+  'MOUNT.bot.GUARDs': [0.06, 0.01, 0.03, -0.01, -0.04, 0.04, -0.01, 0.19, 0.05, 0.03, 0, -0.02, 0.01, 0.03, 0.01, -0.02, 0.03, 0.02, 0.02],
+  'BACK.top.MOUNT': [0.07, 0.04, -0.22, 0.03, 0.12, 0.05, -0.05, -0.18, 0.1, 0.05, -0.04, -0.01, -0.04, -0.02, 0, 0.05, -0.02, -0.01, 0],
+  'BACK.bot.GUARDs': [-0.03, 0.02, -0.09, 0.03, 0.08, -0.25, 0.1, 0, 0, 0, -0.03, 0, 0, 0, 0.04, 0.03, 0.02, 0.02, 0],
+  'SIDE.top.BACK': [-0.02, 0.01, 0.01, 0, 0.01, -0.03, 0, 0, 0, -0.01, -0.01, 0, 0, 0, 0, 0, 0.01, -0.01, 0],
+};
+// 서브미션 자세에 더하는 같은 꼴의 보정(키: 포지션.누가.기술). 손은 잡은 곳에 그대로 두고 골반·다리만 옮긴다
+const SUBP = {
+  'BACK.top.리어 네이키드 초크': [0, 0, 0, 0, 0, 0, -0.01, 0, 0, 0, -0.01, 0, 0.02, 0, -0.01, 0.01, 0, -0.01, 0],
+  'BACK.top.바디 트라이앵글 암바': [0, 0, 0, -0.01, 0.02, -0.01, -0.01, -0.02, 0, 0, 0, 0.08, 0.03, 0.03, 0, 0, 0, -0.01, 0],
+  'CLINCH.bot.길로틴 초크': [-0.04, 0, -0.07, 0.02, 0, 0.01, 0, 0, 0, 0.01, 0, 0.01, -0.01, 0.01, 0, 0, 0, 0, 0],
+  'CLINCH.top.길로틴 초크': [-0.06, 0, -0.02, 0.02, 0.01, -0.01, 0, -0.01, 0.01, -0.01, 0, 0, 0, 0, 0, 0, -0.01, 0, 0],
+  'GUARD.bot.암바': [-0.08, 0.05, 0.06, -0.01, 0, 0.01, -0.01, -0.01, 0.01, 0, -0.02, 0.08, -0.1, -0.19, 0.04, -0.01, 0, 0.01, -0.01],
+  'HALF.top.다스 초크': [0, -0.1, 0.03, 0, 0.01, -0.02, 0, 0.01, 0, -0.02, 0, 0, 0, 0.01, 0.01, 0.01, 0.13, -0.12, 0.02],
+  'HALF.bot.키무라': [-0.06, 0.1, 0.03, 0, 0, 0, -0.01, -0.01, -0.06, 0, 0.01, 0.01, 0.01, -0.01, 0, 0.01, 0, -0.01, -0.02],
+  'MOUNT.top.암바': [-0.02, 0.02, 0, -0.04, 0.05, 0, 0, -0.03, 0.01, 0.01, 0, 0, 0, 0, 0.01, 0.01, 0, 0, 0.01],
+  'MOUNT.top.암 트라이앵글': [0.25, 0, 0.01, 0.25, 0.02, -0.35, 0.01, -0.01, 0.02, -0.02, 0, -0.01, 0.02, -0.01, -0.01, -0.02, 0.01, 0, -0.01],
+  'MOUNT.top.아메리카나': [-0.06, 0.08, 0, -0.01, 0, 0.01, -0.01, 0.01, 0.03, 0.02, -0.02, 0.01, 0, 0, 0.01, -0.02, 0, 0.01, -0.02],
+  'SIDE.top.암 트라이앵글': [-0.01, 0.11, -0.04, 0.01, -0.02, 0.02, 0.02, 0, -0.03, -0.01, 0, 0.01, 0, -0.01, -0.01, 0.01, -0.02, 0, -0.02],
+  'SIDE.top.아메리카나': [-0.04, -0.03, -0.07, 0.02, 0, 0.04, 0, 0.03, 0.03, 0.01, 0.01, 0, -0.01, -0.01, 0, -0.01, -0.01, -0.01, -0.01],
+};
+function arcApply(gr, a, e, nh) {
+  const Q = gr.top.tp, P = gr.bot.tp, D = (x, y, z) => flDir(gr.A.yaw, x * e, y * e, z * e, _g4);
+  const o = D(a[0], a[1], a[2]); for (const v of [Q.pel, Q.f[0], Q.f[1]]) v.add(o); if (!nh) { Q.h[0].add(o); Q.h[1].add(o); }
+  for (let i = 0; i < 2; i++) { const j = 3 + i * 4, b = 11 + i * 4;
+    Q.f[i].add(D(a[j], a[j + 1], a[j + 2])); Q.kp[i].normalize(); Q.kp[i].y += a[j + 3] * e; P.f[i].add(D(a[b], a[b + 1], a[b + 2])); P.kp[i].normalize().add(D(a[b + 3], 0, 0));
+    if (Q.f[i].y < .07) Q.f[i].y = .07; if (P.f[i].y < .07) P.f[i].y = .07; if (Q.h[i].y < .05) Q.h[i].y = .05; }
+  if (Q.pel.y < .16) Q.pel.y = .16;
+}
 const SWD = .6; // 스윕 직후 자세 보정 시간(초). 기술마다 moves.js의 sw로 바꾼다:
 // y·x = 새로 위가 된 선수가 들리는 높이·옆 이동(m), by·bx = 새로 아래가 된 선수의 들림·옆 이동(m), e = 최대치까지 오르는 데 걸리는 비율(0~1)
 const SW0 = { y: .3, x: 0, by: 0, bx: 0, e: .25 };
 const BKD = .6, BKR = .9, MKX = .6, MKY = .2, MKB = 1.3; // 누운 자세→백 테이크: 아래 선수가 옆으로 굴러 일어나는 시간(초)·최대 기울기(rad), 마운트에서는 위 선수가 옆·위로 비켜 앉는 거리(m)와 아래 선수가 늦게 일어나는 뒤로 젖힘(rad)
 // 포지션별 골반 자리(기준점 기준 [옆, 앞]): [위 선수, 아래 선수]. buildPos의 P(...) 값과 같게 유지한다
-const GSLOT = { GUARD: [[0, .44], [0, 0]], HALF: [[-.1, .34], [.02, 0]], SIDE: [[-.48, .1], [0, 0]], MOUNT: [[0, -.18], [0, 0]], BACK: [[0, -.25], [0, .12]] };
+const GSLOT = { GUARD: [[0, .41], [0, 0]], HALF: [[-.1, .34], [.02, 0]], SIDE: [[-.48, .1], [0, 0]], MOUNT: [[0, -.18], [0, 0]], BACK: [[0, -.25], [0, .12]] };
 function subPose(gr, se, k) {
   if (k <= 0) return;
   const A = gr.A, pos = gr.pos, n = se.d.n, at = se.atk, df = se.def, ap = at.tp, dp = df.tp, role = gr.role(at);
@@ -261,7 +327,7 @@ function clinchPose(f, o, root, yaw, P, role) {
 class Grapple {
   constructor(g, top, bot, pos, A) {
     this.g = g; this.top = top; this.bot = bot; this.pos = pos; this.A = { x: A.x, z: A.z, yaw: A.yaw };
-    this.tr = null; this.sub = null; this.subE = null; this.t = 0; this.blendK = 4.5; this.idle = 0;
+    this.tr = null; this.sub = null; this.subE = null; this.t = 0; this.blendK = 4.5; this.idle = 0; this.hold = 0;
     this.sT = new Pose(); this.sB = new Pose();
     for (const f of [top, bot]) {
       f.state = 'grapple'; f.gr = this; f.strike = null; f.buf = null; f.sh = null; f.gs = null; f.block = false; f.cover = false;
@@ -298,8 +364,9 @@ class Grapple {
     }
     // 심판: 공방 없이 버티기만 하면 클린치는 떼어 놓고, 그라운드는 세운다
     if (ctl && !this.tr && !this.sub && !this.subE && !this.top.gs && !this.bot.gs) {
-      this.idle += dt;
-      if (this.idle > (this.pos === 'CLINCH' ? 10 : 15)) { g.toast(this.pos === 'CLINCH' ? '심판: 브레이크' : '심판: 스탠드업'); return g.separate(this, this.pos === 'CLINCH' ? '브레이크' : '스탠드업'); }
+      this.idle += dt; this.hold += dt;
+      if (this.idle > (this.pos === 'CLINCH' ? 10 : 15) || this.hold > 40) { // hold: 자세가 바뀌지도, 큰 피해도 없이 지난 시간(전환 시도만 되풀이해도 쌓인다)
+        g.toast(this.pos === 'CLINCH' ? '심판: 브레이크' : '심판: 스탠드업'); return g.separate(this, this.pos === 'CLINCH' ? '브레이크' : '스탠드업'); }
     }
     this.buildPoses();
     if (this.pos !== 'CLINCH') for (const f of [this.top, this.bot]) { f.pos.set(f.J[0].x, 0, f.J[0].z); }
@@ -336,7 +403,7 @@ class Grapple {
   startGS(f, n, li, dm) {
     const d = GS[n]; if (f.stam < d.stam * .5) return;
     f.gs = { n, d, li, leg: !!d.leg, t: 0, dmg: dm, done: false, id: ++SID };
-    f.stam -= d.stam; f.stats.thr++; this.g.rs(f).thr++; f.unans = Math.max(0, f.unans - 1); this.idle = 0;
+    f.stam -= d.stam; f.stats.thr++; this.g.rs(f).thr++; f.unans = Math.max(0, f.unans - 1);
     SFX.whoosh(.3);
   }
   updateGS(f, dt) {
@@ -349,6 +416,8 @@ class Grapple {
     const o = this.other(f), g = this.g, zone = gs.d.zone;
     let dmg = gs.dmg * .24 * (.6 + .4 * f.stamF) * (this.other(f).rockT > 0 ? 2.2 : 1); // 흔들린 상대는 제대로 막지 못한다
     if (o.cover) { dmg *= .25; o.stam -= 2; }
+    // 심판이 보는 '공방 없음' 시간은 준 피해만큼만 줄인다: 막힌 잽 하나로 0이 되면 백에서 툭툭 치며 한 라운드를 버틸 수 있었다
+    this.idle = Math.max(0, this.idle - dmg * 2.2); this.hold = Math.max(0, this.hold - dmg * 2.2);
     o.applyDmg(zone, dmg);
     if (zone === 'head') o.stun += dmg * .6;
     else o.stam -= dmg * .8;
@@ -368,7 +437,7 @@ class Grapple {
   startTrans(f, dir, def) {
     const o = this.other(f);
     const dur = def.dur * (1.25 - .25 * f.stamF) * (f.rockT > 0 ? 1.3 : 1) * (.85 + .15 * o.stamF);
-    this.tr = { who: f, dir, def, t: 0, dur, id: ++SID }; this.idle = 0;
+    this.tr = { who: f, dir, def, t: 0, dur, id: ++SID }; this.idle = Math.max(0, this.idle - 7);
     // 짧고 싼 전환(사이드로, 스탠드업, 후퇴)은 바로 되고, 나머지(패스·가드 회복·스윕·탈출·테이크다운)는 힘겨루기로 겨룬다
     if (!(def.dur <= .55 || (def.to === 'STAND' && this.role(f) === 'top' && this.pos !== 'CLINCH'))) {
       const k = STR_K.tr;
@@ -448,6 +517,7 @@ class Grapple {
     const def = tr.def, f = tr.who, g = this.g;
     if (def.to === 'STAND') return g.separate(this, def.n);
     let top = this.top, bot = this.bot;
+    this.idle = 0; this.hold = 0;
     if (def.swap) [top, bot] = [bot, top];
     if (this.pos === 'CLINCH' && def.to !== 'CLINCH') {
       const P = (x, y, z) => fl(this.A.x, this.A.z, this.A.yaw, x, y, z, _g1);
@@ -471,6 +541,7 @@ class Grapple {
         if (!best || c < best[0]) best = [c, yw, ax, az]; }
       const c = _g1.set(best[2], 0, best[3]); arenaClamp(c, 1.0); this.A.x = c.x; this.A.z = c.z; this.A.yaw = best[1]; this.swT = this.t; this.swC = Object.assign({}, SW0, def.sw);
     }
+    { const k = this.pos + '.' + this.role(f) + '.' + def.to + (def.swap ? 's' : ''); this.arc = ARC[k] ? { a: ARC[k], t: this.t } : null; }
     this.bmT = this.pos === 'BACK' && def.to === 'MOUNT' && !def.swap ? this.t : null;
     this.bkT = def.to === 'BACK' && !def.swap && (this.pos === 'MOUNT' || this.pos === 'SIDE') ? this.t : null; this.bkS = tr.dir === 'left' ? -1 : 1; this.bkP = this.pos;
     this.top = top; this.bot = bot; this.pos = def.to; this.blendK = 4;
@@ -481,7 +552,7 @@ class Grapple {
   }
   startSubEntry(f, d) {
     if (f.stam < 10) return;
-    this.subE = { atk: f, def: this.other(f), d, t: 0, dur: .5, id: ++SID }; this.idle = 0;
+    this.subE = { atk: f, def: this.other(f), d, t: 0, dur: .5, id: ++SID }; this.idle = 0; this.hold = Math.max(0, this.hold - 15);
     f.stam -= 8; f.stats.sub++; this.g.rs(f).score += 3; this.g.event(f, d.n + ' 시도');
   }
   stuffSub(f) {
@@ -557,6 +628,9 @@ class Grapple {
     if (this.bmT != null) { const u = (this.t - this.bmT) / BMD; if (u >= 1 || this.pos !== 'MOUNT') this.bmT = null;
       else { const w = sstep(u / .2) * (1 - sstep((u - .45) / .55)), Q = T.tp, P = B.tp; for (const v of [Q.pel, Q.h[0], Q.h[1], Q.f[0], Q.f[1]]) { v.y += BMY * w; } { const o = flDir(this.A.yaw, BMX * w, 0, BMZ * w, _g4); for (const v of [Q.pel, Q.h[0], Q.h[1], Q.f[0], Q.f[1]]) v.add(o); }
         const qb = qAx(flDir(this.A.yaw, 1, 0, 0, _g4), BMB * (1 - sstep((u - .1) / .6)), _gq).premultiply(qAx(fwdV(this.A.yaw, _g4), BMR * Math.sin(PI * u), _gq2)); for (const v of [P.h[0], P.h[1]]) v.sub(P.pel).applyQuaternion(qb).add(P.pel); P.pq.premultiply(qb); } }
+    // 전환 직후 두 자세를 곧장 섞으면 다리가 상대 다리·몸통을 뚫고 지나갔다(최대 22cm). 그동안 발을 들어 넘기고 골반을 비키고 무릎을 벌린다
+    if (this.arc) { const u = (this.t - this.arc.t) / ARC_D, a = this.arc.a; if (u >= 1) this.arc = null;
+      else arcApply(this, a, sstep(u / .3) * (1 - sstep((u - .4) / .6))); }
     if (this.swT != null) { const u = (this.t - this.swT) / SWD; if (u >= 1) this.swT = null;
       else { const c = this.swC, e = sstep(u / c.e) * (1 - sstep((u - .4) / .6)), Q = T.tp, P = B.tp, o = flDir(this.A.yaw, c.x * e, c.y * e, 0, _g4); for (const v of [Q.pel, Q.h[0], Q.h[1]]) v.add(o);
         if (c.bx || c.by) { const ob = flDir(this.A.yaw, c.bx * e, c.by * e, 0, _g4); for (const v of [P.pel, P.h[0], P.h[1], P.f[0], P.f[1]]) v.add(ob); } } }
@@ -566,6 +640,7 @@ class Grapple {
       buildPos(def.to, nt, nb, this.A, this.sT, this.sB);
       const w = .45 * sstep(tr.t);
       nt.tp.toward(this.sT, w); nb.tp.toward(this.sB, w);
+      { const q = ARCP[this.pos + '.' + this.role(tr.who) + '.' + def.to + (def.swap ? 's' : '')]; if (q) arcApply(this, q, w / .45); }
       // 위아래가 바뀌는 스윕(브릿지 스윕): 두 자세를 그냥 섞으면 위 선수가 아래 선수 몸통을 뚫고 내려갔다(몸통 겹침 0.3m).
       //   실제로는 아래 선수가 엉덩이를 들어 위 선수를 옆으로 굴려 넘긴다: 위 선수 몸 전체를 옆(스윕 방향)으로 빼면서 살짝 띄운다
       if (def.swap) { const u = sstep(tr.t), L = leftV(this.A.yaw, _g4).multiplyScalar((tr.dir === 'left' ? 1 : -1) * .4 * u); L.y = .12 * Math.sin(PI * u);
@@ -617,7 +692,7 @@ class Grapple {
         D.tp.h[ai].lerp(_g2.copy(A.J[J.CHE]), prog * .5);
       }
       for (let i = 0; i < 2; i++) D.tp.h[i === 1 && se.d.lim !== 'neck' ? 0 : i].lerp(A.J[HA_IDX[i]], .6 * prog);
-      subPose(this, se, this.sub ? 1 : sstep(se.t / se.dur));
+      const k = this.sub ? 1 : sstep(se.t / se.dur), q = SUBP[this.pos + '.' + this.role(se.atk) + '.' + se.d.n]; subPose(this, se, k); if (q) arcApply(this, q, k, 1);
     }
     const sg = this.struggle();
     if (sg) this.strugglePose(sg);

@@ -226,9 +226,10 @@ class Octagon {
   update(cam, dt) {
     const cx = cam.position.x, cz = cam.position.z, k = 1 - Math.exp(-(dt || 1 / 60) * 14);
     for (const p of this.panels) {
-      const d = cx * p.nx + cz * p.nz - (p.apo || ARENA_APO); let want = 1 - (p.apo ? 1 : .85) * sstep(clamp((d + .1) / .6, 0, 1)); // 링 로프는 0.15만 남겨도 카메라 바로 앞(0.6m) 로프 토막이 굵은 반투명 원통으로 보였다: 끝까지 지운다
+      const d = cx * p.nx + cz * p.nz - (p.apo || ARENA_APO); let want = 1 - sstep(clamp((d + .1) / .6, 0, 1)); // 링 로프는 0.15만 남겨도 카메라 바로 앞(0.6m) 로프 토막이 굵은 반투명 원통으로 보였다: 끝까지 지운다
       // 링 로프는 카메라와의 수평 거리로도 흐린다: 코너 옆에 선 카메라는 옆면 안쪽에 있어도 그 면 로프가 눈앞 0.6m를 지나 굵은 원통으로 보였다
-      if (p.apo) { const tx = -p.nz, tz = p.nx, rx = cx - p.nx * p.apo, rz = cz - p.nz * p.apo, al = clamp(rx * tx + rz * tz, -p.L, p.L), dx = rx - tx * al, dz = rz - tz * al;
+      // 옥타곤 철망도 같다: 밖에 0.15를 남기고 거리로는 안 흐리게 했더니 그라운드 화면 앞에 철망·윗봉·기둥이 두 선수를 가렸다
+      { const ap = p.apo || ARENA_APO, hl = p.apo ? p.L : ARENA_APO * .4142, tx = -p.nz, tz = p.nx, rx = cx - p.nx * ap, rz = cz - p.nz * ap, al = clamp(rx * tx + rz * tz, -hl, hl), dx = rx - tx * al, dz = rz - tz * al;
         want = Math.min(want, sstep(clamp((Math.hypot(dx, dz) - .5) / 1, 0, 1))); }
       p.o += (want - p.o) * k;
       for (let j = 0; j < p.mats.length; j++) { p.mats[j].opacity = p.o; if (j || p.apo) p.mats[j].depthWrite = p.o > .98; } // 옥타곤 철망(0번)은 늘 깊이를 쓰지 않는다

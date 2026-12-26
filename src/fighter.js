@@ -1725,9 +1725,10 @@ class Fighter {
             if (q > 0) { const d = _fc3.subVectors(jb.from[FT_IDX[i]], jb.from[HIP_IDX[i]]).setY(0); if (d.lengthSq() < 1e-4) fwdV(this.yaw, d); d.normalize().multiplyScalar(.25 * q * q); Fo.add(d); Jn[TOE_IDX[i]].add(d); } }
           // 넘어지는 자세와 그라운드 자세가 발을 엉덩이 반대편에 두면, 섞는 발이 엉덩이를 관통해 지나가며 위의 밀기가 한 프레임에 0.25m 뒤집혔고
           // 무릎도 따라 반대편으로 0.45m 넘어갔다(싱글렉 후반). 엉덩이 기준 발 위치의 변화를 초속 6m로 묶는다(보통 넘어짐은 3m/s 안이다)
-          if (jb.fall) { const H = Jn[HIP_IDX[i]], Hp = this.Jp[HIP_IDX[i]], Fo = Jn[FT_IDX[i]], Fp = this.Jp[FT_IDX[i]], mx = 6 * Math.min(dt || 1 / 60, 1 / 30);
+          // 일어설 때도 같다: 백에서 무릎 세우고 앉아 있다가 뒤로 돌아 일어나면 발이 엉덩이 옆을 지나며 0.34m 건너뛰었다(24m/s)
+          if (jb.fall || jb.rise) { const H = Jn[HIP_IDX[i]], Hp = this.Jp[HIP_IDX[i]], Fo = Jn[FT_IDX[i]], Fp = this.Jp[FT_IDX[i]], mx = (jb.rise ? 5 : 6) * Math.min(dt || 1 / 60, 1 / 30);
             const dv = _fc3.subVectors(Fo, H).sub(_fc4.subVectors(Fp, Hp)), dl = dv.length();
-            if (dl > mx && Fp.lengthSq() > 0) { dv.multiplyScalar(1 - mx / dl); Fo.sub(dv); Jn[TOE_IDX[i]].sub(dv); if (Fo.y < .04) { const e = .04 - Fo.y; Fo.y += e; Jn[TOE_IDX[i]].y += e; } } }
+            if (dl > mx && Fp.lengthSq() > 0) { dv.multiplyScalar(1 - mx / dl); if (jb.rise) jb.lag = Math.max(jb.lag || 0, dl - mx); Fo.sub(dv); Jn[TOE_IDX[i]].sub(dv); if (Fo.y < .04) { const e = .04 - Fo.y; Fo.y += e; Jn[TOE_IDX[i]].y += e; } } }
           refitLeg(Jn[HIP_IDX[i]], Jn[KN_IDX[i]], Jn[FT_IDX[i]], Jn[TOE_IDX[i]], jb.rise ? null : Jn, i ? -1 : 1); // 일어서기는 무릎 방향을 자세에서 직접 정하므로 고관절 제한으로 비틀지 않는다(제한에 걸려 무릎이 0.3m 돌았다)
           _fv.addVectors(Jn[SH_IDX[i]], Jn[HA_IDX[i]]).multiplyScalar(.5).negate().add(Jn[EL_IDX[i]]);
           if (_fv.lengthSq() < 1e-8) _fv.set(0, -1, 0);
