@@ -981,7 +981,7 @@ class Fighter {
       // 바디 펀치: 실제처럼 무릎을 굽혀 높이를 낮추고(0.1m) 상체를 조금 숙여 친다. 허리를 세운 채 팔만 내리면 어깨에서 손이 아래로 꺾여 보였다
       if (d.limb === 'h' && st.tgt === 'body') { drop += .1 * e; leanF += .06 * e; }
       // 킥은 골반 회전·기울임을 발보다 먼저 kr로 몰고, 높이 찰수록 상체를 뒤로 젖히고 디딤발 앞꿈치로 올라선다
-      if (d.limb === 'f') { kick = st; const k = st.kr, k1 = Math.min(1, k); pivot = -st.s * (d.pivot || 0) * k; roll = st.s * (d.roll || 0) * k1; leanF -= (d.bk || 0) * k1; drop -= KEXT * (st.tgt === 'calf' || st.tgt === 'knee' ? 0 : lerp(.4, 1, d.rise || 0)) * k1 - KLOAD * lerp(.5, 1, d.rise || 0) * kickLoad(st);
+      if (d.limb === 'f') { kick = st; const k = st.kr, k1 = Math.min(1, k); pivot = -st.s * (d.pivot || 0) * k; roll = st.s * (d.roll || 0) * k1; leanF -= (d.bk || 0) * k1; drop -= KEXT * (st.tgt === 'calf' ? .4 : st.tgt === 'knee' ? 0 : lerp(.4, 1, d.rise || 0)) * k1 - KLOAD * lerp(.5, 1, d.rise || 0) * kickLoad(st);
         // 미들·하이킥: 가슴이 골반보다 먼저 돌았다가 맞는 순간 반대로 감긴다(모캡 rkTwist). 전에는 골반·가슴이 한 덩어리로 돌아 몸을 던져 차는 느낌이 없었다
         if (d.path === 'kick' && d.turn > 1.3) { hrk = 1; twist = -st.s * .8 * rkTwist(st); } }
       // 체중 이동(lunge)과 골반 회전은 골반 단계(kp), 어깨 비틀기·숙임은 어깨 단계(ks)를 따른다
