@@ -29,6 +29,7 @@ const _f1 = new V3(), _f2 = new V3(), _f3 = new V3(), _f4 = new V3(), _fc = new 
 const _fb1 = new V3(), _fb2 = new V3(), _fb3 = new V3(), _fb4 = new V3(), _fb5 = new V3(), _fb6 = new V3(), _fb7 = new V3(), _fb8 = new V3();
 const _fcH = new V3(); // 펀치 접촉 전 손 목표
 const _fcK = new V3(); // 하이킥 회수 경로를 엉덩이 쪽으로 옮기는 양
+const _fr1 = new V3(); // 딛은 발 닿기: 엉덩이 관절 위치
 // p에서 선분 ab 위 가장 가까운 점을 out에 넣는다
 function segClosest(p, a, b, out) { out.subVectors(b, a); const L2 = out.lengthSq(), t = L2 > 1e-9 ? clamp(_fb6.subVectors(p, a).dot(out) / L2, 0, 1) : 0; return out.multiplyScalar(t).add(a); }
 // 손 목표 h를 상대 관절 oj의 머리(중심에서 .19)·몸통(골반→가슴 선분에서 .21) 표면 밖으로 민다(sh: 자기 어깨, kw: 거는 정도 0~1).
@@ -587,7 +588,7 @@ class Fighter {
     if (zone === 'head') {
       this.applyDmg('head', dmg);
       this.stun += (d.stun || dmg) * (blocked ? .15 : 1) * (1 + (100 - this.hp.head) / 80) * (counter ? 1.4 : 1) * (kc ? 1.8 : 1);
-      fk.vhp += dir.dot(mfw) * pw * 1.6 - (d.path === 'upp' ? pw : 0); fk.vhy += dir.dot(mlf) * pw * 1.8; fk.vhr += dir.dot(mlf) * pw * .8;
+      fk.vhp += dir.dot(mfw) * pw * 1.6 - (d.path === 'upp' ? pw : 0); fk.vhy += dir.dot(mlf) * pw * 1.8; fk.vhr -= dir.dot(mlf) * pw * .8; /* 고개 옆 기울기(hr)는 +가 정수리를 오른쪽(-x)으로 눕힌다. 왼쪽(+x)으로 밀리면 정수리도 왼쪽으로 가야 해 부호를 뒤집었다(전에는 훅·하이킥에 정수리가 주먹 쪽으로 기울었다: 외부 검토 지적, 회전 순서로 확인) */
     } else if (zone === 'body') {
       this.applyDmg('body', dmg); this.stam -= dmg * (blocked ? .3 : .9); fk.vsp += pw * 1.4; if (!blocked) this.bruise(0, dmg * 1.3);
     } else { this.applyDmg('legs', dmg); fk.vsp += pw * .4; }
@@ -868,6 +869,15 @@ class Fighter {
     qEul(pitch, ls * (GS ? gpy - gv('cy') : .22) + twist, lat * .38 + roll * (kick ? .5 : 1) + rk + iR * IR_SIGN, P.sp);
     const cq = _fq2.copy(P.pq).multiply(P.sp);
     if (live || S === 'reach') this.balance(P, cq, st);
+    // 딛은 발이 다리 길이(0.91m) 밖으로 나가면 다리가 발을 바닥에서 끌어 올렸다: 잽에 뒷발 발목이 목표보다 3.4cm 뜨고 발끝이 들렸다(엉덩이-발 0.943m).
+    //   골반을 앞으로 내밀거나 걸음 오르내림으로 올라간 만큼, 딛은 발(걷는 중이 아니고 차는 다리가 아닌 발)에 닿도록 골반을 낮춘다(외부 검토 지적, 재현 확인).
+    //   엉덩이-발 거리 0.87m부터 부드럽게 낮추고 최대 7cm까지만
+    if (live || S === 'reach') { let low = 0;
+      for (let i = 0; i < 2; i++) { const F = this.ft[i]; if (F.t < 1 || F.air || (kick && i === kick.li) || (st && st.hj)) continue;
+        const H = _fr1.set(i ? -DIM.hipX : DIM.hipX, DIM.hipY, 0).applyQuaternion(P.pq).add(P.pel), dh = Math.hypot(H.x - F.p.x, H.z - F.p.z), dv = H.y - F.p.y - .01;
+        const L0 = .87, d = Math.hypot(dh, dv); if (d <= L0 || dv <= 0) continue;
+        const Lt = L0 + .035 * Math.tanh((d - L0) / .035), need = dv - Math.sqrt(Math.max(0, Lt * Lt - dh * dh)); low = Math.max(low, need); }
+      if (low > 0) P.pel.y -= .07 * Math.tanh(low / .07); }
     // 크로스: 턱을 당겨 치는 쪽 어깨 뒤로 숨긴다(고개를 숙이고 앞손 쪽으로 살짝 기울인다)
     const chin = chn ? chn.ks : 0;
     const hq = qYaw(yaw + fk.hy, _fq3).multiply(qEul((S === 'stuffed' && this.sprw ? .75 : S === 'sprawl' ? .55 : 0) + .08 + duck * .15 + fk.hp + ra * .22 + .16 * chin, 0, lat * .2 + fk.hr + rk * 1.6 + (chn ? chn.s : 0) * .12 * chin, _fq4));
@@ -927,6 +937,9 @@ class Fighter {
         } else {
           // 디딤발: 골반과 함께 돌아 뒤꿈치가 상대 쪽을 향하고, 앞꿈치로 살짝 올라선다
           fwdV(yaw - ls * (lead ? .25 : .85) - kick.s * (d.turn || 0) * k, P.td[i]).y = -.15 - .5 * (d.rise || 0) * ka;
+          // 디딤 무릎도 발끝과 같이 돈다: 전에는 무릎 방향(kp)을 스탠스 그대로 두어 하이킥 때 무릎은 정면(+3°), 발끝은 72°, 골반은 103°로
+          //   무릎과 발이 70° 비틀려 보였다(외부 검토 지적, 재현 확인). 발끝을 돌리는 각만큼 무릎 방향도 세로축으로 돌린다
+          P.kp[i].applyAxisAngle(UPV, -kick.s * (d.turn || 0) * k * .75);
           P.f[i].y += .035 * (d.rise || 0) * ka;
           // 뛰는 동안 디딤발도 몸과 같이 떠서 엉덩이 뒤로 접힌다(무릎을 굽혀 발을 끌어올린다)
           if (kick.hj) { const r = kick.hj / d.fly; P.f[i].y += kick.hj + .14 * r; P.f[i].addScaledVector(fwdV(yaw, _gk1), -.1 * r); }
