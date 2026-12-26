@@ -300,6 +300,9 @@ class Fighter {
       //   몸은 위에서처럼 돌므로 반 바퀴에서 몸 중심이 앞꿈치 바로 위에 온다. 도는 빠르기에 맞춰 뒤꿈치를 든다(발목 PVL)
       { const fy = y => fwdV(y - this.stance * .25, _pvb); if (!sp.pb) sp.pb = L.p.clone().addScaledVector(fy(this.yaw - dy), PVB); L.p.copy(sp.pb).addScaledVector(fy(this.yaw), -PVB); }
       this.pvh = lerp(this.pvh || 0, PVL * clamp(Math.abs(dy) / dt / 9, 0, 1), kexp(25, dt)); L.p.y = .07 + this.pvh;
+      // 무릎 방향의 기억(swm·swv)은 월드 기준이라 몸이 도는 만큼 뒤처져, 도는 내내 디딤 무릎이 발끝보다 40° 넘게 바깥을 봤다.
+      //   몸이 돈 만큼 디딤다리의 기억과 방향도 같이 돌린다. 발끝은 그대로 둔다(같이 돌리면 앞꿈치가 바닥을 더 쓸었다)
+      { const i = this.stance > 0 ? 0 : 1; for (const v of [this.pose.kp[i], this.pv.kp[i], this.swm.sw[2 + i], this.swv && this.swv[i]]) if (v) v.applyAxisAngle(UPV, dy); }
       for (const F of [L, R]) { F.a.copy(F.p); F.b.copy(F.p); F.t = 1; }
     } else this.yaw += clamp(wrapA(want - this.yaw), -tr * dt, tr * dt);
     // 오른스틱 = 머리 움직임 (슬립/덕/스웨이)
