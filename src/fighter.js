@@ -171,7 +171,7 @@ class Fighter {
     this.mq = new Mannequin(g.scene, o.col, idx);
     this.J = mkJ(); this.Jp = mkJ(); this.jb = null;
     this.pose = new Pose(); this.tp = new Pose(); this.rag = this.prag = new Ragdoll();
-    this.pv = new PoseVel(); this.swm = { sw: [new V3(), new V3(), new V3(), new V3()], sk: [1, 1, 1, 1] }; // 스프링 속도, 팔꿈치·무릎 방향 기억
+    this.pv = new PoseVel(); this.swm = { sw: [new V3(), new V3(), new V3(), new V3()], sk: [1, 1, 1, 1] }; this.swm.sw[0].av = this.swm.sw[1].av = 0; // 스프링 속도, 팔꿈치·무릎 방향 기억
     this.pos = new V3(); this.vel = new V3(); this.yaw = 0; this.stance = 1;
     this.ft = [0, 1].map(() => ({ p: new V3(), a: new V3(), b: new V3(), t: 1, d: .16 }));
     this.lean = { x: 0, y: 0 };
@@ -203,7 +203,7 @@ class Fighter {
     // 지난 라운드·경기의 움직임 기억(골반 속도·가속, 가드 섞기, 들썩임, 손 흔들림 타이머, 팔꿈치·무릎 방향 기억, 거리)도 지운다.
     //   남아 있으면 새 라운드 첫 자세가 지난 장면(예: 거리 1.1m의 붙은 가드)에서 출발해 매번 달라졌고, 같은 시드로 돌려도 첫 프레임부터 손이 5cm 달랐다
     this.acc.set(0, 0, 0); this.pvel.set(0, 0, 0); this.bnc = 0; this.hopO = this.hopG = null; this.gk = 0; this.dist = 3; this.hbT = 0; this.hsA = null; this.hjT = null; this.hjP = null; this.hl = null; this.pkk = false; this.pst = null; this.kdp = null; this.Jpp = null; this.hlf = 125; this.swv = null; this.tdv = null;
-    for (const v of this.swm.sw) v.set(0, 0, 0); this.swm.sk.fill(1);
+    for (const v of this.swm.sw) v.set(0, 0, 0); this.swm.sk.fill(1); this.swm.sw[0].av = this.swm.sw[1].av = 0;
     this.initFeet();
     this.buildStand(); this.pose.copy(this.tp); this.pv.zero(); solvePose(this.pose, this.J);
     for (let i = 0; i < NJ; i++) this.Jp[i].copy(this.J[i]);
@@ -1255,7 +1255,7 @@ class Fighter {
       }
     }
     if (this.cgW > 0) this.clipArms(P, st, cq, che, this.cg, this.cgW * CLA * this.cg.w, this.cg.kick, this.cg.li);
-    if (st && st.clip) this.clipArms(P, st, cq, che, this.cpB, st.cw * CLA, st.d.limb === 'f', st.li);
+    if (st && st.clip) this.clipArms(P, st, cq, che, this.cpB, st.cw * CLA * (st.clip.a ?? 1), st.d.limb === 'f', st.li);
     if (st) this.strikePose(P, duck);
     if (st && st.clip) this.clipLimb(P, st);
   }
@@ -1293,7 +1293,7 @@ class Fighter {
   // 치는 손·차는 발: 준비 동안과 회수 때는 클립 궤적을 따르고, 맞을 무렵에는 상대를 겨눈 궤적(strikePose)으로 넘어간다
   clipLimb(P, st) {
     const i = st.li, h = st.d.limb === 'h', c = clipSample(st.clip.k, clipX(st, st.t), st.cmir, this.cpL || (this.cpL = mkClipPose())), u = st.t / st.st, r = clamp((st.t - st.st - st.ac) / st.rc, 0, 1);
-    const q = st.ph < 2 ? sstep((u - CLQ) / (1 - CLQ)) : 1 - sstep(r / .35), w = h ? st.clip.h * st.chs * (st.ph < 2 ? bmp(clamp(u, 0, 1)) : bmp(r)) : sstep(u / (st.clip.in || CLIN)) * (1 - q) * (1 - sstep((r - CLOUT) / (1 - CLOUT))) * CLL * st.cn, yq = qYaw(this.yaw, _cl1); if (w <= 0) return;
+    const q = st.ph < 2 ? sstep((u - CLQ) / (1 - CLQ)) : 1 - sstep(r / .35), w = h ? st.clip.h * st.chs * (st.ph < 2 ? bmp(clamp(u, 0, 1)) : bmp(r)) : sstep(u / (st.clip.in || CLIN)) * (1 - q) * (1 - sstep((r - CLOUT) / (1 - CLOUT))) * CLL * (st.clip.l ?? 1) * st.cn, yq = qYaw(this.yaw, _cl1); if (w <= 0) return;
     if (h) { P.h[i].lerp(_cv1.copy(c.h[i]).applyQuaternion(yq).add(this.J[SH_IDX[i]]), w); P.ep[i].lerp(_cv1.copy(c.ep[i]).applyQuaternion(yq), w); return; }
     const N = _cv1.copy(c.f[i]).applyQuaternion(yq).add(this.J[HIP_IDX[i]]); if (N.y < .07) N.y = .07;
     P.f[i].lerp(N, w); P.kp[i].normalize().lerp(_cv1.copy(c.kp[i]).applyQuaternion(yq), w * (st.clip.kw ?? 1));
@@ -1538,7 +1538,7 @@ class Fighter {
       // 팁킥은 회수 때만 지킨다: 상대가 가까우면(0.7m) 발이 엉덩이 앞 0.2m에서 내려오며 다리가 다 접혀 무릎이 0.4m 튀었다(걸으며 스탠스를 바꾸고 바로 찰 때).
       // 차는 중(접어 올리기)에는 원래 발이 엉덩이 가까이 오는 동작이라 밀면 오히려 무릎이 튀었다(0.25)
       {
-        const H = this.J[HIP_IDX[i]], v = _f3.subVectors(P.f[i], H), L = v.length(), m = (st.ph === 2 ? .5 : front ? 0 : .4) * Math.min(1, st.kc * 1.5);
+        const H = this.J[HIP_IDX[i]], v = _f3.subVectors(P.f[i], H), L = v.length(), m = (st.ph === 2 ? d.path === 'back' ? .65 : .5 : front ? 0 : .4) * Math.min(1, st.kc * 1.5); // 백 스핀 킥은 뒤로 길게 거두며 엉덩이 옆을 지난다: 0.5m면 무릎이 접혀 바깥으로 0.2m 휘둘렸다
         // 엉덩이→발 방향으로만 밀면 발 경로가 엉덩이 바로 옆(0.12m)을 지날 때 미는 방향이 한 프레임에 앞→아래로 바뀌어 발 목표가 0.55m 건너뛰고
         // 무릎이 0.37m 튀었다. 회수 시작 때 엉덩이→목표 수평 방향(ru)을 정해 두고, 안쪽 깊이 들어올수록 미는 방향을 그쪽으로 기울인다(경계에서는 원래 방향이라 연속)
         if (!st.ru) { st.ru = new V3(st.aim.x - H.x, 0, st.aim.z - H.z); if (st.ru.lengthSq() < 1e-4) fwdV(yaw, st.ru); st.ru.normalize(); }

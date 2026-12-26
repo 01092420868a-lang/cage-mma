@@ -155,21 +155,22 @@ function rkTwist(st) {
 const SCLIP = {
   jab: { k: 'Boxing_2', side: 1, f: [8, 12, 12.6, 7], h: 0.15 }, bjab: { k: 'Boxing_1', side: 1, f: [9, 13, 14.5, 21], h: 0.4 },
   cross: { k: 'Boxing_6', side: -1, f: [13, 19, 21, 29], h: 0.5 }, bcross: { k: 'Boxing_2', side: -1, f: [14, 20, 21, 29], h: 0.5 },
-  lhook: { k: 'Punching', side: 1, f: [9.7, 16.5, 19, 28.7], h: 0.8 }, rhook: { k: 'Boxing_4', side: -1, f: [12.4, 20.7, 23, 34], h: 0.45 },
+  lhook: { k: 'Punching', side: 1, f: [9.7, 16.5, 19, 28.7], h: 0.55 }, rhook: { k: 'Boxing_4', side: -1, f: [12.4, 20.7, 23, 34], h: 0.25 },
   lupp: { k: 'Boxing_5', side: 1, f: [14.2, 21, 23, 33], h: 0.2, b: .5 }, rupp: { k: 'Boxing_3', side: -1, f: [12, 20, 22, 33], h: 0.2, b: .5 },
   teep: { k: 'Kicking_1', side: 1, f: [18, 35, 38, 50], kw: 0 }, rteep: { k: 'Kicking_2', side: -1, f: [13, 28, 30.5, 44], kw: 0 },
   rbody: { k: 'Kicking_3', side: -1, f: [8, 20, 22, 36] }, swk: { k: 'Kicking_3', side: -1, f: [8, 20, 22, 36] },
-  fkick: { k: 'Kicking', side: -1, f: [21, 38, 40.5, 55], air: 1, in: .6, kw: 0 },
-  rhead: { k: 'Roundhouse_Kick', side: -1, f: [14, 28, 31, 52] }, lhead: { k: 'Roundhouse_Kick', side: -1, f: [14, 28, 31, 52] },
+  fkick: { k: 'Kicking', side: -1, f: [21, 38, 40.5, 55], air: 1, in: .6, kw: 0, a: .6 },
+  rhead: { k: 'Roundhouse_Kick', side: -1, f: [14, 28, 31, 52], a: .6 }, lhead: { k: 'Roundhouse_Kick', side: -1, f: [17, 28, 31, 52], l: .75, a: .6 },
 };
 // 클립마다 프레임별 39개 값: 골반 회전(4)·가슴 회전(4)·골반 높이(1), 그다음 왼쪽·오른쪽마다 어깨→손, 팔꿈치 방향, 엉덩이→발목, 무릎 방향, 발끝 방향(각 3). 몸이 보는 쪽이 +z
 const CLIPD = {};
+const CLSM = 2;
 function clipData(k) {
   if (CLIPD[k]) return CLIPD[k];
   const c = MOCAP[k], n = c.n, v = (a, b) => new V3(a[0] - b[0], a[1] - b[1], a[2] - b[2]), mid = (a, b) => a.map((x, i) => (x + b[i]) / 2), m = new THREE.Matrix4();
   // 모캡 떨림을 [1,2,1]/4로 두 번 깎는다
   let S = []; for (let f = 0; f < n; f++) { const r = []; for (let j = 0; j < 18; j++) r.push(...mocapJ(c, f, j)); S.push(r); }
-  for (let it = 0; it < 2; it++) S = S.map((q, f) => f === 0 || f === n - 1 ? q : q.map((x, i) => (S[f - 1][i] + 2 * x + S[f + 1][i]) / 4));
+  for (let it = 0; it < CLSM; it++) S = S.map((q, f) => f === 0 || f === n - 1 ? q : q.map((x, i) => (S[f - 1][i] + 2 * x + S[f + 1][i]) / 4));
   const basis = (x, up) => { x.normalize(); const z = new V3().crossVectors(x, up).normalize(), y = new V3().crossVectors(z, x); return new QT().setFromRotationMatrix(m.makeBasis(x, y, z)); };
   const R = [], pole = [];
   for (let f = 0; f < n; f++) {

@@ -7,6 +7,7 @@ const SH_IDX = [J.SHL, J.SHR], EL_IDX = [J.ELL, J.ELR], HA_IDX = [J.HAL, J.HAR];
 const HIP_IDX = [J.HIPL, J.HIPR], KN_IDX = [J.KNL, J.KNR], FT_IDX = [J.FTL, J.FTR], TOE_IDX = [J.TOEL, J.TOER];
 
 // 2본 IK: root→mid→end, pole 방향으로 관절이 꺾임. 반환값 = 닿지 못한 거리
+const SWA = .08, SWM = .35;
 const _tb = { d: new V3(), dir: new V3(), p: new V3(), q: new V3() };
 function twoBone(root, tgt, a, b, pole, mid, end, sw, k, mn, soft) {
   const d = _tb.d.subVectors(tgt, root), L = d.length();
@@ -31,9 +32,14 @@ function twoBone(root, tgt, a, b, pole, mid, end, sw, k, mn, soft) {
       //   그 뒤 폴이 다시 커져도 반대편이라 결국 한 프레임에 넘어갔으므로, 폴이 축에 가까웠던(수직 성분 60% 아래) 반대 방향은
       //   팔 축 둘레로 프레임당 0.35rad씩 돌려 넘긴다(그보다 큰 폴의 반대 방향은 예전처럼 바로 맞춘다: 누웠다 일어난 직후 등)
       const dq = q.dot(p);
+      // 팔(sw.av가 있는 것): 축 둘레 회전 속도를 프레임당 SWA rad까지만 바꾼다. 타격이 끊겨 손이 옆·뒤로 돌아가 있을 때 폴이 팔 축을 가로지르면
+      //   멈춰 있던 팔꿈치가 한 프레임에 0.35rad로 돌기 시작해 0.15~0.26m 튀었다
+      if (sw.av != null) { const c = _tb.c || (_tb.c = new V3()); c.crossVectors(dir, q); const an = Math.atan2(c.dot(p), dq); let st = Math.abs(an) < 1.57 ? an * k * sstep(pl / .35) : clamp(an, -SWM, SWM);
+        st = clamp(st, sw.av - SWA, sw.av + SWA); if (st * an > 0 && Math.abs(st) > Math.abs(an)) st = an; sw.av = st; p.copy(q).multiplyScalar(Math.cos(st)).addScaledVector(c, Math.sin(st)).normalize(); }
+      else {
       if (dq > 0) p.lerpVectors(q, p, k * sstep(pl / .35)).normalize();
       else if (pl < .6) { const c = _tb.c || (_tb.c = new V3()); c.crossVectors(dir, q); const an = Math.atan2(c.dot(p), dq), st = clamp(an, -.35, .35);
-        p.copy(q).multiplyScalar(Math.cos(st)).addScaledVector(c, Math.sin(st)).normalize(); } } }
+        p.copy(q).multiplyScalar(Math.cos(st)).addScaledVector(c, Math.sin(st)).normalize(); } } } }
     sw.copy(p);
   }
   mid.copy(root).addScaledVector(dir, a * ca).addScaledVector(p, a * sa);
