@@ -82,8 +82,8 @@ const GT = {
 
 // 그라운드/클린치 타격 (판정은 추상: 시동이 끝나면 적중, 커버로 감쇄)
 const GS = {
-  punch: { n: '파운딩', st: .16, rc: .3, stam: 4, zone: 'head' },
-  elbow: { n: '엘보', st: .22, rc: .38, stam: 6, zone: 'head' },
+  punch: { n: '파운딩', st: .2, rc: .28, stam: 4, zone: 'head' },
+  elbow: { n: '엘보', st: .27, rc: .36, stam: 6, zone: 'head' },
   knee:  { n: '니킥', st: .24, rc: .32, stam: 5, zone: 'body', leg: 1 },
   hknee: { n: '머리 니킥', st: .3, rc: .36, stam: 7, zone: 'head', leg: 1 },
 };

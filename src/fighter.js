@@ -402,7 +402,7 @@ class Fighter {
       this.inNew = true; this.inD = .2; this.inArm = li; // 그래도 남는 어긋남은 관성 보간으로 잇는다(지난 속도로 조금 더 가다가 0.2초 안에 붙는다)
     }
     const sm = .75 + .25 * this.stamF, s = d.lead ? this.stance : -this.stance;
-    let tgt = d.tgt; if (d.path === 'knee' && (this.opp.state === 'shoot' || this.opp.J[J.HEAD].y < 1.3)) tgt = 'head'; // 숙인 머리·태클로 들어오는 머리
+    let tgt = d.tgt; if (d.path === 'knee' && this.opp.state !== 'stuffed' && (this.opp.state === 'shoot' || this.opp.J[J.HEAD].y < 1.3)) tgt = 'head'; // 숙인 머리·태클로 들어오는 머리
     // 숙이는 중이거나 스틱을 막 내린 순간. 킥복싱 전용 손 기술은 빼다: 스피닝 백 피스트는 LT+스틱 아래+Y로 내므로 늘 몸통을 노리는 주먹이 되어 버렸다
     if (d.limb === 'h' && !d.kb && (this.lean.y < -.45 || (this.pad && this.pad.ry < -.6))) tgt = 'body';
     const st = this.strike = { d, n, id: ++SID, t: 0, st: d.st / sm * STRIKE_TEMPO, ac: d.ac * (.5 + .5 * STRIKE_TEMPO), rc: d.rc / sm * STRIKE_TEMPO, s, li: s > 0 ? 0 : 1, tgt, e: 0, ph: 0, r: 0, hit: false, aim: new V3(), dir: new V3(0, 0, 1), G: new V3(), bonus: 1, kc: 0, kr: 0, kx: 0, fp: 0, pv: 0, cv: 0, kf: 0, kp: 0, ks: 0 };
@@ -547,7 +547,8 @@ class Fighter {
     this.shB = null;
     if (this.stam < 10) return;
     this.state = 'shoot'; this.dropStrike(); this.buf = null;
-    this.sh = { kind, t: 0, id: ++SID, done: false };
+    // 싱글렉은 처음부터 가까운(앞) 다리 하나를 노린다
+    { const o = this.opp; this.sh = { kind, t: 0, id: ++SID, done: false, leg: o.J[J.KNL].distanceToSquared(this.J[J.PEL]) < o.J[J.KNR].distanceToSquared(this.J[J.PEL]) ? 0 : 1 }; }
     this.stam -= kind === 'double' ? 13 : 10; this.stats.tda++; SFX.whoosh(.8);
   }
   updateShoot(dt, dist, o) {
@@ -1023,7 +1024,9 @@ class Fighter {
     //   크기는 tanh로 부드럽게 막고(최대 4.6°·3.4°), 절반은 골반째 기울인다: 허리에서만 최대 7.4° 꺾여 걷기 시작하고 멈출 때마다 몸이 휘어 보였다
     const iP = live ? .08 * Math.tanh(af * .2) : 0, iR = live ? .06 * Math.tanh(al * .2) : 0; fwdOff -= live ? clamp(af * .005, -.035, .035) : 0;
     // 스프롤이 끝나도 옆으로 비킨 몫은 한 번에 0으로 돌리지 않고 약 0.1초 시간상수로 줄인다
-    if (S === 'sprawl') this.sprLv = sprL; else if (this.sprLv) { this.sprLv *= Math.exp(-(this.g.dt || 1 / 60) * 10); if (Math.abs(this.sprLv) < 1e-3) this.sprLv = 0; }
+    // 싱글렉은 잡을 다리 앞으로 몸통을 옮겨 들어간다(머리는 상대 몸 안쪽)
+    if (S === 'shoot' && this.sh.kind === 'single' && this.sh.leg != null) { const q = o.J[KN_IDX[this.sh.leg]], lv = leftV(yaw, _f2); this.sprLv = clamp((q.x - this.pos.x) * lv.x + (q.z - this.pos.z) * lv.z, -.2, .2) * k; }
+    else if (S === 'sprawl') this.sprLv = sprL; else if (this.sprLv) { this.sprLv *= Math.exp(-(this.g.dt || 1 / 60) * 10); if (Math.abs(this.sprLv) < 1e-3) this.sprLv = 0; }
     fl(this.pos.x, this.pos.z, yaw, -lat * .07 + rk * .3 + (this.sprLv || 0) + ls * GS.pelX * .5 + (this.hopO ? this.hopO[0] : 0), ph, fwdOff, P.pel);
     P.pel.x += fk.px; P.pel.z += fk.pz;
     const hr = this.hitReactTick(dtg); if (hr) { P.pel.addScaledVector(leftV(yaw, _f5), hr[0]).addScaledVector(fwdV(yaw, _f5), hr[2]); P.pel.y += hr[1]; }
@@ -1142,7 +1145,11 @@ class Fighter {
       }
       // 상태별 덮어쓰기
       if (S === 'shoot') {
-        _f2.copy(o.J[KN_IDX[1 - i]]); _f2.y += .1; P.h[i].lerp(_f2, k);
+        // 싱글렉: 두 손으로 한쪽 무릎 뒤를 감는다(바깥 손은 위, 안쪽 손은 아래). 더블렉은 두 무릎을 하나씩 잡는다
+        const sg = this.sh.kind === 'single' && this.sh.leg != null;
+        if (sg) { const ou = this.sh.leg === 0 ? 1 : 0; _f2.copy(o.J[KN_IDX[this.sh.leg]]).addScaledVector(fwdV(yaw, _f3), .06).addScaledVector(leftV(yaw, _f3), (i ? -1 : 1) * .08); _f2.y += i === ou ? .1 : -.06; }
+        else { _f2.copy(o.J[KN_IDX[1 - i]]); _f2.y += .1; }
+        P.h[i].lerp(_f2, k);
         // 상대 무릎이 팔 길이보다 멀면 팔이 한 프레임에 쭉 펴지며 팔꿈치가 튄다(IK 끝점 특이점).
         // 어깨에서 손까지 거리를 팔 길이(.62)의 97% 안쪽으로 부드럽게 눌러 둔다
         const shj = this.J[SH_IDX[i]], hv = _f3.subVectors(P.h[i], shj), hd = hv.length(), R0 = .45, RM = .6;
@@ -1558,7 +1565,9 @@ class Fighter {
       //   목표 발이 엉덩이 밑을 지나며 무릎이 튀었다(0.2). 래그돌에서 섞기가 따로 이어 주므로 첫 프레임에 그라운드 목표로 바로 맞춘다
       //   손(h)·팔꿈치 방향(ep)은 예전처럼 스프링으로 따라가게 둔다(같이 맞추면 손이 어깨 기준 속도 제한에 오래 걸려 팔꿈치가 0.33 튀었다)
       if (this.pSnap) { this.pSnap = false; const h0 = this.pose.h.map(v => v.clone()), e0 = this.pose.ep.map(v => v.clone()); this.pose.copy(this.tp); for (let i = 0; i < 2; i++) { this.pose.h[i].copy(h0[i]); this.pose.ep[i].copy(e0[i]); } }
-      const w = 2.15 * (this.gr ? this.gr.blendK : this.state === 'tapped' ? 5 : (this.riseT > 0 ? 7 : soft ? 11 * rise : 24)), wl = [w, w, w, w], sk = this.swm.sk;
+      // 그라운드 타격 중에는 몸통도 빠르게 따라간다(보통 그라운드 스프링으로는 0.2초 안에 어깨가 돌지 못한다). 끝나면 0.25초에 걸쳐 되돌린다
+      this.gsW = this.gs && !this.gs.leg ? Math.min(1, (this.gsW || 0) + dt / .06) : Math.max(0, (this.gsW || 0) - dt / .25);
+      const w = 2.15 * (this.gr ? lerp(this.gr.blendK, Math.max(this.gr.blendK, 14), this.gsW) : this.state === 'tapped' ? 5 : (this.riseT > 0 ? 7 : soft ? 11 * rise : 24)), wl = [w, w, w, w], sk = this.swm.sk;
       for (let i = 0; i < 4; i++) sk[i] = kexp(this.gr ? 12 : 16, dt);
       if (this.strike) { const h = this.strike.d.limb === 'h', i = h ? this.strike.li : 2 + this.strike.li; wl[i] = h ? Infinity : this.strike.ph === 2 ? Math.min(this.strike.d.kw || KICK_W, KICK_W_RC) : (this.strike.d.kw || KICK_W); sk[i] = kexp(h ? 40 : KICK_SK, dt); }
       if (this.gs) { const i = this.gs.li + (this.gs.leg ? 2 : 0); wl[i] = 69; sk[i] = kexp(40, dt); }
@@ -1743,6 +1752,23 @@ class Fighter {
         refit();
         // 되돌린 위치를 목표·폴로 한 번 더 맞춰 뼈 길이를 지킨다(u=1이면 보정 전 자세 그대로가 된다)
         if (rb > 0) { for (const j of LIMB_J) Jn[j].lerp(_FT[j], rb); refit(); }
+        // 테이크다운으로 넘어가는 동안 손이 어깨 가까이를 지나며 팔꿈치가 어깨-손 축 반대편으로 한 프레임에 0.4m 뒤집혔다(물러나는 상대에게 싱글렉).
+        // 팔꿈치가 축 둘레에서 도는 각도를 스프링(고유진동수 16)으로 잇는다
+        if (jb.fall) { const E = jb.el || (jb.el = [{ p: new V3(), v: 0, on: false }, { p: new V3(), v: 0, on: false }]), d = Math.min(dt || 1 / 60, 1 / 30);
+          for (let i = 0; i < 2; i++) { const e = E[i], sh = Jn[SH_IDX[i]], ha = Jn[HA_IDX[i]], el = Jn[EL_IDX[i]], ax = _fc3.subVectors(ha, sh), al = ax.length(); if (al < 1e-4) continue; ax.multiplyScalar(1 / al);
+            const t = _fc4.subVectors(el, sh);
+            // 손은 어깨에서 0.24m 안으로 들이지 않고, 어깨에서 본 손 방향은 초당 9rad까지만 돌린다(어깨를 뚫고 지나가는 대신 둘레로 돌아간다)
+            const pd = _fc5.subVectors(this.Jp[HA_IDX[i]], this.Jp[SH_IDX[i]]); let L = Math.max(al, .24 + .5 * Math.max(0, al - .12)); if (L > al && al > .36) L = al;
+            if (pd.lengthSq() > 1e-6) { pd.normalize(); const an = Math.acos(clamp(pd.dot(ax), -1, 1)), mx = 9 * d;
+              if (an > mx) { const cr = _fc2.crossVectors(pd, ax); if (cr.lengthSq() < 1e-6) cr.crossVectors(pd, UPV); if (cr.lengthSq() < 1e-6) cr.set(1, 0, 0); ax.copy(pd).applyAxisAngle(cr.normalize(), mx); jb.lag = Math.max(jb.lag || 0, (an - mx) * .2); } }
+            if (L < .6) ha.copy(sh).addScaledVector(ax, L);
+            t.addScaledVector(ax, -t.dot(ax)); const m = L / 2, r = L < .6 ? Math.sqrt(Math.max(0, DIM.up * DIM.up - m * m)) : t.length();
+            if (t.lengthSq() < 1e-6) t.copy(e.p); 
+            if (!e.on) { e.on = true; e.p.addVectors(this.Jp[SH_IDX[i]], this.Jp[HA_IDX[i]]).multiplyScalar(.5).negate().add(this.Jp[EL_IDX[i]]); }
+            e.p.addScaledVector(ax, -e.p.dot(ax)); if (e.p.lengthSq() < 1e-6) e.p.copy(t); if (e.p.lengthSq() < 1e-6) continue; e.p.normalize();
+            let an = Math.atan2(_fc5.crossVectors(e.p, t).dot(ax), e.p.dot(t)); if (Math.abs(an) > 2.4 && e.v * an < 0) an -= Math.sign(an) * TAU;
+            const W = 16; e.v = (e.v + W * W * an * d) / (1 + 2 * W * d); e.p.applyAxisAngle(ax, e.v * d);
+            el.copy(sh).addScaledVector(ax, m).addScaledVector(e.p, r); const left = Math.abs(an - e.v * d) * r; if (left > .03) jb.lag = Math.max(jb.lag || 0, left); } }
         // 다리를 다시 맞추면 발목 각도·바닥 제한 때문에 발끝 방향이 한 프레임에 뒤집힐 수 있다(쓰러졌다 일어서는 첫 프레임 발끝 0.21).
         // 쓰러진 동안처럼 지난 프레임 발끝 방향에서 초당 12rad까지만 돌린다
         for (let i = 0; i < 2; i++) {
@@ -1883,7 +1909,7 @@ class Fighter {
       td.dir = dir.clone(); td.side = new V3(-dir.z, 0, dir.x);
       // 싱글렉: 거는 쪽 골반에 더 가까운 상대 무릎을 잡는다
       const o = td.o, me = td.att ? this : o, P = me.J[J.PEL];
-      td.leg = (td.att ? o : this).J[J.KNL].distanceToSquared(P) < (td.att ? o : this).J[J.KNR].distanceToSquared(P) ? 0 : 1;
+      if (td.leg == null) td.leg = (td.att ? o : this).J[J.KNL].distanceToSquared(P) < (td.att ? o : this).J[J.KNR].distanceToSquared(P) ? 0 : 1;
     }
     this.startJB(dur, { piv, axis, ang, mv: m, td });
   }

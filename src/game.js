@@ -87,15 +87,22 @@ class Game {
   }
   takedown(a, o, kind) {
     const v0 = new V3(a.vel.x, 0, a.vel.z);
-    const fw = fwdV(a.yaw, _c1);
-    const A = { x: o.pos.x + fw.x * .3, z: o.pos.z + fw.z * .3, yaw: a.yaw + PI };
-    const c = _c2.set(A.x, 0, A.z); arenaClamp(c, 1.0); A.x = c.x; A.z = c.z;
+    // 철망 앞에서는 넘어지는 쪽에 자리가 없어 머리가 철망 밖으로 0.4m 나갔다가 안으로 0.6m 끌려왔다.
+    // 실제 선수처럼 모서리를 돌아 철망을 따라 옆으로 넘긴다: 머리가 닿을 곳(1.05m)이 철망 안인 가장 가까운 방향(10°씩)을 고른다
+    let yw = a.yaw;
+    for (let k = 0; k <= 26; k++) { const y = a.yaw + (k & 1 ? 1 : -1) * Math.ceil(k / 2) * PI / 18, d = fwdV(y, _c1); let ok = true;
+      for (const e of ARENA_N) { const n0 = o.pos.x * e.nx + o.pos.z * e.nz - ARENA_A, dn = d.x * e.nx + d.z * e.nz, dt = Math.abs(d.x * e.nz - d.z * e.nx); if (n0 + dn * 1.05 > -.12 || n0 + dn * .6 + dt * .35 > -.05) { ok = false; break; } } // 뒤는 가로로 벌어진 어깨·팔꿈치
+      if (ok) { yw = y; break; } }
+    const fw = fwdV(yw, _c1);
+    const A = { x: o.pos.x + fw.x * .3, z: o.pos.z + fw.z * .3, yaw: yw + PI };
+    const c = _c2.set(A.x, 0, A.z); arenaClamp(c, .7); A.x = c.x; A.z = c.z;
     const pos = kind === 'single' ? 'HALF' : (o.rockT > 0 || o.stam < 20 ? 'SIDE' : 'GUARD');
     a.stats.td++; this.rs(a).score += 6; this.event(a, '테이크다운!'); SFX.thud(); this.shake = .5;
     this.startGrapple(a, o, pos, A);
     // 당하는 쪽은 뒤로 넘어가고, 거는 쪽은 허리를 감은 채 앞으로 덮친다
-    const d = fwdV(a.yaw, new V3());
-    o.startFall(.85, d, kind === 'single' ? 1.2 : 1.4, .3, 1, { o: a, att: false, kind, v0 }); a.startFall(.8, d, .7, .25, 0, { o, att: true, kind, v0 });
+    const d = fwdV(yw, new V3());
+    const leg = a.sh ? a.sh.leg : undefined;
+    o.startFall(.85, d, kind === 'single' ? 1.2 : 1.4, .3, 1, { o: a, att: false, kind, v0, leg }); a.startFall(.8, d, .7, .25, 0, { o, att: true, kind, v0, leg });
     a.lockT = Math.max(a.lockT, .6); o.lockT = Math.max(o.lockT, .7);
   }
   clinch(a, o) {
@@ -451,6 +458,8 @@ class Game {
       // 태클로 숙여 들어오는 상대는 머리가 앞장선다: 니가 몸통에 닿을 때 머리도 가까우면 머리로 친다
       // 하이킥은 발이 몸통 높이를 지나 올라간다: 판정 구간 첫머리에 몸통에 먼저 닿았다고 바로 몸통 타격으로 끝내지 않고, 구간 마지막 프레임까지 머리에 닿을 기회를 준다
       if (best && best.zn === 'body' && want === 'head' && st.d.limb === 'f' && !kn && st.t + this.dt <= st.st + st.ac) continue;
+      // 손발을 짚고 엎드린(스프롤에 막힌) 상대 머리에 니킥은 반칙이다: 몸통만 맞힌다
+      if (best && kn && best.zn === 'head' && o.state === 'stuffed') { best = null; for (const [zn, za, zb, zr] of o.zones()) if (zn === 'body' && segDist(p0, q, za, zb) < r + zr) best = { zn, pri: 0 }; }
       if (best && kn && best.zn === 'body' && o.state === 'shoot') { const [za, zb, zr] = o.zones()[0].slice(1); if (segDist(p0, q, za, zb) < r + zr + .16) best.zn = 'head'; }
       if (best) { st.hit = true; o.takeHit(a, st, best.zn); }
     }

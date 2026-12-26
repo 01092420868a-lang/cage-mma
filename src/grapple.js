@@ -95,6 +95,42 @@ function buildPos(pos, T, B, A, tp, bp, tjO, bjO) {
       break;
   }
 }
+// 그라운드·클린치 펀치와 엘보. 준비(어깨를 뒤로 돌려 손을 당김) → 치기(골반이 들어가고 상체가 덮으며 어깨가 돌아 나감) → 거두기.
+// 전에는 손만 쥔 자리에서 목표로 곧장 뻗었다가 돌아왔고(가슴 회전 0°), 가드·사이드에서는 주먹이 얼굴 0.15m 앞에서 멈췄으며, 엘보도 주먹으로 쳤다(팔꿈치가 0.33~0.6m 떨어짐)
+const _ga = Array.from({ length: 6 }, () => new V3()), _gb = new QT(), _gc = new QT();
+function gsArm(gr, f, o, gs, st, ext) {
+  const P = f.tp, i = gs.li, s = i ? -1 : 1, top = gr.role(f) === 'top', cl = gr.pos === 'CLINCH', bk = gr.pos === 'BACK', S = f.J[SH_IDX[i]];
+  let el = gs.n === 'elbow';
+  const u = clamp(gs.t / st, 0, 1), wd = sstep(u / .4) * (1 - sstep((u - .4) / .45)); // 당기기
+  const hit = gs.t < st ? sstep((u - .35) / .65) : ext; // 치기
+  const tgt = _ga[0].copy(gs.d.zone === 'head' ? o.J[J.HEAD] : o.J[J.CHE]);
+  // 백에서는 뒤통수가 아니라 옆으로 돌려 턱·관자놀이를 친다(뒤통수 타격은 반칙)
+  if (bk) { _ga[1].subVectors(o.J[J.NOSE], o.J[J.HEAD]).normalize(); tgt.addScaledVector(_ga[1], .06).addScaledVector(leftV(f.yaw, _ga[2]), s * .1); }
+  // 상체: 팔이 모자라는 만큼 숙이고 치는 어깨를 돌려 넣는다. 모자란 거리는 시작할 때 한 번만 잰다(숙인 결과를 다시 재면 흔들린다)
+  if (gs.sf == null) { const D0 = S.distanceTo(tgt); gs.far = el && !top && D0 > .8; gs.sf = Math.max(0, D0 - (el && !gs.far ? DIM.up + .1 : .66)); }
+  if (gs.far) el = false; // 가드 아래에서 상대가 멀리 앉아 있으면 팔꿈치가 닿지 않는다: 아래팔·주먹으로 휘두른다
+  if (el && top) tgt.y += .13; // 팔꿈치 끝이 머리 속이 아니라 이마·광대에 닿게
+  const lean = Math.min(top || cl ? (el ? 1 : .75) : .45, (cl ? .04 : .15) + gs.sf * 1.7), Q = _gb.copy(P.pq).multiply(P.sp);
+  const tl = _ga[1].subVectors(tgt, P.pel).applyQuaternion(_gc.copy(Q).conjugate()), hl = Math.hypot(tl.x, tl.z) || 1, ax = _ga[2].set(tl.z / hl, 0, -tl.x / hl);
+  P.sp.multiply(_gq.setFromAxisAngle(ax, lean * (hit - .25 * wd)));
+  P.sp.multiply(_gq.setFromAxisAngle(UPV, s * (cl ? .3 : .5) * (.7 * wd - hit) * (top || cl ? 1 : .7)));
+  const pd = _ga[3].subVectors(tgt, P.pel).setY(0); if (pd.lengthSq() > 1e-4) P.pel.addScaledVector(pd.normalize(), (cl ? .03 : .055 + Math.min(.12, gs.sf * .3)) * hit);
+  P.pel.y += (top && !cl ? .03 * wd : 0) - (cl ? .01 : .035) * hit;
+  // 손: 당길 때는 어깨 옆·뒤로
+  const dir = _ga[3].subVectors(tgt, S), D = dir.length() || 1; dir.multiplyScalar(1 / D);
+  const lat = _ga[4].subVectors(f.J[SH_IDX[i]], f.J[SH_IDX[1 - i]]).normalize(), H = _ga[5];
+  H.copy(S).addScaledVector(dir, el ? .12 : .16).addScaledVector(lat, .12); if (top) H.y += .08;
+  P.h[i].lerp(H, .75 * wd);
+  if (el) {
+    // 팔꿈치 끝이 목표에 닿도록: 어깨에서 목표 쪽으로 위팔 길이만큼이 팔꿈치, 아래팔은 접어 가슴 앞으로
+    H.copy(S).addScaledVector(dir, DIM.up).addScaledVector(lat, -.2).addScaledVector(dir, -.1); if (top) H.y += .06;
+    P.h[i].lerp(H, hit); P.ep[i].lerp(_ga[2].copy(dir).addScaledVector(lat, .25), Math.max(hit, .6 * wd)).normalize();
+  } else {
+    // 펀치는 바깥으로 살짝 휘어 들어간다(백은 크게 돌린다)
+    P.h[i].lerp(tgt, hit).addScaledVector(lat, (bk ? .2 : .07) * 4 * hit * (1 - hit) * (gs.t < st ? 1 : .4));
+    P.ep[i].lerp(_ga[2].copy(lat).multiplyScalar(.8).addScaledVector(UPV, bk ? 0 : -.3), .6 * Math.max(hit, wd)).normalize();
+  }
+}
 // 기술별 몸·다리 자세. 손 위치는 buildPoses에서 따로 잡고, 여기서는 기술마다 달라 보이는 부분(다리로 감기, 눕기, 머리 끌어내리기)만 덧붙인다.
 // k: 0~1 진입 정도. 좌표는 포지션 앵커 기준(아래 선수 머리가 -z).
 // 백→마운트: 0.7초 동안 위 선수가 옆(-x)으로 0.9m·위로 0.3m 비켜 다리를 넘기고, 아래 선수는 옆으로 굴러(-1.3rad) 등을 대며 눕는다. BMB(뒤로 젖힘)는 +면 물구나무처럼 뒤집혀 쓰지 않는다
@@ -553,12 +589,7 @@ class Grapple {
             for (let i = 0; i < 2; i++) P.h[i].y -= .06 * ext;
           }
         } else {
-          const tgt = gs.d.zone === 'head' ? o.J[J.HEAD] : o.J[J.CHE];
-          P.h[gs.li].lerp(tgt, ext * (gs.n === 'elbow' ? .8 : 1));
-          if (gs.n === 'elbow') P.ep[gs.li].subVectors(tgt, P.pel).normalize();
-          // 체중 싣기: 팔만 뻗지 않고 골반이 목표 쪽으로 들어가며 내려앉고 상체가 덮친다
-          _g3.subVectors(tgt, P.pel).setY(0); if (_g3.lengthSq() > 1e-4) P.pel.addScaledVector(_g3.normalize(), .055 * ext);
-          P.pel.y -= .035 * ext; P.sp.multiply(_gq.setFromAxisAngle(XV, .2 * ext));
+          gsArm(this, f, o, gs, st, ext);
         }
       }
       // 커버: 손을 얼굴 앞으로. 켜고 끄는 것을 0.12초에 걸쳐 섞는다. 전에는 커버 중 타격을 시작하면 두 손 모두 커버에서 한 프레임에 풀려
