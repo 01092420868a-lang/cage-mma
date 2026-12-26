@@ -155,6 +155,7 @@ function jbArmRel(Jn, F, k, w) {
 const HK_REF = [.66, .2]; // 헤드킥 반사 가드 확률 [사람, CPU] (hkGuard)
 // 킥 디딤 무릎: 차는 발이 뜨는 동안 KLOAD(m)만큼 눌렀다가, 골반이 돌며 KEXT(m)만큼 펴고 선다.
 //   모캡 돌려차기는 68°까지 굽혔다가 맞는 순간 41°로 편다. 전에는 거꾸로 36°에서 58°로 점점 주저앉으며 찼다
+const ARM_MIN = .2; // 관성 보간 중 손이 어깨에 다가갈 수 있는 최소 거리(m)
 const KLOAD = .07, KEXT = .085;
 function kickLoad(st) { return st.ph === 0 ? Math.sin(PI * clamp(st.t / st.st / .7, 0, 1)) ** 2 : 0; }
 class Fighter {
@@ -402,17 +403,17 @@ class Fighter {
     // 킥 회수 중(r>0.6)에 다음 타격으로 이으면 차던 다리가 공중(무릎 높이)에서 한 프레임에 디딤 자리로 떨어졌다(무릎 0.17m 튐): 공중 스텝으로 내려 딛게 넘긴다
     if (this.strike && this.strike.d.limb === 'f') this.dropStrike();
     // 새 타격은 실제 손 위치에서 출발해 스스로 이어진다: 앞 타격이 끊겨 걸어 둔 관성 보간을 끈다(남겨 두면 뻗는 손을 끌어당겨 팔꿈치가 0.38m 튀었다)
-    this.inNew = false; this.inE = this.inD = 0;
+    this.inNew = false; this.inE = this.inD = 0; let re = 0;
     // 펀치를 회수하는 도중(팔꿈치 초속 10m)에 펀치를 이어 치면 새 타격이 지금 손 위치에서 속도 0으로 출발해 팔꿈치가 한 프레임에 멈췄다(0.18 튐).
-    // 이때는 팔에 관성 보간을 새로 건다: 지난 속도로 조금 더 가다가 0.2초 안에 새 궤적으로 붙는다
+    // 이때는 팔에 관성 보간을 새로 건다: 지난 속도로 조금 더 가다가 0.26초 안에 새 궤적으로 붙는다
     // 다른 팔로 이어 치면(잽 → 크로스) 회수하던 팔은 가드 자세로 스프링이 잇는다: 그 팔까지 걸면 외삽한 팔꿈치가 0.26 튀었다
-    if (this.strike && this.strike.d.limb === 'h' && d.limb === 'h' && this.strike.li === ((d.lead ? this.stance : -this.stance) > 0 ? 0 : 1)) { this.inNew = true; this.inD = .2; this.inArm = this.strike.li; }
+    if (this.strike && this.strike.d.limb === 'h' && d.limb === 'h' && this.strike.li === ((d.lead ? this.stance : -this.stance) > 0 ? 0 : 1)) { re = 1 - this.strike.r; this.inNew = true; this.inD = .26; this.inArm = this.strike.li; }
     // 일어서는 섞기(jb) 중에 펀치를 내면 섞기가 '섞기 전 자세(from)'와 새 펀치 시작 자세를 다시 섞어, 실제 손 위치에서 출발한 펀치가
     // 한 프레임에 0.27m 끌려갔다(일어서며 크로스). 치는 팔의 from을 지금 보이는 팔(어깨 기준)로 바꿔 거기서 이어지게 한다
     if (this.jb && !this.jb.fall && d.limb === 'h') {
       const li = (d.lead ? this.stance : -this.stance) > 0 ? 0 : 1, F = this.jb.from, S = SH_IDX[li];
       for (const j of [EL_IDX[li], HA_IDX[li]]) F[j].subVectors(this.J[j], this.J[S]).add(F[S]);
-      this.inNew = true; this.inD = .2; this.inArm = li; // 그래도 남는 어긋남은 관성 보간으로 잇는다(지난 속도로 조금 더 가다가 0.2초 안에 붙는다)
+      this.inNew = true; this.inD = .26; this.inArm = li; // 그래도 남는 어긋남은 관성 보간으로 잇는다(지난 속도로 조금 더 가다가 0.2초 안에 붙는다)
     }
     const sm = .75 + .25 * this.stamF, s = d.lead ? this.stance : -this.stance;
     let tgt = d.tgt; if (d.path === 'knee' && this.opp.state !== 'stuffed' && (this.opp.state === 'shoot' || this.opp.J[J.HEAD].y < 1.3)) tgt = 'head'; // 숙인 머리·태클로 들어오는 머리
@@ -420,6 +421,7 @@ class Fighter {
     if (d.limb === 'h' && !d.kb && (this.lean.y < -.45 || (this.pad && this.pad.ry < -.6))) tgt = 'body';
     const st = this.strike = { d, n, id: ++SID, t: 0, st: d.st / sm * STRIKE_TEMPO, ac: d.ac * (.5 + .5 * STRIKE_TEMPO), rc: d.rc / sm * STRIKE_TEMPO, s, li: s > 0 ? 0 : 1, tgt, e: 0, ph: 0, r: 0, hit: false, aim: new V3(), dir: new V3(0, 0, 1), G: new V3(), bonus: 1, kc: 0, kr: 0, kx: 0, fp: 0, pv: 0, cv: 0, kf: 0, kp: 0, ks: 0 };
     { const o = this.opp, dd = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); st.lm = clamp((dd - .62) / .4, .15, 1); if (tgt === 'leg') st.lm *= clamp((dd - .9) / .5, .2, 1); else if (d.path === 'kick' && d.stepz) st.lm *= clamp((dd - 1.1) / .4, .2, 1); if (d.lunge > .3 && d.limb === 'h') st.lm = Math.min(st.lm, bigLungeLm(dd, d.lunge)); } // 바짝 붙어 있으면 상체를 내밀 공간이 없다: 체중 이동을 줄인다
+    if (re > 0 && d.chain) st.st *= 1 + .4 * re; // 같은 뒷손을 이어 치면 뒤로 빠지던 어깨가 바로 앞으로 튀었다(크로스 → 크로스 손 0.135): 덜 거둔 만큼 다시 장전할 시간을 준다
     if (this.counterT > 0) { st.st *= .8; st.bonus = 1.3; this.counterT = 0; }
     { const w = d.limb === 'f' ? this.legW(st.li) : this.armW(st.li); if (w > 0) { st.st *= 1 + .25 * w; st.rc *= 1 + .2 * w; } } // 다친 팔다리는 느리다
     if (this.slipT < .5) st.bonus = Math.max(st.bonus, 1.25);
@@ -1840,7 +1842,7 @@ class Fighter {
       const Jn = this.J, st = this.state, X = this.inX || (this.inX = mkJ()), Vv = this.inV || (this.inV = mkJ());
       if (st !== 'stand' && st !== 'idle' && st !== 'shoot' && st !== 'stuffed' && st !== 'sprawl' && st !== 'reach') { this.inNew = false; this.inE = this.inD = 0; }
       else {
-        const ddt = dt || 1 / 60, om = 28;
+        const ddt = dt || 1 / 60, om = this.inArm < 0 ? 28 : 22;
         // 어깨 기준 상대 위치로 다룬다(몸통 관절에 따로 더하면 척추·어깨 폭이 18cm까지 늘었다)
         const N1 = this.inN || (this.inN = mkJ()), R = (A, k) => _f1.subVectors(A[IN_J[k]], A[IN_S[k]]);
         if (this.inNew) {
@@ -1858,6 +1860,11 @@ class Fighter {
           const t = this.inE, ex = Math.exp(-om * t);
           for (let k = 0; k < 4; k++) if (this.inArm < 0 || (k >> 1) === this.inArm) Jn[IN_J[k]].addScaledVector(X[k], (1 + om * t) * ex).addScaledVector(Vv[k], t * ex);
           this.inE += ddt;
+        }
+        // 빠르게 거두던 팔은 관성으로 손이 어깨 5cm 앞까지 밀려 들어가 팔이 다 접히고 팔꿈치가 뒤집혔다(크로스 → 크로스 0.22).
+        // 손이 어깨에 ARM_MIN보다 가까워지면, 관성을 더하기 전 자세 쪽으로 되돌려 거리를 지킨다
+        for (let i = 0; i < 2; i++) if (this.inArm < 0 || this.inArm === i) {
+          const v = _f1.subVectors(Jn[HA_IDX[i]], Jn[SH_IDX[i]]), L = v.length(); if (L < ARM_MIN) { const w = _fv.subVectors(this.pose.h[i], Jn[SH_IDX[i]]); v.normalize().lerp(w.normalize(), 1 - L / ARM_MIN).normalize(); Jn[HA_IDX[i]].copy(Jn[SH_IDX[i]]).addScaledVector(v, lerp(ARM_MIN, L, L / ARM_MIN)); }
         }
         for (let i = 0; i < 2; i++) {
           // 관성 보간은 팔만 건드리므로 다리는 다시 맞추지 않는다(전에는 여기서 고관절 범위를 다시 걸어, 무릎 돌림 속도 제한이 붙잡아 둔 무릎을
