@@ -661,8 +661,9 @@ class Game {
       sh = B('특수 손', 'G', 'p', ok(7), { s: '탭 슈퍼맨 · ↔ 오버핸드 · ↑ 백 피스트', g: G(q + 'X', '슈퍼맨 펀치', { k: { side: q + 'Y', up: q + 'Y@d' }, n: { side: '오버핸드', up: '스피닝 백 피스트' } }) }),
       sf = B('특수 발', 'G', 'k', ok(8), { s: '탭 스위치 킥 · ↓ 팁킥 · ↑ 니 · ← 백스핀 · → 점프킥', g: G(q + 'A', '스위치 킥', { k: { down: q + 'B', up: q + 'B@d', left: q + 'A@d', right: q + 'B@u' }, n: { down: '뒷발 팁킥', up: '플라잉 니', left: '백 스핀 킥', right: '점프 앞차기' } }) }),
       gd = B('가드', 'G', 'd', true, { big: 1, s: '누른 채 밀면 피하기', g: { hold: 'RT', drag: 1 } }), sb = B('스탠스', 'DU', 'd', true, { s: GST_N[f.gst || 'base'] });
-    if (this.cfg.kb) { L.id += 'kb'; L.side.push(sb, sh, sf, gd); return L; }
     L.rows.unshift([sh, sf]);
+    // 킥복싱은 잡기가 없는 만큼 특수기·스탠스도 큰 버튼으로 하고, 패널 전체를 키운다(Touch가 id의 kb를 보고 #touch.kb를 붙인다)
+    if (this.cfg.kb) { L.id += 'kb'; sh.big = sf.big = sb.big = 1; L.side.push(sb, gd); return L; }
     L.side.push(sb, B('잡기', 'G', 'w', ok(6), { s: '탭 클린치 · ↓ 더블렉 · ↔ 싱글렉', g: G('LT+Y', '클린치', { k: { down: 'LT+A', side: 'LT+X' }, n: { down: '더블렉', side: '싱글렉' } }) }), gd);
     return L;
   }

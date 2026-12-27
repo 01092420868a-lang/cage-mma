@@ -163,7 +163,7 @@ const Touch = {
       const mash = !!L && !!L.mash;
       if (mash !== E.classList.contains('mash')) this.dragX = 0;
       if (mash && !E.classList.contains('mash')) { this.tapQ.length = 0; for (const s of Object.values(this.st)) { s.id = null; s.x = s.y = 0; } }
-      E.classList.toggle('mash', mash);
+      E.classList.toggle('mash', mash); E.classList.toggle('kb', !!L && /^stand.*kb$/.test(L.id));
       E.classList.toggle('rs-head', !!L && L.rs === 'head'); E.classList.toggle('rs-sub', !!L && L.rs === 'sub');
       E.classList.add('pop'); clearTimeout(this._pop); this._pop = setTimeout(() => E.classList.remove('pop'), 200);
     }
