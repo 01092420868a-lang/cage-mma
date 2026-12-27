@@ -216,6 +216,7 @@ class Fighter {
     this.stun = 0; this.rockT = 0; this.rockS = 9; this.stumT = 0; this.stumX = 0; this.stumZ = 0; this.block = false; this.cover = false;
     this.rtT = 9; this.ltT = 9; this.chkT = 0; this.chkD = .45; this.chkLi = 0; this.slipT = 9; this.prevLm = 0; this.dashCd = 0; this.lockT = 0; this.sprawlLock = 0; this.sprw = false;
     this.downT = 0; this.kdRound = 0; this.counterT = 0; this.unans = 0; this.unansT = 0; this.subDefLock = 0; this.riseT = 0; this.pnT = 0; this.jb = null; this.tapAx = null; this.tapT = 0; this.tapLim = null;
+    this.lndT = 9; this.lndW = this.lowS = 0; // 비워 두면 첫 킥을 디딜 때까지 lkw가 NaN이라 골반을 디딘 발에 맞춰 낮추지 못했다
     this.lean.x = this.lean.y = 0; for (const k in this.flk) this.flk[k] = 0; this.hrc = this.hr0 = this.hrV = null; this.hrw = 1;
     // 무릎·팔꿈치·발끝 방향 기억도 지운다: 새 라운드가 같은 자리에서 시작되면 지난 자세의 방향이 남아 무릎을 0.3m 비틀었다
     if (this.swh) this.swh.fill(false); if (this.tdh) this.tdh[0] = this.tdh[1] = false; this.rtdOn = false; this.sbT = 0; this.kdOk = false;
@@ -1663,10 +1664,10 @@ class Fighter {
             st.wk = (st.wk || 0) + st.wkv * dtk; if ((want - st.wk) * st.wkv < 0 && Math.abs(want - st.wk) < Math.abs(st.wkv * dtk)) { st.wk = want; st.wkv = 0; } }
           if (st.wk) { const th = st.wk, c = Math.cos(th), sn = Math.sin(th), vx = P.f[i].x - H.x, vz = P.f[i].z - H.z; P.f[i].x = H.x + vx * c - vz * sn; P.f[i].z = H.z + vx * sn + vz * c; st.wkC = c; st.wkS = sn; } else st.wkC = null;
         }
-        // 미들킥은 발끝보다 정강이로 막는다: 발끝을 엉덩이 쪽으로 밀어내면 편 다리가 두 프레임 만에 접혀 무릎이 튀어 나갔다(평균 60 → 49mm). 발은 몸을 감고 돈다
+        // 미들킥은 발끝보다 정강이로 막는다(헤드킥은 둘 다 약하게: 발끝을 세게 밀면 무릎이, 정강이를 세게 밀면 발끝이 튀었다): 발끝을 엉덩이 쪽으로 밀어내면 편 다리가 두 프레임 만에 접혀 무릎이 튀어 나갔다(평균 60 → 49mm). 발은 몸을 감고 돈다
         // 백 스핀 킥은 회수 중에도 발을 막는다(맞은 상대가 접혔다 펴지며 상체가 발 쪽으로 0.23m 돌아와 발이 배 속 0.15m에 묻혔다)
-        if (dn) { /* 막을 몸이 없다 */ } else if (st.ph < 2) softContact(P.f[i], this.J[HIP_IDX[i]], o.J, Math.min(1, st.kx) * (d.path === 'kick' && st.tgt === 'body' ? .3 : 1), 1); else if (d.path === 'back') softContact(P.f[i], this.J[HIP_IDX[i]], o.J, st.kc, 1);
-        if (!dn) shinContact(P.f[i], this.J[KN_IDX[i]], this.J[FT_IDX[i]], o.J, (st.ph < 2 ? 1 : st.kc) * (d.path === 'kick' && st.tgt === 'body' ? 1.7 : 1));
+        if (dn) { /* 막을 몸이 없다 */ } else if (st.ph < 2) softContact(P.f[i], this.J[HIP_IDX[i]], o.J, Math.min(1, st.kx) * (d.path === 'kick' ? st.tgt === 'body' ? .3 : .5 : 1), 1); else if (d.path === 'back') softContact(P.f[i], this.J[HIP_IDX[i]], o.J, st.kc, 1);
+        if (!dn) shinContact(P.f[i], this.J[KN_IDX[i]], this.J[FT_IDX[i]], o.J, (st.ph < 2 ? 1 : st.kc) * (d.path === 'kick' ? st.tgt === 'body' ? 1.7 : .8 : 1));
         // 펀치처럼, 맞은 상대 머리·몸통이 빠져도 눌려 있던 발이 한 프레임에 튀어 나가지 않게 밀어낸 양을 프레임마다 25%씩만 줄인다
         const D = P.f[i].sub(f0), cD = st.cD || (st.cD = new V3());
         // 헤드킥으로 상대가 쓰러지면 밀어낸 양이 0.8m까지 커서 25%도 0.2m라 발이 건너뛰었다: 한 번에 6cm까지만 푼다
@@ -2015,7 +2016,8 @@ class Fighter {
       Y.addScaledVector(X, -Y.dot(X)).normalize(); const Z = _f3.crossVectors(X, Y), AX = [X, Y, Z];
       // 쓰러진 상태의 발끝은 위에서 따로 회전 속도를 묶었다: 무릎 돌림 제한이 발끝까지 같이 돌리면 그 제한이 깨져 발끝이 한 프레임에 150° 돌았다
       const rg = this.state === 'down' || this.state === 'ko';
-      for (let i = 0; i < 2; i++) this.swh[i] = limitSwivel(Jn[HIP_IDX[i]], Jn[KN_IDX[i]], Jn[FT_IDX[i]], rg ? null : Jn[TOE_IDX[i]], this.swv[i], this.swh[i], mA, AX, i ? -1 : 1);
+      // 앞차기와 백 스핀 킥(맞은 뒤)의 차는 무릎은 제한 속도의 40%로 돌린다: 다리가 접힌 채 무릎 방향이 프레임당 15°로 돌다 딱 멈춰 0.11~0.2m 튀었다
+      for (let i = 0; i < 2; i++) this.swh[i] = limitSwivel(Jn[HIP_IDX[i]], Jn[KN_IDX[i]], Jn[FT_IDX[i]], rg ? null : Jn[TOE_IDX[i]], this.swv[i], this.swh[i], this.state === 'stand' && this.strike && this.strike.li === i && (this.strike.d.path === 'back' && this.strike.ph > 0 || this.strike.d.path === 'front') ? mA * .4 : mA, AX, i ? -1 : 1);
     }
     for (let i = 0; i < 2; i++) this.swh[2 + i] = limitSwivel(this.J[SH_IDX[i]], this.J[EL_IDX[i]], this.J[HA_IDX[i]], null, this.swv[2 + i], this.swh[2 + i], mA);
     // 발끝 방향 돌림 속도 제한(초당 25rad): 발목 제한이 '정강이 뒤를 보는 발끝'을 한 번에 앞으로 뒤집어, 스프롤에서 일어설 때 발끝이 2프레임에 180° 돌았다.

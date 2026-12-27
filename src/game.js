@@ -920,7 +920,7 @@ const HELP_TOUCH = (() => { const m = HELP_HTML.match(/<h3>터치 \(태블릿\)<
 Input.init(); Touch.init(); Net.init();
 const game = new Game();
 window.__mma = game;
-let _last = performance.now();
+let _last = -1;
 // 화질 자동 조절: 화면이 초당 48프레임을 못 따라가면(평균 간격 21ms 초과가 3초 이어지면) 해상도 배율을 한 단계씩 낮춘다(2 → 1.5 → 1.25 → 1).
 // 태블릿에서 프레임이 끊기면 동작을 아무리 매끄럽게 만들어도 뚝뚝 끊겨 보인다. 백그라운드·일시 멈춤(간격 0.5초 이상)은 재지 않는다
 const PERF = { ema: 16.7, slow: 0, steps: [1.5, 1.25, 1] };
@@ -933,11 +933,13 @@ function perfWatch(ms) {
   if (nx) { r.setPixelRatio(nx); r.setSize(innerWidth, innerHeight); }
   PERF.slow = 0; PERF.ema = 16.7;
 }
+// 첫 프레임의 rAF 시각은 스크립트가 끝난 시각보다 이를 수 있다: 빼면 dt가 음수가 되고, 페이지가 늦게 뜨는 기기(-1초 안팎)에서는 팔 좌표가 NaN이 되어 몇 초 뒤 오류로 게임이 멈췄다.
+// 첫 프레임은 1/60초로 치고, 시간이 흐르지 않은 프레임은 건너뛴다. 다음 프레임을 먼저 예약해 한 번의 오류로 화면이 굳지 않게 한다
 function loop(now) {
-  perfWatch(now - _last);
-  const dt = Math.min(.05, (now - _last) / 1000); _last = now;
-  Input.poll(); game.frame(dt); Input.endFrame();
   requestAnimationFrame(loop);
+  const ms = _last < 0 ? 1000 / 60 : now - _last; if (ms <= 0) return; _last = now;
+  perfWatch(ms);
+  Input.poll(); try { game.frame(Math.min(.05, ms / 1000)); } finally { Input.endFrame(); }
 }
 requestAnimationFrame(loop);
 // 초대 링크(#r1234)로 열면 바로 그 방에 들어간다
