@@ -116,7 +116,7 @@ class Game {
   }
   pounce(a, o) {
     const A = { x: o.rag.p[0].x, z: o.rag.p[0].z, yaw: this.cageYaw(o.rag.p[0].x, o.rag.p[0].z, a.yaw) + PI };
-    const c = _c2.set(A.x, 0, A.z); arenaClamp(c, .7); // 1m로 안쪽에 묶어 철망 앞에서 쓰러진 상대가 가운데로 끌려왔다 A.x = c.x; A.z = c.z;
+    const c = _c2.set(A.x, 0, A.z); arenaClamp(c, .7); A.x = c.x; A.z = c.z; // 1m로 안쪽에 묶으면 철망 앞에서 쓰러진 상대가 가운데로 끌려온다
     this.rs(a).score += 3; this.event(a, '파운딩 추격!');
     o.state = 'grapple';
     this.startGrapple(a, o, chance(.35) ? 'MOUNT' : 'SIDE', A);
