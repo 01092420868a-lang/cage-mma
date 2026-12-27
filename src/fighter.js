@@ -1,3 +1,4 @@
+const _hkA = new QT(), _hkB = new QT(), _hkC = new QT(), _hkD = new QT();
 const MVF = .2, MVL = .15, MVH = .04, MVB = .9, MVP = .93, MVU = .005, MVD = .022, TDA = 300, KFF = [1.8, .75, .5], GRW = .8, XKD = .3, KFK = [1.5, .82, .3], KFR = [1.8, .78, .2], KFH = [1.8, .78, 0], KFL = [1.8, .88, .5], KTA = .35, LKF = 30, HFE = .85, KTW = 2.5, PGC = .04, PVL = .035, PVB = .12, _pvb = new V3(); // 이동 중 통통 튀기: 걸음 늘림, 두 발 겹침, 함께 딛는 시간(s), 세기, 앞발이 떠날 때의 위상, 올라가는·눌리는 높이(m)
 'use strict';
 // 3차 베지어를 길이 비율 f만큼 간 곳의 매개변수. 매개변수를 그대로 쓰면 조절점 간격에 따라 발이 빨라졌다 느려졌다 한다
@@ -220,7 +221,7 @@ class Fighter {
     if (this.swh) this.swh.fill(false); if (this.tdh) this.tdh[0] = this.tdh[1] = false; this.rtdOn = false; this.sbT = 0; this.kdOk = false;
     // 지난 라운드·경기의 움직임 기억(골반 속도·가속, 가드 섞기, 들썩임, 손 흔들림 타이머, 팔꿈치·무릎 방향 기억, 거리)도 지운다.
     //   남아 있으면 새 라운드 첫 자세가 지난 장면(예: 거리 1.1m의 붙은 가드)에서 출발해 매번 달라졌고, 같은 시드로 돌려도 첫 프레임부터 손이 5cm 달랐다
-    this.acc.set(0, 0, 0); this.pvel.set(0, 0, 0); this.bnc = 0; this.hopO = this.hopG = null; this.gk = 0; this.dist = 3; this.hbT = 0; this.hsA = null; this.hjT = null; this.hjP = null; this.hl = null; this.pkk = false; this.pst = null; this.kdp = null; this.Jpp = null; this.hlf = 125; this.swv = null; this.tdv = null;
+    this.acc.set(0, 0, 0); this.pvel.set(0, 0, 0); this.bnc = 0; this.hopO = this.hopG = null; this.gk = 0; this.dist = 3; this.hbT = 0; this.hsA = null; this.hjT = null; this.hjP = null; this.hl = null; this.pkk = false; this.pst = null; this.kdp = null; this.Jpp = null; this.hlf = 125; this.bhw = 0; this.bhOn = false; this.swv = null; this.tdv = null;
     for (const v of this.swm.sw) v.set(0, 0, 0); this.swm.sk.fill(1); this.swm.sw[0].av = this.swm.sw[1].av = 0;
     this.initFeet();
     this.buildStand(); this.pose.copy(this.tp); this.pv.zero(); solvePose(this.pose, this.J);
@@ -1829,6 +1830,22 @@ class Fighter {
             const q = 1 - Math.sqrt(w.lengthSq()) / R; this.pose.h[i].addScaledVector(u, R * q * q);
           }
         } }
+      // 백 스핀 킥: 몸이 프레임당 19°씩 도는데 손은 월드에서 스프링으로 따라와 자기 어깨 7~11cm 옆을 지나며 팔꿈치가 휙 돌았다(0.14~0.2m).
+      // 도는 동안은 손·팔꿈치 방향을 가슴 기준 좌표로 기억해 몸과 함께 돌린다(목표도 가슴 기준으로 옮겨 천천히 따라간다)
+      { const st = this.strike, on = this.state === 'stand' && st && st.d.path === 'back'; this.bhw = clamp((this.bhw || 0) + (on ? 1 : -1) * (dt || 1 / 60) / (on ? .08 : .2), 0, 1);
+        const M = this.bhm || (this.bhm = [new V3(), new V3(), new V3(), new V3()]), q = _hkA.copy(this.pose.pq).multiply(this.pose.sp), t = _hkB.copy(this.tp.pq).multiply(this.tp.sp);
+        if (this.bhw > 0 && this.state === 'stand') { const w = sstep(this.bhw), k = 1 - Math.exp(-(dt || 1 / 60) * 3), qi = _hkC.copy(q).conjugate(), ti = _hkD.copy(t).conjugate();
+          for (let i = 0; i < 2; i++) {
+            const sx = i ? -DIM.shX : DIM.shX, S = _f2.set(sx, DIM.spine + DIM.shY, -.02).applyQuaternion(q).add(this.pose.pel), T = _f3.set(sx, DIM.spine + DIM.shY, -.02).applyQuaternion(t).add(this.tp.pel);
+            if (!this.bhOn) { M[i].subVectors(this.pose.h[i], S).applyQuaternion(qi); M[2 + i].copy(this.pose.ep[i]).applyQuaternion(qi); }
+            else { M[i].lerp(_f4.subVectors(this.tp.h[i], T).applyQuaternion(ti), k); M[2 + i].lerp(_f4.copy(this.tp.ep[i]).applyQuaternion(ti), k); }
+            this.pose.h[i].lerp(_f4.copy(M[i]).applyQuaternion(q).add(S), w); this.pose.ep[i].lerp(_f4.copy(M[2 + i]).applyQuaternion(q), w); }
+          this.bhOn = true;
+        } else this.bhOn = false; }
+      // 팔이 닿지 않는 곳(잡기를 헛치면 어깨 앞 0.9m)에 남은 손은 팔 길이 근처로 당겨 둔다: 화면에서는 팔이 다 펴진 채 굳어 있다가 다음 동작에서 한 프레임에 접혔다(팔꿈치 0.19m)
+      if (!this.gr && !(this.strike && this.strike.d.limb === 'h') && (this.state === 'stand' || this.state === 'hit')) for (let i = 0; i < 2; i++) {
+        const w = _f3.subVectors(this.pose.h[i], this.J[SH_IDX[i]]), L = w.length(); if (L <= .6) continue; w.multiplyScalar(1 / L); this.pose.h[i].addScaledVector(w, .6 - L);
+        const v = this.pv.h && this.pv.h[i], vr = v ? v.dot(w) : 0; if (vr > 0) v.addScaledVector(w, -vr); }
       // 발도 같다: 그라운드 하위에서 스프링을 거친 발이 자기 엉덩이 0.1m까지 붙어 지나가자 다리가 다 접혀 무릎이 한 프레임에 0.45m 돌았다.
       // 예측 엉덩이에서 0.25m 구 밖으로, 엉덩이→발(지름) 방향에 골반→엉덩이(바깥) 방향을 조금 더해 민다
       if (this.state === 'grapple') for (let i = 0; i < 2; i++) {
@@ -2053,6 +2070,8 @@ class Fighter {
         // 손이 어깨에 ARM_MIN보다 가까워지면, 관성을 더하기 전 자세 쪽으로 되돌려 거리를 지킨다
         for (let i = 0; i < 2; i++) if (this.inArm < 0 || this.inArm === i) {
           const v = _f1.subVectors(Jn[HA_IDX[i]], Jn[SH_IDX[i]]), L = v.length(); if (L < ARM_MIN) { const w = _fv.subVectors(this.pose.h[i], Jn[SH_IDX[i]]); v.normalize().lerp(w.normalize(), 1 - L / ARM_MIN).normalize(); Jn[HA_IDX[i]].copy(Jn[SH_IDX[i]]).addScaledVector(v, lerp(ARM_MIN, L, L / ARM_MIN)); }
+          // 관성이 손을 팔 길이(0.626m) 끝까지 밀면 팔이 완전히 펴져 잠겼다가 풀리는 프레임에 팔꿈치가 0.13m 튀어나왔다: 원래 자세보다 더 펴지는 몫만 부드럽게 눌러 둔다
+          else { const R1 = Math.max(.57, Math.min(L, this.pose.h[i].distanceTo(Jn[SH_IDX[i]]))); if (L > R1) Jn[HA_IDX[i]].copy(Jn[SH_IDX[i]]).addScaledVector(v, (R1 + .03 * (1 - Math.exp((R1 - L) / .03))) / L); }
         }
         for (let i = 0; i < 2; i++) {
           // 관성 보간은 팔만 건드리므로 다리는 다시 맞추지 않는다(전에는 여기서 고관절 범위를 다시 걸어, 무릎 돌림 속도 제한이 붙잡아 둔 무릎을
