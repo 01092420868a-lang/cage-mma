@@ -175,6 +175,7 @@ body.touch .ev{top:calc(152px + env(safe-area-inset-top))}
 #touch.kb{--u:clamp(56px,10.2vmin,92px)}
 #touch.kb .tside .tb{min-width:calc(var(--u)*1.7 + 24px)}
 @media(orientation:portrait){#touch.kb{--u:clamp(50px,12.3vmin,86px)}#touch.kb .tz.L{bottom:calc(var(--u)*3.6 + 24px)}}
+@media(max-height:390px) and (orientation:landscape){#touch.kb{--u:48px}}
 @media(max-height:420px){.pbar{top:6px}.pbar .nm{font-size:15px}#touch .ttop{top:88px}}
 @media(prefers-reduced-motion:reduce){#flash.show,.ev.show,#toast.show{animation-duration:.01s!important}}
 </style>

@@ -1330,6 +1330,12 @@ class Fighter {
     // 철망 앞에서 차거나 스프롤로 다리를 뻗으면 발이 철망을 29cm까지 뚫고 나갔다: 손발 목표를 철망 안쪽에 묶는다(링 로프는 다리가 지나갈 수 있어 그대로 둔다)
     if (ARENA_N === OCT) for (let i = 0; i < 2; i++) { arenaClamp(P.f[i], .14); arenaClamp(P.h[i], .07); }
   }
+  // 걷던 발로 바로 찰 때, 떠 있던 발의 속도(vs)를 KVT초에 걸쳐 줄이며 킥 궤적에 얹는다.
+  //   발을 끄는 스프링은 움직이는 목표보다 2/w초만큼 뒤처지므로 그 60%(앞발 하이킥은 30%)를 미리 더한다: 안 더하면 첫 프레임에 발 속도가 반으로 뚝 떨어졌다
+  kickCarry(F, st) {
+    if (!st.vs || st.t >= KVR) return;
+    F.addScaledVector(st.vs, (KVT * (1 - Math.exp(-st.t / KVT)) + (st.d.lead && st.d.turn > 1.3 ? .6 : 1.2) / (st.d.kw || KICK_W)) * (1 - sstep(st.t / KVR))); if (F.y < .07) F.y = .07;
+  }
   // ---- 모캡 타격 동작 ----
   // 클립 동작이 끝까지 가지 못하고 끊기면(맞거나 다음 타격으로 이을 때) 마지막 클립 자세를 GHT초에 걸쳐 스탠스(또는 다음 타격)로 푼다.
   //   바로 놓으면 60~90° 돌아 있던 골반의 목표가 한 프레임에 스탠스로 돌아가 팔까지 같이 튀었다
@@ -1511,7 +1517,7 @@ class Fighter {
         // 접는 자리가 엉덩이 바로 앞(0.1m)이면 다리가 다 접혀 무릎이 1.3m까지 솟았다: 0.3m 앞에서 접고 무릎은 거의 앞을 보게 한다
         const P1 = fl(px, pz, yaw, s * .14, d.ch, .3, _fc), P2 = _fc2.lerpVectors(P1, A, .55); P2.y = Math.max(A.y + .15, d.ch);
         st.dir.subVectors(A, st.G).normalize();
-        if (st.ph < 2) bez3(st.G, P1, P2, A, st.fp, P.f[i]); else bez(A, P1, st.G, 1 - st.fp, P.f[i]);
+        if (st.ph < 2) { bez3(st.G, P1, P2, A, st.fp, P.f[i]); this.kickCarry(P.f[i], st); } else bez(A, P1, st.G, 1 - st.fp, P.f[i]);
         flDir(yaw, s * .55, .1, .8, P.kp[i]);
         P.td[i].lerp(flDir(yaw, s * .8, .12, .55, _f3), kc);
       } else {
@@ -1525,7 +1531,7 @@ class Fighter {
         const F = _f3.copy(K).addScaledVector(fw, -.16); F.y -= .42; F.sub(K).setLength(DIM.sh * .98).add(K);
         const P1 = fl(px, pz, yaw, s * .12, .25, -.12, _fc), P2 = fl(px, pz, yaw, s * .08, .45, .1, _fc2);
         st.dir.subVectors(K, st.G).normalize();
-        if (st.ph < 2) bez3(st.G, P1, P2, F, st.fp, P.f[i]); else bez(F, P1, st.G, 1 - st.fp, P.f[i]);
+        if (st.ph < 2) { bez3(st.G, P1, P2, F, st.fp, P.f[i]); this.kickCarry(P.f[i], st); } else bez(F, P1, st.G, 1 - st.fp, P.f[i]);
         flDir(yaw, 0, .5, 1, P.kp[i]);
         P.td[i].lerp(flDir(yaw, 0, -1, .3, _f2), kc);
         // MMA에서 붙어 있을 때: 두 손은 앞으로 뻗어 상대 목·어깨를 잡고 무릎 쪽으로 끌어내린다.
@@ -1577,7 +1583,7 @@ class Fighter {
       // 발이 실제 엉덩이 0.2m 옆을 지나 다리가 다 접히고 무릎이 한 프레임에 0.54m 튀었다(하이킥이 맞은 뒤). 골반은 부드럽게 움직여 경로도 연속이다
       const qx = this.J[J.PEL].x, qz = this.J[J.PEL].z;
       if (st.ph === 2 && st.Fp) A.copy(st.Fp); // 맞고 멈춘 킥은 멈춘 자리에서 회수한다
-      if (st.ph < 2) { bez3(st.G, P1, P2, A, rk && !d.lead && st.tgt !== 'leg' ? lerp(st.fp, bezArc(st.G, P1, P2, A, st.fp), .5) : st.fp, P.f[i]); if (st.vs && st.t < KVR) { P.f[i].addScaledVector(st.vs, KVT * (1 - Math.exp(-st.t / KVT)) * (1 - sstep(st.t / KVR))); if (P.f[i].y < .07) P.f[i].y = .07; } if (st.fpH != null) (st.Fp || (st.Fp = new V3())).copy(P.f[i]); }
+      if (st.ph < 2) { bez3(st.G, P1, P2, A, rk && !d.lead && st.tgt !== 'leg' ? lerp(st.fp, bezArc(st.G, P1, P2, A, st.fp), .5) : st.fp, P.f[i]); this.kickCarry(P.f[i], st); if (st.fpH != null) (st.Fp || (st.Fp = new V3())).copy(P.f[i]); }
       // 빗나간 킥도 맞은 킥과 같은 길로 접어 돌아온다. 전에는 다리가 몸 앞을 가로질러 반대쪽에 떨어져, 두 발을 모으고 무릎을 거의 편 채 0.2초쯤 서 있다가 뒤늦게 발을 뺐다
       else if (front || hk <= 0) bez(A, front ? fl(qx, qz, ky, s * .12, ch * (d.path === 'front' ? .6 : .7), d.path === 'front' ? .45 : .12, _fc) : fl(qx, qz, yaw, s * .26, ch * .65, .14, _fc), st.G, 1 - st.fp, P.f[i]);
       else {
