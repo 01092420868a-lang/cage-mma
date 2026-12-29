@@ -251,7 +251,7 @@ class Fighter {
   footLocal(i) { // 스탠스상 발 위치(로컬)
     const s = i === 0 ? 1 : -1, lead = s === this.stance;
     const k = .72 + .28 * clamp(this.hp.legs / 100, 0, 1); // 다리가 상하면 보폭이 줄어든다
-    const GS = this.gsb || GSTANCE[this.gst || 'base'], f = lead ? GS.fLead : GS.fRear; const o = this.hopG; return [s * f[0] + (o ? o[0] : 0), f[1] * k + (o ? o[1] : 0)]; // 스탠스의 발 위치(기본: 옆 31cm, 앞뒤 51cm). 바꾸는 중에는 섞인 값
+    const GS = this.gsb || GSTANCE[!this.gst || this.gst === 'base' ? 'std' : this.gst], f = lead ? GS.fLead : GS.fRear; const o = this.hopG; return [s * f[0] + (o ? o[0] : 0), f[1] * k + (o ? o[1] : 0)]; // 스탠스의 발 위치(기본: 옆 31cm, 앞뒤 51cm). 바꾸는 중에는 섞인 값
   }
   initFeet() {
     for (let i = 0; i < 2; i++) { const [x, z] = this.footLocal(i); fl(this.pos.x, this.pos.z, this.yaw, x, .07, z, this.ft[i].p); this.ft[i].a.copy(this.ft[i].p); this.ft[i].b.copy(this.ft[i].p); this.ft[i].t = 1; this.ft[i].d = .16; this.ft[i].air = false; }
@@ -1129,7 +1129,7 @@ class Fighter {
     //   MMA 스탠스는 Fighting Idle 클립의 반복 움직임을 얹는다: 치거나 막지 않고 서 있을 때만, 0.25초에 걸쳐 들어오고 빠지며 걸을수록 줄인다
     //   경기 중에 스탠스를 바꾸면(gst) 바꾼 순간의 자세 값(gsF)에서 새 스탠스로 0.4초 동안 sstep으로 섞는다(시작·끝 속도 0: 지수로 따라가면 바꾸는 순간 손이 16.7mm/프레임²로 튀었다).
     //   제자리 흔들림(모캡 대기 클립)도 같이 섞는다(gstSway). 라운드 시작(place)에는 섞지 않고 바로 그 스탠스로 선다
-    const dtg = this.g.dt || 1 / 60, GT = GSTANCE[this.gst || 'base'];
+    const dtg = this.g.dt || 1 / 60, GT = GSTANCE[!this.gst || this.gst === 'base' ? 'std' : this.gst];
     if (!this.gsb) { this.gsb = gstBlend(null, GT, 1); this.gsF = null; }
     else if (this.gsF) { this.gsT += dtg; const w = sstep(Math.min(1, this.gsT / .7)); gstLerp(this.gsb, this.gsF, GT, w); if (w >= 1) this.gsF = null; }
     else { const kg = 1 - Math.exp(-dtg / .18); gstBlend(this.gsb, GT, kg); } // 섞기 없이 gst만 바뀐 경우(시험 등)

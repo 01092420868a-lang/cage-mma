@@ -75,14 +75,17 @@ const GSTANCE = (() => {
   // 모캡 평균은 몸을 튼 각도·손 높이가 실제 경기 자세와 다르다: '킥복싱'은 가라테식 차기 준비 동작이라 53° 옆서기에 발 폭 19cm, 앞손이 가슴 높이였고,
   //   복싱은 두 손이 명치 높이, MMA는 73° 옆서기에 발 폭 7cm였다. 흔들림(ov)은 모캡 그대로 쓰고 서 있는 자세만 실제 자세에 맞춘다
   //   복싱: 낮고 조금 옆, 앞뒤로 긴 발, 손은 턱·볼 높이 / 킥복싱: 정면에 가깝고 꼿꼿하며 발 폭이 넓고 앞뒤가 짧다(체크·양발 킥), 손은 관자놀이 / MMA: 조금 더 옆, 앞손을 낮게 뻗는다
+  //   킥복싱 자료는 발·골반·어깨를 모두 45°쯤 틀라고 한다. 전에는 어깨가 8~20°로 거의 정면이라 뻣뻣했고, 뒷손을 칠 때 돌 거리가 짧았다
+  //   std는 화면에 보이는 '기본' 스탠스다. base는 기술의 회전량을 맞춘 기준값이라 그대로 둔다
   const POSE = {
-    boxing: { ph: .95, pitch: .1, py: .55, cy: .33, lead: [.1, .08, .28], rear: [.09, .1, .17], fLead: [.12, .28], fRear: [.17, -.28], pelX: 0 },
-    kick: { ph: .985, pitch: .07, py: .34, cy: .14, lead: [.12, .11, .28], rear: [.12, .13, .18], fLead: [.15, .21], fRear: [.18, -.21], pelX: 0 },
-    mma: { ph: .97, pitch: .11, py: .62, cy: .38, lead: [.13, 0, .36], rear: [.12, .06, .21], fLead: [.13, .29], fRear: [.17, -.28], pelX: 0 } };
+    std: { py: .72, cy: .5 },
+    boxing: { ph: .95, pitch: .1, py: .78, cy: .56, lead: [.1, .08, .28], rear: [.09, .1, .17], fLead: [.12, .28], fRear: [.17, -.28], pelX: 0 },
+    kick: { ph: .985, pitch: .07, py: .56, cy: .36, lead: [.12, .11, .28], rear: [.12, .13, .18], fLead: [.15, .21], fRear: [.18, -.21], pelX: 0 },
+    mma: { ph: .97, pitch: .11, py: .76, cy: .54, lead: [.13, 0, .36], rear: [.12, .06, .21], fLead: [.13, .29], fRear: [.17, -.28], pelX: 0 } };
   S.mma = loop('Fighting_Idle');
-  for (const k in POSE) Object.assign(S[k], POSE[k]);
+  for (const k in POSE) if (S[k]) Object.assign(S[k], POSE[k]);
   // 제자리 흔들림: 복싱은 Boxing(가드한 채 머리·골반을 흔드는 클립), 기본·킥복싱은 Idle(제자리에서 무릎으로 반동을 주는 클립)
-  S.boxing.ov = loop('Boxing').ov; S.base.ov = S.kick.ov = loop('Idle').ov;
+  S.std = Object.assign({}, S.base, POSE.std); S.boxing.ov = loop('Boxing').ov; S.base.ov = S.std.ov = S.kick.ov = loop('Idle').ov;
   return S;
 })();
 // 지금 자세 값(o)을 목표 스탠스(T) 쪽으로 k(0~1)만큼 옮긴다. o가 비면 T를 복사한다
