@@ -329,7 +329,9 @@ class Fighter {
       if (sp.d.s360 !== .5) { const o = sp.ro || (sp.ro = new V3()); o.subVectors(R.p, L.p).setY(0); const l = Math.max(.01, o.length()); o.multiplyScalar(SBFW * Math.log(1 + Math.exp((SBFG - l) / SBFW)) * sstep(clamp(T / .12, 0, 1)) / l); R.p.add(o); }
       // 무릎 방향의 기억(swm·swv)은 월드 기준이라 몸이 도는 만큼 뒤처져, 도는 내내 디딤 무릎이 발끝보다 40° 넘게 바깥을 봤다.
       //   몸이 돈 만큼 디딤다리의 기억과 방향도 같이 돌린다. 발끝은 그대로 둔다(같이 돌리면 앞꿈치가 바닥을 더 쓸었다)
-      { const i = this.stance > 0 ? 0 : 1; for (const v of [this.pose.kp[i], this.pv.kp[i], this.swm.sw[2 + i], this.swv && this.swv[i]]) if (v) v.applyAxisAngle(UPV, dy); }
+      { const i = this.stance > 0 ? 0 : 1; for (const v of [this.pose.kp[i], this.pv.kp[i], this.swm.sw[2 + i], this.swv && this.swv[i]]) if (v) v.applyAxisAngle(UPV, dy);
+        // 백 스핀 킥으로 찬 다리도 거두는 동안 같이 돌린다: 몸은 프레임당 14°씩 도는데 무릎은 6°로 묶여, 무릎이 정면에서 100° 옆을 보는 채 딛고 0.15초 동안 휙 돌아왔다
+        if (sp.d.s360 === .5 && sp.ph === 2) { const k = sp.li, w = dy * sstep(clamp(sp.r / .1, 0, 1)); for (const v of [this.pose.kp[k], this.pv.kp[k], this.swm.sw[2 + k], this.swv && this.swv[k]]) if (v) v.applyAxisAngle(UPV, w); } }
       // 백 스핀 킥은 상대가 가까우면 돌면서 디딤발을 반 보 뒤로 옮겨 다리를 뻗을 자리를 만든다. 제자리에서 차면 엉덩이가 상대 0.55m 앞이라 무릎이 80~110° 굽은 채 맞았다
       if (sp.d.s360 === .5) {
         const dc = () => (pc[0] - o.pos.x) * sp.bsX + (pc[1] - o.pos.z) * sp.bsZ; // 회전축에서 상대까지(물러난 만큼 는다)
@@ -1943,6 +1945,9 @@ class Fighter {
       if (!this.gr && !(this.strike && this.strike.d.limb === 'h') && (this.state === 'stand' || this.state === 'hit')) for (let i = 0; i < 2; i++) {
         const w = _f3.subVectors(this.pose.h[i], this.J[SH_IDX[i]]), L = w.length(); if (L <= .6) continue; w.multiplyScalar(1 / L); this.pose.h[i].addScaledVector(w, .6 - L);
         const v = this.pv.h && this.pv.h[i], vr = v ? v.dot(w) : 0; if (vr > 0) v.addScaledVector(w, -vr); }
+      // 거두는 발도 같다: 찰 때 다리 길이 너머로 나간 발 스프링이 돌아오는 3~4프레임 동안 다리가 다 펴진 채 걸려 있다가 한꺼번에 풀려 접혔다(리드 하이킥이 맞은 뒤 발 81mm)
+      if (this.state === 'stand' && this.strike && this.strike.d.limb === 'f' && this.strike.ph === 2) { const i = this.strike.li, w = _f3.subVectors(this.pose.f[i], this.J[HIP_IDX[i]]), L = w.length();
+        if (L > .91) { w.multiplyScalar(1 / L); this.pose.f[i].addScaledVector(w, (.91 - L) * kexp(42, dt)); const v = this.pv.f[i], vr = v.dot(w); if (vr > 0) v.addScaledVector(w, -vr); } }
       // 발도 같다: 그라운드 하위에서 스프링을 거친 발이 자기 엉덩이 0.1m까지 붙어 지나가자 다리가 다 접혀 무릎이 한 프레임에 0.45m 돌았다.
       // 예측 엉덩이에서 0.25m 구 밖으로, 엉덩이→발(지름) 방향에 골반→엉덩이(바깥) 방향을 조금 더해 민다
       if (this.state === 'grapple') for (let i = 0; i < 2; i++) {
