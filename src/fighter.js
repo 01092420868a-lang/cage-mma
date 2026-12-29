@@ -137,7 +137,7 @@ function sphMix(a, b, t) {
   _smx.crossVectors(a, _smb); if (_smx.lengthSq() < 1e-8) _smx.set(a.y, -a.x, 0); if (_smx.lengthSq() < 1e-8) _smx.set(0, a.z, -a.y);
   return a.applyAxisAngle(_smx.normalize(), an * t).multiplyScalar(lerp(la, lb, t));
 }
-const _RJ = mkJ(), _rs = Array.from({ length: 8 }, () => new V3()), _rq = Array.from({ length: 8 }, () => new QT()), _rm = new THREE.Matrix4(); // 다운에서 일어서기 계산용
+const _RJ = mkJ(), _rs = Array.from({ length: 9 }, () => new V3()), _rq = Array.from({ length: 8 }, () => new QT()), _rm = new THREE.Matrix4(); // 다운에서 일어서기 계산용
 const _FT = mkJ(), _FF = mkJ(), _fc3 = new V3(), _fc4 = new V3(), _fc5 = new V3(), _fc6 = new V3(), _fdr = new V3(), _gk1 = new V3(), _gk2 = new V3(), _gk3 = new V3(); // _gk: 킥 때 가드 손 위치 계산용
 
 // 자세 섞기(jb)에서 팔(팔꿈치·손)은 어깨 기준 상대 위치로 섞는다. 위치로 따로 섞으면 넘어지며 어깨가 손 위를 지나갈 때
@@ -327,6 +327,8 @@ class Fighter {
     // 이동 (스틱 위 = 상대 쪽)
     let mx = live && S === 'stand' ? p.lx : 0, my = live && S === 'stand' ? p.ly : 0;
     if (this.lockT > 0) { mx *= .3; my *= .3; }
+    // 다운에서 일어서는 동안(엉덩이가 아직 낮을 때)은 스틱으로도, 휘청임으로도 움직이지 않는다: 앉은 채 초속 0.75m로 미끄러지고, 딛을 자리가 걸음을 따라 옮겨 다녀 무릎이 튀었다
+    const rz = this.jb && this.jb.kd ? sstep(clamp((this.jb.t / this.jb.dur - .75) / .2, 0, 1)) : 1; mx *= rz; my *= rz;
     const fw = fwdV(this.yaw, _f1), lf = leftV(this.yaw, _f2);
     const base = my < -.3 ? 1.95 : 2.2;
     const mul = (1 - .3 * Math.max(this.legW(0), this.legW(1))) * (.4 + .6 * this.hp.legs / 100) * (.7 + .3 * this.stamF) * (this.strike ? .35 : 1) * (this.block ? .55 : 1) * (this.rockT > 0 ? .55 : 1);
@@ -335,7 +337,7 @@ class Fighter {
       // 휘청이면 발이 꼬여 제멋대로 비틀거린다(주로 뒤나 옆으로)
       if (this.rockT > 0 && S === 'stand') {
         if ((this.stumT -= dt) <= 0) { this.stumT = rnd(.45, .9); const a = rnd(-2.2, 2.2); this.stumX = -fw.x * Math.cos(a) + lf.x * Math.sin(a); this.stumZ = -fw.z * Math.cos(a) + lf.z * Math.sin(a); }
-        const sm = .75 * Math.min(1, this.rockT); tvx += this.stumX * sm; tvz += this.stumZ * sm;
+        const sm = .75 * rz * Math.min(1, this.rockT); tvx += this.stumX * sm; tvz += this.stumZ * sm;
       }
       // 상체가 상대에게 닿아 있으면 더 밀고 들어가지 못한다(제자리 헛걸음·몸 겹침 방지)
       if (this.ctW > 0 && S === 'stand') { const ux = o.pos.x - this.pos.x, uz = o.pos.z - this.pos.z, ul = Math.hypot(ux, uz) || 1, inn = (tvx * ux + tvz * uz) / ul; if (inn > 0) { tvx -= ux / ul * inn * this.ctW; tvz -= uz / ul * inn * this.ctW; } }
@@ -851,7 +853,7 @@ class Fighter {
     this.yaw = Math.atan2(o.pos.x - this.pos.x, o.pos.z - this.pos.z);
     this.state = 'stand'; this.vel.set(0, 0, 0); this.initFeet(); this.buildStand(); this.pose.copy(this.tp); this.pv.zero();
     const dur = this.g.cfg.kb ? 1.7 : 1.2; // 킥복싱은 카운트 안에서 천천히, MMA는 추격당하기 전에 빨리
-    this.jb = { from, t: 0, dur, rise: true }; this.lockT = dur; this.rockT = dur + .8;
+    this.jb = { from, t: 0, dur, rise: true, kd: true }; /* kd: 다운에서 천천히 일어서기(그라운드가 풀려 0.5초 만에 서는 것과 구분) */ this.lockT = dur; this.rockT = dur + .8;
   }
   // 다운에서 일어서기(지금 J = 선 자세 목표를 덮어쓴다): 누움 → 엉덩이를 붙인 채 웅크려 한 손을 매트에 짚음 → 두 발을 차례로 딛고 밀어 올려 가드로 선다.
   // 몸통은 골반·가슴의 회전으로 섞는다. 전에는 관절 위치를 곧장 섞어, 등을 돌리고 쓰러진 뒤 일어나면 어깨 폭이 38cm에서 22cm로 쪼그라들며 몸통이 뒤집혔고 손도 짚지 않고 떠올랐다
@@ -881,13 +883,21 @@ class Fighter {
     for (let i = 0; i < 2; i++) {
       const lead = i === R.first, ft = FT_IDX[i], to = TOE_IDX[i], kn = KN_IDX[i], h = HIP_IDX[i], sd = i ? -1 : 1;
       // 앞발은 바로 선 자리에. 뒷발은 먼저 엉덩이 앞에 당겨 딛고, 엉덩이가 뜬 뒤에 뒤로 빼 딛는다(낮을 때 빼면 발이 엉덩이 바로 밑을 지나 무릎이 뒤집혔다)
-      const p1 = sstep((u - .02) / .4), p = lead ? p1 : sstep((u - .42) / .42), M = lead ? S[ft] : _rs[2].copy(P3).addScaledVector(fw, .2).addScaledVector(lf, sd * .17).setY(.07);
+      const p1 = sstep((u - .02) / (jb.kd ? .5 : .4)), p = lead ? p1 : sstep((u - .42) / .42), M = lead ? S[ft] : _rs[2].copy(P3).addScaledVector(fw, .2).addScaledVector(lf, sd * .17).setY(.07);
       const D = Math.hypot(F[ft].x - M.x, F[ft].z - M.z), D2 = lead ? 0 : Math.hypot(S[ft].x - M.x, S[ft].z - M.z);
-      O[ft].lerpVectors(F[ft], M, p1); if (!lead) O[ft].lerp(S[ft], p); O[ft].y += Math.sin(PI * p1) ** 2 * Math.min(.1, .02 + .1 * D) + Math.sin(PI * p) ** 2 * Math.min(.06, .15 * D2);
+      // 발은 엉덩이 둘레의 각도와 거리로 섞는다: 엎드려 쓰러지면 발이 엉덩이 뒤에 있는데, 앞으로 곧장 옮기면 엉덩이 0.24m 옆을 지나며 다리가 다 접혀 무릎이 홱 돌았다(360번 중 44번이 80mm 넘게 튐 → 0번)
+      //   뒤에 있던 발은 바깥쪽으로 돌고, 엉덩이 0.42m 안에서는 바깥으로 부드럽게 민다
+      //   그라운드가 풀려 0.5초 만에 설 때는 돌아갈 시간이 모자라(초속 5m 한계에 걸려 발이 160mm 튐) 곧장 옮긴다
+      if (jb.kd) {
+        const A = _rs[7].subVectors(F[ft], F[h]), ax = A.dot(fw), ay = A.dot(lf) * sd, B = _rs[8].subVectors(M, O[h]), bx = B.dot(fw), by = B.dot(lf) * sd, a1 = Math.atan2(by, bx); let a0 = Math.atan2(ay, ax); if (a0 < -2.2) a0 += TAU;
+        const an = lerp(a0, a1, p1), r0 = lerp(Math.hypot(ax, ay), Math.hypot(bx, by), p1), y = lerp(F[ft].y, M.y, p1), rr = r0 + 0.5 * Math.max(0, 1 - Math.hypot(r0, y - O[h].y) / .42) * sstep(u / .12);
+        O[ft].copy(O[h]).addScaledVector(fw, rr * Math.cos(an)).addScaledVector(lf, sd * rr * Math.sin(an)).setY(y);
+      } else O[ft].lerpVectors(F[ft], M, p1);
+      if (!lead) O[ft].lerp(S[ft], p); O[ft].y += Math.sin(PI * p1) ** 2 * Math.min(.1, .02 + .1 * D) + Math.sin(PI * p) ** 2 * Math.min(.06, .15 * D2);
       // 엎드리거나 다리를 접고 쓰러졌으면 발이 엉덩이 바로 옆을 지나가 무릎이 반대편으로 뒤집혔다: 엉덩이 0.42m 안에서는 바깥·앞으로 부드럽게 밀어 돌아 나오게 한다
-      { const e = 1 - sstep(clamp((u - .7) / .3, 0, 1)), g = sstep(u / .12), q = Math.max(0, 1 - O[ft].distanceTo(O[h]) / .42) * e * g; if (q > 0) { const kx = sstep(clamp((_rs[7].subVectors(O[ft], O[h]).dot(lf) * sd + .1) / .2, 0, 1)); /* 다리가 꼬여 반대쪽에 있으면 앞으로 */ O[ft].addScaledVector(lf, sd * .42 * q * kx).addScaledVector(fw, (.5 - .3 * kx) * q); } }
+      if (!jb.kd || p > 0 && !lead) { const e = 1 - sstep(clamp((u - .7) / .3, 0, 1)), g = sstep(u / .12), q = Math.max(0, 1 - O[ft].distanceTo(O[h]) / .42) * e * g; if (q > 0) { const kx = sstep(clamp((_rs[7].subVectors(O[ft], O[h]).dot(lf) * sd + .1) / .2, 0, 1)); /* 다리가 꼬여 반대쪽에 있으면 앞으로 */ O[ft].addScaledVector(lf, sd * .42 * q * kx).addScaledVector(fw, (.5 - .3 * kx) * q); } }
       O[to].subVectors(F[to], F[ft]).lerp(_rs[7].subVectors(S[to], S[ft]), p).add(O[ft]);
-      O[kn].subVectors(F[kn], F[h]).lerp(_rs[7].copy(fw).multiplyScalar(.3).addScaledVector(lf, sd * .16).setY(.26), sstep(u / .3)).lerp(_rs[7].subVectors(S[kn], S[h]), sstep((u - .35) / .65)).add(O[h]);
+      O[kn].subVectors(F[kn], F[h]).lerp(_rs[7].copy(fw).multiplyScalar(.3).addScaledVector(lf, sd * .16).setY(.26), sstep(u / (jb.kd ? .4 : .3))).lerp(_rs[7].subVectors(S[kn], S[h]), sstep((u - .35) / .65)).add(O[h]);
     }
     // 손: 어깨 기준으로 섞되, 짚는 손은 엉덩이 옆 뒤 매트에 붙였다가(u .12~.62) 밀고 일어나며 뗀다. 다른 손은 앞 무릎 위로 가드
     for (let i = 0; i < 2; i++) {
