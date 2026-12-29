@@ -5,7 +5,7 @@
 // 받은 데이터는 상대가 보낸 것이라 믿지 않는다: 글자는 textContent로만 넣고, 숫자는 범위를 자른다.
 // claude.ai 밖(GitHub Pages 등)에서 열면 room 대신 P2P(WebRTC, PeerJS)로 붙는다. 계정이 필요 없다.
 const NET_V = 1;
-const PRG = .3, _n1 = new V3(), _n2 = new V3();
+const PRG = .3, PWT = .26, PWD = .02, PWK = .8, _n1 = new V3(), _n2 = new V3();
 const _netO = { J: null, p: null, ok: -1 }; // 게스트 보간 결과(선수 하나분)
 // ---- P2P 전송: room 핸들과 같은 모양(presence / onPeers / leave)으로 감싼다 ----
 // 신호 교환은 PeerJS 공개 서버(0.peerjs.com), 연결 후 데이터는 두 기기 사이로 직접 오간다.
@@ -86,7 +86,7 @@ const Net = {
   usable() { return this.mode === 'p2p' || !!this.room; },
   async open(role, code) {
     await this.leave();
-    this.role = role; this.code = code; this.other = null; this.snap = null; this.sb = []; this.sOff = null; this.evH = []; this.inp = null; this.inC = null; this.flC = 0; this.lastEv = 0; this.lastK = null; this.ld = null; this.sJit = 0; this.sD = 0; this.pend = null; this.evq = []; this.evId = 0;
+    this.role = role; this.code = code; this.other = null; this.snap = null; this.sb = []; this.sOff = null; this.evH = []; this.inp = null; this.inC = null; this.flC = 0; this.lastEv = 0; this.lastK = null; this.ld = null; this.pw = null; this.sJit = 0; this.sD = 0; this.pend = null; this.evq = []; this.evId = 0;
     try { this.r = this.mode === 'p2p' ? await P2P.join(code, role) : await this.room.join('mma-' + code); }
     catch (e) { this.role = null; return e && e.code || 'error'; }
     this.r.presence({ role, v: NET_V });
@@ -221,6 +221,27 @@ const Net = {
       // 몸이 앞서 다리가 끝까지 펴지면 무릎이 잠겼다 풀리며 튀었다: 원래보다 더 펴지는 몫은 부드럽게 눌러 발꿈치가 들리게 한다
       _n2.copy(F); { const e = _n1.addVectors(J0[a], F).sub(J0[h]), l = e.length(), R = Math.max(.8, L.len[q]), m = Math.max(.01, DIM.th + DIM.sh - .01 - R); if (l > R) _n2.addScaledVector(e, (R + m * (1 - Math.exp((R - l) / m))) / l - 1); }
       J0[a].add(_n2); J0[a + 1].add(_n2); _n1.copy(J0[a]); twoBone(J0[h], _n1, DIM.th, DIM.sh, L.kp[q], J0[n], J0[a]); }
+  },
+  // --- 게스트: 버튼을 누른 순간 먼저 어깨가 나간다 ---
+  // 주먹·발차기는 왕복 지연 뒤에야 시작해 버튼이 안 먹은 것처럼 보였다. 판정은 호스트가 하므로 타격을 미리 내지는 않고,
+  //   칠 쪽 어깨가 나가며 몸을 살짝 낮추는 시작 동작만 바로 보인다. 진짜 타격이 화면에 나오면 그 몫을 풀고, 받아들여지지 않으면 0.45초 뒤 푼다
+  press(f) {
+    const p = f.pad, s = this.snap, d = s && s.F && s.F[1]; if (!d || d.k || s.g || game.phase !== 'fight' || f.state !== 'stand' || f.rockT) return;
+    const n = f.readStrike(p), D = n && STR[n]; if (!D || D.s360) return;
+    const fw = fwdV(f.yaw, _n1), l0 = _n2.subVectors(f.J[J.FTL], f.J[J.FTR]).dot(fw) > 0 ? 1 : -1, side = D.lead ? l0 : -l0; // 앞에 있는 발이 앞손·앞발 쪽(왼쪽이 1)
+    if (performance.now() - (this.kSeen || 0) < 1000 * this.sD + 30) return; // 화면에는 아직 앞 타격이 거두어지는 중이다
+    const o = this.pw; this.pw = { t: 0, g: side * (D.limb === 'f' ? PWK : 1), at: 0, w: o ? o.w : 0, v: o ? o.v : 0 }; // w는 방향까지 담는다: 왼쪽·오른쪽을 잇달아 눌러도 이어서 돈다
+  },
+  windup(f, d, dt) {
+    if (d.k) this.kSeen = performance.now(); const q = this.pw; if (!q) return; q.t += dt;
+    if (d.k && !q.at) q.at = q.t + Math.max(0, this.sD - .03); // 최신 자세에는 이미 타격이 있다: 보간 지연만큼 뒤에 화면에 나온다
+    const go = f.state === 'stand' && !(this.snap && this.snap.g) && q.t < .45 && !(q.at && q.t > q.at) ? q.g : 0, om = go ? 38 : 22;
+    q.v += (om * om * (go - q.w) - 2 * om * q.v) * Math.min(dt, .02); q.w += q.v * Math.min(dt, .02);
+    if (!go && Math.abs(q.w) < .01 && Math.abs(q.v) < .2) { this.pw = null; return; }
+    const w = Math.abs(q.w), th = -PWT * q.w, c = Math.cos(th), sn = Math.sin(th), J0 = f.J, P = J0[0], px = P.x, pz = P.z, fx = [0, 1].map(i => J0[FT_IDX[i]].clone());
+    const kp = [0, 1].map(i => { const h = J0[HIP_IDX[i]], v = J0[KN_IDX[i]].clone().sub(h), e = fx[i].clone().sub(h); return v.addScaledVector(e, -v.dot(e) / Math.max(1e-6, e.lengthSq())); });
+    for (let j = 0; j < NJ; j++) if (j < J.HIPL || j === J.HIPR) { const v = J0[j], hp = j === J.HIPL || j === J.HIPR || j === J.PEL ? .4 : 1, C = hp === 1 ? c : Math.cos(th * hp), S = hp === 1 ? sn : Math.sin(th * hp), x = v.x - px, z = v.z - pz; v.x = px + x * C + z * S; v.z = pz - x * S + z * C; v.y -= PWD * w; }
+    for (let i = 0; i < 2; i++) twoBone(J0[HIP_IDX[i]], fx[i], DIM.th, DIM.sh, kp[i].lengthSq() > 1e-8 ? kp[i] : fwdV(f.yaw, _n1), J0[KN_IDX[i]], J0[FT_IDX[i]]);
   },
   // --- 호스트: 경기 상태를 presence로 ---
   rec(type, ...a) { if (this.role !== 'host' || !game.netMode) return; this.evq.push([++this.evId, type, ...a]); if (this.evq.length > 14) this.evq.shift(); },

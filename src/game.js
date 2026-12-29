@@ -329,6 +329,7 @@ class Game {
       if (me.pad.pressed(BTN.START)) this.menu.show('pause');
       if (me.pad.pressed(BTN.BACK)) { const i = this.camModes.indexOf(this.camMode); this.camMode = this.camModes[(i + 1) % this.camModes.length]; this.toast('시점: ' + CAM_N[this.camMode]); }
     }
+    if (!this.menu.open) Net.press(me);
     Net.sendInput(me.pad);
     this.applySnap(rdt);
     this.render(rdt); this.hud();
@@ -356,7 +357,7 @@ class Game {
       f.yaw = num(d.y, -10, 10); if (!first && _netO.p && _netO.ok === i) f.pos.set(_netO.p[0], 0, _netO.p[1]); else if (Array.isArray(d.p)) f.pos.set(num(d.p[0], -2e4, 2e4) / 1000, 0, num(d.p[1], -2e4, 2e4) / 1000);
       if (Array.isArray(d.ij) && d.ij.length === 11) d.ij.forEach((v, n) => { if (n < 5) f.inj.br[n] = num(v, 0, 100); else f.inj.jt[n - 5] = num(v, 0, 100); });
       { const u = Array.isArray(d.u) && d.u.length === 3 ? _g1.set(num(d.u[0], -100, 100), num(d.u[1], -100, 100), num(d.u[2], -100, 100)) : null; f.headUp(dt, u && u.lengthSq() > 100 ? u.normalize() : null); }
-      if (i === 1 && _netO.ok === 1) Net.lead(f, d, dt);
+      if (i === 1 && _netO.ok === 1) { Net.lead(f, d, dt); Net.windup(f, d, dt); }
       f.mq.update(f.J, f.hup); f.mq.setDamage(f.hp.head); f.mq.setInjury(f.inj);
     });
     const g = s.g;
