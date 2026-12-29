@@ -1659,6 +1659,9 @@ class Fighter {
       if (front) { const bx = this.J[J.PEL].x, bz = this.J[J.PEL].z; P1 = fl(bx, bz, ky, s * .12, ch, .12, _fc); P2 = fl(bx, bz, ky, s * .06, ch + .12, .45, _fc2); }
       else if (st.tgt === 'leg') { P1 = fl(px, pz, yaw, s * .5, ch, .16, _fc); P2 = fl(px, pz, yaw, s * .72, h, .5, _fc2); } // 로우킥: 발을 처음부터 옆·앞으로 뺀다(엉덩이 옆 뒤에서 접어 올리면 정강이가 뒤로 눕고 뒤꿈치가 엉덩이 쪽으로 들렸다)
       else { P1 = fl(px, pz, yaw, s * .3, ch, rk ? .15 : -.02, _fc); P2 = fl(px, pz, yaw, s * (d.wide || (rk ? .95 : .68)), h, rk ? .6 : .32, _fc2); } // 카프킥은 옆으로 크게 돌지 않고 짧게 끊어 찬다(wide)
+      // 도는 점(P2)은 지금 엉덩이보다 0.55m 이상 앞에 둔다: 걸으며 차면 골반이 앞으로 나가 발 경로가 엉덩이 0.2~0.37m 옆을 스쳤고,
+      // 그 방향으로 다리를 펴면 방향이 한 프레임에 크게 돌아 발이 0.10~0.15m 튀었다(경기 중 헤드킥·로킥의 가장 큰 튐). 끝점(A)도 같은 까닭으로 0.4m 앞에 둔다
+      if (!front && st.ph < 2) { const H = this.J[HIP_IDX[i]], fx = fwdV(yaw, _f2); P2.addScaledVector(fx, Math.max(0, .55 - (P2.x - H.x) * fx.x - (P2.z - H.z) * fx.z)); A.addScaledVector(fx, Math.max(0, .4 - (A.x - H.x) * fx.x - (A.z - H.z) * fx.z)); }
       // 회수는 왔던 큰 원을 되짚지 않고 무릎을 접어 엉덩이 옆(P1)으로 당겼다가 내려놓는다.
       // 하이킥은 높은 목표에서 곧장 내려오면 발이 자기 엉덩이 관절 15cm 옆을 지나 다리가 다 접혀도 못 닿고 무릎이 뒤집힌다:
       // 목표가 높을수록 당기는 점을 더 바깥·뒤·위로 둬서 발이 엉덩이를 비켜 돌아오게 한다
