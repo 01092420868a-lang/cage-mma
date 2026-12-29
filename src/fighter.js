@@ -1673,6 +1673,9 @@ class Fighter {
       // 가드 자리에서 궤적을 시작하면 첫 프레임에 손이 순간이동한다(초속 15m). 시작 순간의 실제 손 위치와 가드의 차이를 기억해
       // 출발점에 더하고, 진행도 e가 0.6이 될 때까지 0으로 줄인다
       if (!st.h0) { st.h0 = this.J[HA_IDX[i]].clone().sub(G); // 실제 손 위치에서 출발(잡으러 뻗은 팔은 포즈 목표가 팔 길이 밖이라 손이 0.37m 튀었다)
+        // 이번 프레임에 몸이 옮겨 간 만큼(가슴이 지난 프레임에 움직인 거리, 6cm까지) 출발점도 옮긴다: 지난 프레임의 손 자리에서 출발하면
+        //   걸어가며 칠 때 손만 한 프레임 멈췄다가 다음 프레임에 따라잡아 튀었다(잽 둘째 프레임 65 → 45mm)
+        st.h0.add(_f2.subVectors(this.J[J.CHE], this.Jp[J.CHE]).clampLength(0, .06));
         st.pg = G.clone().sub(_f2.set(px, 0, pz));
         // 킥이 끊긴 직후처럼 손이 가드에서 멀리(0.3m 넘게) 휘둘려 있으면 그 거리를 준비 시간 안에 다 건너와야 해 팔꿈치가 0.44 튀었다: 먼 만큼 준비를 늘린다(최대 1.5배)
         if (st.ph === 0 && !d.s360) st.st *= 1 + clamp((st.h0.length() - .3) / .4, 0, .5);
@@ -1681,7 +1684,7 @@ class Fighter {
         { const c = st.hv.dot(_f2.subVectors(st.aim, this.J[HA_IDX[i]]).normalize()) / 2; st.hv.multiplyScalar(clamp(c, 0, 1)); } } // 거두던 손(목표 반대쪽)은 그대로 바꿔 나간다: 이어받으면 잽 → 잽이 0.12 → 0.20으로 커졌다
       // 펀치가 시작되며 가드 목표 자체가 한 프레임에 크게 바뀌면(커버를 풀 때 등) 손이 그만큼 튀었다(잽 시작 0.15m).
       // 몸 기준 가드 목표가 한 프레임에 2cm보다 크게 움직이면 넘친 몫을 오프셋에서 빼 상쇄한다(몸이 돌며 생기는 보통 움직임은 그대로 따른다)
-      { const dg = _f2.set(px, 0, pz).sub(G).add(st.pg).negate(), L = dg.length(); if (L > .02) st.h0.addScaledVector(dg, -(1 - .02 / L)); st.pg.copy(G).sub(_f2.set(px, 0, pz)); }
+      { const dg = _f2.set(px, 0, pz).sub(G).add(st.pg).negate(), L = dg.length(); const m = .02 * clamp(st.t / .1, 0, 1); /* 치기 시작하며 몸이 비틀리는 몫은 0.1초에 걸쳐 서서히 넣는다 */ if (L > m) st.h0.addScaledVector(dg, -(1 - m / L)); st.pg.copy(G).sub(_f2.set(px, 0, pz)); }
       if (st.ph < 2) G.addScaledVector(st.h0, 1 - sstep(Math.min(1, st.e / .6))).addScaledVector(st.hv, .05 * (1 - Math.exp(-st.t / .05)) * (1 - sstep(Math.min(1, st.e / .6))));
       st.dir.subVectors(st.aim, G).normalize();
       const A = _f4.copy(st.aim).addScaledVector(st.dir, d.over || .08);
