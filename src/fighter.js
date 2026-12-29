@@ -181,6 +181,7 @@ const HK_REF = [.66, .2]; // 헤드킥 반사 가드 확률 [사람, CPU] (hkGua
 //   모캡 돌려차기는 68°까지 굽혔다가 맞는 순간 41°로 편다. 전에는 거꾸로 36°에서 58°로 점점 주저앉으며 찼다
 const AHL = .3, LSR = .88, LND = 16; // 반대 발이 공중일 때 디딤발 걸음 높이 배율, 그때 먼저 걸음을 떼는 다리 길이(m), 뜬 채 남은 디딘 발이 내려가는 빠르기
 const ADL = .45; // 끊긴 킥 다리를 접어 들이는 길이(m)
+const _kpb = new V3();
 const SPIN_R = .1; // 백 피스트 회전을 붙이는 구간(비율)
 const ARM_MIN = .2; // 관성 보간 중이나 펀치 준비 중에 손이 어깨에 다가갈 수 있는 최소 거리(m)
 const KLOAD = .07, KEXT = .085;
@@ -1588,7 +1589,7 @@ class Fighter {
       if (!st.ep0) st.ep0 = this.pose.ep[i].clone();
       if (st.ph < 2) P.ep[i].lerpVectors(st.ep0, _fc2.copy(P.ep[i]), sstep(Math.min(1, st.e / .4)));
     } else if (d.path === 'obl' || d.path === 'knee') {
-      const s = st.s, Jn = this.J, fw = fwdV(yaw, _f5), ka = Math.min(1, st.kr), kc = Math.min(1, st.kc * 1.5);
+      const s = st.s, Jn = this.J, fw = fwdV(yaw, _f5), ka = Math.min(1, st.kr), kc = Math.min(1, st.kc * 1.5), kpb = _kpb.copy(P.kp[i]).normalize();
       if (d.path === 'obl') {
         // 오블리크 킥: 무릎을 들어 발을 상대 무릎 위 앞에 띄운 뒤(P2) 아래·앞으로 밟아 내린다(목표보다 4cm 아래까지 찍고 지나간다).
         // 고관절을 바깥으로 돌려 무릎과 발끝이 함께 바깥을 향하고, 뒤꿈치·발바닥이 상대 무릎에 닿는다
@@ -1630,6 +1631,7 @@ class Fighter {
         }
         P.ep[i].lerp(flDir(yaw, s * .7, 0, -1, _fc), ka * wo); // 떨어져서 찰 때는 팔이 거의 아래로 펴지므로 팔꿈치는 바깥·뒤를 향하게 잡아 둔다(기본 방향인 아래와 겹치면 팔꿈치가 뒤집혔다)
       }
+      if (st.ph === 2) P.kp[i].normalize().lerp(kpb, sstep(clamp(st.r / .65, 0, 1))); // 아래 킥들처럼 거두며 무릎을 스탠스 방향으로 돌린다
     } else {
       // 백 스핀 킥(path 'back'): 몸이 반 바퀴 돌아 등을 보인 채 뒷발 뒤꿈치를 등 뒤(상대 쪽)로 곧게 민다. 팁킥 궤적을 등 뒤 방향(ky = yaw + π)으로 쓴다
       const front = d.path === 'front' || d.path === 'back', ky = d.path === 'back' ? yaw + PI : yaw, s = st.s, ch = d.ch || .5;
@@ -1781,6 +1783,7 @@ class Fighter {
       } }
       // 무릎 방향: 접을 때는 앞·위, 골반이 넘어가면(turn over) 무릎이 차는 방향(가로)을 향해 정강이가 수평으로 눕는다
       // 백 스핀 킥: 무릎 앞면은 다리 방향에 직각으로 둔다(다리를 뒤로 뻗으면 무릎·발끝이 바닥, 내리면 앞). 팁킥처럼 '위'로 두면 무릎이 솟고, 다리를 내릴 때 폴과 나란해져 0.16~0.23m 뒤집혔다
+      const kpb = _kpb.copy(P.kp[i]).normalize();
       if (d.path === 'back') { const v = _f3.subVectors(P.f[i], this.J[HIP_IDX[i]]).normalize(), x = leftV(yaw, _f2); P.kp[i].crossVectors(v, x).addScaledVector(x, s * .12); }
       // 뒷발 팁킥(ko): 다리가 접혀 있을수록 무릎을 바깥으로 연다. 곧장 위로만 두면 가까운 상대를 찰 때 고관절 굽힘 한계(125°)에 닿은 무릎이 안팎으로 0.2m씩 흔들렸다. 다 뻗어도 6할은 열어 둔다: 뻗는 몇 프레임 사이에 다 닫으면 무릎이 안으로 0.14m 튀었다
       else if (front) flDir(yaw, d.ko ? s * d.ko * (1 - .4 * sstep(clamp((P.f[i].distanceTo(this.J[HIP_IDX[i]]) - .5) / .4, 0, 1))) : 0, 1, .6, P.kp[i]);
@@ -1799,6 +1802,8 @@ class Fighter {
         }
         if (st.wkC != null) { const k = P.kp[i], x = k.x; k.x = x * st.wkC - k.z * st.wkS; k.z = x * st.wkS + k.z * st.wkC; } // 무릎을 몸 밖으로 돌린 만큼 무릎 방향도 같이 돈다
       }
+      // 거두는 동안 무릎 방향을 스탠스 쪽으로 서서히 돌린다: 끝까지 킥의 무릎 방향을 쓰다가 딛고 나서 바꾸면, 디딘 다리의 무릎이 0.13초 동안 20~42° 돌았다(뒷발 팁킥·점프 앞차기는 60° 벌린 채, 헤드킥은 안으로 25° 모은 채 딛었다)
+      if (st.ph === 2) P.kp[i].normalize().lerp(kpb, sstep(clamp(st.r / .65, 0, 1)));
       // 발끝: 라운드킥은 발등을 펴서 정강이 연장선, 팁킥은 발끝을 세워 발바닥(앞꿈치)으로 민다
       if (d.path === 'back') P.td[i].lerp(flDir(yaw, 0, -1, .15, _f3), st.kc); // 발끝은 아래, 뒤꿈치로 민다
       else if (front) P.td[i].copy(flDir(yaw, 0, .25 + .75 * st.kx, 1 - .6 * st.kx, _f3));
@@ -1868,7 +1873,7 @@ class Fighter {
       this.gsW = this.gs && !this.gs.leg ? Math.min(1, (this.gsW || 0) + dt / .06) : Math.max(0, (this.gsW || 0) - dt / .25);
       const w = 2.15 * (this.gr ? lerp(this.gr.blendK, Math.max(this.gr.blendK, 14), this.gsW) : this.state === 'tapped' ? 5 : (this.riseT > 0 ? 7 : soft ? 11 * rise : 24)), wl = [w, w, w, w], sk = this.swm.sk;
       for (let i = 0; i < 4; i++) sk[i] = kexp(this.gr ? 12 : 16, dt);
-      if (this.strike) { const h = this.strike.d.limb === 'h', i = h ? this.strike.li : 2 + this.strike.li; wl[i] = h ? Infinity : this.strike.ph === 2 ? Math.min(this.strike.d.kw || KICK_W, KICK_W_RC) : (this.strike.d.kw || KICK_W); sk[i] = kexp(h ? 40 : KICK_SK, dt); }
+      if (this.strike) { const h = this.strike.d.limb === 'h', i = h ? this.strike.li : 2 + this.strike.li; wl[i] = h ? Infinity : this.strike.ph === 2 ? Math.min(this.strike.d.kw || KICK_W, KICK_W_RC) : (this.strike.d.kw || KICK_W); sk[i] = kexp(h ? 40 : KICK_SK + (this.strike.ph === 2 && this.strike.d.path !== 'back' ? 30 * sstep(clamp((this.strike.r - .3) / .3, 0, 1)) : 0), dt); }
       // 맞아서 끊기면 몸 스프링이 물러지는데(sbT) 차던 다리까지 한 번에 물러지면 발이 한 프레임에 40% 느려졌다: 공중에 있는 그 발만 킥 때 세기에서 0.1초에 걸쳐 낮춘다
       if (!this.gr && !(this.strike && this.strike.d.s360)) for (let i = 0; i < 2; i++) if (this.ft[i].air && !(this.strike && this.strike.d.limb === 'f' && this.strike.li === i)) wl[2 + i] = lerp(this.ft[i].kw || KICK_W, 40, sstep(this.ft[i].te / .1));
       if (this.gs) { const i = this.gs.li + (this.gs.leg ? 2 : 0); wl[i] = 69; sk[i] = kexp(40, dt); }
