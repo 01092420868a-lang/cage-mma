@@ -198,7 +198,7 @@ const BSKW = .5, BSKX = .5, BSKF = .3, BSKA = .35, BSKV = .5, BSKL = .5, BSKN = 
 //   접는 자리(골반 아래로, 앞으로 m): 차기 전, 거둘 때
 const BSKc = .32, BSKz = .2, BSKC = .48, BSKZ = .05;
 // 스피닝 백 피스트: 먼저 도는 고개(rad)와 다 도는 때(준비 비율), 두 발 최소 간격(m)과 부드럽기
-const SBFH = 1.6, SBFU = .7, SBFG = .33, SBFW = .09;
+const SBFH = 1.6, SBFU = .7, SBFG = .33, SBFW = .09, SBFR = 5;
 const _bk1 = new V3(), _bk2 = new V3();
 function kickLoad(st) { return st.ph === 0 ? Math.sin(PI * clamp(st.t / st.st / .7, 0, 1)) ** 2 : 0; }
 class Fighter {
@@ -330,7 +330,10 @@ class Fighter {
       { const fy = y => fwdV(y - this.stance * .25, _pvb); if (!sp.pb) sp.pb = L.p.clone().addScaledVector(fy(this.yaw - dy), PVB); L.p.copy(sp.pb).addScaledVector(fy(this.yaw), -PVB); }
       this.pvh = lerp(this.pvh || 0, PVL * clamp(Math.abs(dy) / dt / 9, 0, 1), kexp(25, dt)); L.p.y = .07 + this.pvh;
       // 백 피스트: 축발은 제자리인데 몸과 뒷발은 앞으로 돌아 나가, 치는 순간 두 발이 0.6m에서 0.23m로 모여 다리가 꼬여 보였다. 뒷발을 축발에서 SBFG m쯤 떨어뜨려 딛는다(더 벌리면 뒷발이 튄다)
-      if (sp.d.s360 !== .5) { const o = sp.ro || (sp.ro = new V3()); o.subVectors(R.p, L.p).setY(0); const l = Math.max(.01, o.length()); o.multiplyScalar(SBFW * Math.log(1 + Math.exp((SBFG - l) / SBFW)) * sstep(clamp(T / .12, 0, 1)) / l); R.p.add(o); }
+      if (sp.d.s360 !== .5) { const o = sp.ro || (sp.ro = new V3()); o.subVectors(R.p, L.p).setY(0); 
+        // 뒷발이 축발 바로 옆을 스치면 미는 방향이 두 프레임 만에 뒤집혀 발 목표가 0.5m 건너뛰었다: 미는 방향을 몸 기준 각도로 기억하고 초당 SBFR rad까지만 바꾼다
+        const h = Math.atan2(o.x, o.z) - this.yaw; sp.oa = sp.oa == null ? h : sp.oa + clamp(wrapA(h - sp.oa), -SBFR * dt, SBFR * dt);
+        const e = sp.oa + this.yaw, ex = Math.sin(e), ez = Math.cos(e), l = o.x * ex + o.z * ez, m = SBFW * Math.log(1 + Math.exp((SBFG - l) / SBFW)) * sstep(clamp(T / .12, 0, 1)); o.set(ex * m, 0, ez * m); R.p.add(o); }
       // 무릎 방향의 기억(swm·swv)은 월드 기준이라 몸이 도는 만큼 뒤처져, 도는 내내 디딤 무릎이 발끝보다 40° 넘게 바깥을 봤다.
       //   몸이 돈 만큼 디딤다리의 기억과 방향도 같이 돌린다. 발끝은 그대로 둔다(같이 돌리면 앞꿈치가 바닥을 더 쓸었다)
       { const i = this.stance > 0 ? 0 : 1; for (const v of [this.pose.kp[i], this.pv.kp[i], this.swm.sw[2 + i], this.swv && this.swv[i]]) if (v) v.applyAxisAngle(UPV, dy);
@@ -475,6 +478,8 @@ class Fighter {
     if (this.hsT > 0) return false;
     if (this.away()) return false;
     if (d && d.limb === 'h' && !s && this.armOut(d)) return false;
+    // 스피닝 백 피스트는 두 발로 딛고 돈다: 끊긴 킥의 발이 아직 높이 떠 있을 때(최고 1.5m) 돌기 시작하면 그 발이 0.2초 만에 바닥으로 떨어지며 몸을 따라 돌았다. 디딜 때까지 입력은 버퍼에 남는다
+    if (d && d.s360 && d.limb === 'h' && (s && s.d.limb === 'f' || this.ft.some(f => f.t < 1 && f.a.y > .12))) return false;
     if (d && d.limb === 'f') { const li = (d.lead ? this.stance : -this.stance) > 0 ? 0 : 1, f = this.ft[li]; if (f.t < 1 && f.a.y > .12) return false;
       // 같은 다리로 이어 차면 새 킥이 바닥 디딤점에서 출발해 아직 0.5m 떠 있던 발이 한 프레임에 바닥으로 떨어졌다. 앞 킥이 끝날 때까지 기다린다
       if (s && s.d.limb === 'f' && s.li === li) return false; }
