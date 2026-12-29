@@ -91,8 +91,8 @@ function buildPos(pos, T, B, A, tp, bp, tjO, bjO) {
       D(0, .3, 1, bp.td[0]); D(0, .3, 1, bp.td[1]);
       break;
     case 'CLINCH':
-      clinchPose(T, B, P(0, 0, -.3, _g1), A.yaw, tp, 'top');
-      clinchPose(B, T, P(0, 0, .3, _g1), A.yaw + PI, bp, 'bot');
+      clinchPose(T, B, P(0, 0, -.38, _g1), A.yaw, tp, 'top');
+      clinchPose(B, T, P(0, 0, .38, _g1), A.yaw + PI, bp, 'bot');
       break;
   }
 }
@@ -322,17 +322,18 @@ function subPose(gr, se, k) {
   }
 }
 // 클린치: 서서 맞잡은 자세. 발은 스텝 시스템 사용
+// 주도하는 쪽은 허리를 세우고 팔꿈치를 안으로 모아 상대 머리를 아래로 당긴다. 잡힌 쪽은 허리가 접히고 고개가 숙여진다(전에는 둘 다 똑바로 서서 코를 맞댔다)
 function clinchPose(f, o, root, yaw, P, role) {
   f.pos.set(root.x, 0, root.z); f.yaw = yaw;
-  const ls = f.stance;
-  fl(root.x, root.z, yaw, 0, .88, -.02, P.pel);
-  qYaw(yaw - ls * .3, P.pq); qEul(.38, ls * .2, 0, P.sp);
-  const cq = _gq.copy(P.pq).multiply(P.sp), hq = qYaw(yaw, _gq2).multiply(QX(-.05));
+  const ls = f.stance, top = role === 'top';
+  fl(root.x, root.z, yaw, top ? .03 : .05, top ? .93 : .86, -.02, P.pel);
+  qYaw(yaw - ls * .3, P.pq); qEul(top ? .14 : .78, ls * .2, 0, P.sp);
+  const cq = _gq.copy(P.pq).multiply(P.sp), hq = qYaw(yaw, _gq2).multiply(QX(top ? .15 : .55));
   P.nk.copy(cq).invert().multiply(hq);
   const ob = fwdV(o.yaw, _g2).multiplyScalar(-1);
   for (let i = 0; i < 2; i++) {
     const s = i === 0 ? 1 : -1;
-    if (role === 'top') { P.h[i].copy(o.J[J.HEAD]).addScaledVector(ob, .06); P.h[i].y -= .1; P.h[i].addScaledVector(leftV(o.yaw, _g3), -s * .06); flDir(yaw, s * .8, -.6, 0, P.ep[i]); }
+    if (role === 'top') { P.h[i].copy(o.J[J.HEAD]).addScaledVector(ob, .05); P.h[i].y += .02; P.h[i].addScaledVector(leftV(o.yaw, _g3), -s * .06); flDir(yaw, s * .1, -1, 0, P.ep[i]); }
     else { P.h[i].lerpVectors(o.J[SH_IDX[1 - i]], o.J[EL_IDX[1 - i]], .6); flDir(yaw, s * .7, -1, 0, P.ep[i]); }
     P.f[i].copy(f.ft[i].p); flDir(yaw, s * .35, 0, 1, P.kp[i]); fwdV(yaw, P.td[i]).y = -.15;
   }
@@ -671,14 +672,16 @@ class Grapple {
         const ext = gs.t < st ? sstep(gs.t / st) : 1 - sstep((gs.t - st) / gs.d.rc); gsExt = ext;
         if (gs.leg) {
           const fw = fwdV(f.yaw, _g1);
-          _g2.copy(P.pel).addScaledVector(fw, .3 * ext); _g2.y = lerp(P.f[gs.li].y, P.pel.y - .2 + (gs.n === 'hknee' ? .25 : 0), ext);
+          _g2.copy(P.pel).addScaledVector(fw, (this.pos === 'CLINCH' ? .36 : .3) * ext); _g2.y = lerp(P.f[gs.li].y, P.pel.y - .2 + (gs.n === 'hknee' ? .25 : 0), ext);
           P.f[gs.li].lerp(_g2, ext); if (gs.t >= st) P.f[gs.li].y += .4 * ext * (1 - ext); /* 거둘 때 발을 곧장 바닥 자리로 끌면 사이드에서 무릎이 바닥(0.08m)까지 꺼졌다 튀었다(0.15): 발을 살짝 들어 내린다 */ P.kp[gs.li].copy(fw).y = .8;
           // 니킥은 무릎만 드는 게 아니라 엉덩이를 앞으로 밀어 넣고 어깨는 뒤로 젖히며, 클린치면 상대 목을 아래로 끌어당긴다
           if (this.pos === 'CLINCH') {
-            P.pel.addScaledVector(fw, .07 * ext); P.sp.multiply(_gq.setFromAxisAngle(XV, -.18 * ext));
+            P.pel.addScaledVector(fw, .04 * ext); P.sp.multiply(_gq.setFromAxisAngle(XV, -.3 * ext));
             for (let i = 0; i < 2; i++) P.h[i].y -= .06 * ext;
           }
         } else {
+          // 잡혀 숙인 채로는 엘보가 머리에 30cm 못 미쳤다: 몸을 세우며 파고들어 친다
+          if (this.pos === 'CLINCH' && f === B && gs.n === 'elbow') { gs.sf = .2; P.pel.addScaledVector(fwdV(f.yaw, _g1), .26 * ext); P.sp.multiply(_gq.setFromAxisAngle(XV, -.95 * ext)); }
           gsArm(this, f, o, gs, st, ext);
         }
       }

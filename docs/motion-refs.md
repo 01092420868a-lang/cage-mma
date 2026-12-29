@@ -15,7 +15,8 @@
 | 맞는 반응·막는 반응 | v0.12.344에서 막는 반응을 고침 |
 | 스텝 | 자료와 맞아 그대로 (v0.12.342에서 확인) |
 | 회피·가드 | v0.12.345에서 옆으로 피하기(슬립)와 숙일 때 손 높이를 고침, 숙이기·젖히기는 자료와 맞아 그대로 |
-| 다운·일어서기(킥복싱) | v0.12.346에서 바디 다운과 일어서기를 고침, 머리 다운은 그대로 |
+| 다운·일어서기(킥복싱) | v0.12.346에서 바디 다운과 일어서기, .347에서 다리 다운을 고침, 머리 다운은 그대로 |
+| 클린치 자세·니킥·엘보 | v0.12.347에서 고침 |
 
 ## 돌려차기 디딤발
 
@@ -221,3 +222,17 @@
 게임과 비교
 - 손을 짚고 엉덩이를 드는 순서는 이미 있었다. 그 뒤에 한쪽 무릎을 꿇고 쉬는 동작을 넣었다.
 - 바디 다운은 맞고 0.2초쯤 몸을 접은 채 버티다가 0.6초쯤에 두 무릎이 바닥에 닿는다. 이 시간과 손 위치는 추정이다. 실제로는 1초 넘게 늦기도 하지만, 게임에서는 카운트가 바로 시작돼 짧게 잡았다.
+
+## 다리 다운 (v0.12.347)
+
+- 자료(검색 발췌): 로킥이 쌓이면 다리가 굳고 부어 체중을 못 싣는다. 두 번째 로킥에 다리가 꺾여 바닥에 누웠다는 경기, 끝내 일어서지 못했다는 경기가 있다.
+- 바꾼 것: 맞은 다리가 꺾이며 엉덩방아를 찧고 허벅지를 잡는다.
+- 추정: 앉는 방향, 뒤로 짚는 손, 걸리는 시간(약 0.7초).
+- 출처: [Bleacher Report](https://bleacherreport.com/articles/2591810-ufc-fight-night-78-scott-jorgensen-dropped-by-harsh-leg-kicks-sets-off-trend), [Business Insider](https://businessinsider.in/sports/news/a-muay-thai-fighter-was-knocked-out-after-a-brutal-kick-to-the-leg-and-it-highlights-how-painful-the-move-can-be/amp_articleshow/81174396.cms), [LowKickMMA](https://www.lowkickmma.com/the-perineal-nerve-how-one-strike-can-change/), [expert-zoom](https://expert-zoom.com/au/news/mandel-nallo-leg-kick-injuries-ufc-2026)
+
+## 클린치 (v0.12.347)
+
+- 자료(검색 발췌): 두 손으로 상대 뒷머리를 감아 아래로 당긴다. 팔꿈치는 안으로 모아 쇄골 쪽을 누른다. 니킥 전에 당겨서 균형을 깬다. 무릎은 수평에 가깝게 몸통으로 밀어 넣는다.
+- 바꾼 것: 팔꿈치 간격 66 → 36cm, 잡힌 쪽 머리를 24cm 낮춤, 니킥이 앞으로 나가는 거리 30 → 36cm.
+- 추정: 니킥 때 상체를 젖히는 정도, 잡힌 쪽이 엘보를 칠 때 몸을 세우는 동작(머리에 닿게 하려고 넣은 것).
+- 출처: [Wikipedia Knee strike](https://en.wikipedia.org/wiki/Knee_(strike)), [LowKickMMA clinch](https://lowkickmma.com/muay-thai-clinch), [Evolve clinch guide](https://evolve-mma.com/blog/the-ultimate-guide-to-the-muay-thai-clinch/), [officer.com](https://www.officer.com/home/article/10249096/the-thai-clinch)

@@ -216,7 +216,8 @@ function kChest(P, x, y, z, out) { _kq.copy(P.pq).multiply(P.sp); return out.set
 // 래그돌과 같은 모양(p, start, step)으로 쓰는 바디 다운: 0.15초쯤 서서 몸을 접다가 무릎이 풀려 두 무릎으로 떨어지고, 한 손은 옆구리를 감싸고 한 손은 바닥을 짚는다
 class KneelRag {
   constructor() { this.p = mkJ(); this.e = mkJ(); this.K = [0, 1, 2, 3].map(() => new Pose()); this.t = 0; }
-  start(f) {
+  start(f, leg) {
+    this.leg = !!leg; if (leg) return this.startLeg(f, leg);
     const [A, B, C, D] = this.K, yaw = f.yaw, fw = fwdV(yaw, _kf), lf = leftV(yaw, _kl); this.t = 0; A.copy(f.pose);
     const rr = _f1.subVectors(A.f[0], A.f[1]).dot(fw) > 0 ? 1 : 0; // 뒷발
     const bx = A.f[rr].x + fw.x * .22 - lf.x * (rr ? -1 : 1) * .15, bz = A.f[rr].z + fw.z * .22 - lf.z * (rr ? -1 : 1) * .15;
@@ -231,9 +232,27 @@ class KneelRag {
     solvePose(A, _KJ); for (let j = 0; j < NJ; j++) this.e[j].subVectors(f.J[j], _KJ[j]); // 맞는 순간 보이던 관절과의 차이는 0.15초쯤에 걸쳐 푼다
     this.step(0);
   }
+  // 다리 다운: 맞은 다리가 꺾이며 그쪽 뒤로 엉덩방아를 찧고, 한 손은 뒤를 짚고 한 손은 맞은 허벅지를 잡는다. 정신은 있어 고개를 든다
+  startLeg(f, leg) {
+    const [A, B, C, D] = this.K, yaw = f.yaw, fw = fwdV(yaw, _kf), lf = leftV(yaw, _kl); this.t = 0; A.copy(f.pose);
+    const k = f.J[J.KNL].distanceTo(leg) < f.J[J.KNR].distanceTo(leg) ? 0 : 1, sk = k ? -1 : 1, o = 1 - k; // 맞은 다리
+    B.copy(A); B.pel.y -= .16; B.pel.addScaledVector(lf, sk * .07).addScaledVector(fw, -.05); kTorso(B, yaw, .15, .35, .1, sk * .15);
+    C.copy(A); C.pel.y = .46; C.pel.addScaledVector(lf, sk * .13).addScaledVector(fw, -.32); kTorso(C, yaw, .05, .4, .05, sk * .2);
+    D.copy(A); D.pel.y = .135; D.pel.addScaledVector(lf, sk * .16).addScaledVector(fw, -.56); kTorso(D, yaw, -.42, .32, .12, sk * .22);
+    for (const P of [B, C, D]) {
+      const m = P === D ? 1 : P === C ? .6 : .1;
+      for (let i = 0; i < 2; i++) { const sd = i ? -1 : 1, z = _f1.subVectors(A.f[i], D.pel).dot(fw), x = _f1.dot(lf), z1 = clamp(z, i === k ? .62 : .3, i === k ? .76 : .5), x1 = sd * clamp(sd * x, .1, .26);
+        P.f[i].lerp(_f2.copy(D.pel).addScaledVector(fw, z1).addScaledVector(lf, x1).setY(.07), m); P.kp[i].copy(fw).multiplyScalar(.5).addScaledVector(lf, sd * (i === k ? .35 : .2)).setY(i === k ? .5 : .9); P.td[i].copy(fw).addScaledVector(lf, sd * .3).setY(i === k ? .5 * m : -.1); }
+      if (P === B) continue;
+      P.h[o].copy(P.pel).addScaledVector(fw, P === D ? -.3 : -.16).addScaledVector(lf, -sk * .3).setY(P === D ? .05 : .5); P.ep[o].copy(fw).multiplyScalar(-.7).addScaledVector(lf, -sk * .4).setY(.2);
+      P.h[k].copy(P.pel).addScaledVector(fw, .27).addScaledVector(lf, sk * .14).setY(P === D ? .34 : .6); P.ep[k].copy(lf).multiplyScalar(sk * .8).setY(-.5);
+    }
+    solvePose(A, _KJ); for (let j = 0; j < NJ; j++) this.e[j].subVectors(f.J[j], _KJ[j]);
+    this.step(0);
+  }
   step(dt) {
-    this.t += dt; const t = this.t, [A, B, C, D] = this.K, P = this.P || (this.P = new Pose()), q = clamp((t - .16) / .46, 0, 1), k2 = q * q * (2.2 - 1.2 * q);
-    P.copy(A).toward(B, sstep(t / .3)).toward(C, k2).toward(D, sstep((t - .5) / .6));
+    this.t += dt; const t = this.t, [A, B, C, D] = this.K, P = this.P || (this.P = new Pose()), q = clamp((t - (this.leg ? .06 : .16)) / (this.leg ? .4 : .46), 0, 1), k2 = q * q * (2.2 - 1.2 * q);
+    P.copy(A).toward(B, sstep(t / (this.leg ? .2 : .3))).toward(C, k2).toward(D, this.leg ? sstep((t - .22) / .48) : sstep((t - .5) / .6));
     for (let i = 0; i < 2; i++) P.f[i].y += Math.sin(PI * k2) * Math.min(.07, .2 * Math.hypot(A.f[i].x - C.f[i].x, A.f[i].z - C.f[i].z)); // 앞발은 살짝 들어 뒤로 끈다
     if (t > 1.1) P.pel.y += .006 * Math.sin((t - 1.1) * 5); // 거친 숨
     P.pq.normalize(); solvePose(P, this.p); const x = Math.exp(-t / .06) * (1 + t / .06); if (x > .002) for (let j = 0; j < NJ; j++) this.p[j].addScaledVector(this.e[j], x);
@@ -912,7 +931,7 @@ class Fighter {
   knockdown(att, imp, why) {
     this.state = 'down'; this.downT = 0; this.strike = null; this.sh = null; this.buf = null; this.kdRound++;
     att.stats.kd++; this.g.rs(att).score += 15; this.g.rs(att).kd = (this.g.rs(att).kd || 0) + 1; this.stun = 18; this.rockT = 9; // 쓰러진 뒤 몇 초는 흔들린 상태: 파운딩을 막지 못하면 심판이 멈춘다
-    if (why === 'body' && this.g.cfg.kb) { this.rag = this.krag || (this.krag = new KneelRag()); this.rag.start(this); } else this.ragStart(imp);
+    if ((why === 'body' || why === 'legs') && this.g.cfg.kb) { this.rag = this.krag || (this.krag = new KneelRag()); this.rag.start(this, why === 'legs' ? imp.pos : null); } else this.ragStart(imp);
     SFX.thud(); this.g.onKnockdown(this, att, why);
     // UFC엔 3넉다운 룰이 없다. 다만 같은 라운드에 거듭 쓰러지고 머리가 많이 상했으면 심판이 멈춘다
     if (this.g.cfg.kb) { if (this.kdRound >= 3) this.g.finish(att, 'TKO', '3 넉다운'); else this.g.kbCount(this, att); return 'kd'; } // 킥복싱: 같은 라운드 3번 다운이면 TKO, 아니면 카운트
@@ -938,7 +957,7 @@ class Fighter {
     const dur = this.g.cfg.kb ? 1.7 : 1.2; // 킥복싱은 카운트 안에서 천천히, MMA는 추격당하기 전에 빨리
     this.jb = { from, t: 0, dur, rise: true, kd: true }; /* kd: 다운에서 천천히 일어서기(그라운드가 풀려 0.5초 만에 서는 것과 구분) */ this.lockT = dur; this.rockT = dur + .8;
     // 킥복싱: 한쪽 무릎을 꿇은 채 8을 셀 때까지 쉬었다가 일어난다(a 무릎 꿇기까지, h 쉬는 시간, c 서기까지)
-    const c = this.g.kbc; if (this.g.cfg.kb && c && c.f === this) { const kn = this.jb.kn = { a: this.rag === this.krag ? .9 : 1.2, c: .85, P: this.rag === this.krag ? new Pose().copy(this.krag.P) : null }; kn.h = Math.max(.15, 3.85 - c.t - kn.a); this.jb.dur = this.lockT = kn.a + kn.h + kn.c; this.rockT = this.lockT + .8; }
+    const c = this.g.kbc; if (this.g.cfg.kb && c && c.f === this) { const kr = this.krag && this.rag === this.krag && !this.krag.leg, kn = this.jb.kn = { a: kr ? .9 : 1.2, c: .85, P: kr ? new Pose().copy(this.krag.P) : null }; kn.h = Math.max(.15, 3.85 - c.t - kn.a); this.jb.dur = this.lockT = kn.a + kn.h + kn.c; this.rockT = this.lockT + .8; }
   }
   // 한쪽 무릎 꿇은 자세: 앞발은 설 자리에 딛고 뒤 무릎을 매트에 댄다. 앞 팔뚝은 무릎에 얹고 고개를 든다
   oneKnee(K, t) {
