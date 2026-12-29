@@ -793,6 +793,8 @@ class Fighter {
       }
     }
     { const m = (zone === 'legs' ? .012 : .03) * pw; fk.vpx += dir.x * m; fk.vpz += dir.z * m; }
+    // 막아도 세게 차이면 가드째로 몸이 밀린다: 막은 피해(5% 미만)로만 밀면 헤드킥을 막고도 머리가 2cm밖에 안 움직여 벽을 찬 것 같았다
+    if (blocked && zone !== 'legs' && d.dmg >= 7) { const q = d.dmg * (d.limb === 'f' ? 1 : .6); fk.vpx += dir.x * .05 * q; fk.vpz += dir.z * .05 * q; fk.vhr -= dir.dot(mlf0) * q * .8; fk.vhp += dir.dot(fwdV(this.yaw, _f3)) * q * .7; }
     const push = (d.push || .7) * (blocked ? .6 : 1);
     this.vel.x += dir.x * push; this.vel.z += dir.z * push;
     // 링: 로프 가까이에서 맞아 로프 쪽으로 밀리면 바로 로프에 튕긴다(다음 프레임엔 걷기 입력이 밀린 속도를 금방 지워 로프까지 못 갔다)
