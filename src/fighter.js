@@ -130,7 +130,7 @@ function softContact(h, sh, oj, kw, tl = .5) {
   return h.copy(H0).addScaledVector(dsum, kw);
 }
 // 가드한 상대의 글러브에 주먹이 막힌다(oj: 상대 관절, st: 직선 펀치면 1). 직선은 글러브 앞면에서 멈추고 훅·어퍼는 글러브 옆면에 걸린다. 닿으면 1을 돌려준다.
-// 붙어 있어도 손을 어깨 앞 0.32m보다 안으로 접지 않는다(접으면 손이 50cm 밀려 팔꿈치가 뒤집혔다)
+// 붙어 있어도 손을 어깨 앞 0.27m보다 안으로 접지 않는다(접으면 손이 50cm 밀려 팔꿈치가 뒤집혔다)
 const GRR = .17, GFO = .05, GZA = .06, GZB = .08; // 두 글러브 반지름 합, 손목에서 글러브 가운데까지, 멈추기 시작하는 거리, 멈추는 데 쓰는 거리(m)
 function guardStop(h, sh, oj, kw, st) {
   if (kw <= 0) return 0;
@@ -138,7 +138,7 @@ function guardStop(h, sh, oj, kw, st) {
   let lim = L, hit = 0; const sum = _fb8.set(0, 0, 0);
   for (let i = 0; i < 2; i++) {
     const c = _fb5.subVectors(oj[HA_IDX[i]], oj[EL_IDX[i]]).setLength(GFO).add(oj[HA_IDX[i]]);
-    if (st) { const v = _fb7.subVectors(c, sh), t = v.dot(u), q = GRR ** 2 - v.lengthSq() + t * t; if (q <= 0) continue; const e = Math.max(.32, t - Math.sqrt(q) - GZA); if (L <= e) continue; if (L > e + GZA - .02) hit = 1; const w = sstep(Math.min(1, q / (GRR ** 2 * .5))); lim = Math.min(lim, L + (e + GZB * Math.tanh((L - e) / GZB) - L) * w); }
+    if (st) { const v = _fb7.subVectors(c, sh), t = v.dot(u), q = GRR ** 2 - v.lengthSq() + t * t; if (q <= 0) continue; const e = Math.max(.27, t - Math.sqrt(q) - GZA); if (L <= e) continue; if (L > e + GZA - .02) hit = 1; const w = sstep(Math.min(1, q / (GRR ** 2 * .5))); lim = Math.min(lim, L + (e + GZB * Math.tanh((L - e) / GZB) - L) * w); }
     else { const w = _fb7.subVectors(h, c), d = w.length(); if (d >= GRR + .015) continue; hit = 1; if (d >= GRR || d < 1e-4) continue; const din = GRR - d; w.addScaledVector(u, -.5 * din); const n = w.length(); if (n > 1e-5) sum.add(w.multiplyScalar((GRR - .03 * Math.tanh(din / .03)) / n).add(c).sub(h)); }
   }
   { const l = sum.length(); if (l > .12) sum.multiplyScalar((.12 + .04 * Math.tanh((l - .12) / .04)) / l); }
@@ -285,7 +285,7 @@ class Fighter {
     this.pos = new V3(); this.vel = new V3(); this.yaw = 0; this.stance = 1;
     this.ft = [0, 1].map(() => ({ p: new V3(), a: new V3(), b: new V3(), t: 1, d: .16 }));
     this.lean = { x: 0, y: 0 };
-    this.flk = { hp: 0, hy: 0, hr: 0, sp: 0, vhp: 0, vhy: 0, vhr: 0, vsp: 0, px: 0, pz: 0, vpx: 0, vpz: 0 }; this.acc = new V3(); this.pvel = new V3();
+    this.flk = { hp: 0, hy: 0, hr: 0, sp: 0, br: 0, by: 0, vbr: 0, vby: 0, vhp: 0, vhy: 0, vhr: 0, vsp: 0, px: 0, pz: 0, vpx: 0, vpz: 0 }; this.acc = new V3(); this.pvel = new V3();
     this.resetMatch();
   }
   get opp() { return this.g.F[1 - this.idx]; }
@@ -313,7 +313,7 @@ class Fighter {
     if (this.swh) this.swh.fill(false); if (this.swo) this.swo.fill(false); if (this.tdh) this.tdh[0] = this.tdh[1] = false; this.rtdOn = false; this.sbT = 0; this.kdOk = false;
     // 지난 라운드·경기의 움직임 기억(골반 속도·가속, 가드 섞기, 들썩임, 손 흔들림 타이머, 팔꿈치·무릎 방향 기억, 거리)도 지운다.
     //   남아 있으면 새 라운드 첫 자세가 지난 장면(예: 거리 1.1m의 붙은 가드)에서 출발해 매번 달라졌고, 같은 시드로 돌려도 첫 프레임부터 손이 5cm 달랐다
-    this.acc.set(0, 0, 0); this.pvel.set(0, 0, 0); this.bnc = 0; this.hopO = this.hopG = null; this.gdk = null; this.gk = 0; this.dist = 3; this.hbT = 0; this.hsA = null; this.hjT = null; this.hjP = null; this.hl = null; this.pkk = false; this.pst = null; this.kdp = null; this.Jpp = null; this.hlf = 125; this.bhw = 0; this.bhOn = false; this.swv = null; this.tdv = null;
+    this.acc.set(0, 0, 0); this.pvel.set(0, 0, 0); this.bnc = 0; this.hopO = this.hopG = null; this.gdk = null; this.lgh = 0; this.gk = 0; this.dist = 3; this.hbT = 0; this.hsA = null; this.hjT = null; this.hjP = null; this.hl = null; this.pkk = false; this.pst = null; this.kdp = null; this.Jpp = null; this.hlf = 125; this.bhw = 0; this.bhOn = false; this.swv = null; this.tdv = null;
     for (const v of this.swm.sw) v.set(0, 0, 0); this.swm.sk.fill(1); this.swm.sw[0].av = this.swm.sw[1].av = 0;
     this.initFeet();
     this.buildStand(); this.pose.copy(this.tp); this.pv.zero(); solvePose(this.pose, this.J);
@@ -348,6 +348,7 @@ class Fighter {
     f.vhy += (-K * f.hy - C * f.vhy) * dt; f.hy += f.vhy * dt;
     f.vhr += (-K * f.hr - C * f.vhr) * dt; f.hr += f.vhr * dt;
     f.vsp += (-K * f.sp - C * f.vsp) * dt; f.sp += f.vsp * dt;
+    f.vbr += (-110 * f.br - 13 * f.vbr) * dt; f.br += f.vbr * dt; f.vby += (-110 * f.by - 13 * f.vby) * dt; f.by += f.vby * dt; // 막은 힘에 상체가 기울고(br) 도는(by) 정도: 0.15초에 가장 크고 0.4초면 돌아온다
     // 맞으면 골반(무게중심)이 맞은 방향으로 밀렸다가 덜 감쇠된 스프링처럼 몇 번 흔들리며 돌아온다
     if (this.gdk) for (const b of this.gdk) { b.v.addScaledVector(b.p, -260 * dt).multiplyScalar(Math.max(0, 1 - 22 * dt)); b.p.addScaledVector(b.v, dt); }
     f.vpx += (-95 * f.px - 9 * f.vpx) * dt; f.px += f.vpx * dt; f.vpz += (-95 * f.pz - 9 * f.vpz) * dt; f.pz += f.vpz * dt;
@@ -862,7 +863,7 @@ class Fighter {
     }
     { const m = (zone === 'legs' ? .012 : .03) * pw; fk.vpx += dir.x * m; fk.vpz += dir.z * m; }
     // 막아도 세게 차이면 가드째로 몸이 밀린다: 막은 피해(5% 미만)로만 밀면 헤드킥을 막고도 머리가 2cm밖에 안 움직여 벽을 찬 것 같았다
-    if (blocked && zone !== 'legs' && d.dmg >= 7) { const q = d.dmg * (d.limb === 'f' ? 1 : .6); fk.vpx += dir.x * .05 * q; fk.vpz += dir.z * .05 * q; fk.vhr -= dir.dot(mlf0) * q * .8; fk.vhp += dir.dot(fwdV(this.yaw, _f3)) * q * .7; }
+    if (blocked && zone !== 'legs' && d.dmg >= 7) { const q = d.dmg * (d.limb === 'f' ? 1 : .6); fk.vpx += dir.x * .05 * q; fk.vpz += dir.z * .05 * q; fk.vhr -= dir.dot(mlf0) * q * .4; fk.vhp += dir.dot(fwdV(this.yaw, _f3)) * q * .7; fk.vbr -= dir.dot(mlf0) * q * .22; fk.vby -= dir.dot(mlf0) * q * .1; }
     if (blocked) this.guardHit(dir, d, zone, mlf0);
     const push = (d.push || .7) * (blocked ? .6 : 1);
     this.vel.x += dir.x * push; this.vel.z += dir.z * push;
@@ -1096,9 +1097,9 @@ class Fighter {
   // ---- 발 스텝 ----
   // 제자리 스텝: 앞꿈치로 통통 튀다가(초당 2번쯤) 잠깐 발을 붙이고, 튀는 사이사이 앞뒤·옆으로 몇 cm씩 자리를 고쳐 딛는다.
   //   치거나 막거나 맞으면 0.1초쯤에 발을 붙이고, 끝나면 0.4초쯤에 걸쳐 다시 튄다. 지칠수록 작고 뜸하다
-  // 막은 팔: 맞은 방향으로 밀렸다가 돌아온다(펀치 최대 12cm, 킥 20cm로 민 스프링. 실제로는 2~14cm). 옆에서 온 타격은 그쪽 팔이 더 많이 밀린다
+  // 막은 팔: 맞은 방향으로 밀렸다가 돌아온다(펀치 최대 12cm, 킥 16cm로 민 스프링. 실제로는 2~14cm). 옆에서 온 타격은 그쪽 팔이 더 많이 밀린다
   guardHit(dir, d, zone, lv) {
-    const B = this.gdk || (this.gdk = [0, 1].map(() => ({ p: new V3(), v: new V3() }))), sd = dir.dot(lv), f = d.limb === 'f', m = Math.min(1, d.dmg / (f ? 16 : 11)) * (f ? .2 : .12), w0 = 30;
+    const B = this.gdk || (this.gdk = [0, 1].map(() => ({ p: new V3(), v: new V3() }))), sd = dir.dot(lv), f = d.limb === 'f', m = Math.min(1, d.dmg / (f ? 16 : 11)) * (f ? .16 : .12), w0 = 30;
     for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, w = Math.abs(sd) > .4 ? (sd * s < 0 ? 1 : .35) : .8; B[i].v.addScaledVector(dir, m * w * w0); if (zone === 'body') B[i].v.y -= .6 * m * w * w0; }
   }
   hopTick(dt) {
@@ -1249,6 +1250,10 @@ class Fighter {
       else if (d.chain) { lunge = (d.lunge || 0) * st.kp * (st.lm ?? 1); pivot = -st.s * (d.pivot || 0) * st.kp; twist = -st.s * (d.twist || 0) * st.ks; leanF = (d.lean || 0) * st.ks; }
       else if (d.cht) { pivot = -st.s * d.pivot * st.pv; twist = -st.s * (d.cht * st.cv - d.pivot * st.pv); } } // cht: 가슴이 도는 각 전체(골반 포함)
     const chn = st && st.d.chain ? st : null;
+    // 펀치를 이어 칠 때는 앞으로 실은 체중을 거의 그대로 두고 다음 펀치로 넘어간다: 전에는 칠 때마다 몸이 뒤로 빠졌다가(앞발 쪽 81% → 65%) 다시 나갔다. 이어 치지 않으면 바로 돌아온다
+    if (lunge > (this.lgh || 0)) this.lgh = lunge;
+    else { const nx = this.buf && STR[this.buf.n], on = st && st.d.limb === 'h' && (st.ph < 2 || nx && nx.limb === 'h'); this.lgh = Math.max(lunge, (this.lgh || 0) * Math.exp(-dtg / (on ? .45 : .05))); }
+    if (!kick) lunge = Math.max(lunge, this.lgh); roll += fk.br; twist += fk.by;
     // 칠 때 스탠스를 기본 쪽으로 푸는 정도(gsk). 높이·숙임·튼 각도에 같이 쓴다(이유는 아래 골반 방향 계산에)
     { const w = !st ? 0 : kick ? Math.min(1, st.kr) : chn ? st.kp : Math.min(1, st.e / .8); this.gsk = (this.gsk || 0) + (clamp(w, 0, 1) - (this.gsk || 0)) * (1 - Math.exp(-dtg / .03)); }
     const gpt = lerp(gv('pitch'), GSTANCE.base.pitch, this.gsk);
