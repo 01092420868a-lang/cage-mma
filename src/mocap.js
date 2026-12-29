@@ -130,6 +130,8 @@ function hreactAdd(out, k, x, amp, mir, lat) {
   const a = D[Math.max(0, f - 1)], b = D[f], c = D[f + 1], d = D[Math.min(n, f + 2)], T = _hrT;
   for (let i = 0; i < 15; i++) { const p0 = a[i], p1 = b[i], p2 = c[i], p3 = d[i]; T[i] = amp * (p1 + .5 * u * (p2 - p0 + u * (2 * p0 - 5 * p1 + 4 * p2 - p3 + u * (3 * (p1 - p2) + p3 - p0)))); }
   for (const i of [0, 4, 5, 6, 14]) T[i] *= mir ? -lat : lat;
+  // side 클립은 몸이 도는 쪽과 옆으로 기우는 쪽이 반대다. 도는 쪽에 맞춰 뒤집으면 훅을 맞은 상체가 주먹 쪽으로 10~17° 기울고 머리는 제자리였다: 기울기와 골반을 밀리는 쪽으로 돌린다
+  if (k === 'side') { T[0] *= -.6; T[4] *= -1; }
   if (mir) for (let i = 7; i < 10; i++) { const l = T[i], s = i === 7 ? -1 : 1; T[i] = s * T[i + 3]; T[i + 3] = s * l; }
   for (let i = 0; i < 15; i++) out[i] += T[i];
   return out;
