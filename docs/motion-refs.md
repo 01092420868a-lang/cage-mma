@@ -15,6 +15,7 @@
 | 맞는 반응·막는 반응 | v0.12.344에서 막는 반응을 고침 |
 | 스텝 | 자료와 맞아 그대로 (v0.12.342에서 확인) |
 | 회피·가드 | v0.12.345에서 옆으로 피하기(슬립)와 숙일 때 손 높이를 고침, 숙이기·젖히기는 자료와 맞아 그대로 |
+| 다운·일어서기(킥복싱) | v0.12.346에서 바디 다운과 일어서기를 고침, 머리 다운은 그대로 |
 
 ## 돌려차기 디딤발
 
@@ -209,3 +210,14 @@
 - 각도는 자료에 숫자가 없어 추정으로 정했다. 28cm는 '살짝'보다 크지만, 회피 판정이 달라질 수 있어 거리는 전과 같게 두었다.
 - 숙이기: 머리가 30cm 내려가고 무릎이 85°까지 굽는다. 처지던 손만 8cm 올렸다.
 - 뒤로 젖히기: 머리가 27cm 뒤로 간다. 고치지 않았다.
+
+## 다운·일어서기 (v0.12.346)
+
+자료에 나온 것
+- 간을 맞으면 다리가 풀리고 숨이 막힌다. 곧바로가 아니라 조금 뒤에 주저앉거나 몸을 만다. 저본타 데이비스에게 맞은 라이언 가르시아도 맞고 조금 있다가 한쪽 무릎을 꿇었다. ([Wikipedia: Liver shot](https://en.wikipedia.org/wiki/Liver_shot), [Boxing247](https://boxing247.com/weblog/archives/121373), [Sportskeeda](https://sportskeeda.com/mma/news-how-painful-liver-shot-doctor-explains-ryan-garcia-recover-gervonta-davis-punch))
+- 다운되면 8을 셀 때까지 무릎을 꿇고 쉬었다가 일어난다. ([FightCamp](https://blog.joinfightcamp.com/training/how-to-recover-from-a-knockdown-in-a-boxing-match/), [ExpertBoxing](https://expertboxing.com/recovering-from-a-knockout-loss-or-knockdown))
+- 누웠다가 일어설 때는 한 손을 뒤에 짚고 반대쪽 발을 디뎌 엉덩이를 든다. ([Breaking Muscle](https://breakingmuscle.com/brazilian-jiu-jitsu-how-why-to-do-a-technical-stand-up/), [Grapplearts](https://www.grapplearts.com/the-four-variations-of-the-bjj-technical-standup/))
+
+게임과 비교
+- 손을 짚고 엉덩이를 드는 순서는 이미 있었다. 그 뒤에 한쪽 무릎을 꿇고 쉬는 동작을 넣었다.
+- 바디 다운은 맞고 0.2초쯤 몸을 접은 채 버티다가 0.6초쯤에 두 무릎이 바닥에 닿는다. 이 시간과 손 위치는 추정이다. 실제로는 1초 넘게 늦기도 하지만, 게임에서는 카운트가 바로 시작돼 짧게 잡았다.
