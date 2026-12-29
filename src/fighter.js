@@ -179,6 +179,7 @@ function jbArmRel(Jn, F, k, w) {
 const HK_REF = [.66, .2]; // 헤드킥 반사 가드 확률 [사람, CPU] (hkGuard)
 // 킥 디딤 무릎: 차는 발이 뜨는 동안 KLOAD(m)만큼 눌렀다가, 골반이 돌며 KEXT(m)만큼 펴고 선다.
 //   모캡 돌려차기는 68°까지 굽혔다가 맞는 순간 41°로 편다. 전에는 거꾸로 36°에서 58°로 점점 주저앉으며 찼다
+const AHL = .3, LSR = .88, LND = 16; // 반대 발이 공중일 때 디딤발 걸음 높이 배율, 그때 먼저 걸음을 떼는 다리 길이(m), 뜬 채 남은 디딘 발이 내려가는 빠르기
 const ADL = .45; // 끊긴 킥 다리를 접어 들이는 길이(m)
 const SPIN_R = .1; // 백 피스트 회전을 붙이는 구간(비율)
 const ARM_MIN = .2; // 관성 보간 중이나 펀치 준비 중에 손이 어깨에 다가갈 수 있는 최소 거리(m)
@@ -1024,7 +1025,7 @@ class Fighter {
           const [lx, lz] = this.footLocal(i), tl = (1 - f.t) * f.d + (spd > .3 ? (f.hd || 0) : 0); fl(this.pos.x + vx * tl, this.pos.z + vz * tl, yaw, lx, .07, lz, _f3); this.uncross(i, lx, _f3);
           const dx = _f3.x - f.b.x, dz = _f3.z - f.b.z, L = Math.hypot(dx, dz), m = 5 * dt * (1 - f.t); if (L > .02) { const k = Math.min(1, m / L); f.b.x += dx * k; f.b.z += dz * k; }
         }
-        f.t = Math.min(1, f.t + dt / f.d); /* 옆으로 가는 것은 HFE에서 끝내고 남은 동안은 곧게 내려 딛는다: 내려앉는 프레임에도 1~2cm씩 미끄러졌다 */ f.p.lerpVectors(f.a, f.b, sstep(f.air ? f.t : Math.min(1, f.t / HFE))); f.p.y = lerp(f.a.y, .07, sstep(f.t)) + Math.sin(PI * f.t) * .07 * clamp(Math.hypot(f.b.x - f.a.x, f.b.z - f.a.z) / .2, .4, 1); // 짧은 걸음은 낮게 든다. 공중에서 시작한 스텝(끊긴 킥)은 그 높이에서 내려온다
+        f.t = Math.min(1, f.t + dt / f.d); /* 옆으로 가는 것은 HFE에서 끝내고 남은 동안은 곧게 내려 딛는다: 내려앉는 프레임에도 1~2cm씩 미끄러졌다 */ f.p.lerpVectors(f.a, f.b, sstep(f.air ? f.t : Math.min(1, f.t / HFE))); f.p.y = lerp(f.a.y, .07, sstep(f.t)) + Math.sin(PI * f.t) * .07 * clamp(Math.hypot(f.b.x - f.a.x, f.b.z - f.a.z) / .2, .4, 1) * (!f.air && this.ft[1 - i].air ? AHL : 1); // 짧은 걸음은 낮게 든다. 공중에서 시작한 스텝(끊긴 킥)은 그 높이에서 내려온다
         // 끊긴 킥의 발은 몸 앞에서 무릎을 접어 아래로 내린 뒤 디딜 자리로 간다(골반 앞 45cm, 바닥 쪽 조절점을 지나는 곡선).
         //   전에는 머리 높이에서 뒤쪽 디딜 자리까지 곧장 내려와 골반 24cm 옆을 스치며 무릎이 몸 뒤로 뒤집혔다(헤드킥이 끊긴 뒤 크로스를 치면 0.32 튐)
         if (f.air && f.a.y > .35) { const w = 2 * sstep(f.t) * (1 - sstep(f.t)) * clamp((f.a.y - .35) / .4, 0, 1), H = this.J[HIP_IDX[i]]; f.p.x += (H.x + f.u.x * .45 - (f.a.x + f.b.x) / 2) * w; f.p.z += (H.z + f.u.z * .45 - (f.a.z + f.b.z) / 2) * w; f.p.y += (-.15 - (f.a.y + f.b.y) / 2) * w; }
@@ -1033,6 +1034,8 @@ class Fighter {
         if (f.a.y > .12 && f.u) { const H = this.J[HIP_IDX[i]], w = _f3.subVectors(f.p, H), c = w.lengthSq() - .32 * .32; if (c < 0) { const b = w.dot(f.u); f.p.addScaledVector(f.u, -b + Math.sqrt(b * b - c)); } }
         continue;
       }
+      // 디딘 발은 바닥에 있어야 한다: 도는 킥이 끊기거나 공중 발이 다리 길이에 막혀 다 내려오지 못하면 발이 6~9cm 떠 있는 채로 굳어 0.25~1초를 서 있었다
+      if (f.p.y > .07) { f.p.y += (.07 - f.p.y) * kexp(LND, dt); if (f.p.y < .072) f.p.y = .07; }
       const [lx, lz] = this.footLocal(i);
       fl(this.pos.x + vx * .12, this.pos.z + vz * .12, yaw, lx, .07, lz, _f3);
       const err = _f3.distanceTo(f.p);
@@ -1048,7 +1051,9 @@ class Fighter {
     if (this.ft[0].t >= 1 && this.ft[1].t >= 1) this.ftH = (this.ftH || 0) + dt; else this.ftH = 0; // 두 발이 함께 딛고 있은 시간
     const lap = ld ? 0 : .65 * pu + MVL * hbs, hold = ld ? .045 * pu + MVH * hbs : 0, T = fdur * (1 + .35 * pu - MVL * hbs) + .06 * pu + MVH * hbs; // T: 한 발이 다시 나갈 때까지의 시간(짝 스텝)
     const ahead = lerp(fdur * 1.5, (T + fdur) / 2, pu);
-    if (worst >= 0 && this.ft[1 - worst].t >= 1 - lap && (!hold || this.ftH >= hold) && !(this.strike && this.strike.d.limb === 'f') && !(this.state !== 'stand' && this.state !== 'idle' && this.state !== 'grapple')) {
+    // 끊긴 킥의 발이 아직 공중이어도, 몸이 밀려 디딤다리가 다 펴지면 디딤발이 낮게 반 걸음 따라간다: 전에는 기다리다가 다리에 끌려 바닥에서 7~10cm 떠올랐다
+    const ovr = worst >= 0 && this.ft[1 - worst].air && this.J[HIP_IDX[worst]].distanceTo(this.ft[worst].p) > LSR;
+    if (worst >= 0 && (ovr || this.ft[1 - worst].t >= 1 - lap) && (!hold || this.ftH >= hold) && !(this.strike && this.strike.d.limb === 'f') && !(this.state !== 'stand' && this.state !== 'idle' && this.state !== 'grapple')) {
       const f = this.ft[worst], [lx, lz] = this.footLocal(worst);
       f.a.copy(f.p);
       // 태클·스터프·스프롤처럼 발을 자세로 직접 놓는 상태에서는 디딤점 기록(p)이 갱신되지 않는다. 그 사이 몸이 멀리 가면
