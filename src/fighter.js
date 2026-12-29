@@ -487,7 +487,8 @@ class Fighter {
       // 킥 경로는 지금 발이 실제로 있는 곳(스프링을 거친 자세의 발)에서 시작한다. 걸음 중인 발은 스프링 때문에 걸음 경로보다 0.2~0.3m 뒤처져 있어,
       // 걸음 위치에서 시작하면 첫 프레임에 발이 그만큼 끌려가 튀었다(옆걸음하며 스탠스를 바꾸고 바로 앞발 킥 0.17). 움직이던 속도(vs)는 KVT초 시간상수로
       // 줄이며 킥 궤적에 얹는다: 멈춘 자리에서 출발하면 걸어 들어가며 차는 카프킥의 발이 한 번 섰다가 다시 나갔다(발끝 111 → 55mm). 디딘 발은 걸음 위치 그대로다
-      if (this.ft[st.li].t < 1) { st.G.copy(this.pose.f[st.li]); if (st.G.y < .07) st.G.y = .07; st.vs = new V3().copy(this.pv.f[st.li]); if (st.vs.length() > 8) st.vs.setLength(8); } else st.G.copy(this.ft[st.li].p); this.ft[st.li].t = 1;
+      // 걸음은 끝났어도 실제 발이 2cm 넘게 뒤처져 있으면(맞고 난 뒤 무른 스프링, 훅에 이은 로킥) 똑같이 실제 발에서 출발한다: 걸음 끝자리에서 출발하면 발이 0.1m, 무릎이 0.13~0.18m 끌려갔다
+      if (this.ft[st.li].t < 1 || this.pose.f[st.li].distanceToSquared(this.ft[st.li].p) > 4e-4) { st.G.copy(this.pose.f[st.li]); if (st.G.y < .07) st.G.y = .07; st.vs = new V3().copy(this.pv.f[st.li]); if (st.vs.length() > 8) st.vs.setLength(8); } else st.G.copy(this.ft[st.li].p); this.ft[st.li].t = 1;
       // 뒷발 킥: 앞발을 바깥 사선 앞으로 먼저 내딛어 골반이 열리고 무게중심이 디딤발 위로 온다(코칭 글의 '스텝 앤 피벗')
       const sp = this.ft[1 - st.li];
       // 미들킥·하이킥도 경기 거리(골반 사이 1.13m)에서는 공간이 모자라 상체가 뒤로 45° 꺾이고 다리가 접혀 상대 몸을 파고들거나(미들킥)
@@ -924,7 +925,10 @@ class Fighter {
     // 같은 손을 이어 치다 끊기면(맞음) 스프링은 보간이 더해진 실제 손 자리에서 출발하는데 남은 보간이 또 더해져 팔이 0.3m 건너뛰었다(경기 중 최대 0.45).
     // 보간을 지금 자리와 속도에서 새로 시작한다
     if (st.d.limb === 'h' && !this.inNew && this.inE < this.inD && this.inArm === st.li) { this.inNew = true; this.inD = .26; }
-    if (st.d.limb !== 'f') return;
+    if (st.d.limb !== 'f') { // 펀치도 끊기면 비튼 몸통이 한 프레임에 풀려 머리가 튀었다(크로스 중앙값 63 → 37mm). 0.25초면 맞고 젖혀지는 폭까지 19% 줄어 0.18초만 무르게 한다
+      if (!(st.ph === 2 && st.r > .7)) this.sbT = Math.max(this.sbT || 0, .18);
+      return;
+    }
     this.kdAt = this.g.time;
     // 차던 중에 끊기면 킥 자세(몸 젖힘·골반 회전)가 한 프레임에 사라져 골반이 0.13m, 무릎이 0.15m 튀었다: 잠깐 몸 스프링을 무르게 해 따라가게 한다
     if (!(st.ph === 2 && st.r > .85)) this.sbT = Math.max(this.sbT || 0, .25);
