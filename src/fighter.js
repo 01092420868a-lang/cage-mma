@@ -18,8 +18,8 @@ const TD_UP_J = [J.PEL, J.HIPL, J.HIPR, ...UPPER_J];
 const _tdp1 = new V3(), _tdp2 = new V3(), _tdp3 = new V3(), _tdp4 = new V3(), _tdp5 = new V3();
 // 차는 다리는 펀치처럼 즉시 따라가게 두면 단계가 바뀌는 순간(뻗기→회수) 꺾임이 그대로 보여서, 아주 빠른 스프링으로만 다듬는다
 // 미들킥(PKB)·헤드킥(PKH) 경로(polPath): 빨라지는 구간, 펴기 시작, 다 펴기, 접은 반경(m), 오르기 시작·끝, 지나치는 비율, 더 펴기(m), 치는 구간 길이 비율, 돌아 나가는 최소 각도(rad)
-// PKL 리드 하이킥, PKR 로킥, PKS 스위치 킥
-const PKB = [.1, .223, 1.054, .404, .173, 1.096, 1.004, .075, .862], PKH = [.311, .265, 1.076, .412, .003, 1.053, 1, .048, 1.098], PKL = [.423, .335, 1.113, .479, .239, 1.035, 1.002, .075, 1.237, 1.591], PKR = [.1, .231, .79, .304, .285, 1.3, 1.055, -.06, .944, 1.204], PKS = [.315, .319, 1.055, .41, .157, 1.218, .95, .079, 1.046, 1.513];
+// PKL 리드 하이킥, PKR 로킥, PKC 카프킥, PKS 스위치 킥
+const PKB = [.1, .223, 1.054, .404, .173, 1.096, 1.004, .075, .862], PKH = [.311, .265, 1.076, .412, .003, 1.053, 1, .048, 1.098], PKL = [.423, .335, 1.113, .479, .239, 1.035, 1.002, .075, 1.237, 1.591], PKC = [.3, .2, .78, .32, .285, 1.2, 1.055, 0, 1, 1.8], PKR = [.1, .231, .79, .304, .285, 1.3, 1.055, -.06, .944, 1.204], PKS = [.315, .319, 1.055, .41, .157, 1.218, .95, .079, 1.046, 1.513];
 let KICK_W = 95, KICK_SK = 6;
 // 회수 중 발 스프링: 판정이 없는 구간이라 조금 늦게 따라가도 된다. 95 그대로면 하이킥 회수 때 발이 초속 14m로 몸 앞을 가로질러 무릎이 튀었다
 let KICK_W_RC = 40;
@@ -49,6 +49,7 @@ const KVT = .1, KVR = .2, JVT = .05, JVR = .4;
 const XH = .25, KDW = .25; // 끊긴 킥 뒤 KDW초 동안은 손이 어깨보다 XH(m) 앞에 와야 펀치를 낸다
 // 다 뻗은 다리가 허공에 멈춰 보이던 것: KAC 적중 단계 길이 배율, KXK·KXKS 회수에서 무릎을 다 접는 시점(맞음 / 헛침), KRS 헛친 킥의 회수 초반 당김
 const KAC = { d: .6, rhead: .7, lhead: .8 }, KXK = .7, KXKS = { rbody: .5, rhead: .5, swk: .5, rkick: .8 }, KRS = { d: .9, rhead: .6, lhead: .7, rkick: .5 }; // 하이킥은 발이 높아 서두르면 발목이 튀고, 로우킥은 발이 낮아 서두르면 편 다리로 딛는다
+const KRM = 1.15; // 돌려차기 발 목표를 엉덩이에서 이보다(m) 멀리 두지 않는다: 멀리서 헛치다 끊기면 2m 앞의 목표 속도로 발이 튀었다
 const SFK = 1, SFB = .13, SFL = .62; // 돌려차기 디딤발: 클립 대신 기술의 회전(turn)을 따르는 정도, 발목에서 앞꿈치까지(m), 앞발 킥(뒷발이 디딤발이라 처음부터 35° 더 열려 있다)의 회전 비율
 const CHS = .4, GHT = .25, CN0 = .85, CLIN = .4, CLOUT = .35, CLB = .85, CLA = .7, CLL = .9, CLQ = .5;
 const _cl1 = new QT(), _cl2 = new QT(), _cl3 = new QT(), _cv1 = new V3(), _cv2 = new V3();
@@ -640,7 +641,7 @@ class Fighter {
       { const sn = st.d.path === 'kick' || st.d.path === 'front' || st.d.path === 'back', kf = st.d.path === 'front' || st.d.path === 'back' ? KFF : st.d.tgt === 'leg' ? KFL : rk && !st.d.lead ? st.d.tgt === 'head' ? KFH : KFR : KFK, xf = sn ? x0 * kf[2] : x0, x = clamp((v - xf) / (1 - xf), 0, 1), m = sn ? kf[0] : clamp(.12 * (1 - x0) * (1 - u0) * st.st / (.88 * (1 - ka) * (st.ac || .1)), 0, 1), FE = sn ? kf[1] : .88;
         st.fE = FE; if (sn) st.fS = FE * (1 - ka) * m / ((1 - xf) * (1 - u0) * st.st);
         st.fp = FE * (ka * st.kc + (1 - ka) * ((3 - m) * x * x + (m - 2) * x * x * x));
-        if (rk) { const a = (1 - u0) * st.st, K = st.pK = st.d.tgt === 'leg' ? PKR : st.d.lead ? st.d.sw ? PKS : PKL : st.d.tgt === 'head' ? PKH : PKB; st.pol = a / (a + st.ac * K[8]); st.fp = st.pol * v; } }
+        if (rk) { const a = (1 - u0) * st.st, K = st.pK = st.d.tgt === 'calf' ? PKC : st.d.tgt === 'leg' ? PKR : st.d.lead ? st.d.sw ? PKS : PKL : st.d.tgt === 'head' ? PKH : PKB; st.pol = a / (a + st.ac * K[8]); st.fp = st.pol * v; } }
     // 치는 단계: 준비 끝의 발 속도(q)에서 이어서 시작한다. q < 1이면 3차 곡선(끝 기울기 1.4)으로 맞을 때까지 빨라진다
     //   (전에는 바로 일정한 속도로 넘어가 발이 한 프레임에 두 배로 빨라지며 발끝·무릎이 0.1m 튀었다)
     } else if (st.ph === 1) { st.kc = st.kx = 1; st.kr = st.d.path === 'kick' && st.d.turn > 1.3 ? sstep((T / st.st - .15) / .9) : 1; { const w = clamp((T - st.st) / st.ac, 0, 1); const q = st.fS ? st.fS * st.ac / (1 - st.fE) : 0; st.fp = st.pol ? st.pol + (1 - st.pol) * w : !st.fS ? .88 + .12 * w : st.fE + (1 - st.fE) * (q < 1 ? w * ((1 - w) * (1 - w) * q + w * (3 - 2 * w) + 1.4 * w * (w - 1)) : 1 - Math.pow(1 - w, clamp(q, 1, 8))); } }
@@ -1426,7 +1427,7 @@ class Fighter {
     }
     return F;
   }
-  // 카프킥을 뺀 돌려차기의 발 경로: 엉덩이 둘레의 각도와 반경으로 만든다. 전에는 3차 베지어라 발이 엉덩이 가까이(0.3m)서 옆까지 휙 돌아온 뒤 곧게 찔러 나가다가,
+  // 돌려차기의 발 경로: 엉덩이 둘레의 각도와 반경으로 만든다. 전에는 3차 베지어라 발이 엉덩이 가까이(0.3m)서 옆까지 휙 돌아온 뒤 곧게 찔러 나가다가,
   //   다 펴진 다음 남은 20°를 느리게 돌았다(맞을 때 속도가 최고의 51~71%). 이제 거의 고른 각속도로 돌면서 다리가 펴져 닿을 때 가장 빠르다
   polPath(st, s, A, yaw, out) {
     const H = this.J[HIP_IDX[st.li]], K = st.pK, fx = Math.sin(yaw), fz = Math.cos(yaw), lx = fz * s, lz = -fx * s, t = clamp(st.fp, 0, 1);
@@ -1438,7 +1439,7 @@ class Fighter {
     else { const w = 1 - sstep(t / .15); a0 += 2 * PI * Math.round((st.pa - a0) / (2 * PI)); st.pa += (a0 - st.pa) * w * sstep(rg / .2); st.pg += (rg - st.pg) * w; }
     a0 = lerp(st.pa, clamp(st.pa, K[9] || 1.75, 3.23), sstep(t / .35));
     const q = K[0], k = (t < q ? t * t / (2 * q) : t - q / 2) / (1 - q / 2) * K[6], p = st.pr = sstep((t - K[1]) / (K[2] - K[1]));
-    const a = a0 + (a1 - a0) * k, r = lerp(lerp(st.pg, K[3], sstep(t / K[1])), Math.hypot(ax, az), p), cx = Math.cos(a) * r, sx = Math.sin(a) * r;
+    const a = a0 + (a1 - a0) * k, r = lerp(lerp(st.pg, K[3], sstep(t / K[1])), Math.min(Math.hypot(ax, az), KRM), p), cx = Math.cos(a) * r, sx = Math.sin(a) * r;
     return out.set(H.x + fx * cx + lx * sx, lerp(st.G.y, A.y, sstep((t - K[4]) / (K[5] - K[4]))), H.z + fz * cx + lz * sx);
   }
   kickCarry(F, st) {

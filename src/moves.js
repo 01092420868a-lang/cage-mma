@@ -6,7 +6,7 @@
 //   stepx/stepz 뒷발 킥 전에 앞발(디딤발)을 바깥·앞으로 내딛는 거리(m). 내딛은 뒤에 차는 발이 뜬다
 //   kw 차는 다리 스프링 세기(기본 95, 짧고 빠른 킥은 더 단단하게), hwin 판정이 켜지는 시점(준비 동작 대비 비율, 기본 .75). 크게 도는 킥은 궤적이 목표 근처를 오래 지나가 늦게 켠다
 // st 시동, ac 유효, rc 회수(초). twist=그 쪽 어깨를 앞으로 돌리는 양, pivot=골반 회전, roll=반대로 기울기
-//   wide 킥이 옆으로 도는 폭(기본 .68, 카프킥은 짧게 끊어 차려고 좁힌다).
+//   wide 킥이 옆으로 도는 폭(기본 .68).
 //   chain(펀치) 몸 전체로 치기: 뒷발 앞꿈치 회전 → 골반(pivot) → 어깨(twist) → 팔 순서로 출발하고, 팔은 진행도만큼만 뻗는다.
 // 데미지(dmg) 기준: 잽 4 = 1.0배. 펀치 연구(힘판·타격 센서)에서 뒷손 스트레이트·훅이 잽의 약 1.4~1.6배 힘을 내고, 스트레이트는 유효 질량이 가장 커서
 // 뒷손은 잽의 2배 이상으로 둔다. 킥은 같은 선수의 뒷손 펀치보다 대략 2배 힘을 낸다는 측정이 많아 뒷발 하이킥 17(크로스의 약 2.1배),
@@ -19,7 +19,7 @@ const STR = {
   rhook: { n: '리어 훅', limb: 'h', lead: 0, path: 'hook', tgt: 'head', st: .23, ac: .08, rc: .3, dmg: 11, stam: 6.5, stun: 12, lunge: 0.24, pivot: .65, cht: 1.05, lean: .05, over: .06 }, // 전에는 twist .7만
   lupp:  { n: '리드 어퍼', limb: 'h', lead: 1, path: 'upp', tgt: 'head', st: .19, ac: .08, rc: .27, dmg: 8, stam: 5, stun: 10, lunge: 0.1, pivot: .45, cht: .6, lean: -.05, drop: .06, over: .07 }, // 전에는 twist .3만
   rupp:  { n: '리어 어퍼', limb: 'h', lead: 0, path: 'upp', tgt: 'head', st: .22, ac: .08, rc: .3, dmg: 10, stam: 6, stun: 12, lunge: 0.2, pivot: .55, cht: .8, lean: -.05, drop: .08, over: .07 }, // 전에는 twist .5만
-  lkick: { n: '카프킥', limb: 'f', lead: 1, path: 'kick', tgt: 'calf', st: .25, ac: .08, rc: .24, dmg: 6, legx: 1.35, stam: 4.5, pivot: .3, roll: 0, lunge: .25, turn: .25, arm: .15, bk: 0, ch: .2, rise: 0, hwin: .6, kw: 190, wide: .8 },
+  lkick: { n: '카프킥', limb: 'f', lead: 1, path: 'kick', tgt: 'calf', st: .28, ac: .08, rc: .28, dmg: 6, legx: 1.35, stam: 4.5, pivot: 1.05, roll: .16, lunge: .25, turn: 1.35, arm: .7, bk: .06, ch: .2, rise: .3, hwin: .75 },
   rkick: { n: '로킥', limb: 'f', lead: 0, path: 'kick', tgt: 'leg', st: .3, ac: .1, rc: .34, dmg: 11, stam: 7.5, pivot: 1.4, roll: .2, lunge: 0.18, turn: 1.35, arm: .8, bk: .04, ch: .3, rise: .5, stepx: .07, stepz: .13 }, // ch 0.42면 접어 올릴 때 무릎이 엉덩이 높이로 앞으로 들려 니킥처럼 보였다
   teep:  { n: '팁 킥', limb: 'f', lead: 1, path: 'front', tgt: 'body', st: .25, ac: .1, rc: .3, dmg: 5, stam: 5, push: 2.4, lunge: 0.06, pivot: .38, roll: .2, twist: -.12, lean: -.15, turn: .15, arm: .45, bk: .2, ch: .42, rise: .3, hwin: 1.1 }, // ch .62면 무릎을 1.21까지 올렸다가 뻗으며 0.2 내리고 회수 때 다시 0.17 올렸다 내려 위아래로 출렁였다
   rbody: { n: '미들킥', limb: 'f', lead: 0, path: 'kick', tgt: 'body', st: .36, ac: .1, rc: .36, dmg: 14, stam: 9, pivot: 1.5, roll: .4, lunge: 0.17, turn: 1.9, arm: 1, bk: .1, ch: .55, rise: 1, hwin: .9, stepx: .08, stepz: .15 },
