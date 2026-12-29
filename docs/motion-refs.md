@@ -15,6 +15,7 @@
 | 맞는 반응·막는 반응 | v0.12.344에서 막는 반응을 고침 |
 | 스텝 | 자료와 맞아 그대로 (v0.12.342에서 확인) |
 | 회피·가드 | v0.12.345에서 옆으로 피하기(슬립)와 숙일 때 손 높이를 고침, 숙이기·젖히기는 자료와 맞아 그대로 |
+| 손 자리·하이 가드·걸을 때 골반 | v0.12.350에서 고침 |
 | 다운·일어서기(킥복싱, .349부터 바디·다리 다운은 MMA도) | v0.12.346에서 바디 다운과 일어서기, .347에서 다리 다운을 고침, 머리 다운은 .349에서 무릎 튐만 줄임 |
 | 클린치 자세·니킥·엘보 | v0.12.347에서 고침 |
 
@@ -236,3 +237,15 @@
 - 바꾼 것: 팔꿈치 간격 66 → 36cm, 잡힌 쪽 머리를 24cm 낮춤, 니킥이 앞으로 나가는 거리 30 → 36cm.
 - 추정: 니킥 때 상체를 젖히는 정도, 잡힌 쪽이 엘보를 칠 때 몸을 세우는 동작(머리에 닿게 하려고 넣은 것).
 - 출처: [Wikipedia Knee strike](https://en.wikipedia.org/wiki/Knee_(strike)), [LowKickMMA clinch](https://lowkickmma.com/muay-thai-clinch), [Evolve clinch guide](https://evolve-mma.com/blog/the-ultimate-guide-to-the-muay-thai-clinch/), [officer.com](https://www.officer.com/home/article/10249096/the-thai-clinch)
+
+## 손 자리·하이 가드·걸을 때 골반 (v0.12.350)
+
+자료에 나온 것
+- 하이 가드는 두 글러브를 관자놀이나 이마 가까이 들고 팔꿈치를 갈비뼈에 붙인다. ([Evolve MMA](https://evolve-mma.com/blog/smart-ways-to-break-down-the-high-guard-in-boxing/), [Evolve Boxing Guards 101](https://evolve-mma.com/blog/boxing-guards-101/))
+- 팔뚝은 세우고 턱은 가슴 쪽으로 당긴다. ([CUNY 교재](https://pressbooks.cuny.edu/homefitness/chapter/basic-boxing-stance-and-guard/))
+- 어깨와 팔은 힘을 빼고, 무릎은 풀어 둔다. 뻣뻣하면 거리와 움직임이 줄어든다. ([ExpertBoxing](https://expertboxing.com/the-perfect-boxing-stance))
+- 걸을 때는 골반이 먼저 돌고 허리와 가슴이 따라 돈다. ([PMC2843703](https://pmc.ncbi.nlm.nih.gov/articles/PMC2843703)을 비롯한 검색 결과 발췌) 드는 다리 쪽 골반이 처지는 정도는 3~6°다.
+
+게임과 비교
+- 모캡 복싱 클립의 준비 자세는 위팔이 수평에서 40~70° 내려가 있고 팔꿈치가 어깨보다 3~13cm 바깥에 있다. 게임 가드는 위팔 26°, 두 팔꿈치 모두 7cm 안쪽이었다. 지금은 앞팔이 12cm 바깥, 뒷팔이 10cm 안쪽(가슴이 틀어져 있어 정면에서는 어깨 아래)이다. 위팔은 23~31°로 아직 모캡보다 들려 있다. 글러브로 얼굴을 가리려고 손을 더 높이 두었기 때문이다.
+- 추정: 글러브의 정확한 자리, 발 간격 0.1m에 골반 3.4°, 어깨가 반대로 감기는 정도.
