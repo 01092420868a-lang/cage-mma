@@ -5,7 +5,7 @@
 // 받은 데이터는 상대가 보낸 것이라 믿지 않는다: 글자는 textContent로만 넣고, 숫자는 범위를 자른다.
 // claude.ai 밖(GitHub Pages 등)에서 열면 room 대신 P2P(WebRTC, PeerJS)로 붙는다. 계정이 필요 없다.
 const NET_V = 1;
-const PRG = .3, PWT = .26, PWD = .02, PWK = .8, _n1 = new V3(), _n2 = new V3();
+const NBW = 30, PRG = .3, PWT = .26, PWD = .02, PWK = .8, _n1 = new V3(), _n2 = new V3();
 const _netO = { J: null, p: null, ok: -1 }; // 게스트 보간 결과(선수 하나분)
 // ---- P2P 전송: room 핸들과 같은 모양(presence / onPeers / leave)으로 감싼다 ----
 // 신호 교환은 PeerJS 공개 서버(0.peerjs.com), 연결 후 데이터는 두 기기 사이로 직접 오간다.
@@ -86,7 +86,7 @@ const Net = {
   usable() { return this.mode === 'p2p' || !!this.room; },
   async open(role, code) {
     await this.leave();
-    this.role = role; this.code = code; this.other = null; this.snap = null; this.sb = []; this.sOff = null; this.evH = []; this.inp = null; this.inC = null; this.flC = 0; this.lastEv = 0; this.lastK = null; this.ld = null; this.pw = null; this.sJit = 0; this.sD = 0; this.pend = null; this.evq = []; this.evId = 0;
+    this.role = role; this.code = code; this.other = null; this.snap = null; this.sb = []; this.sOff = null; this.evH = []; this.inp = null; this.inC = null; this.flC = 0; this.lastEv = 0; this.lastK = null; this.ld = null; this.pw = null; this.sN = []; this.sW = .07; this.sX = null; this.rc = this.rcT = 0; this.sD = 0; this.pend = null; this.evq = []; this.evId = 0;
     try { this.r = this.mode === 'p2p' ? await P2P.join(code, role) : await this.room.join('mma-' + code); }
     catch (e) { this.role = null; return e && e.code || 'error'; }
     this.r.presence({ role, v: NET_V });
@@ -159,7 +159,7 @@ const Net = {
   // --- 게스트: 받은 관절을 호스트 시각 기준으로 보간 ---
   // 스냅샷은 초당 30번 오고 도착 간격이 들쭉날쭉하다. 가장 최근 것 쪽으로 지수 평활하면 새 것이 올 때마다 속도가 꺾여
   // 관절 가속이 실제보다 40% 컸다(모의 시험). 보낸 시각(ht)으로 줄 세워, 지금보다 조금(D) 이전 시각을 Catmull-Rom으로 보간한다.
-  // D는 도착 지터만큼 스스로 늘고 준다. 다음 스냅샷이 아직 없으면 마지막 속도로 0.05초까지만 이어 간다
+  // D는 늦게 오거나 사라지는 만큼 스스로 늘고 준다(sW). 다음 스냅샷이 아직 없으면 마지막 속도로 0.05초까지만 이어 간다
   pushSnap(s) {
     if (typeof s.ht !== 'number' || !Array.isArray(s.F)) return;
     const now = performance.now() / 1000, ht = s.ht / 1000, sb = this.sb || (this.sb = []);
@@ -168,17 +168,37 @@ const Net = {
     let i = sb.length; while (i > 0 && sb[i - 1].ht > ht) i--; if (i > 0 && sb[i - 1].ht === ht) return;
     sb.splice(i, 0, { ht, F }); if (sb.length > 12) sb.shift();
     const d = ht - now; if (this.sOff === null || d > this.sOff) this.sOff = d; else this.sOff += (d - this.sOff) * .02;
-    this.sJit = Math.min(.12, Math.max((this.sJit || 0) * .97, this.sOff - d)); // 한 번 막힌 것 때문에 몇 초씩 늦게 보이지 않게 빨리 잊고, 0.12초를 넘기지 않는다
+    // 이것이 오기 직전까지 버티려면 얼마나 이전 시각을 그려야 했나(늦게 온 몫 + 사라진 스냅샷 몫). 최근 60개에서 세 번째로 큰 값에 맞춘다: 한 번 막힌 것은 무시하고, 자주 사라지면 그만큼 여유를 둔다
+    const N = this.sN || (this.sN = []); if (i > 0 && i === sb.length - 1) { N.push(now + this.sOff - sb[i - 1].ht); if (N.length > 60) N.shift(); }
+    this.sW = clamp((N.length > 8 ? [...N].sort((a, b) => b - a)[2] : .06) + .008, .045, .14); this.sV = (this.sV || 0) + 1;
     if (!(this.sD > 0)) this.sD = .08;
   },
   // 지금 그리는 호스트 시각(보간이 안 되면 무한대: 받는 즉시)
-  rt() { return this.sb && this.sb.length >= 2 && this.sOff !== null ? performance.now() / 1000 + this.sOff - this.sD : Infinity; },
+  rt() { return this.sb && this.sb.length >= 2 && this.sOff !== null ? this.rc || performance.now() / 1000 + this.sOff - this.sD : Infinity; },
   // i번 선수의 보간된 관절(54개 숫자)과 위치를 out에 넣는다. 못 하면 false
+  // 그리는 시각(rc)은 튀지 않는 시계다: 목표 시각과 어긋나면 빠르기를 ±20% 안에서 바꿔 따라잡는다. 전에는 지연이 바뀔 때마다 동작이 한 프레임씩 멈추거나 건너뛰었다.
+  // 늦게 온 스냅샷 때문에 방금 그린 자세가 틀렸으면, 그 차이를 0.1초쯤에 걸쳐 속도까지 이어서 푼다(전에는 바로 새 자세로 튀었다)
   interp(i, out) {
     const sb = this.sb; if (!sb || sb.length < 2 || this.sOff === null) return false;
-    if (i === 0) { const want = .035 + this.sJit + .02; this.sD += (want - this.sD) * (want > this.sD ? .2 : .04); }
-    const rt = performance.now() / 1000 + this.sOff - this.sD;
-    let k = 0; while (k < sb.length && sb[k].ht <= rt) k++;
+    const now = performance.now() / 1000;
+    if (i === 0) {
+      this.sD += (this.sW - this.sD) * (this.sW > this.sD ? .1 : .02); const tg = now + this.sOff - this.sD, dt = Math.min(.1, now - (this.rcT || now)); this.rcP = this.rc; this.rcT = now; this.rcD = dt;
+      this.rc = !this.rc || Math.abs(tg - this.rc) > .3 ? tg : this.rc + dt * clamp(1 + (tg - this.rc) * 6, .8, 1.2);
+    }
+    if (!this.at(i, this.rc, out)) return false;
+    const S = this.sX || (this.sX = [null, null]), n = NJ * 3, cur = out.p ? [...out.J, ...out.p] : null, dt = this.rcD; let q = S[i];
+    if (!cur) { S[i] = null; return true; }
+    if (!q || !(dt > 0) || dt > .09) { S[i] = { e: cur.map(() => 0), v: cur.map(() => 0), a: cur, b: cur, V: this.sV, dt: dt || .0167 }; return true; }
+    if (q.V !== this.sV) { q.V = this.sV; const P = {}, Q = {};
+      if (this.at(i, this.rcP, P) && this.at(i, this.rcP - .008, Q) && P.p && Q.p) { const A = [...P.J, ...P.p], B = [...Q.J, ...Q.p]; let m = 0;
+        for (let j = 0; j < n + 2; j++) { const e = q.a[j] - A[j]; q.e[j] = e; q.v[j] = (q.a[j] - q.b[j]) / q.dt - (A[j] - B[j]) / .008; if (j < 3 || j >= n) m = Math.max(m, Math.abs(e)); }
+        if (m > .9) { q.e.fill(0); q.v.fill(0); } } } // 라운드가 바뀌어 자리를 옮긴 것은 이어 붙이지 않는다
+    const w = NBW, x = Math.exp(-w * dt); for (let j = 0; j < n + 2; j++) { const c = q.v[j] + w * q.e[j]; q.v[j] = (q.v[j] - w * c * dt) * x; q.e[j] = (q.e[j] + c * dt) * x; cur[j] += q.e[j]; }
+    q.b = q.a; q.a = cur; q.dt = dt; out.J = cur.slice(0, n); out.p = [cur[n], cur[n + 1]]; return true;
+  },
+  // 버퍼에 있는 스냅샷으로 호스트 시각 rt의 자세를 구한다
+  at(i, rt, out) {
+    const sb = this.sb; let k = 0; while (k < sb.length && sb[k].ht <= rt) k++;
     const G = n => sb[Math.max(0, Math.min(sb.length - 1, n))].F[i];
     if (k === 0) { const a = G(0); if (!a) return false; out.J = a.J; out.p = a.p; return true; }
     if (k >= sb.length) { // 다음 것이 아직 없다: 마지막 두 개의 속도로 조금만 이어 간다

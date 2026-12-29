@@ -55,8 +55,8 @@ class Game {
       f.gst = cfg.mode === 'online' ? null : cfg.gst != null ? (cfg.ctrl[i] === 'ai' ? pick(GST_KEYS) : cfg.gst) : null; if (f.gst === 'base') f.gst = null;
     });
     F[0].name = cfg.mode === 'attract' ? 'CPU 레드' : 'P1'; F[1].name = cfg.streak ? `${cfg.streak}단계 CPU` : cfg.mode === 'cpu' ? 'CPU' : cfg.mode === '2p' ? 'P2' : 'CPU 블루';
-    this.camModes = cfg.mode === '2p' ? ['broadcast', 'split', 'splitfp'] : cfg.mode === 'cpu' ? ['shoulder', 'fp', 'broadcast'] : ['broadcast'];
-    this.camMode = this.camModes[0];
+    this.camModes = cfg.mode === '2p' ? ['broadcast', 'split', 'splitfp'] : cfg.mode === 'cpu' || cfg.mode === 'online' ? ['shoulder', 'fp', 'broadcast'] : ['broadcast']; // 온라인 방장이 빠져 있어 옆에서 보는 중계 시점에 묶였고, 스틱(상대 쪽이 앞)이 화면과 90° 어긋났다
+    if (this.camOf !== cfg.mode || !this.camModes.includes(this.camMode)) this.camMode = this.camModes[0]; this.camOf = cfg.mode; // 재대결에서는 고른 시점을 그대로 둔다
     this.round = 1; this.rounds = []; this.result = null; this.ext = 0;
     $('hud').classList.toggle('on', cfg.mode !== 'attract');
     this.startRound();
