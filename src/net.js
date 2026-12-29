@@ -166,10 +166,15 @@ const Net = {
     if (sb.length && ht < sb[sb.length - 1].ht - 5) sb.length = 0; // 호스트 시계가 되돌아감(재시작)
     const F = s.F.slice(0, 2).map(d => d && Array.isArray(d.J) && d.J.length === NJ * 3 ? { J: d.J.map(v => clamp(+v || 0, -2e4, 2e4) / 1000), p: Array.isArray(d.p) ? [clamp(+d.p[0] || 0, -2e4, 2e4) / 1000, clamp(+d.p[1] || 0, -2e4, 2e4) / 1000] : null } : null);
     let i = sb.length; while (i > 0 && sb[i - 1].ht > ht) i--; if (i > 0 && sb[i - 1].ht === ht) return;
-    sb.splice(i, 0, { ht, F }); if (sb.length > 12) sb.shift();
+    const last = i > 0 && i === sb.length ? sb[i - 1].ht : null;
+    // 바로 전 자세도 함께 온다: 그것이 사라졌거나 아직 안 왔으면 지금 채운다(유실 10%에서 발이 12cm 어긋나고 다리뼈가 6cm 늘어났다)
+    { const v = s.pv, h1 = v && +v.t > 0 && +v.t < 300 ? ht - v.t / 1000 : null, a = h1 !== null && sb.length && h1 > sb[0].ht && Array.isArray(v.D) ? v.D : null;
+      if (a && !sb.some(q => Math.abs(q.ht - h1) < .004)) { const P = F.map((f, q) => f && f.p && Array.isArray(a[q]) && a[q].length === NJ * 3 + 2 ? { J: f.J.map((x, j) => x - clamp(+a[q][j] || 0, -2e3, 2e3) / 1000), p: f.p.map((x, j) => x - clamp(+a[q][NJ * 3 + j] || 0, -2e3, 2e3) / 1000) } : null);
+        if (P[0] && P[1]) { let k = i; while (k > 0 && sb[k - 1].ht > h1) k--; sb.splice(k, 0, { ht: h1, F: P }); i++; } } }
+    sb.splice(i, 0, { ht, F }); while (sb.length > 12) sb.shift();
     const d = ht - now; if (this.sOff === null || d > this.sOff) this.sOff = d; else this.sOff += (d - this.sOff) * .02;
     // 이것이 오기 직전까지 버티려면 얼마나 이전 시각을 그려야 했나(늦게 온 몫 + 사라진 스냅샷 몫). 최근 60개에서 세 번째로 큰 값에 맞춘다: 한 번 막힌 것은 무시하고, 자주 사라지면 그만큼 여유를 둔다
-    const N = this.sN || (this.sN = []); if (i > 0 && i === sb.length - 1) { N.push(now + this.sOff - sb[i - 1].ht); if (N.length > 60) N.shift(); }
+    const N = this.sN || (this.sN = []); if (last !== null) { N.push(now + this.sOff - last); if (N.length > 60) N.shift(); }
     this.sW = clamp((N.length > 8 ? [...N].sort((a, b) => b - a)[2] : .06) + .008, .045, .14); this.sV = (this.sV || 0) + 1;
     if (!(this.sD > 0)) this.sD = .08;
   },
@@ -284,6 +289,9 @@ const Net = {
       const r = g.result; s.res = { w: r.w ? r.w.idx : -1, m: r.method, d: r.detail || '', r: r.round, t: Math.round(r.time) };
       s.stt = g.F.map(f => f.stats);
     }
-    this.r.presence({ s }).catch(e => { if (e && e.code === 'invalid_argument') { s.e = []; s.cx = null; this.r.presence({ s }).catch(() => { }); } });
+    // 하나가 사라져도 다음 것으로 메우게 바로 전에 보낸 자세를 차이(mm)로 함께 싣는다. 한 번에 4KB까지라 넘칠 것 같으면 뺀다
+    const V = s.F.map(f => [...f.J, ...f.p]), O = this.pv; this.pv = { t: s.ht, V };
+    if (O && s.ht > O.t && s.ht - O.t < 300 && g.phase !== 'over') { const v = { t: s.ht - O.t, D: V.map((a, q) => a.map((x, j) => x - O.V[q][j])) }; if (new TextEncoder().encode(JSON.stringify(s)).length + JSON.stringify(v).length < 3900) s.pv = v; }
+    this.r.presence({ s }).catch(e => { if (e && e.code === 'invalid_argument') { s.e = []; s.cx = null; delete s.pv; this.r.presence({ s }).catch(() => { }); } });
   },
 };
