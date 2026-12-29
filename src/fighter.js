@@ -1567,8 +1567,8 @@ class Fighter {
       }
       if (st.ph < 2) {
         let C;
-        if (d.path === 'hook') C = fl(px, pz, yaw, st.s * .5, 1.36 - duck * .2, .36, _fc);
-        else if (d.path === 'upp') C = fl(px, pz, yaw, st.s * .1, 1.0 - duck * .2, .3, _fc);
+        if (d.path === 'hook') C = fl(px, pz, yaw, st.s * .65, 1.36 - duck * .2, .45, _fc); // 바깥으로 돌아 들어간다(.5면 앞으로 찌르다 끝에 가서야 옆으로 돌았다)
+        else if (d.path === 'upp') C = fl(px, pz, yaw, st.s * .1, 1.15 - duck * .2, .35, _fc); // 1.0이면 손을 어깨 아래 17cm까지 떨어뜨렸다가 올려 쳤다
         else if (d.ovh) { C = _fc.lerpVectors(G, A, .45); C.y += .32; C.addScaledVector(leftV(yaw, _fc2), st.s * .22); } // 오버핸드: 어깨 위·바깥으로 크게 돌려 내려찍는다
         else C = _fc.lerpVectors(G, A, .5);
         bez(G, C, A, st.e, P.h[i]);
@@ -1583,9 +1583,9 @@ class Fighter {
         const a = lerp(.4, st.thS, w), q = lerp(.26, .57, w ** 1.5), y = lerp(.02, clamp(A.y - sh.y, -.1, .3), w);
         _fc4.copy(sh).addScaledVector(fw, Math.cos(a) * q).addScaledVector(lf, st.s * Math.sin(a) * q); _fc4.y += y; P.h[i].lerpVectors(G, _fc4, w0); }
       // 훅·어퍼는 팔을 굽힌 채 친다: 상대가 조금 멀면 손이 팔 길이 끝까지 뻗으며, 굽어 있던 팔꿈치가 어깨-손 직선 위로
-      // 한 프레임에 0.18m 솟았다(리드 어퍼 0.14). 어깨-손 거리를 팔 길이의 85%부터 부드럽게 줄여 끝까지 펴지지 않게 한다(닿는 거리는 거의 그대로)
+      // 한 프레임에 0.18m 솟았다(리드 어퍼 0.14). 어깨-손 거리를 팔 길이의 75~78%부터 부드럽게 줄여 끝까지 펴지지 않게 한다(닿는 거리는 거의 그대로)
       // 훅은 팔꿈치를 90~105도로 굽힌 채 옆에서 돌아 들어가야 한다(다 펴면 크로스처럼 보였다): 어깨-손 거리를 팔 길이의 66~80%로 묶는다
-      if (d.path === 'upp' || d.path === 'hook') { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(P.h[i], sh), L = v.length(), AL = DIM.up + DIM.fo, hk = d.path === 'hook', R0 = AL * (hk ? .66 : .85), R1 = AL * (hk ? .8 : 1);
+      if (d.path === 'upp' || d.path === 'hook') { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(P.h[i], sh), L = v.length(), AL = DIM.up + DIM.fo, hk = d.path === 'hook', R0 = AL * (hk ? .66 : d.lead ? .75 : .78), R1 = AL * (hk ? .8 : d.lead ? .92 : .95);
         if (L > R0) P.h[i].copy(sh).addScaledVector(v, (R0 + (R1 - R0) * Math.tanh((L - R0) / (R1 - R0))) / L); }
       // 잽·크로스도 목표가 팔 길이 밖이면 손이 초속 10m로 뻗다가 팔 길이에서 한 프레임에 멈췄다(팁킥 뒤 바로 낸 잽은 어깨가 뒤에 남아 팔꿈치 0.12 튐).
       // 어깨-손 거리를 팔 길이의 65%부터 부드럽게 줄여 끝에서 미리 감속한다(먼 목표는 그대로 팔 끝까지 뻗는다. 맞는 거리는 1cm 안팎, 가장 먼 거리 판정이 1프레임 늦다)

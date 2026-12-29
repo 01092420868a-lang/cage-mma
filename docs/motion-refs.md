@@ -9,7 +9,8 @@
 | 팁 킥·뒷발 팁킥·오블리크 킥 | v0.12.338에서 비교하고 디딤다리를 고침 |
 | 니킥·플라잉 니 | v0.12.339에서 고침 |
 | 점프 앞차기·백 스핀 킥·스피닝 백 피스트 | 아직 |
-| 잽·크로스·훅·어퍼·오버핸드·슈퍼맨 펀치 | 아직 |
+| 훅·어퍼·오버핸드 | v0.12.341에서 훅·어퍼를 고침, 오버핸드는 자료와 맞아 그대로 |
+| 잽·크로스·슈퍼맨 펀치 | 잽 준비 시간(v0.12.337), 크로스 거두기(v0.12.339)만 고침 |
 | 기본 자세(서 있는 각도) | v0.12.337에서 고침 |
 | 스텝 | 아직 |
 
@@ -123,3 +124,19 @@
 ## 크로스 거두기
 
 - 친 손이 0.176초 만에 돌아오느라 가드 앞에서 10m/s가 됐다가 한 프레임에 멈췄다. 0.208초로 늘렸다. 거두는 시간에 대한 자료는 찾지 못했다(추정).
+
+## 훅, 어퍼, 오버핸드
+
+아래는 모두 검색 결과의 발췌만 읽은 것이다(원문은 열지 못했다).
+
+자료에 나온 것
+- 샌드백 훅 연구에서 팔꿈치 각은 약 98~103°였다(발췌로는 정확히 어느 순간인지, 어느 논문인지 확인하지 못했다). 아마추어 선수 연구에서는 앞손 훅의 주먹이 11.95 ± 1.84m/s로 가장 빨랐다. ([PMC9798280](https://pmc.ncbi.nlm.nih.gov/articles/PMC9798280/) 등 검색에 함께 나온 논문)
+- 훅은 앞발을 축으로 골반을 돌리고, 팔꿈치와 주먹을 바닥과 나란히 두고 팔꿈치가 주먹 바로 뒤에 온다. 주먹이나 팔꿈치를 떨어뜨리는 것, 크게 휘두르는 것이 흔한 실수다. ([FightCamp](https://blog.joinfightcamp.com/training/how-to-throw-a-boxing-lead-hook-rear-hook/), [Peloton](https://www.onepeloton.com/blog/hook-punch), [Evolve MMA](https://evolve-mma.com/blog/5-common-mistakes-to-avoid-when-throwing-hooks-in-boxing/))
+- 어퍼는 팔꿈치를 90°쯤으로 주먹 아래에 두고, 손을 내려서 감지 않는다. 무릎은 조금만 굽힌다(굽히지 말라는 코치도 있다). ([FightCamp](https://blog.joinfightcamp.com/training/how-to-throw-boxing-rear-lead-uppercut-punches/), [ExpertBoxing](https://expertboxing.com/how-to-throw-an-uppercut))
+- 오버핸드는 머리를 중심선 밖으로 빼며 위에서 내려오는 궤적이고, 앞발을 주먹 방향으로 내딛는다. 몸을 낮추며 시작하기도 한다. ([Bleacher Report](https://bleacherreport.com/articles/2578948-mma-in-10-moves-a-technical...), [Evolve MMA](https://evolve-mma.com/blog/how-to-set-up-and-land-an-overhand-right-in-boxing/))
+
+게임과 비교
+- 훅: 팔꿈치 각(92~98°)과 높이는 맞았다. 주먹이 앞으로 찌르다 끝에 가서야 옆으로 돌아, 바깥으로 더 돌아 들어가게 했다.
+- 어퍼: 손을 어깨 아래 17cm까지 떨어뜨렸고 1m 거리에서 팔꿈치가 132~140°까지 펴졌다. 덜 떨어뜨리고(11~13cm), 팔을 굽힌 채 몸이 더 들어가게 했다(113~122°).
+- 오버핸드: 머리가 옆으로 13cm 빠지고 몸이 7cm 낮아져 자료와 맞는다.
+- 앞손 훅의 최고 속도는 아직 6m/s 안팎으로 자료의 절반이다.
