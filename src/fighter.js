@@ -49,6 +49,7 @@ const KVT = .1, KVR = .2, JVT = .05, JVR = .4;
 const XH = .25, KDW = .25; // 끊긴 킥 뒤 KDW초 동안은 손이 어깨보다 XH(m) 앞에 와야 펀치를 낸다
 // 다 뻗은 다리가 허공에 멈춰 보이던 것: KAC 적중 단계 길이 배율, KXK·KXKS 회수에서 무릎을 다 접는 시점(맞음 / 헛침), KRS 헛친 킥의 회수 초반 당김
 const KAC = { d: .6, rhead: .7, lhead: .8 }, KXK = .7, KXKS = { rbody: .5, rhead: .5, swk: .5, rkick: .8 }, KRS = { d: .9, rhead: .6, lhead: .7, rkick: .5 }; // 하이킥은 발이 높아 서두르면 발목이 튀고, 로우킥은 발이 낮아 서두르면 편 다리로 딛는다
+const SFK = 1, SFB = .13, SFL = .62; // 돌려차기 디딤발: 클립 대신 기술의 회전(turn)을 따르는 정도, 발목에서 앞꿈치까지(m), 앞발 킥(뒷발이 디딤발이라 처음부터 35° 더 열려 있다)의 회전 비율
 const CHS = .4, GHT = .25, CN0 = .85, CLIN = .4, CLOUT = .35, CLB = .85, CLA = .7, CLL = .9, CLQ = .5;
 const _cl1 = new QT(), _cl2 = new QT(), _cl3 = new QT(), _cv1 = new V3(), _cv2 = new V3();
 const LIMB_J = [J.KNL, J.FTL, J.TOEL, J.KNR, J.FTR, J.TOER, J.ELL, J.HAL, J.ELR, J.HAR];
@@ -1321,10 +1322,11 @@ class Fighter {
           _f2.set(s * .45, -.75, -.7).applyQuaternion(P.pq); P.ep[i].lerp(_f2, (d.arm || 0) * ka);
         } else {
           // 디딤발: 골반과 함께 돌아 뒤꿈치가 상대 쪽을 향하고, 앞꿈치로 살짝 올라선다
-          fwdV(yaw - ls * (lead ? .25 : .85) - kick.s * (d.turn || 0) * k, P.td[i]).y = -.15 - .5 * (d.rise || 0) * ka;
+          { const y0 = yaw - ls * (lead ? .25 : .85), y1 = y0 - kick.s * (d.turn || 0) * (d.path === 'kick' && d.lead ? SFL : 1) * k; if (d.path === 'kick') P.f[i].addScaledVector(fwdV(y0, _gk1), SFB).addScaledVector(fwdV(y1, _gk1), -SFB); // 앞꿈치를 제자리에 두고 뒤꿈치가 돈다
+            fwdV(y1, P.td[i]).y = -.15 - .5 * (d.rise || 0) * ka; }
           // 디딤 무릎도 발끝과 같이 돈다: 전에는 무릎 방향(kp)을 스탠스 그대로 두어 하이킥 때 무릎은 정면(+3°), 발끝은 72°, 골반은 103°로
           //   무릎과 발이 70° 비틀려 보였다(외부 검토 지적, 재현 확인). 발끝을 돌리는 각만큼 무릎 방향도 세로축으로 돌린다
-          P.kp[i].applyAxisAngle(UPV, -kick.s * (d.turn || 0) * k + (lead ? 0 : s * .6 * ka)); // 앞발 킥은 뒷발이 디딘다: 스탠스의 무릎 방향이 발끝보다 22° 안쪽이라 무릎이 안으로 18~24cm 꺾여 보였다. 그만큼 밖으로 연다
+          P.kp[i].applyAxisAngle(UPV, -kick.s * (d.turn || 0) * (d.path === 'kick' && d.lead ? SFL : 1) * k + (lead ? 0 : s * .6 * ka)); // 앞발 킥은 뒷발이 디딘다: 스탠스의 무릎 방향이 발끝보다 22° 안쪽이라 무릎이 안으로 18~24cm 꺾여 보였다. 그만큼 밖으로 연다
           P.f[i].y += .035 * (d.rise || 0) * ka;
           // 뛰는 동안 디딤발도 몸과 같이 떠서 엉덩이 뒤로 접힌다(무릎을 굽혀 발을 끌어올린다)
           if (kick.hj) { const r = kick.hj / d.fly; P.f[i].y += kick.hj + .14 * r; P.f[i].addScaledVector(fwdV(yaw, _gk1), -.1 * r); }
@@ -1470,7 +1472,7 @@ class Fighter {
   clipBody(P, st, drop, yaw) {
     const c = clipSample(st.clip.k, clipX(st, st.t + .035), st.cmir, this.cpB || (this.cpB = mkClipPose())), u = st.t / st.st, r = clamp((st.t - strTe(st)) / strRc(st), 0, 1);
     const w0 = sstep(u / (st.clip.in || CLIN)), ro = sstep((r - CLOUT) / (1 - CLOUT)), w = st.cw = w0 * (1 - (st.d.limb === 'f' ? 1 - CWE : 1) * ro), wb = w * CLB * (st.clip.b ?? 1) * st.cn, qy = qYaw(yaw, _cl1), q = _cl2.copy(P.pq).multiply(P.sp).slerp(_cl3.copy(qy).multiply(c.cq), wb);
-    P.pq.slerp(_cl3.copy(qy).multiply(c.pq), wb); P.sp.copy(P.pq).invert().multiply(q);
+    P.pq.slerp(_cl3.copy(qy).multiply(c.pq), wb * (st.clip.p ?? 1)); P.sp.copy(P.pq).invert().multiply(q);
     st.cwa = w0 * (1 - (st.d.limb === 'f' ? 1 - CWA : 1) * ro);
     const y0 = P.pel.y + drop;
     if (st.d.limb === 'h') P.pel.y += wb * (drop + c.y - (st.cy0 ?? (st.cy0 = clipSample(st.clip.k, st.clip.f[0], st.cmir, mkClipPose()).y)));
@@ -1492,7 +1494,9 @@ class Fighter {
       P.ep[i].lerp(_cv1.copy(c.ep[i]).applyQuaternion(q), w); }
     if (kick && !(st && c === this.cg)) { const i = 1 - li, w = wk, yq = qYaw(this.yaw, _cl3);
       if (st && st.clip.air) { _cv1.copy(c.f[i]).applyQuaternion(yq).add(this.J[HIP_IDX[i]]); if (_cv1.y < .07) _cv1.y = .07; P.f[i].lerp(_cv1, w); } // 뛰어 차는 기술은 디딤발도 뜬다
-      P.td[i].normalize().lerp(_cv1.copy(c.td[i]).applyQuaternion(yq), w); P.kp[i].normalize().lerp(_cv1.copy(c.kp[i]).applyQuaternion(yq), w);
+      // 돌려차기의 디딤발은 클립을 따르지 않는다: 클립 배우는 디딤발을 거의 돌리지 않아, 뒤꿈치가 상대 쪽으로 돌아야 할 때 발끝이 상대를 보고 있었다
+      const wf = w * (st && st.d.path === 'kick' ? 1 - SFK : 1);
+      P.td[i].normalize().lerp(_cv1.copy(c.td[i]).applyQuaternion(yq), wf); P.kp[i].normalize().lerp(_cv1.copy(c.kp[i]).applyQuaternion(yq), wf);
       // 디딤다리 무릎은 발끝 쪽으로 KTA 넘게 틀어지지 않게 한다: 다리가 거의 펴진 클립에서는 무릎 방향이 부정확해, 뒷발 앞차기는 무릎이 안쪽·발끝이 바깥쪽으로 77° 어긋나 있었다
       const k = P.kp[i], td = P.td[i], hk = Math.hypot(k.x, k.z), ht = Math.hypot(td.x, td.z);
       if (hk > .05 && ht > .05) { const a = Math.atan2(k.z * td.x - k.x * td.z, k.x * td.x + k.z * td.z), m = Math.max(0, Math.abs(a) - KTA) * Math.sign(a) * Math.min(1, w * KTW); if (m) k.applyAxisAngle(UPV, m); } }

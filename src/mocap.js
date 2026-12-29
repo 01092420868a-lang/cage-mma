@@ -159,8 +159,8 @@ const SCLIP = {
   lhook: { k: 'Punching', side: 1, f: [9.7, 16.5, 19, 28.7], h: 0.55 }, rhook: { k: 'Boxing_4', side: -1, f: [12.4, 20.7, 23, 34], h: 0.25 },
   lupp: { k: 'Boxing_5', side: 1, f: [14.2, 21, 23, 33], h: 0.2, b: .5 }, rupp: { k: 'Boxing_3', side: -1, f: [12, 20, 22, 33], h: 0.2, b: .5 },
   teep: { k: 'Kicking_1', side: 1, f: [18, 35, 38, 50], kw: 0 }, rteep: { k: 'Kicking_2', side: -1, f: [13, 28, 30.5, 44], kw: 0, a: .8 },
-  rbody: { k: 'Kicking_3', side: -1, f: [8, 20, 22, 36] }, swk: { k: 'Kicking_3', side: -1, f: [8, 20, 22, 36] },
-  rkick: { k: 'Kicking_3', side: -1, f: [8, 20, 22, 36], l: 0, b: .6, a: .8 }, lkick: { k: 'Kicking_3', side: -1, f: [11, 20, 22, 34], l: 0, b: .4, a: .5 }, // 다리는 원래 궤적, 몸통·팔·고개만
+  rbody: { k: 'Kicking_3', side: -1, f: [8, 20, 22, 36], p: .3 }, swk: { k: 'Kicking_3', side: -1, f: [8, 20, 22, 36], p: .3 }, // p: 골반이 클립을 따르는 비율. 이 클립은 골반을 14°만 돌린다
+  rkick: { k: 'Kicking_3', side: -1, f: [8, 20, 22, 36], l: 0, b: .6, a: .8, p: .3 }, lkick: { k: 'Kicking_3', side: -1, f: [11, 20, 22, 34], l: 0, b: .4, a: .5, p: .5 }, // 다리는 원래 궤적, 몸통·팔·고개만
   fkick: { k: 'Kicking', side: -1, f: [21, 38, 40.5, 55], air: 1, in: .6, kw: 0, a: .6 },
   rhead: { k: 'Roundhouse_Kick', side: -1, f: [14, 28, 31, 52], a: .9 }, lhead: { k: 'Roundhouse_Kick', side: -1, f: [17, 28, 31, 52], l: .75, a: .6 },
 };
