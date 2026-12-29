@@ -471,6 +471,8 @@ class Game {
         const d = segDist(p0, q, za, zb);
         if (d < r + zr) { const pri = zn === want ? 0 : 1; if (!best || pri < best.pri) best = { zn, pri }; }
       }
+      // 가드한 글러브에 주먹이 닿으면 거기서 막힌 것이다(얼굴까지 가지 않는다)
+      if (!best && st.gt && o.block && want === 'head') best = { zn: 'head', pri: 0 };
       // 태클로 숙여 들어오는 상대는 머리가 앞장선다: 니가 몸통에 닿을 때 머리도 가까우면 머리로 친다
       // 하이킥은 발이 몸통 높이를 지나 올라간다: 판정 구간 첫머리에 몸통에 먼저 닿았다고 바로 몸통 타격으로 끝내지 않고, 구간 마지막 프레임까지 머리에 닿을 기회를 준다
       if (best && best.zn === 'body' && want === 'head' && st.d.limb === 'f' && !kn && st.t + this.dt <= st.st + st.ac) continue;

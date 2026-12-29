@@ -16,6 +16,7 @@
 | 스텝 | 자료와 맞아 그대로 (v0.12.342에서 확인) |
 | 회피·가드 | v0.12.345에서 옆으로 피하기(슬립)와 숙일 때 손 높이를 고침, 숙이기·젖히기는 자료와 맞아 그대로 |
 | 손 자리·하이 가드·걸을 때 골반 | v0.12.350에서 고침 |
+| 막은 팔이 밀리는 동작·옆걸음 골반 | v0.12.351에서 고침 |
 | 다운·일어서기(킥복싱, .349부터 바디·다리 다운은 MMA도) | v0.12.346에서 바디 다운과 일어서기, .347에서 다리 다운을 고침, 머리 다운은 .349에서 무릎 튐만 줄임 |
 | 클린치 자세·니킥·엘보 | v0.12.347에서 고침 |
 
@@ -249,3 +250,14 @@
 게임과 비교
 - 모캡 복싱 클립의 준비 자세는 위팔이 수평에서 40~70° 내려가 있고 팔꿈치가 어깨보다 3~13cm 바깥에 있다. 게임 가드는 위팔 26°, 두 팔꿈치 모두 7cm 안쪽이었다. 지금은 앞팔이 12cm 바깥, 뒷팔이 10cm 안쪽(가슴이 틀어져 있어 정면에서는 어깨 아래)이다. 위팔은 23~31°로 아직 모캡보다 들려 있다. 글러브로 얼굴을 가리려고 손을 더 높이 두었기 때문이다.
 - 추정: 글러브의 정확한 자리, 발 간격 0.1m에 골반 3.4°, 어깨가 반대로 감기는 정도.
+
+## 막은 팔·옆걸음 (v0.12.351)
+
+자료에 나온 것
+- 펀치를 막을 때는 글러브가 얼굴로 밀려오지 않을 만큼만 힘을 준다. ([FightCamp](https://blog.joinfightcamp.com/training/boxing-defense-101-blocking-and-catching/), [Evolve MMA](https://evolve-mma.com/blog/boxing-defense-101-how-to-block-punches-in-boxing/))
+- 옆으로 갈 때는 반대쪽 발로 밀고, 디딘 발로 체중이 옮겨 간다. 어깨는 힘을 뺀다. ([ExpertBoxing](https://www.expertboxing.com/10-boxing-footwork-tips), [FightCamp](https://blog.joinfightcamp.com/training/beginner-footwork-basics-tutorial-for-boxing-kickboxing/), [Human Kinetics](https://us.humankinetics.com/blogs/excerpt/integrating-footwork-skills-into-your-stance-and-guard))
+
+게임과 비교
+- 막은 팔이 거의 안 밀렸고(헤드킥 4cm), 주먹이 글러브를 지나 얼굴에 닿았다. 지금은 글러브에서 멈추고 막은 팔이 킥에 13cm쯤 밀린다. 글러브와 머리는 닿지 않는다.
+- 옆걸음 때 골반이 3~5° → 7~9° 돈다.
+- 추정: 팔이 밀리는 거리와 돌아오는 빠르기, 골반이 열리는 각도.
