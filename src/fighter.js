@@ -137,7 +137,9 @@ function guardStop(h, sh, oj, kw, st) {
   const u = _fb4.subVectors(h, sh), L = u.length(); if (L < 1e-4) return 0; u.multiplyScalar(1 / L);
   let lim = L, hit = 0; const sum = _fb8.set(0, 0, 0);
   for (let i = 0; i < 2; i++) {
-    const c = _fb5.subVectors(oj[HA_IDX[i]], oj[EL_IDX[i]]).setLength(GFO).add(oj[HA_IDX[i]]);
+    const ax = _fb6.subVectors(oj[HA_IDX[i]], oj[EL_IDX[i]]).normalize(), c = _fb5.copy(oj[HA_IDX[i]]).addScaledVector(ax, GFO);
+    // 글러브는 공이 아니라 손목에서 손끝까지 긴 모양이다: 주먹이 지나는 길(직선)이나 주먹(훅)에서 가장 가까운 자리를 가운데로 쓴다
+    { const v = _fb7.subVectors(st ? sh : h, c), k = st ? ax.dot(u) : 0, q = 1 - k * k; c.addScaledVector(ax, clamp(q > .05 ? (v.dot(ax) - (st ? v.dot(u) * k : 0)) / q : 0, 0, .08)); }
     if (st) { const v = _fb7.subVectors(c, sh), t = v.dot(u), q = GRR ** 2 - v.lengthSq() + t * t; if (q <= 0) continue; const e = Math.max(.27, t - Math.sqrt(q) - GZA); if (L <= e) continue; if (L > e + GZA - .02) hit = 1; const w = sstep(Math.min(1, q / (GRR ** 2 * .5))); lim = Math.min(lim, L + (e + GZB * Math.tanh((L - e) / GZB) - L) * w); }
     else { const w = _fb7.subVectors(h, c), d = w.length(); if (d >= GRR + .015) continue; hit = 1; if (d >= GRR || d < 1e-4) continue; const din = GRR - d; w.addScaledVector(u, -.5 * din); const n = w.length(); if (n > 1e-5) sum.add(w.multiplyScalar((GRR - .03 * Math.tanh(din / .03)) / n).add(c).sub(h)); }
   }
@@ -313,7 +315,7 @@ class Fighter {
     if (this.swh) this.swh.fill(false); if (this.swo) this.swo.fill(false); if (this.tdh) this.tdh[0] = this.tdh[1] = false; this.rtdOn = false; this.sbT = 0; this.kdOk = false;
     // 지난 라운드·경기의 움직임 기억(골반 속도·가속, 가드 섞기, 들썩임, 손 흔들림 타이머, 팔꿈치·무릎 방향 기억, 거리)도 지운다.
     //   남아 있으면 새 라운드 첫 자세가 지난 장면(예: 거리 1.1m의 붙은 가드)에서 출발해 매번 달라졌고, 같은 시드로 돌려도 첫 프레임부터 손이 5cm 달랐다
-    this.acc.set(0, 0, 0); this.pvel.set(0, 0, 0); this.bnc = 0; this.hopO = this.hopG = null; this.gdk = null; this.lgh = 0; this.gk = 0; this.dist = 3; this.hbT = 0; this.hsA = null; this.hjT = null; this.hjP = null; this.hl = null; this.pkk = false; this.pst = null; this.kdp = null; this.Jpp = null; this.hlf = 125; this.bhw = 0; this.bhOn = false; this.swv = null; this.tdv = null;
+    this.acc.set(0, 0, 0); this.pvel.set(0, 0, 0); this.bnc = 0; this.hopO = this.hopG = null; this.gdk = null; this.lgh = 0; this.gk = 0; this.gkb = 0; this.dist = 3; this.hbT = 0; this.hsA = null; this.hjT = null; this.hjP = null; this.hl = null; this.pkk = false; this.pst = null; this.kdp = null; this.Jpp = null; this.hlf = 125; this.bhw = 0; this.bhOn = false; this.swv = null; this.tdv = null;
     for (const v of this.swm.sw) v.set(0, 0, 0); this.swm.sk.fill(1); this.swm.sw[0].av = this.swm.sw[1].av = 0;
     this.initFeet();
     this.buildStand(); this.pose.copy(this.tp); this.pv.zero(); solvePose(this.pose, this.J);
@@ -1357,6 +1359,10 @@ class Fighter {
       qEul(p0 + dp * c - dr * n + hrP, ls * (gpy - gcy) + twist + hrT - 1.4 * stp, dp * n + dr * c + roll * (hrk ? .1 : kick ? .5 : 1) + hrR, P.sp); }
     this.clipGhost(P, st, live, dtg, yaw);
     if (st && st.clip) this.clipBody(P, st, drop, yaw);
+    // 하이 가드: 팔만 들지 않고 등을 웅크리고 턱을 당긴다. 머리가 내려온 만큼 손을 낮게 둬도 얼굴이 가려져 팔꿈치가 갈비뼈 쪽으로 내려온다.
+    //   골반을 뒤로 빼 머리가 앞으로 나가지 않게 한다. 몸은 손보다 천천히(0.18초) 따라온다
+    this.gkb = clamp((this.gkb || 0) + (this.block ? 1 : -1) * (this.g.dt || 1 / 60) / .18, 0, 1);
+    { const g0 = sstep(this.gkb) * (1 - .6 * Math.min(1, duck)); if (g0 > 0) { P.sp.multiply(qEul(.2 * g0, 0, 0, _fq3)); P.pel.y -= .02 * g0; P.pel.addScaledVector(fwdV(yaw, _gk1), -.1 * g0); } }
     const cq = _fq2.copy(P.pq).multiply(P.sp);
     if (live || S === 'reach') this.balance(P, cq, st);
     // 딛은 발이 다리 길이(0.91m) 밖으로 나가면 다리가 발을 바닥에서 끌어 올렸다: 잽에 뒷발 발목이 목표보다 3.4cm 뜨고 발끝이 들렸다(엉덩이-발 0.943m).
@@ -1382,7 +1388,7 @@ class Fighter {
     const hkc = !chn && st && st.d.limb === 'h' && (st.d.path === 'hook' || st.d.path === 'upp') ? st : null, hkw = hkc ? sstep(Math.min(1, (hkc.e || 0) / .7)) : 0;
     // 백 스핀 킥: 고개가 몸보다 먼저 돌아 차는 쪽 어깨 너머로 상대를 찾고, 몸이 나머지 반 바퀴를 도는 동안 정면으로 돌아온다
     const bkh = this.bskHd(st);
-    const hq = qYaw(yaw + bkh + fk.hy + (hr ? hr[14] * .7 : 0), _fq3).multiply(qEul((S === 'stuffed' && this.sprw ? .75 : S === 'sprawl' ? .55 : 0) + .08 + .08 * sstep(this.gk || 0) + duck * .15 + fk.hp + (hr ? hr[13] * .7 : 0) + ra * .22 + .16 * chin, 0, lat * .2 + fk.hr - (hr ? hr[4] * .5 : 0) + rk * 1.6 + (chn ? chn.s : 0) * .12 * chin, _fq4));
+    const hq = qYaw(yaw + bkh + fk.hy + (hr ? hr[14] * .7 : 0), _fq3).multiply(qEul((S === 'stuffed' && this.sprw ? .75 : S === 'sprawl' ? .55 : 0) + .08 + .38 * sstep(this.gkb) * (1 - .6 * Math.min(1, duck)) + duck * .15 + fk.hp + (hr ? hr[13] * .7 : 0) + ra * .22 + .16 * chin, 0, lat * .2 + fk.hr - (hr ? hr[4] * .5 : 0) + rk * 1.6 + (chn ? chn.s : 0) * .12 * chin, _fq4));
     this.kickHead(P, st, cq, hq);
     P.nk.copy(cq).invert().multiply(hq);
     const che = _f1.set(0, DIM.spine, 0).applyQuaternion(cq).add(P.pel);
@@ -1402,7 +1408,7 @@ class Fighter {
       { const a = -ls * (gcy - GSTANCE.base.cy * .3), c = Math.cos(a), n = Math.sin(a), x = gx - (lead ? 0 : s * .03), z = gz; gx = x * c - z * n; gz = x * n + z * c; }
       gy -= .016 * hlag; gy += .1 * Math.min(1, duck); // 숙이면 고개가 가슴보다 더 내려가 손이 얼굴에서 멀어진다: 그만큼 올린다
       if (gw > 0) { // 하이 가드: 글러브를 두 볼 앞에 둔다. 자리는 얼굴이 보는 쪽 기준
-        const q = go ? (lead ? go.lead : go.rear) : null, m = gow, a = -ls * gcy, c = Math.cos(a), n = Math.sin(a), x = s * .09, z = .18 + (lead ? .02 : 0); gx = lerp(gx, x * c - z * n + (q ? s * q[0] * m : 0), gw); gy = lerp(gy, .135 + (q ? q[1] * m : 0), gw); gz = lerp(gz, x * n + z * c + (q ? q[2] * m : 0), gw); }
+        const q = go ? (lead ? go.lead : go.rear) : null, m = gow, a = -ls * gcy, c = Math.cos(a), n = Math.sin(a), x = s * .085, z = .19 + (lead ? .02 : 0); gx = lerp(gx, x * c - z * n + (q ? s * q[0] * m : 0), gw); gy = lerp(gy, .11 + (q ? q[1] * m : 0), gw); gz = lerp(gz, x * n + z * c + (q ? q[2] * m : 0), gw); }
       // 휘청일 때 손을 0.14m 내리기만 하면 뒷손 가드가 어깨 11cm까지 붙어, 크로스를 거두며 숙였던 몸이 돌아올 때 팔꿈치가 한 프레임에 0.27m 뒤집혔다: 앞으로도 0.08m 내민다
       if (this.rockT > 0) { gy -= .14; gz += .08; } else if (this.stam < 20) gy -= .07;
       if (hr) { const q = .6 * (1 - gw), b = i ? 10 : 7; gx += hr[b] * q; gy += hr[b + 1] * q; gz += hr[b + 2] * q; } // 놓친 가드: 손이 벌어지고 처졌다 돌아온다
