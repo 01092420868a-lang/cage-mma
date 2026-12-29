@@ -34,14 +34,16 @@ const P2P = {
       c.on('data', d => {
         lastRx = performance.now();
         if (!d || typeof d !== 'object' || !d.p || typeof d.p !== 'object' || Array.isArray(d.p)) return;
-        theirs = d.full ? Object.assign({}, d.p) : Object.assign(theirs || {}, d.p); emit();
+        // 순서 없이 받는다(하나가 늦으면 뒤의 것까지 모두 기다리던 것을 없앤다): 늦게 온 옛 입력·옛 자세가 새 것을 덮지 않게 한다. 자세는 보간에 쓰므로 넘겨준다
+        const o = theirs || {}, q = d.p; if (q.in && o.in && q.in.n < o.in.n) delete q.in;
+        theirs = d.full ? Object.assign({}, o, q) : Object.assign({}, o, q); emit();
       });
       c.on('close', () => { if (conn === c) { conn = null; theirs = null; emit(); } });
       c.on('error', () => { });
     };
     await new Promise((res, rej) => {
       setTimeout(() => { if (!peer.open) { try { peer.destroy(); } catch (e) { } rej({ code: 'network' }); } }, 10000);
-      peer.on('open', () => { if (role === 'guest') wire(peer.connect(id, { reliable: true, serialization: 'json' })); res(); });
+      peer.on('open', () => { if (role === 'guest') wire(peer.connect(id, { reliable: false, serialization: 'json' })); res(); });
       peer.on('error', e => {
         const t = e && e.type;
         const code = t === 'unavailable-id' ? 'taken' : t === 'peer-unavailable' ? 'notfound' : t === 'browser-incompatible' ? 'browser' : t === 'network' || t === 'server-error' || t === 'socket-error' ? 'network' : t || 'error';
@@ -59,6 +61,7 @@ const P2P = {
     }, 1000);
     return {
       p2p: true,
+      busy() { const c = conn && conn.dataChannel; return !!c && c.bufferedAmount > 12000; },
       presence(o) { Object.assign(mine, o); send({ p: o }); return Promise.resolve(); },
       onPeers(f, ef) { cb = f; ecb = ef; emit(); return () => { cb = ecb = null; }; },
       async leave() { dead = true; try { conn && conn.close(); } catch (e) { } try { peer.destroy(); } catch (e) { } },
@@ -82,10 +85,12 @@ const Net = {
   usable() { return this.mode === 'p2p' || !!this.room; },
   async open(role, code) {
     await this.leave();
-    this.role = role; this.code = code; this.other = null; this.snap = null; this.sb = []; this.sOff = null; this.evH = []; this.inp = null; this.inC = null; this.flC = 0; this.lastEv = 0; this.evq = []; this.evId = 0;
+    this.role = role; this.code = code; this.other = null; this.snap = null; this.sb = []; this.sOff = null; this.evH = []; this.inp = null; this.inC = null; this.flC = 0; this.lastEv = 0; this.lastK = null; this.sJit = 0; this.sD = 0; this.pend = null; this.evq = []; this.evId = 0;
     try { this.r = this.mode === 'p2p' ? await P2P.join(code, role) : await this.room.join('mma-' + code); }
     catch (e) { this.role = null; return e && e.code || 'error'; }
     this.r.presence({ role, v: NET_V });
+    // 들어왔다는 신호 하나가 사라지면 한참 시작이 안 된다: 상대를 찾을 때까지 0.5초마다 다시 알린다
+    { const R = this.r; let j = 0; const t = setInterval(() => { if (this.r !== R || j > 240) return clearInterval(t); if (!this.other || j < 4) R.presence({ j: ++j }).catch(() => { }); }, 500); }
     this.offP = this.r.onPeers(ch => this.onPeers(ch), e => this.lost(e && e.code));
     return null;
   },
@@ -101,8 +106,8 @@ const Net = {
     if (!p) { if (this.other) this.lost('left'); return; }
     if (p.presence.v !== NET_V) { game.toast('상대와 게임 버전이 달라요. 둘 다 새로고침하세요'); return; }
     const first = !this.other || this.other !== p.peer; this.other = p.peer;
-    if (this.role === 'host') { this.inp = p.presence.in || null; if (first) game.netStart('host'); }
-    else { const s = p.presence.s; if (s && (!this.snap || s.q !== this.snap.q)) { this.snap = s; this.pushSnap(s); if (first || game.netMode !== 'guest') game.netStart('guest'); } }
+    if (this.role === 'host') { const n = p.presence.in || null; if (first || !n || !this.inp || !(n.n < this.inp.n)) { if (n && n !== this.inp && !(this.inp && n.n === this.inp.n)) this.rxAt = performance.now(); this.inp = n; } if (first) game.netStart('host'); }
+    else { const s = p.presence.s; if (s && (!this.snap || s.q !== this.snap.q)) { if (!this.snap || first || !(s.q < this.snap.q)) this.snap = s; this.pushSnap(s); if (first || game.netMode !== 'guest') game.netStart('guest'); } }
   },
   lost(why) {
     if (!this.role) return;
@@ -129,7 +134,9 @@ const Net = {
     // 새로 눌린 버튼: 이전 프레임에 안 눌려 있었으면 이번 프레임에 누른 것으로, 눌려 있었으면 한 프레임 떼고 다음에
     if (this.pend) for (let i = 0; i < 16; i++) if (this.pend[i] > 0) { if (p.pb[i] > .5) p.b[i] = 0; else { p.b[i] = 1; this.pend[i]--; } }
     const a = Array.isArray(s.a) ? s.a : [];
-    for (let i = 0; i < 4; i++) p.ax[i] = clamp(+a[i] || 0, -1, 1);
+    // 입력이 0.6초 넘게 끊기면 스틱과 누르고 있던 버튼을 놓은 것으로 본다(마지막 값대로 혼자 계속 걸어갔다)
+    const old = s.n > 0 && performance.now() - (this.rxAt || 0) > 600; if (old) for (let i = 0; i < 16; i++) if (h & (1 << i)) p.b[i] = 0;
+    for (let i = 0; i < 4; i++) p.ax[i] = old ? 0 : clamp(+a[i] || 0, -1, 1);
     // RS 튕기기는 30회/초 합치기에 묻힐 수 있어 횟수로 받는다
     const fl = s.f | 0; if (fl > this.flC && RSDIR[s.fd]) { this.flQ.push(s.fd); this.flC = fl; }
     if (this.flQ.length) { const d = RSDIR[this.flQ[0]]; this.flN = (this.flN || 0) + 1; if (this.flN === 1) { p.ax[2] = 0; p.ax[3] = 0; } else { p.ax[2] = d[0]; p.ax[3] = d[1]; if (this.flN >= 3) { this.flQ.shift(); this.flN = 0; } } }
@@ -141,8 +148,11 @@ const Net = {
     const fd = dev.rsFlick(); if (fd) { this.myFl++; this.myFd = fd; }
     const a = [0, 1, 2, 3].map(i => Math.round(dev.ax[i] * 100) / 100);
     const k = h + '|' + this.myC.join(',') + '|' + a.join(',') + '|' + this.myFl;
-    if (k === this.lastK) return; this.lastK = k;
-    this.r.presence({ in: { h, c: this.myC.slice(), a, f: this.myFl, fd: this.myFd || null, kind: dev.kind } }).catch(() => { });
+    // 바뀔 때만 한 번 보내면 그 하나가 사라졌을 때 스틱을 계속 밀고 있어도 호스트는 모른다(유실 25%에서 12번 밀어 8번 안 움직였다).
+    //   누르고 있거나 막 바뀐 동안은 초당 30번, 가만히 있을 때는 5번 지금 상태를 되풀이해 보낸다. n은 순서 번호: 늦게 온 옛 입력을 버린다
+    const now = performance.now(), chg = k !== this.lastK; if (chg) { this.lastK = k; this.inCh = now; }
+    if (!chg && now - (this.inAt || 0) < (h || a[0] || a[1] || a[2] || a[3] || now - this.inCh < 400 ? 32 : 200)) return; this.inAt = now;
+    this.r.presence({ in: { n: (this.inN = (this.inN || 0) + 1), h, c: this.myC.slice(), a, f: this.myFl, fd: this.myFd || null, kind: dev.kind } }).catch(() => { });
   },
   // --- 게스트: 받은 관절을 호스트 시각 기준으로 보간 ---
   // 스냅샷은 초당 30번 오고 도착 간격이 들쭉날쭉하다. 가장 최근 것 쪽으로 지수 평활하면 새 것이 올 때마다 속도가 꺾여
@@ -156,7 +166,7 @@ const Net = {
     let i = sb.length; while (i > 0 && sb[i - 1].ht > ht) i--; if (i > 0 && sb[i - 1].ht === ht) return;
     sb.splice(i, 0, { ht, F }); if (sb.length > 12) sb.shift();
     const d = ht - now; if (this.sOff === null || d > this.sOff) this.sOff = d; else this.sOff += (d - this.sOff) * .02;
-    this.sJit = Math.max((this.sJit || 0) * .995, this.sOff - d);
+    this.sJit = Math.min(.12, Math.max((this.sJit || 0) * .97, this.sOff - d)); // 한 번 막힌 것 때문에 몇 초씩 늦게 보이지 않게 빨리 잊고, 0.12초를 넘기지 않는다
     if (!(this.sD > 0)) this.sD = .08;
   },
   // 지금 그리는 호스트 시각(보간이 안 되면 무한대: 받는 즉시)
@@ -164,7 +174,7 @@ const Net = {
   // i번 선수의 보간된 관절(54개 숫자)과 위치를 out에 넣는다. 못 하면 false
   interp(i, out) {
     const sb = this.sb; if (!sb || sb.length < 2 || this.sOff === null) return false;
-    if (i === 0) { const want = .035 + this.sJit + .02; this.sD += (want - this.sD) * (want > this.sD ? .2 : .01); }
+    if (i === 0) { const want = .035 + this.sJit + .02; this.sD += (want - this.sD) * (want > this.sD ? .2 : .04); }
     const rt = performance.now() / 1000 + this.sOff - this.sD;
     let k = 0; while (k < sb.length && sb[k].ht <= rt) k++;
     const G = n => sb[Math.max(0, Math.min(sb.length - 1, n))].F[i];
@@ -188,7 +198,8 @@ const Net = {
   rec(type, ...a) { if (this.role !== 'host' || !game.netMode) return; this.evq.push([++this.evId, type, ...a]); if (this.evq.length > 14) this.evq.shift(); },
   sendSnap(g, dt) {
     if (!this.r || !this.other) return;
-    this.sendT -= dt; if (this.sendT > 0) return; this.sendT = 1 / 30;
+    this.sendT -= dt; if (this.sendT > .004) return; this.sendT = Math.max(0, this.sendT + 1 / 30); // 남은 몫을 이어 센다: 반올림 때문에 3프레임마다(초당 20번) 나가곤 했다
+    if (this.r.busy && this.r.busy()) return; // 보낼 것이 밀려 있으면 옛 자세를 더 쌓지 않는다
     const R = v => Math.round(v * 1000);
     const fs = f => ({ J: f.J.flatMap(v => [R(v.x), R(v.y), R(v.z)]), hp: ['head', 'body', 'legs'].map(k => Math.round(f.hp[k])), cap: ['head', 'body', 'legs'].map(k => Math.round(f.cap[k])), st: Math.round(f.stam), sm: Math.round(f.stamMax), ij: [...f.inj.br, ...f.inj.jt].map(Math.round), u: f.hup ? [f.hup.x, f.hup.y, f.hup.z].map(v => Math.round(v * 100)) : 0, s: f.state, rk: f.rockT > 0 ? 1 : 0, y: Math.round(f.yaw * 100) / 100, p: [R(f.pos.x), R(f.pos.z)] });
     const gr = g.gr, gf = g.F[1];

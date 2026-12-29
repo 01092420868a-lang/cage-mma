@@ -35,7 +35,7 @@ const Touch = {
     const mend = e => { if (e.pointerId !== did) return; did = null; this.dragX = 0; m.classList.remove('hit'); };
     m.addEventListener('pointerup', mend); m.addEventListener('pointercancel', mend);
     m.addEventListener('contextmenu', e => e.preventDefault());
-    addEventListener('touchstart', () => this.enable(), { passive: true });
+    addEventListener('touchstart', () => { this.enable(); this.hit = true; }, { passive: true });
     if (matchMedia('(pointer: coarse)').matches) this.enable();
   },
   enable() { if (this.on) return; this.on = true; document.body.classList.add('touch'); },

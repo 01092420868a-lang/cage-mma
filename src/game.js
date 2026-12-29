@@ -271,6 +271,7 @@ class Game {
   // ---- 프레임 ----
   frame(rdt) {
     this.menu.update();
+    if (this.netMode && !this.menu.open) this.netDev();
     if (this.netMode === 'guest') return this.guestFrame(rdt);
     const humans = this.F.filter(f => !f.ai);
     if (!this.menu.open) {
@@ -308,6 +309,13 @@ class Game {
       const s = Net.snap; Net.lastEv = s && s.e && s.e.length ? s.e[s.e.length - 1][0] : 0;
     }
     this.toast('온라인 대전 시작');
+  }
+  // 온라인에서는 지금 실제로 만지는 기기로 조작한다. 초대 링크로 바로 들어오거나 키보드를 붙인 태블릿이면 키보드로 정해져 터치판이 안 떴다
+  netDev() {
+    const i = this.me || 0, f = this.F[i], cur = f.pad, act = p => p.b.some(v => v > .5) || Math.hypot(p.ax[0], p.ax[1]) > .5; let n = null;
+    if (Touch.hit) { Touch.hit = false; if (cur !== Touch.pad) n = Touch.pad; }
+    else if (!act(cur)) n = [...Input.connectedPads(), Input.kb].find(p => p !== cur && act(p));
+    if (n) { f.pad = Net.dev = n; if (this.cfg.ctrl) this.cfg.ctrl[i] = n; }
   }
   netEnd() {
     const was = this.netMode; this.netMode = null; this.me = 0; this.F.forEach(f => f.remote = false);

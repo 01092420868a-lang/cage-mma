@@ -359,13 +359,15 @@ class Fighter {
     else if (S === 'stuffed') {
       this.stuffT -= dt; if (this.stuffT <= 0) { this.state = 'stand'; this.sprw = false; this.sbT = .35; this.startJB(.5); this.ftFromPose(); }
       // 스프롤에 막혀도 들어오던 몸은 상대에게 닿을 때까지 미끄러져 들어간다(멀리서 스프롤하면 허공에 막히던 문제)
-      else if (this.sprw && dist > .82) {
+      else if (this.sprw && dist > .82 && o.state === 'sprawl') {
         const sp = Math.min(3.6, (dist - .82) * 7), k2 = kexp(14, dt);
         this.vel.x += (fw.x * sp - this.vel.x) * k2; this.vel.z += (fw.z * sp - this.vel.z) * k2;
       }
     }
-    else if (S === 'sprawl') { this.sprT -= dt; if (this.sprT <= 0) { this.state = 'stand'; this.sbT = .35; this.startJB(.4); this.ftFromPose(); } }
+    else if (S === 'sprawl') { this.sprT -= dt; if (this.sprT <= 0) { this.state = 'stand'; this.dsgT = .4; this.sbT = .35; this.startJB(.4); this.ftFromPose(); } }
     else if (S === 'reach') this.updateReach(dt, dist, o);
+    // 스프롤을 풀 때 막은 사람은 뒤로 물러나며 일어선다. 제자리에서 일어서면 아직 엎드린 상대의 몸통을 허벅지가 18~23cm 뚫었다(0.4초 동안, 1.25m까지)
+    if (this.dsgT > 0) { this.dsgT -= dt; if (this.state === 'stand' && o.state === 'stuffed' && dist < 1.25) { const sp = Math.min(3.2, (1.25 - dist) * 9), k2 = kexp(18, dt); this.vel.x += (-fw.x * sp - this.vel.x) * k2; this.vel.z += (-fw.z * sp - this.vel.z) * k2; } }
     if (this.strike) this.updateStrike(dt, o);
     if (this.shB) { this.shB.t -= dt; if (this.shB.t <= 0 || this.state !== 'stand') this.shB = null; else if (!this.kickUp()) this.startShoot(this.shB.kind); }
     if (this.buf) { if (!this.away() && !(STR[this.buf.n].limb === 'h' && !this.strike && this.armOut(STR[this.buf.n]))) this.buf.t -= dt; /* 돌아서는 동안 누른 버튼은 돌아선 뒤 나간다 */ if (this.buf.t <= 0) this.buf = null; else if (this.state === 'stand' && this.canChain(this.buf.n)) { this.startStrike(this.buf.n); this.buf = null; } }
@@ -657,7 +659,8 @@ class Fighter {
   sprawledBy(o) {
     this.sh.done = true; this.state = 'stuffed'; this.stuffT = .9; this.stam -= 8; this.sprw = true;
     if (this.pos.distanceTo(o.pos) < .9) this.vel.multiplyScalar(.2);
-    o.state = 'sprawl'; o.sprT = .55; o.dropStrike();
+    // 막는 순간의 손(어깨 기준)·발·골반 높이에서 출발해 새 자세로 옮긴다: 목표가 한 프레임에 바뀌어 무릎·팔꿈치가 0.10~0.15m씩 튀었다
+    o.state = 'sprawl'; o.sprT = .55; o.dropStrike(); for (const f of [this, o]) f.spr0 = [f.J[J.HAL].clone().sub(f.J[J.SHL]), f.J[J.HAR].clone().sub(f.J[J.SHR]), f.J[J.FTL].clone(), f.J[J.FTR].clone(), f.J[J.PEL].y];
     this.g.event(o, '스프롤!'); this.g.rs(o).score += 3; SFX.thud();
   }
   takeable() { return ['stand', 'stuffed', 'shoot', 'reach', 'sprawl'].includes(this.state); }
@@ -1113,13 +1116,13 @@ class Fighter {
     //   맞은 게 아니라 통째로 떠밀린 것처럼 보였다
     let sprL = 0, pitch = gpt + duck * .5 - sway * .35 + leanF + fkSp + .45 * fk.hp + kb * 1.5 + .025 * bn, fwdOff = lunge - sway * .08 + (this.hopO ? this.hopO[1] : 0), k = 0;
     if (S === 'shoot') { k = sstep(this.sh.t / .26); ph = lerp(ph, .52, k); pitch = lerp(pitch, 1.0, k); fwdOff += k * .12; }
-    else if (S === 'stuffed') { if (this.sprw) { ph = .34; pitch = 1.45; } else { ph = .45; pitch = 1.15; } }
+    else if (S === 'stuffed') { if (this.sprw) { ph = lerp(this.spr0 ? this.spr0[4] : .34, .34, sstep(clamp((.9 - this.stuffT) / .5, 0, 1))); pitch = 1.45; } else { ph = .45; pitch = 1.15; } }
     // 스프롤: 다리를 뒤로 쭉 빼고 골반을 바닥 쪽으로 떨어뜨려, 가슴으로 상대 등(어깻죽지)을 위에서 누른다
     else if (S === 'sprawl') {
       // 골반은 다리를 뒤로 던지는 0.2초 동안 천천히 내린다: 처음부터 0.3m로 떨어뜨리면 발이 아직 엉덩이 가까이 있을 때 무릎이 바닥에 닿아 옆으로 0.12m 밀렸다
       const oc = o.J[J.CHE], cy = oc.y + .19, su = clamp((.55 - this.sprT) / .2, 0, 1); ph = .3 + .22 * (1 - sstep(su));
       pitch = Math.acos(clamp((cy - ph) / DIM.spine, .2, .95));
-      fwdOff = clamp(_f5.subVectors(oc, this.pos).dot(fwdV(yaw, _f4)) - Math.sin(pitch) * DIM.spine + .13, -.9, .6);
+      fwdOff = clamp(_f5.subVectors(oc, this.pos).dot(fwdV(yaw, _f4)) - Math.sin(pitch) * DIM.spine - .02, -.9, .6);
       this.sprO = fwdOff;
       // 상대 머리가 몸 가운데로 파고들었다(머리-몸통 0.10m, 몸통끼리 0.10m: 머리가 배 속에 묻혀 보임). 실제 스프롤처럼 상대 머리 반대쪽으로 0.18m 비켜
       // 가슴을 등·어깨에 얹는다. 비킬 쪽은 처음에 정하고, 상대 머리가 그쪽으로 8cm 넘게 넘어올 때만 바꾼다
@@ -1301,9 +1304,10 @@ class Fighter {
         // 지난 프레임 엉덩이 높이로 무릎이 바닥(0.07) 위 앞쪽에 꿇을 수 있는 만큼만 발을 뒤에 둔다
         { const H = this.J[HIP_IDX[i]], fw = fwdV(yaw, _f2), a = Math.sqrt(Math.max(0, DIM.th * DIM.th - Math.pow(Math.max(0, H.y - .07), 2)));
           const rel = (P.f[i].x - H.x) * fw.x + (P.f[i].z - H.z) * fw.z, mn = a - DIM.sh * .96; if (rel < mn) P.f[i].addScaledVector(fw, mn - rel); }
+        if (this.sprw && this.spr0) { const t = .9 - this.stuffT, u = sstep(clamp(t / .22, 0, 1)), v = clamp(t / .3, 0, 1); P.h[i].lerpVectors(_f5.copy(this.spr0[i]).add(this.J[SH_IDX[i]]), P.h[i], u); if (v < 1) { const y = P.f[i].y; P.f[i].lerpVectors(this.spr0[2 + i], P.f[i], sstep(v)); P.f[i].y = lerp(Math.max(.07, this.spr0[2 + i].y), y, sstep(v)) + .05 * Math.sin(PI * v); } }
       } else if (S === 'sprawl') {
         // 두 팔은 상대 등을 넘어 옆구리(광배)를 감싸고, 발은 골반에서 다리 길이만큼 뒤로 벌려 발끝으로 딛는다
-        P.h[i].copy(o.J[J.CHE]).addScaledVector(leftV(o.yaw, _f2), -s * .2); P.h[i].y -= .07;
+        P.h[i].copy(o.J[J.CHE]).addScaledVector(leftV(o.yaw, _f2), -s * .2); P.h[i].y -= .07; if (this.spr0) { const u = clamp((.55 - this.sprT) / .4, 0, 1), q = Math.min(1, u * 3); P.h[i].lerpVectors(_f5.copy(this.spr0[i]).add(this.J[SH_IDX[i]]).addScaledVector(fwdV(yaw, _f2), .25 * q).addScaledVector(UPV, -.35 * q), P.h[i], sstep(u)); }
         fl(this.pos.x, this.pos.z, yaw, s * .34, .06, (this.sprO || 0) - .86, P.f[i]); flDir(yaw, 0, -1, .3, P.kp[i]); flDir(yaw, 0, -1, -.25, P.td[i]);
         // 다리를 바닥에 끌지 않고 들어서 뒤로 던진다(처음 0.2초 동안 최고 14cm). 전에는 발이 바닥을 초속 1.5m로 미끄러지며 빠졌다
         { const u = clamp((.55 - this.sprT) / .2, 0, 1); P.f[i].y += .14 * Math.sin(PI * u); }
