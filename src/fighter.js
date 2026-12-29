@@ -1952,6 +1952,8 @@ class Fighter {
         // 로킥: 정강이가 상대 다리를 뚫고 지나가지 않게 막는다(위 몸통 킥과 같이, 밀어낸 양은 프레임마다 25%씩만 줄인다)
         const f0 = _fcH.copy(P.f[i]);
         legContact(P.f[i], this.J[KN_IDX[i]], this.J[FT_IDX[i]], o.J, st.ph < 2 ? 1 : st.kc);
+        // 발만 밀면 맞은 직후 다리가 접히며 무릎이 솟아(굽힘 28 → 66°, 무릎 78 → 91cm) 니킥처럼 보였다: 미들킥처럼 다리 전체를 엉덩이 수직축으로 되돌려 편 채로 걸친다
+        if (d.path === 'kick') { const H = this.J[HIP_IDX[i]], rx = f0.x - H.x, rz = f0.z - H.z, h2 = rx * rx + rz * rz; if (h2 > .09) { const th = clamp(((P.f[i].z - f0.z) * rx - (P.f[i].x - f0.x) * rz) / h2, -.6, .6), c = Math.cos(th), sn = Math.sin(th); P.f[i].x = H.x + rx * c - rz * sn; P.f[i].z = H.z + rx * sn + rz * c; } }
         const D = P.f[i].sub(f0), cD = st.cD || (st.cD = new V3());
         if (cD.lengthSq() > D.lengthSq()) D.lerp(cD, .75);
         cD.copy(D); P.f[i].add(f0);
@@ -1971,7 +1973,7 @@ class Fighter {
         P.kp[i].copy(flDir(yaw, lkp ? s * .5 : -s * .2, lkp ? 0 : .6, lkp ? .85 : 1, _f3).normalize().multiplyScalar(1 - tov)).add(flDir(yaw, -s, lkp ? -.45 : .35, lkp ? .3 : .2, _f2).normalize().multiplyScalar(tov));
         // 발이 엉덩이 옆을 지나며 엉덩이-발 축이 무릎 폴 방향을 지나가면 무릎 목표가 축 반대편으로 뒤집혀, 무릎이 회전 속도 상한으로 휙 돌았다(헤드킥 적중 뒤 0.19m 튐).
         // 지금 무릎이 있는 쪽을 폴에 섞어(회수 4×kc, 차기 2×kc) 무릎이 원래 쪽에서 움직이게 한다. kc가 0에 가까워지면 원래 폴로 돌아간다
-        { const kw = (st.ph === 2 ? 4 * st.kc : 2 * st.kc) * (lkp ? .35 : 1); // 로우킥은 무릎이 엉덩이 옆을 크게 돌지 않아 뒤집힐 일이 적다: 덜 섞어야 무릎이 아래로 눕는다
+        { const kw = (st.ph === 2 ? 4 * st.kc : 2 * st.kc) * (lkp ? st.tgt === 'leg' ? .2 : .35 : 1); // 로우킥은 무릎이 엉덩이 옆을 크게 돌지 않아 뒤집힐 일이 적다: 덜 섞어야 무릎이 아래로 눕는다
           const Jn = this.J, ax = _fb1.subVectors(Jn[FT_IDX[i]], Jn[HIP_IDX[i]]), al = ax.length();
           if (kw > 0 && al > 1e-4) { ax.multiplyScalar(1 / al); const c = _fb2.subVectors(Jn[KN_IDX[i]], Jn[HIP_IDX[i]]); c.addScaledVector(ax, -c.dot(ax)); const cl = c.length(); if (cl > 1e-3) P.kp[i].addScaledVector(c, kw / cl); }
         }
