@@ -159,7 +159,7 @@ const Net = {
   // --- 게스트: 받은 관절을 호스트 시각 기준으로 보간 ---
   // 스냅샷은 초당 30번 오고 도착 간격이 들쭉날쭉하다. 가장 최근 것 쪽으로 지수 평활하면 새 것이 올 때마다 속도가 꺾여
   // 관절 가속이 실제보다 40% 컸다(모의 시험). 보낸 시각(ht)으로 줄 세워, 지금보다 조금(D) 이전 시각을 Catmull-Rom으로 보간한다.
-  // D는 늦게 오거나 사라지는 만큼 스스로 늘고 준다(sW). 다음 스냅샷이 아직 없으면 마지막 속도로 0.05초까지만 이어 간다
+  // D는 늦게 오거나 사라지는 만큼 스스로 늘고 준다(sW). 다음 스냅샷이 아직 없으면 마지막 속도로 이어 가다 서서히 멈춘다
   pushSnap(s) {
     if (typeof s.ht !== 'number' || !Array.isArray(s.F)) return;
     const now = performance.now() / 1000, ht = s.ht / 1000, sb = this.sb || (this.sb = []);
@@ -208,8 +208,9 @@ const Net = {
     if (k === 0) { const a = G(0); if (!a) return false; out.J = a.J; out.p = a.p; return true; }
     if (k >= sb.length) { // 다음 것이 아직 없다: 마지막 두 개의 속도로 조금만 이어 간다
       const b = sb[sb.length - 1], a = sb[sb.length - 2], B = b.F[i], A = a.F[i]; if (!B) return false; if (!A) { out.J = B.J; out.p = B.p; return true; }
-      const e = Math.min(rt - b.ht, .05) / Math.max(1e-3, b.ht - a.ht);
-      out.J = B.J.map((v, j) => v + (v - A.J[j]) * e); out.p = B.p && A.p ? [B.p[0] + (B.p[0] - A.p[0]) * e, B.p[1] + (B.p[1] - A.p[1]) * e] : B.p; return true;
+      // 몸(골반)은 0.15초, 팔다리는 몸에 대해 0.05초 몫까지만 이어 가며 서서히 멈춘다: 전에는 모두 0.05초 뒤에 딱 멈췄다(0.3초 막혔을 때 오차 301 → 276mm)
+      const h = rt - b.ht, iv = 1 / Math.max(1e-3, b.ht - a.ht), eb = .15 * (1 - Math.exp(-h / .15)) * iv, el = .05 * (1 - Math.exp(-h / .05)) * iv, vx = (B.J[0] - A.J[0]) * (eb - el), vz = (B.J[2] - A.J[2]) * (eb - el);
+      out.J = B.J.map((v, j) => v + (v - A.J[j]) * el + (j % 3 === 0 ? vx : j % 3 === 2 ? vz : 0)); out.p = B.p && A.p ? [B.p[0] + (B.p[0] - A.p[0]) * eb, B.p[1] + (B.p[1] - A.p[1]) * eb] : B.p; return true;
     }
     const s1 = sb[k - 1], s2 = sb[k], s0 = sb[Math.max(0, k - 2)], s3 = sb[Math.min(sb.length - 1, k + 1)];
     const P0 = s0.F[i], P1 = s1.F[i], P2 = s2.F[i], P3 = s3.F[i]; if (!P1 || !P2 || !P0 || !P3) return false;
