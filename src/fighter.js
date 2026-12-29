@@ -626,9 +626,21 @@ class Fighter {
       }
     }
     { const c = SCLIP[st.tgt === 'body' && d.limb === 'h' && SCLIP['b' + n] ? 'b' + n : n]; if (c) { st.clip = c; st.cmir = c.side !== s; st.chs = this.cg && this.cg.st && !this.cg.kick && this.cg.li === st.li ? CHS : 1; /* 같은 손을 이어 칠 때 */ const o = this.opp; st.cn = d.path === 'front' && !d.jump ? sstep((Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z) - CN0) / .25) : 1; } } // 모캡 타격 동작(mocap.js SCLIP)
+    if (d.limb === 'h' && !d.s360 && !d.fly && this.state === 'stand') this.stepIn(st);
     this.aimAt(st, this.opp);
     this.stam -= d.stam; this.stats.thr++; this.g.rs(this).thr++; this.unans = Math.max(0, this.unans - .5);
     SFX.whoosh(d.limb === 'f' ? 1 : .4);
+  }
+  // 걸으며 치는 펀치: 가는 쪽 발(들어가면 앞발, 물러나면 뒷발)이 딛는 때를 주먹이 맞는 때에 맞춘다.
+  //   전에는 걸음과 펀치가 따로라 발이 맞기 0.1초 전~맞고 0.17초 뒤 아무 때나 닿았다. A는 몸이 앞서 갈 몫(초): 0.2로 하면 들어갈 때 몸이 앞발 위에 올라타 다리가 벌어지지 않았다
+  stepIn(st) {
+    const fw = fwdV(this.yaw, _f1), v = this.vel.x * fw.x + this.vel.z * fw.z, li = (this.stance > 0) === (v > 0) ? 0 : 1, f = this.ft[li], o = this.ft[1 - li], T = st.st * (st.d.path === 'str' ? st.d.lead ? .75 : .88 : 1.05), A = v > 0 ? .26 : .2;
+    if (Math.abs(v) < .6 || f.air || o.air) return;
+    if (f.t < 1) { f.d *= clamp(T / ((1 - f.t) * f.d), .8, 1.7); f.hd = Math.max(f.hd || 0, A - T); return; }
+    if (o.t < .5) return; // 다른 발이 막 떴으면 두 발이 다 뜨지 않게 그대로 둔다
+    const [lx, lz] = this.footLocal(li); fl(this.pos.x + this.vel.x * A, this.pos.z + this.vel.z * A, this.yaw, lx, .07, lz, _f3); this.uncross(li, lx, _f3);
+    const L = Math.hypot(_f3.x - f.p.x, _f3.z - f.p.z); if (L < .12) return;
+    f.a.copy(f.p); f.b.copy(_f3); f.t = 0; f.air = false; f.d = Math.max(.09, T, L / 3.7); f.hd = Math.max(0, A - f.d);
   }
   aimAt(st, o) {
     const oj = o.J;

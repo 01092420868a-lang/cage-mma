@@ -14,6 +14,7 @@
 | 기본 자세(서 있는 각도) | v0.12.337에서 고침 |
 | 맞는 반응·막는 반응 | v0.12.344에서 막는 반응, .353에서 훅 맞는 반응의 방향을 고침 |
 | 스텝 | 자료와 맞아 그대로 (v0.12.342에서 확인) |
+| 걸으며 치는 펀치 | v0.12.354에서 발이 딛는 때를 맞춤 |
 | 회피·가드 | v0.12.345에서 옆으로 피하기(슬립)와 숙일 때 손 높이를 고침, 숙이기·젖히기는 자료와 맞아 그대로 |
 | 손 자리·하이 가드·걸을 때 골반 | v0.12.350에서 고침 |
 | 막은 팔이 밀리는 동작·옆걸음 골반 | v0.12.351에서 고침 |
@@ -280,3 +281,10 @@
 - 자료(검색 발췌): 펀치를 흘릴 때는 머리와 몸을 주먹이 가는 방향으로 같이 움직인다. 그러면 충격이 덜하다. ([Dynamic Striking](https://dynamicstriking.com/blogs/news/why-it-is-advantageous-to-roll-with-the-punches), [Kickboxing Curriculum](https://kickboxingcurriculum.blogspot.com/2025/11/miscellaneous-defense.html)) 올림픽 선수들의 펀치는 평균 초속 9.1m, 3427N이었다. ([Walilko 2005](https://pubmed.ncbi.nlm.nih.gov/16183766/))
 - 바꾼 것: 상체와 머리가 주먹 쪽으로 기울던 것을 주먹이 가는 쪽으로 밀리게 했다.
 - 추정: 기우는 각도(11~20°)와 머리가 밀리는 거리(15~17cm). 맞은 사람의 상체 각도를 잰 자료는 찾지 못했다.
+
+## 걸으며 치는 펀치 (v0.12.354)
+
+- 자료(검색 발췌): 앞발을 5cm쯤 내딛고 뒷발이 바로 따라가며, 발이 바닥에 닿을 때 잽이 상대에게 닿는다. ([FightCamp](https://blog.joinfightcamp.com/training/beginner-drills-for-enhancing-your-boxing-footwork/)) 물러나는 잽은 뒷발을 뒤로 디디면서 치고, 손을 거두며 앞발을 거둔다. ([ExpertBoxing](https://expertboxing.com/5-types-of-jabs))
+- 딛고 나서 뒷발로 미는 것이 먼저라는 의견도 있다(복싱 포럼 글). 여기서는 코치 글을 따랐다.
+- 바꾼 것: 가는 쪽 발이 딛는 때를 주먹이 맞는 때에 맞췄다.
+- 추정: 앞발이 골반보다 앞에 놓이는 거리(크로스 22cm, 잽 34cm)와 크로스·훅의 시점. 잽 말고는 시점을 적은 자료를 찾지 못했다.
