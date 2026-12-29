@@ -1327,6 +1327,8 @@ class Fighter {
     if (st && st.clip) this.clipArms(P, st, cq, che, this.cpB, (st.d.limb === 'f' ? st.cwa * CLK : st.cw * CLA) * (st.clip.a ?? 1), st.d.limb === 'f', st.li);
     if (st) this.strikePose(P, duck);
     if (st && st.clip) this.clipLimb(P, st);
+    // 철망 앞에서 차거나 스프롤로 다리를 뻗으면 발이 철망을 29cm까지 뚫고 나갔다: 손발 목표를 철망 안쪽에 묶는다(링 로프는 다리가 지나갈 수 있어 그대로 둔다)
+    if (ARENA_N === OCT) for (let i = 0; i < 2; i++) { arenaClamp(P.f[i], .14); arenaClamp(P.h[i], .07); }
   }
   // ---- 모캡 타격 동작 ----
   // 클립 동작이 끝까지 가지 못하고 끊기면(맞거나 다음 타격으로 이을 때) 마지막 클립 자세를 GHT초에 걸쳐 스탠스(또는 다음 타격)로 푼다.
@@ -2093,11 +2095,14 @@ class Fighter {
     // 서서 차는 킥은 무릎이 실제로 이보다 빨리 가속하므로 건드리지 않는다. 끊긴 킥 다리가 공중 스텝으로 내려오는 동안과 디딘 뒤 0.2초는 그 다리에도 건다:
     // 관성 보간 뒤 다리를 다시 맞출 때 고관절 범위가 무릎을 아래로 돌려 두다가 풀리는 프레임에 무릎이 0.7m 뒤집혔다. 그래서 관성 보간 다음에 둔다
     { const kd = this.kdp || (this.kdp = [new V3(), new V3()]), on = this.kdOk && (this.jb || this.state === 'grapple' || this.state === 'down' || this.state === 'ko');
-      const am = 250 * (dt || 1 / 60) * (dt || 1 / 60);
+      // 백 스핀 킥(과 끝난 뒤 0.3초)은 도는 중에 고관절 범위와 무릎 돌림 제한이 번갈아 걸려 찬 무릎이 7cm씩 튀었다: 더 낮은 한도로 묶는다
+      const bk = this.strike && this.strike.d.path === 'back' ? this.strike.li : -1, bt = this.bkT || (this.bkT = [0, 0]);
       for (let i = 0; i < 2; i++) {
+        bt[i] = i === bk ? .3 : this.state === 'stand' ? Math.max(0, bt[i] - (dt || 1 / 60)) : 0;
+        const bo = bt[i] > 0 && this.kdOk && !this.jb, am = (bo ? 120 : 250) * (dt || 1 / 60) * (dt || 1 / 60);
         const K = this.J[KN_IDX[i]], Kp = this.Jp[KN_IDX[i]], H = this.J[HIP_IDX[i]], Fo = this.J[FT_IDX[i]];
         const ka = this.kaT || (this.kaT = [0, 0]); ka[i] = this.ft[i].air && !this.strike ? .2 : Math.max(0, ka[i] - (dt || 1 / 60));
-        if (on || (ka[i] > 0 && !this.strike)) {
+        if (on || bo || (ka[i] > 0 && !this.strike)) {
           const e = _f1.subVectors(K, Kp).sub(kd[i]), el = e.length();
           if (el > am) {
             const want = _f2.copy(Kp).add(kd[i]).addScaledVector(e, am / el), u = _f3.subVectors(Fo, H), d = u.length();
