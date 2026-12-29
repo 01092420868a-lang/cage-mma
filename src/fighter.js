@@ -179,6 +179,7 @@ function jbArmRel(Jn, F, k, w) {
 const HK_REF = [.66, .2]; // 헤드킥 반사 가드 확률 [사람, CPU] (hkGuard)
 // 킥 디딤 무릎: 차는 발이 뜨는 동안 KLOAD(m)만큼 눌렀다가, 골반이 돌며 KEXT(m)만큼 펴고 선다.
 //   모캡 돌려차기는 68°까지 굽혔다가 맞는 순간 41°로 편다. 전에는 거꾸로 36°에서 58°로 점점 주저앉으며 찼다
+const ADL = .45; // 끊긴 킥 다리를 접어 들이는 길이(m)
 const SPIN_R = .1; // 백 피스트 회전을 붙이는 구간(비율)
 const ARM_MIN = .2; // 관성 보간 중이나 펀치 준비 중에 손이 어깨에 다가갈 수 있는 최소 거리(m)
 const KLOAD = .07, KEXT = .085;
@@ -1019,7 +1020,7 @@ class Fighter {
       if (f.t < 1) {
         // 떠 있는 발도 디딜 자리를 다시 잡는다: 몸이 방향을 바꾸거나 멈추면 새 속도로 내려앉을 때의 자리 쪽으로 목표를 옮긴다(초속 최대 5m, 끝으로 갈수록 덜).
         //   전에는 떠날 때 정한 옛 자리에 내려앉아 급히 좌우를 바꾸면 발이 몸에서 0.78m까지 뒤처졌고, 다음 걸음이 한 번에 1.24m를 뛰었다
-        if (!f.air && f.a.y < .1 && this.state === 'stand') {
+        if ((f.air || f.a.y < .1) && this.state === 'stand') { // 끊긴 킥의 공중 발도: 전에는 끊긴 순간의 자리에 내려와 몸이 밀리면 스탠스에서 21~29cm 어긋나 딛고 바로 한 걸음 더 갔다
           const [lx, lz] = this.footLocal(i), tl = (1 - f.t) * f.d + (spd > .3 ? (f.hd || 0) : 0); fl(this.pos.x + vx * tl, this.pos.z + vz * tl, yaw, lx, .07, lz, _f3); this.uncross(i, lx, _f3);
           const dx = _f3.x - f.b.x, dz = _f3.z - f.b.z, L = Math.hypot(dx, dz), m = 5 * dt * (1 - f.t); if (L > .02) { const k = Math.min(1, m / L); f.b.x += dx * k; f.b.z += dz * k; }
         }
@@ -1027,7 +1028,8 @@ class Fighter {
         // 끊긴 킥의 발은 몸 앞에서 무릎을 접어 아래로 내린 뒤 디딜 자리로 간다(골반 앞 45cm, 바닥 쪽 조절점을 지나는 곡선).
         //   전에는 머리 높이에서 뒤쪽 디딜 자리까지 곧장 내려와 골반 24cm 옆을 스치며 무릎이 몸 뒤로 뒤집혔다(헤드킥이 끊긴 뒤 크로스를 치면 0.32 튐)
         if (f.air && f.a.y > .35) { const w = 2 * sstep(f.t) * (1 - sstep(f.t)) * clamp((f.a.y - .35) / .4, 0, 1), H = this.J[HIP_IDX[i]]; f.p.x += (H.x + f.u.x * .45 - (f.a.x + f.b.x) / 2) * w; f.p.z += (H.z + f.u.z * .45 - (f.a.z + f.b.z) / 2) * w; f.p.y += (-.15 - (f.a.y + f.b.y) / 2) * w; }
-        if (f.air) { f.te += dt; f.p.addScaledVector(f.v0, .035 * (2 - (2 + f.te / .035) * Math.exp(-f.te / .035)) * (1 - sstep(f.t))); if (f.p.y < .07) f.p.y = .07; { const H = this.J[HIP_IDX[i]], w = _f3.subVectors(f.p, H), L = w.length(); if (L > .78) f.p.copy(H).addScaledVector(w, (.78 + .14 * (1 - Math.exp((.78 - L) / .14))) / L); } /* 다리가 다 펴지기 전에 부드럽게 멈춘다 */ if (f.t >= 1) f.air = false; }
+        // 끊긴 킥은 무릎을 접어 들인 뒤 내려놓는다: 전에는 관성으로 다리를 0.15초 넘게 편 채 떠 있다가 내려왔다. 스텝의 40%까지 엉덩이-발 거리의 한계를 ADL로 줄였다가 50%부터 푼다
+        if (f.air) { f.te += dt; f.p.addScaledVector(f.v0, .035 * (2 - (2 + f.te / .035) * Math.exp(-f.te / .035)) * (1 - sstep(f.t))); if (f.p.y < .07) f.p.y = .07; { const H = this.J[HIP_IDX[i]], w = _f3.subVectors(f.p, H), L = w.length(); const R = lerp(.78, ADL, sstep(f.t / .4) * (1 - sstep((f.t - .5) / .4))); if (L > R) f.p.copy(H).addScaledVector(w, (R + .14 * (1 - Math.exp((R - L) / .14))) / L); } /* 다리가 다 펴지기 전에 부드럽게 멈춘다 */ if (f.t >= 1) f.air = false; }
         if (f.a.y > .12 && f.u) { const H = this.J[HIP_IDX[i]], w = _f3.subVectors(f.p, H), c = w.lengthSq() - .32 * .32; if (c < 0) { const b = w.dot(f.u); f.p.addScaledVector(f.u, -b + Math.sqrt(b * b - c)); } }
         continue;
       }
