@@ -191,6 +191,8 @@ const BSKR = .75, BSKU = .25, BSKD = 1.6, BSKM = .4, BSKQ = .6;
 const BSKW = .5, BSKX = .5, BSKF = .3, BSKA = .35, BSKV = .5, BSKL = .5, BSKN = .43;
 //   접는 자리(골반 아래로, 앞으로 m): 차기 전, 거둘 때
 const BSKc = .32, BSKz = .2, BSKC = .48, BSKZ = .05;
+// 스피닝 백 피스트: 먼저 도는 고개(rad)와 다 도는 때(준비 비율), 두 발 최소 간격(m)과 부드럽기
+const SBFH = 1.6, SBFU = .7, SBFG = .33, SBFW = .09;
 const _bk1 = new V3(), _bk2 = new V3();
 function kickLoad(st) { return st.ph === 0 ? Math.sin(PI * clamp(st.t / st.st / .7, 0, 1)) ** 2 : 0; }
 class Fighter {
@@ -313,6 +315,7 @@ class Fighter {
       //   마주 들어오던 상대 몸통에 머리가 6cm 파고들었다(CPU 킥복싱 3판 중 2판). 축을 가운데(50%)까지 옮기면 감는 손의 팔꿈치가 0.18m 튀었다
       const L = this.ft[this.stance > 0 ? 0 : 1], R = this.ft[this.stance > 0 ? 1 : 0], c = Math.cos(dy), sn = Math.sin(dy);
       const pc = sp.pc || (sp.pc = [L.p.x + (this.pos.x - L.p.x) * .3, L.p.z + (this.pos.z - L.p.z) * .3]), px = pc[0], pz = pc[1];
+      if (sp.ro) R.p.sub(sp.ro);
       for (const q of [this.pos, R.p, L.p]) { const x = q.x - px, z = q.z - pz; q.x = px + x * c + z * sn; q.z = pz - x * sn + z * c; }
       // 백 피스트: 뒷발은 바닥을 끌지 않고 들어서 돌려 딛는다(도는 동안 9cm, 돌아올 때 5cm). 앞발은 축이라 그대로 붙어 있다
       if (sp.d.s360 !== .5) R.p.y = .07 + (T < T1 ? .09 * Math.sin(PI * T / T1) ** 2 : .05 * Math.sin(PI * clamp((T - T1) / Math.max(.05, sp.rc * .8), 0, 1)) ** 2);
@@ -320,6 +323,8 @@ class Fighter {
       //   몸은 위에서처럼 돌므로 반 바퀴에서 몸 중심이 앞꿈치 바로 위에 온다. 도는 빠르기에 맞춰 뒤꿈치를 든다(발목 PVL)
       { const fy = y => fwdV(y - this.stance * .25, _pvb); if (!sp.pb) sp.pb = L.p.clone().addScaledVector(fy(this.yaw - dy), PVB); L.p.copy(sp.pb).addScaledVector(fy(this.yaw), -PVB); }
       this.pvh = lerp(this.pvh || 0, PVL * clamp(Math.abs(dy) / dt / 9, 0, 1), kexp(25, dt)); L.p.y = .07 + this.pvh;
+      // 백 피스트: 축발은 제자리인데 몸과 뒷발은 앞으로 돌아 나가, 치는 순간 두 발이 0.6m에서 0.23m로 모여 다리가 꼬여 보였다. 뒷발을 축발에서 SBFG m쯤 떨어뜨려 딛는다(더 벌리면 뒷발이 튄다)
+      if (sp.d.s360 !== .5) { const o = sp.ro || (sp.ro = new V3()); o.subVectors(R.p, L.p).setY(0); const l = Math.max(.01, o.length()); o.multiplyScalar(SBFW * Math.log(1 + Math.exp((SBFG - l) / SBFW)) * sstep(clamp(T / .12, 0, 1)) / l); R.p.add(o); }
       // 무릎 방향의 기억(swm·swv)은 월드 기준이라 몸이 도는 만큼 뒤처져, 도는 내내 디딤 무릎이 발끝보다 40° 넘게 바깥을 봤다.
       //   몸이 돈 만큼 디딤다리의 기억과 방향도 같이 돌린다. 발끝은 그대로 둔다(같이 돌리면 앞꿈치가 바닥을 더 쓸었다)
       { const i = this.stance > 0 ? 0 : 1; for (const v of [this.pose.kp[i], this.pv.kp[i], this.swm.sw[2 + i], this.swv && this.swv[i]]) if (v) v.applyAxisAngle(UPV, dy); }
@@ -482,7 +487,7 @@ class Fighter {
     // 새 타격은 실제 손 위치에서 출발해 스스로 이어진다: 앞 타격이 끊겨 걸어 둔 관성 보간을 끈다(남겨 두면 뻗는 손을 끌어당겨 팔꿈치가 0.38m 튀었다)
     // 단 치지 않는 팔에 걸린 것은 남긴다: 이어 치던 펀치가 끊긴 바로 다음 발을 차면 보간이 한 프레임에 사라져 팔꿈치가 0.31 튀었다
     { const li = d.limb === 'h' ? ((d.lead ? this.stance : -this.stance) > 0 ? 0 : 1) : -1, on = this.inNew || this.inE < this.inD;
-      if (on && li >= 0 && this.inArm < 0) this.inArm = 1 - li; else if (!on || this.inArm === li) { this.inNew = false; this.inE = this.inD = 0; } }
+      if (on && li >= 0 && this.inArm < 0) this.inArm = 1 - li; else if (!on || li >= 0 && this.inArm === li) { this.inNew = false; this.inE = this.inD = 0; } } // 킥은 끄지 않는다: 끊긴 킥 뒤에 바로 차면 두 팔의 보간이 한 프레임에 사라져 손이 0.12~0.19 튀었다
     let re = 0;
     // 펀치를 회수하는 도중(팔꿈치 초속 10m)에 펀치를 이어 치면 새 타격이 지금 손 위치에서 속도 0으로 출발해 팔꿈치가 한 프레임에 멈췄다(0.18 튐).
     // 이때는 팔에 관성 보간을 새로 건다: 지난 속도로 조금 더 가다가 0.26초 안에 새 궤적으로 붙는다
@@ -1377,11 +1382,11 @@ class Fighter {
   // 걷던 발로 바로 찰 때, 떠 있던 발의 속도(vs)를 KVT초에 걸쳐 줄이며 킥 궤적에 얹는다.
   //   발을 끄는 스프링은 움직이는 목표보다 2/w초만큼 뒤처지므로 그 60%(앞발 하이킥은 30%)를 미리 더한다: 안 더하면 첫 프레임에 발 속도가 반으로 뚝 떨어졌다
   // 백 스핀 킥의 가슴 비틀기와 고개(몸 방향 기준 rad). 태권도 뒤차기처럼 어깨와 고개가 골반보다 먼저 돌아 다리가 나가기 전에 어깨 너머로 상대를 보고,
-  //   거둘 때는 몸이 마저 도는 동안 상대를 계속 본다(남은 각만큼만 돌린다)
+  //   거둘 때는 몸이 마저 도는 동안 상대를 계속 본다(남은 각만큼만 돌린다). 고개는 스피닝 백 피스트도 같이 쓴다
   bskTw(st) { return st && st.d.path === 'back' ? st.s * BSKT * sstep(clamp(st.t / st.st / .5, 0, 1)) * (st.ph < 2 ? 1 : 1 - sstep(clamp((st.r - BSKU) / (.85 - BSKU), 0, 1))) : 0; }
   bskHd(st) {
-    if (!(st && st.d.path === 'back')) return 0;
-    const L = Math.max(0, TAU - (st.ya || 0)), h = BSKH * sstep(clamp((st.t / st.st - .08) / .5, 0, 1)), w = .5, q = clamp(.5 + .5 * (L - h) / w, 0, 1);
+    if (!(st && st.d.s360)) return 0;
+    const b = st.d.path === 'back', L = Math.max(0, TAU - (st.ya || 0)), h = (b ? BSKH : SBFH) * sstep(clamp((st.t / st.st - .08) / (b ? .5 : SBFU), 0, 1)), w = .5, q = clamp(.5 + .5 * (L - h) / w, 0, 1);
     return st.s * Math.max(0, lerp(L, h, q) - w * q * (1 - q));
   }
   // 백 스핀 킥 발 경로: 무릎을 몸 앞으로 접어 올렸다가(C) 뒤꿈치를 목표까지 곧게 밀고, 같은 선으로 다시 접어 들인 뒤 스탠스 자리(G)에 내려놓는다
