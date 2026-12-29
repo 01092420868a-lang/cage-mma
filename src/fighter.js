@@ -1659,11 +1659,11 @@ class Fighter {
         const wo = sstep(st.opn), dn = Math.min(1, st.kx);
         for (let j = 0; j < 2; j++) {
           _fc.copy(ch).addScaledVector(fw, .34).addScaledVector(lf, (j ? -1 : 1) * .13); _fc.y += .1 - .2 * dn;
-          if (j === i) { _fc2.copy(ch).addScaledVector(fw, .16 - .34 * dn).addScaledVector(lf, s * .36); _fc2.y -= .46; }
+          if (j === i) { _fc2.copy(ch).addScaledVector(fw, .16 - .46 * dn).addScaledVector(lf, s * lerp(.36, .3, dn)); _fc2.y -= lerp(.46, .6, dn); }
           else { _fc2.copy(ch).addScaledVector(fw, .2).addScaledVector(lf, -s * .05); _fc2.y += .16; }
           P.h[j].lerp(_fc.lerp(_fc2, wo), lerp(.7, j === i ? .8 : .85, wo) * ka);
         }
-        P.ep[i].lerp(flDir(yaw, s * .7, 0, -1, _fc), ka * wo); // 떨어져서 찰 때는 팔이 거의 아래로 펴지므로 팔꿈치는 바깥·뒤를 향하게 잡아 둔다(기본 방향인 아래와 겹치면 팔꿈치가 뒤집혔다)
+        P.ep[i].lerp(flDir(yaw, s * .7, 0, -1, _fc), ka * wo); // 손은 엉덩이 뒤까지 내려 뻗는다: 덜 내리면 팔이 접힌 채 팔꿈치만 날개처럼 옆으로 들렸다. 떨어져서 찰 때는 팔이 거의 아래로 펴지므로 팔꿈치는 바깥·뒤를 향하게 잡아 둔다(기본 방향인 아래와 겹치면 팔꿈치가 뒤집혔다)
       }
       if (st.ph === 2) P.kp[i].normalize().lerp(kpb, sstep(clamp(st.r / .65, 0, 1))); // 아래 킥들처럼 거두며 무릎을 스탠스 방향으로 돌린다
     } else {

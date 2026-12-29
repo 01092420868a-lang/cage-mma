@@ -14,7 +14,7 @@
 // 니킥은 체중을 실어 밀어 올리는 기술이라 미들킥에 가깝게 13. 니킥 힘을 직접 잰 논문은 찾지 못해 이 값은 추정이다
 const STR = {
   jab:   { n: '잽', limb: 'h', lead: 1, path: 'str', tgt: 'head', st: .16, ac: .07, rc: .17, dmg: 4, stam: 2.5, stun: 3, lunge: 0.27, pivot: .17, twist: .3, lean: .1, over: .09 },
-  cross: { n: '크로스', limb: 'h', lead: 0, path: 'str', tgt: 'head', st: .17, ac: .08, rc: .22, dmg: 8, stam: 4.5, stun: 8, lunge: 0.22, pivot: .5, twist: .38, lean: .15, over: .09, chain: 1 },
+  cross: { n: '크로스', limb: 'h', lead: 0, path: 'str', tgt: 'head', st: .17, ac: .08, rc: .26, dmg: 8, stam: 4.5, stun: 8, lunge: 0.22, pivot: .5, twist: .38, lean: .15, over: .09, chain: 1 },
   lhook: { n: '리드 훅', limb: 'h', lead: 1, path: 'hook', tgt: 'head', st: .19, ac: .08, rc: .27, dmg: 9, stam: 5.5, stun: 10, lunge: 0.2, pivot: .65, cht: .9, lean: .05, over: .06 }, // pivot: 골반 회전(전에는 0, 상체 비틀기 twist만 .5)
   rhook: { n: '리어 훅', limb: 'h', lead: 0, path: 'hook', tgt: 'head', st: .23, ac: .08, rc: .3, dmg: 11, stam: 6.5, stun: 12, lunge: 0.24, pivot: .65, cht: 1.05, lean: .05, over: .06 }, // 전에는 twist .7만
   lupp:  { n: '리드 어퍼', limb: 'h', lead: 1, path: 'upp', tgt: 'head', st: .19, ac: .08, rc: .27, dmg: 8, stam: 5, stun: 10, lunge: 0.1, pivot: .45, cht: .6, lean: -.05, drop: .06, over: .07 }, // 전에는 twist .3만
@@ -28,7 +28,7 @@ const STR = {
   //   lock 맞은 쪽이 잠깐 굳는 시간(초)
   obliq: { n: '오블리크 킥', limb: 'f', lead: 1, path: 'obl', tgt: 'knee', st: .24, ac: .08, rc: .22, dmg: 3.5, stam: 3.5, push: 1.6, lunge: 0.05, pivot: .22, roll: 0, turn: .35, arm: .2, bk: .1, ch: .38, rise: 0, hwin: .6, kw: 180, lock: .35 },
   // 니킥: 뒷다리 무릎을 골반으로 밀어 올린다(어깨는 살짝 뒤, 골반은 앞). 상대가 숙이거나 태클로 들어오면 머리를 노리고, 태클 카운터는 크게 들어간다
-  rknee: { n: '니킥', limb: 'f', lead: 0, path: 'knee', tgt: 'body', st: .26, ac: .09, rc: .3, dmg: 13, stam: 6.5, stun: 17, push: 1.2, lunge: 0.24, pivot: .25, roll: 0, turn: .3, arm: 0, bk: .12, ch: .6, rise: .6, hwin: .65, kw: 150 },
+  rknee: { n: '니킥', limb: 'f', lead: 0, path: 'knee', tgt: 'body', st: .26, ac: .09, rc: .3, dmg: 13, stam: 6.5, stun: 17, push: 1.2, lunge: 0.24, pivot: .25, roll: 0, turn: .3, arm: 0, bk: .35, ch: .6, rise: .9, hwin: .65, kw: 150 },
   rhead: { n: '헤드킥', limb: 'f', lead: 0, path: 'kick', tgt: 'head', st: .42, ac: .1, rc: .42, dmg: 17, stam: 12, stun: 30, pivot: 1.6, roll: .58, lunge: 0.22, turn: 2.0, arm: 1, bk: .26, ch: .72, rise: 1, hwin: .93, stepx: .09, stepz: .15 },
   // ---- 킥복싱 전용(LT 자리: 킥복싱엔 잡기가 없다) ----
   // 슈퍼맨 펀치: 뒷발로 바닥을 차며 몸을 앞으로 던져 크로스를 꽂는다. 멀리서 들어오고 크지만 빗나가면 몸이 쏠린다
@@ -47,7 +47,7 @@ const STR = {
   // 점프 앞차기: 앞무릎을 먼저 차올리며 뛰어 공중에서 뒷발로 얼굴을 앞차기한다(Mixamo Kicking 클립). 크고 느려서 빗나가면 비어 있다
   fkick: { n: '점프 앞차기', kb: 1, jump: 1, limb: 'f', lead: 0, path: 'front', tgt: 'head', fly: .3, st: .46, ac: .1, rc: .42, dmg: 14, stam: 10, stun: 20, push: 2, lunge: .08, ko: 1.6, pivot: .5, roll: .1, twist: -.2, turn: .2, arm: .3, bk: .15, ch: .7, rise: .5, hwin: .9 },
   // 플라잉 니: 뛰어들며 뒷무릎을 올려 친다. 니킥보다 멀리서 들어가고 세다
-  fknee: { n: '플라잉 니', kb: 1, limb: 'f', lead: 0, path: 'knee', tgt: 'body', fly: .3, st: .32, ac: .09, rc: .34, dmg: 16, stam: 9, stun: 22, push: 1.5, lunge: 0.42, pivot: .25, roll: 0, turn: .3, arm: 0, bk: .1, ch: .7, rise: 1, hwin: .7, kw: 150 },
+  fknee: { n: '플라잉 니', kb: 1, limb: 'f', lead: 0, path: 'knee', tgt: 'body', fly: .3, st: .32, ac: .09, rc: .34, dmg: 16, stam: 9, stun: 22, push: 1.5, lunge: 0.42, pivot: .25, roll: 0, turn: .3, arm: 0, bk: .26, ch: .7, rise: 1, hwin: .7, kw: 150 },
 };
 for (const k in STR) STR[k].key = k;
 
