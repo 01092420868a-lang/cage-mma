@@ -190,6 +190,10 @@ const _kpb = new V3();
 const SPIN_R = .1; // 백 피스트 회전을 붙이는 구간(비율)
 const ARM_MIN = .2; // 관성 보간 중이나 펀치 준비 중에 손이 어깨에 다가갈 수 있는 최소 거리(m)
 const KLOAD = .07, KEXT = .085;
+// 골반이 도는 만큼 골반을 더 올려 디딤다리를 편다(m): KUP 모든 킥, KUC 골반 높이를 클립에서 가져오는 킥에 더.
+//   모캡은 맞는 순간 디딤 무릎이 19~45°인데 게임은 40~60° 굽힌 채 끝까지 버텨 주저앉아 차는 것 같았다
+const KUP = .03, KUC = .06;
+const TPF = .5; // 앞발 팁킥 디딤발이 클립 발끝 방향을 따르는 비율: 다 따르면 바깥으로 82°까지 돌아갔다
 // 백 스핀 킥(태권도 뒤차기 순서: 돌며 무릎 접기 → 어깨 너머로 보기 → 뒤꿈치를 곧게 밀기 → 같은 선으로 다시 접기 → 마저 돌아 딛기)
 //   자세: 숙이기 시작(준비 비율), 풀기 시작·끝(회수 비율), 골반 숙임, 가슴을 도로 세우는 양, 가슴 비틀기, 고개 돌림(rad), 팔꿈치 내림
 const BSK0 = .35, BSK2 = .2, BSK3 = .8, BSKP = 1.05, BSKS = .3, BSKT = .65, BSKH = 2.2, BSKE = 1.5;
@@ -1142,7 +1146,7 @@ class Fighter {
       // 바디 펀치: 실제처럼 무릎을 굽혀 높이를 낮추고(0.1m) 상체를 조금 숙여 친다. 허리를 세운 채 팔만 내리면 어깨에서 손이 아래로 꺾여 보였다
       if (d.limb === 'h' && st.tgt === 'body') { drop += .1 * e; leanF += .06 * e; }
       // 킥은 골반 회전·기울임을 발보다 먼저 kr로 몰고, 높이 찰수록 상체를 뒤로 젖히고 디딤발 앞꿈치로 올라선다
-      if (d.limb === 'f') { kick = st; const k = st.kr, k1 = Math.min(1, k); pivot = -st.s * (d.pivot || 0) * k; roll = st.s * (d.roll || 0) * k1; leanF -= (d.bk || 0) * k1; drop -= KEXT * (st.tgt === 'calf' ? .4 : st.tgt === 'knee' ? 0 : lerp(.4, 1, d.rise || 0)) * k1 - KLOAD * lerp(.5, 1, d.rise || 0) * kickLoad(st);
+      if (d.limb === 'f') { kick = st; const k = st.kr, k1 = Math.min(1, k); pivot = -st.s * (d.pivot || 0) * k; roll = st.s * (d.roll || 0) * k1; leanF -= (d.bk || 0) * k1; drop -= (KEXT * (st.tgt === 'calf' ? .4 : st.tgt === 'knee' ? 0 : lerp(.4, 1, d.rise || 0)) + KUP) * k1 - KLOAD * lerp(.5, 1, d.rise || 0) * kickLoad(st);
         // 미들·하이킥: 가슴이 골반보다 먼저 돌았다가 맞는 순간 반대로 감긴다(모캡 rkTwist). 전에는 골반·가슴이 한 덩어리로 돌아 몸을 던져 차는 느낌이 없었다
         if (d.path === 'kick' && d.turn > 1.3) { hrk = 1; twist = -st.s * .8 * rkTwist(st); } }
       // 체중 이동(lunge)과 골반 회전은 골반 단계(kp), 어깨 비틀기·숙임은 어깨 단계(ks)를 따른다
@@ -1477,7 +1481,7 @@ class Fighter {
     st.cwa = w0 * (1 - (st.d.limb === 'f' ? 1 - CWA : 1) * ro);
     const y0 = P.pel.y + drop;
     if (st.d.limb === 'h') P.pel.y += wb * (drop + c.y - (st.cy0 ?? (st.cy0 = clipSample(st.clip.k, st.clip.f[0], st.cmir, mkClipPose()).y)));
-    else P.pel.y += wb * (Math.min(c.y, st.clip.air ? 9 : 1.02) - P.pel.y);
+    else P.pel.y += wb * (Math.min(c.y, st.clip.air ? 9 : 1.02) + (st.clip.air ? 0 : KUC * Math.min(1, st.kr)) - P.pel.y);
     const g = this.cg || (this.cg = mkClipPose()); g.pq.copy(c.pq); g.cq.copy(c.cq); g.y = P.pel.y - y0; g.w = w; g.wa = st.cwa; g.wb = wb; g.kick = st.d.limb === 'f'; g.li = st.li; g.st = st; g.t = 0; g.hq.copy(c.hq);
     for (let i = 0; i < 2; i++) for (const k of ['h', 'ep', 'kp', 'td']) g[k][i].copy(c[k][i]);
     // 차고 거두던 중이었으면 이어질 클립 프레임을 기억한다(clipGhost)
@@ -1496,7 +1500,7 @@ class Fighter {
     if (kick && !(st && c === this.cg)) { const i = 1 - li, w = wk, yq = qYaw(this.yaw, _cl3);
       if (st && st.clip.air) { _cv1.copy(c.f[i]).applyQuaternion(yq).add(this.J[HIP_IDX[i]]); if (_cv1.y < .07) _cv1.y = .07; P.f[i].lerp(_cv1, w); } // 뛰어 차는 기술은 디딤발도 뜬다
       // 돌려차기의 디딤발은 클립을 따르지 않는다: 클립 배우는 디딤발을 거의 돌리지 않아, 뒤꿈치가 상대 쪽으로 돌아야 할 때 발끝이 상대를 보고 있었다
-      const wf = w * (st && st.d.path === 'kick' ? 1 - SFK : 1);
+      const wf = w * (st && st.d.path === 'kick' ? 1 - SFK : st && st.d.path === 'front' && st.d.lead ? TPF : 1);
       P.td[i].normalize().lerp(_cv1.copy(c.td[i]).applyQuaternion(yq), wf); P.kp[i].normalize().lerp(_cv1.copy(c.kp[i]).applyQuaternion(yq), wf);
       // 디딤다리 무릎은 발끝 쪽으로 KTA 넘게 틀어지지 않게 한다: 다리가 거의 펴진 클립에서는 무릎 방향이 부정확해, 뒷발 앞차기는 무릎이 안쪽·발끝이 바깥쪽으로 77° 어긋나 있었다
       const k = P.kp[i], td = P.td[i], hk = Math.hypot(k.x, k.z), ht = Math.hypot(td.x, td.z);
