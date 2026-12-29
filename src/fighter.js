@@ -579,7 +579,8 @@ class Fighter {
     // sin²이라 뛰는 순간·내려앉는 순간 속도가 0이다(관절이 튀지 않게). 높이는 몸 전체(골반·디딤발)에 같이 얹는다
     // 뛰는 동안 몸이 실제로 앞으로 날아간다(맞는 순간까지 최대 0.45m, 발 사이 0.86m보다는 붙지 않게). 전에는 제자리에서 차서 0.95m까지만 닿았는데
     // CPU는 1.25m에서 써서 헛발질만 했다
-    if (st.d.fly) { const u = clamp((st.t - .3 * st.st) / (.7 * st.st + st.ac + .5 * st.rc), 0, 1); st.hj = st.d.fly * Math.sin(PI * u) ** 2;
+    // 뛰는 높이는 포물선에 가깝게 오르내린다: sin²이면 꼭대기에서 중력의 3배 넘게 꺾여 휙 떴다 뚝 떨어졌다(플라잉 니)
+    if (st.d.fly) { const kj = st.d.limb === 'f', u = clamp((st.t - .3 * st.st) / (.7 * st.st + st.ac + (kj ? .7 : .5) * st.rc), 0, 1); st.hj = st.d.fly * Math.sin(PI * u) ** (kj ? 1.4 : 2);
       if (st.fD == null) { const o = this.opp; st.fD = o && st.d.limb === 'f' ? clamp(Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z) - (st.d.jump ? 1.15 : .86), st.d.jump ? -.35 : 0, .45) : 0; st.fU = 0; }
       const fu = sstep(clamp((st.t - .12 * st.st) / (.85 * st.st), 0, 1)), dfu = fu - st.fU; st.fU = fu;
       if (dfu > 0 && st.fD) { const fw = fwdV(this.yaw, _f1), mx = fw.x * st.fD * dfu, mz = fw.z * st.fD * dfu; this.pos.x += mx; this.pos.z += mz; for (const f of this.ft) { f.p.x += mx; f.p.z += mz; } } }

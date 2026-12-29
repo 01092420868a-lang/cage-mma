@@ -45,9 +45,9 @@ const STR = {
   // 백 스핀 킥: 앞발을 축으로 반 바퀴 돌아 등을 보인 채 뒷발 뒤꿈치로 몸통을 곧게 찌르고, 회수하며 나머지 반 바퀴를 돈다. 아주 세게 밀어내지만 느리다
   bsk:   { n: '백 스핀 킥', kb: 1, s360: .5, limb: 'f', lead: 0, path: 'back', tgt: 'body', st: .5, ac: .1, rc: .5, dmg: 15, stam: 9, stun: 16, push: 3.0, lunge: 0.08, lean: -.1, turn: 0, arm: .3, bk: .05, ch: .5, rise: .3, hwin: 1 },
   // 점프 앞차기: 앞무릎을 먼저 차올리며 뛰어 공중에서 뒷발로 얼굴을 앞차기한다(Mixamo Kicking 클립). 크고 느려서 빗나가면 비어 있다
-  fkick: { n: '점프 앞차기', kb: 1, jump: 1, limb: 'f', lead: 0, path: 'front', tgt: 'head', fly: .3, st: .46, ac: .1, rc: .42, dmg: 14, stam: 10, stun: 20, push: 2, lunge: .08, ko: 1.6, pivot: .5, roll: .1, twist: -.2, turn: .2, arm: .3, bk: .15, ch: .7, rise: .5, hwin: .9 },
+  fkick: { n: '점프 앞차기', kb: 1, jump: 1, limb: 'f', lead: 0, path: 'front', tgt: 'head', fly: .3, st: .52, ac: .1, rc: .46, dmg: 14, stam: 10, stun: 20, push: 2, lunge: .08, ko: 1.6, pivot: .5, roll: .1, twist: -.2, turn: .2, arm: .3, bk: .15, ch: .7, rise: .5, hwin: .9 },
   // 플라잉 니: 뛰어들며 뒷무릎을 올려 친다. 니킥보다 멀리서 들어가고 세다
-  fknee: { n: '플라잉 니', kb: 1, limb: 'f', lead: 0, path: 'knee', tgt: 'body', fly: .3, st: .32, ac: .09, rc: .34, dmg: 16, stam: 9, stun: 22, push: 1.5, lunge: 0.42, pivot: .25, roll: 0, turn: .3, arm: 0, bk: .26, ch: .7, rise: 1, hwin: .7, kw: 150 },
+  fknee: { n: '플라잉 니', kb: 1, limb: 'f', lead: 0, path: 'knee', tgt: 'body', fly: .2, st: .32, ac: .09, rc: .34, dmg: 16, stam: 9, stun: 22, push: 1.5, lunge: 0.42, pivot: .25, roll: 0, turn: .3, arm: 0, bk: .26, ch: .7, rise: 1, hwin: .7, kw: 150 },
 };
 for (const k in STR) STR[k].key = k;
 

@@ -8,11 +8,11 @@
 | 카프킥 전체 동작 | v0.12.336에서 고침 |
 | 팁 킥·뒷발 팁킥·오블리크 킥 | v0.12.338에서 비교하고 디딤다리를 고침 |
 | 니킥·플라잉 니 | v0.12.339에서 고침 |
-| 점프 앞차기·백 스핀 킥·스피닝 백 피스트 | 아직 |
+| 점프 앞차기·백 스핀 킥·스피닝 백 피스트 | v0.12.342에서 점프 높이 곡선을 고침, 회전 기술은 자료와 맞아 그대로 |
 | 훅·어퍼·오버핸드 | v0.12.341에서 훅·어퍼를 고침, 오버핸드는 자료와 맞아 그대로 |
 | 잽·크로스·슈퍼맨 펀치 | 잽 준비 시간(v0.12.337), 크로스 거두기(v0.12.339)만 고침 |
 | 기본 자세(서 있는 각도) | v0.12.337에서 고침 |
-| 스텝 | 아직 |
+| 스텝 | 자료와 맞아 그대로 (v0.12.342에서 확인) |
 
 ## 돌려차기 디딤발
 
@@ -140,3 +140,28 @@
 - 어퍼: 손을 어깨 아래 17cm까지 떨어뜨렸고 1m 거리에서 팔꿈치가 132~140°까지 펴졌다. 덜 떨어뜨리고(11~13cm), 팔을 굽힌 채 몸이 더 들어가게 했다(113~122°).
 - 오버핸드: 머리가 옆으로 13cm 빠지고 몸이 7cm 낮아져 자료와 맞는다.
 - 앞손 훅의 최고 속도는 아직 6m/s 안팎으로 자료의 절반이다.
+
+## 스텝
+
+아래도 검색 결과의 발췌만 읽은 것이다.
+
+자료에 나온 것
+- 앞으로 갈 때는 앞발이 먼저, 뒤로 갈 때는 뒷발이 먼저 나가고 다른 발이 따라붙는다. 옆으로 갈 때는 가는 쪽 발이 먼저다. 발은 엇갈리지 않고 스탠스 폭을 지킨다. ([Art of Manliness](https://www.artofmanliness.com/health-fitness/fitness/boxing-basics-part-ii-stance-footwork/), [ExpertBoxing](https://expertboxing.com/basic-boxing-footwork-drills), [FightCamp](https://blog.joinfightcamp.com/training/beginner-footwork-basics-tutorial-for-boxing-kickboxing/))
+- 무에타이는 통통 뛰는 것보다 바닥을 딛고 걷는 것을 좋아한다. 두 발로 함께 뛰지 말고 한 발씩 거의 동시에 옮긴다. ([flashmavi](https://www.flashmavi.com/learn/skipping-forward-muay-thai-footwork))
+
+게임과 비교(스탠스 3가지, 방향 6가지)
+- 먼저 나가는 발은 모두 맞고, 발이 엇갈리지 않으며, 디딘 발은 한 프레임에 1mm도 미끄러지지 않는다.
+- 스틱을 끝까지 밀면 한 걸음이 50cm쯤으로 자료의 '작은 걸음'보다 크다. 이동 속도(2.2m/s)를 맞추려면 필요해서 두었다.
+- 통통 튀는 것은 사용자 요청이라 그대로 둔다.
+
+## 점프·회전 기술
+
+자료에 나온 것
+- 백 스핀 킥은 머리가 몸보다 먼저 돌아 상대를 본 뒤에 찬다. 머리를 늦게 돌리는 것이 가장 흔한 실수다. 차면서 상체를 상대 반대쪽으로 기울이기도 한다. ([Black Belt](https://www.blackbeltmag.com/post/7-reasons-your-spinning-back-kick-isn-t-working), [Evolve MMA](https://evolve-mma.com/blog/how-to-set-up-and-throw-a-spinning-back-kick/), [Dynamic Striking](https://dynamicstriking.com/blogs/news/powerful-spinning-attacks-with-raymond-daniels))
+- 점프 앞차기는 한쪽 무릎을 먼저 끌어 올려 높이를 얻고, 다른 다리로 찬다. ([Wikipedia: Flying kick](https://www.wikipedia.com/wiki/Jumpkick))
+- 스피닝 백 피스트의 발과 머리 순서는 자세히 나온 자료를 찾지 못했다.
+
+게임과 비교
+- 백 스핀 킥: 맞기 0.15초쯤 전에 고개가 300° 돌아 상대를 본다(그때 가슴은 190°). 맞을 때 상체는 34° 기운다. 자료와 맞는다.
+- 점프 앞차기: 앞무릎을 먼저 올리고 공중에서 다리를 바꿔 찬다. 자료와 맞는다. 다만 모캡 동작을 1.5배로 빨리 돌려 휙 떴다 떨어졌다.
+- 플라잉 니: 골반이 45cm 올라갔다가 중력의 3.4배로 꺾여 떨어졌다. 뛰는 높이를 줄이고 포물선에 가깝게 바꿨다(2.3배). 중력 계산은 자료가 아니라 물리로 한 것이다.
