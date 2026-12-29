@@ -10,7 +10,7 @@
 | 니킥·플라잉 니 | v0.12.339에서 고침 |
 | 점프 앞차기·백 스핀 킥·스피닝 백 피스트 | v0.12.342에서 점프 높이 곡선을 고침, 회전 기술은 자료와 맞아 그대로 |
 | 훅·어퍼·오버핸드 | v0.12.341에서 훅·어퍼를 고침, 오버핸드는 자료와 맞아 그대로 |
-| 잽·크로스·슈퍼맨 펀치 | 잽 준비 시간(v0.12.337), 크로스 거두기(v0.12.339)만 고침 |
+| 잽·크로스·슈퍼맨 펀치 | v0.12.337에서 잽·크로스, v0.12.343에서 슈퍼맨 펀치를 고침 |
 | 기본 자세(서 있는 각도) | v0.12.337에서 고침 |
 | 스텝 | 자료와 맞아 그대로 (v0.12.342에서 확인) |
 
@@ -165,3 +165,15 @@
 - 백 스핀 킥: 맞기 0.15초쯤 전에 고개가 300° 돌아 상대를 본다(그때 가슴은 190°). 맞을 때 상체는 34° 기운다. 자료와 맞는다.
 - 점프 앞차기: 앞무릎을 먼저 올리고 공중에서 다리를 바꿔 찬다. 자료와 맞는다. 다만 모캡 동작을 1.5배로 빨리 돌려 휙 떴다 떨어졌다.
 - 플라잉 니: 골반이 45cm 올라갔다가 중력의 3.4배로 꺾여 떨어졌다. 뛰는 높이를 줄이고 포물선에 가깝게 바꿨다(2.3배). 중력 계산은 자료가 아니라 물리로 한 것이다.
+
+## 잽·앞손 훅·슈퍼맨 펀치 (v0.12.343)
+
+자료에 나온 것
+- 훅에서 가장 큰 실수는 치는 도중 손이 아래로 처지는 것이다. 팔꿈치는 들어 주먹과 한 줄에 둔다. ([FightCamp](https://blog.joinfightcamp.com/training/how-to-throw-a-boxing-lead-hook-rear-hook/), [Evolve MMA](https://evolve-mma.com/blog/5-common-mistakes-to-avoid-when-throwing-hooks-in-boxing/))
+- 슈퍼맨 펀치는 뒷다리를 차는 척 앞으로 가져왔다가 뒤로 뻗으면서 크로스를 친다. 앞발로 뛰어 나간다. ([Wikipedia](https://en.wikipedia.org/wiki/Superman_punch), [ubudmuaythai](https://ubudmuaythai.com/blog/muay-thai-superman-punch))
+- 잽은 앞팔을 다 펴서 치고 곧게 거둔다. 앞손을 내리거나 턱을 드는 것이 흔한 실수다. ([FightCamp](https://blog.joinfightcamp.com/training/the-jab-5-common-mistakes-how-to-fix-them), [ExpertBoxing](https://expertboxing.com/how-to-throw-a-jab))
+
+게임과 비교
+- 훅: 치기 전에 앞손이 13cm, 뒷손이 11cm 내려갔다가 올라왔다. 모캡 비중을 줄이고 궤적을 높여, 앞손은 처지지 않고 뒷손은 2cm만 내려간다.
+- 슈퍼맨 펀치: 뒷다리가 바로 뒤로 뻗기만 했다. 차는 척 드는 동작을 넣었다. 드는 높이와 시간은 추정이다.
+- 잽: 주먹이 내려가지 않고 곧게 나갔다 돌아온다. 고치지 않았다.

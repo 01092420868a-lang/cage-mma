@@ -594,7 +594,7 @@ class Fighter {
     if (st.hit && st.te == null && st.ph < 2 && st.d.path === 'kick' && st.tH != null && st.tH + KHD < st.st + st.ac) { st.te = st.tH + KHD; }
     const Te = strTe(st);
     if (T < st.st && T < Te) { st.ph = 0; st.e = st.d.limb === 'h' ? punchE(st, T, 0) : .88 * easeIn(T / st.st); }
-    else if (T < Te) { st.ph = 1; st.e = st.d.limb === 'h' ? punchE(st, T, st.d.chain ? .15 : 0) : .88 + .12 * ((T - st.st) / st.ac); }
+    else if (T < Te) { st.ph = 1; st.e = st.d.limb === 'h' ? punchE(st, T, st.d.off ?? (st.d.chain ? .15 : 0)) : .88 + .12 * ((T - st.st) / st.ac); }
     else {
       if (st.ph < 2) { st.eE = st.te != null ? st.e : 1; st.krE = st.te != null ? st.kr : 1; st.ph = 2; if (!st.hit) { st.whiff = true; st.rc += .07; this.stam -= 1;
         // 빗나간 라운드킥은 받쳐 줄 몸이 없어 골반이 조금 더 돌아갔다 온다. 회수가 더 길어 반격에 노출된다
@@ -622,7 +622,7 @@ class Fighter {
     if (st.ph === 0) {
       const u = T / st.st;
       st.kf = sstep(u / .5); st.kp = sstep((u - .05) / .6); st.ks = sstep((u - .2) / .65);
-      st.e = punchE(st, T, .15);
+      st.e = punchE(st, T, st.d.off ?? .15);
     } else if (st.ph === 1) { st.kf = st.kp = st.ks = 1; }
     else { const r = st.r; st.ks = 1 - sstep((r - .05) / .8); st.kp = 1 - sstep((r - .12) / .85); st.kf = 1 - sstep((r - .2) / .8); }
   }
@@ -1294,6 +1294,8 @@ class Fighter {
       // 슈퍼맨 펀치: 뒷발로 차는 시늉을 하며 앞발로 뛰어오른다. 뒷발은 뒤·위로 차 올리고 앞발은 몸과 함께 뜬다
       //   손 기술만: 플라잉 니는 아래 킥 쪽에서 디딤발을 따로 띄우는데 여기까지 걸려 디딤발이 0.78m로 두 번 떴다
       if (st && st.hj && st.d.fly && st.d.limb === 'h') { const r = st.hj / st.d.fly; P.f[i].y += st.hj + (lead ? .04 : .3) * r; if (!lead) P.f[i].addScaledVector(fwdV(yaw, _gk1), -.18 * r); }
+      // 뛰기 전에 뒷무릎을 차는 척 앞으로 들었다가 뒤로 뻗으며 친다
+      if (st && st.d.fake && !lead && st.t < st.st * .85) { const b = Math.sin(PI * st.t / (st.st * .85)) ** 2; P.f[i].y += .3 * b; P.f[i].addScaledVector(fwdV(yaw, _gk1), .32 * b); }
       flDir(yaw, s * (lead ? .05 : .5), 0, 1, P.kp[i]);
       if (this.ft[i].air && this.ft[i].k0) P.kp[i].lerp(this.ft[i].k0, 1 - sstep(this.ft[i].t / .8)); // 끊긴 킥: 들려 있던 무릎 방향을 서서히 푼다(한 번에 바꾸면 무릎이 0.19m 홱 돌았다)
       fwdV(yaw - ls * (lead ? .25 : .85), P.td[i]).y = -.15 - .3 * hl[i] - .22 * hup - (st && st.d.s360 && lead ? 9 * (this.pvh || 0) : 0);
@@ -1568,7 +1570,7 @@ class Fighter {
       }
       if (st.ph < 2) {
         let C;
-        if (d.path === 'hook') C = fl(px, pz, yaw, st.s * .65, 1.36 - duck * .2, .45, _fc); // 바깥으로 돌아 들어간다(.5면 앞으로 찌르다 끝에 가서야 옆으로 돌았다)
+        if (d.path === 'hook') C = fl(px, pz, yaw, st.s * (d.lead ? .65 : .75), (st.tgt === 'body' ? 1.36 : 1.5) - duck * .2, d.lead ? .45 : .35, _fc); // 바깥으로 돌아 들어간다(.5면 앞으로 찌르다 끝에 가서야 옆으로 돌았다. 머리 훅은 주먹이 턱 높이에서 바로 돌아 나간다: 1.36이면 내려갔다 올라왔다)
         else if (d.path === 'upp') C = fl(px, pz, yaw, st.s * .1, 1.15 - duck * .2, .35, _fc); // 1.0이면 손을 어깨 아래 17cm까지 떨어뜨렸다가 올려 쳤다
         else if (d.ovh) { C = _fc.lerpVectors(G, A, .45); C.y += .32; C.addScaledVector(leftV(yaw, _fc2), st.s * .22); } // 오버핸드: 어깨 위·바깥으로 크게 돌려 내려찍는다
         else C = _fc.lerpVectors(G, A, .5);
@@ -1605,7 +1607,7 @@ class Fighter {
       const odn = !o || o.state === 'down' || o.state === 'ko';
       if (!odn || (st.cD && st.cD.lengthSq() > 1e-6)) { // 상대가 쓰러진 뒤에도 밀려 있던 양은 서서히 푼다
         // 눌려 있던 손은 상대 머리가 빠져도 한 프레임에 풀리지 않는다(빠지는 순간 막혀 있던 손이 18cm 튀어 나갔다): 밀어낸 양이 줄 때는 프레임마다 25%씩만 줄인다
-        const h0 = _fcH.copy(P.h[i]); if (!odn) softContact(P.h[i], this.J[SH_IDX[i]], o.J, sstep(Math.min(1, st.e / .4)));
+        const h0 = _fcH.copy(P.h[i]); if (!odn) softContact(P.h[i], this.J[SH_IDX[i]], o.J, sstep(Math.min(1, st.e / (d.path === 'hook' ? .8 : .4))));
         const D = P.h[i].sub(h0), cD = st.cD || (st.cD = new V3());
         if (cD.lengthSq() > D.lengthSq()) D.lerp(cD, .75);
         // 거두는 중(ph2)에는 미는 양이 커지거나 방향이 바뀌는 것도 프레임당 3cm로 묶는다: 뻗은 손이 상대 머리 옆에 걸친 채 상대가 움직이면
