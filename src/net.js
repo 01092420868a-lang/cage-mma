@@ -5,6 +5,7 @@
 // 받은 데이터는 상대가 보낸 것이라 믿지 않는다: 글자는 textContent로만 넣고, 숫자는 범위를 자른다.
 // claude.ai 밖(GitHub Pages 등)에서 열면 room 대신 P2P(WebRTC, PeerJS)로 붙는다. 계정이 필요 없다.
 const NET_V = 1;
+const PRG = .3, _n1 = new V3(), _n2 = new V3();
 const _netO = { J: null, p: null, ok: -1 }; // 게스트 보간 결과(선수 하나분)
 // ---- P2P 전송: room 핸들과 같은 모양(presence / onPeers / leave)으로 감싼다 ----
 // 신호 교환은 PeerJS 공개 서버(0.peerjs.com), 연결 후 데이터는 두 기기 사이로 직접 오간다.
@@ -85,7 +86,7 @@ const Net = {
   usable() { return this.mode === 'p2p' || !!this.room; },
   async open(role, code) {
     await this.leave();
-    this.role = role; this.code = code; this.other = null; this.snap = null; this.sb = []; this.sOff = null; this.evH = []; this.inp = null; this.inC = null; this.flC = 0; this.lastEv = 0; this.lastK = null; this.sJit = 0; this.sD = 0; this.pend = null; this.evq = []; this.evId = 0;
+    this.role = role; this.code = code; this.other = null; this.snap = null; this.sb = []; this.sOff = null; this.evH = []; this.inp = null; this.inC = null; this.flC = 0; this.lastEv = 0; this.lastK = null; this.ld = null; this.sJit = 0; this.sD = 0; this.pend = null; this.evq = []; this.evId = 0;
     try { this.r = this.mode === 'p2p' ? await P2P.join(code, role) : await this.room.join('mma-' + code); }
     catch (e) { this.role = null; return e && e.code || 'error'; }
     this.r.presence({ role, v: NET_V });
@@ -152,6 +153,7 @@ const Net = {
     //   누르고 있거나 막 바뀐 동안은 초당 30번, 가만히 있을 때는 5번 지금 상태를 되풀이해 보낸다. n은 순서 번호: 늦게 온 옛 입력을 버린다
     const now = performance.now(), chg = k !== this.lastK; if (chg) { this.lastK = k; this.inCh = now; }
     if (!chg && now - (this.inAt || 0) < (h || a[0] || a[1] || a[2] || a[3] || now - this.inCh < 400 ? 32 : 200)) return; this.inAt = now;
+    this.inTs = this.inTs || new Float64Array(64); this.inTs[((this.inN || 0) + 1) & 63] = now;
     this.r.presence({ in: { n: (this.inN = (this.inN || 0) + 1), h, c: this.myC.slice(), a, f: this.myFl, fd: this.myFd || null, kind: dev.kind } }).catch(() => { });
   },
   // --- 게스트: 받은 관절을 호스트 시각 기준으로 보간 ---
@@ -194,6 +196,32 @@ const Net = {
     out.p = P0.p && P1.p && P2.p && P3.p ? [H(P0.p[0], P1.p[0], P2.p[0], P3.p[0]), H(P0.p[1], P1.p[1], P2.p[1], P3.p[1])] : P1.p;
     return true;
   },
+  // --- 게스트: 내 선수를 먼저 움직여 보인다 ---
+  // 스틱을 밀면 왕복 지연+보간만큼(약 0.2초) 뒤에야 내 선수가 움직여 조작이 먹지 않는 것처럼 느껴졌다. 그동안 갔을 거리를 내 스틱으로 계산해
+  //   그 PRG배만큼 몸을 앞서 옮긴다. 디딘 발은 내려앉을 때의 어긋남을 그대로 지켜 미끄러지지 않고, 떠 있는 발만 몸을 따라간다
+  lead(f, d, dt) {
+    const s = this.snap, o = f.opp, now = performance.now() / 1000, L = this.ld || (this.ld = { v: new V3(), X: new V3(), H: [], o: new V3(), fo: [new V3(), new V3()], kp: [new V3(), new V3()], len: [0, 0], fy: [0, 0], T: .2, ia: 0 });
+    if (s.ia > 0 && s.ia !== L.ia && this.inTs && this.inN - s.ia < 60) { L.ia = s.ia; const t = now - this.inTs[s.ia & 63] / 1000; L.T += (clamp(t, .03, .4) - L.T) * .1; }
+    const on = game.phase === 'fight' && !s.g && f.state === 'stand' && !f.rockT && o.state !== 'down', p = f.pad;
+    const mx = on ? p.lx : 0, my = on ? p.ly : 0, fw = fwdV(f.yaw, _n1), lf = leftV(f.yaw, _n2), sp = (my < -.3 ? 1.95 : 2.2) * (d.k ? .35 : 1) * (p.held(BTN.RT) ? .55 : 1) * (.4 + .6 * f.hp.legs / 100) * (.7 + .3 * clamp(f.stam / STAM_MAX, 0, 1)), k = 1 - Math.exp(-11 * dt);
+    L.v.x += ((fw.x * my - lf.x * mx) * sp - L.v.x) * k; L.v.z += ((fw.z * my - lf.z * mx) * sp - L.v.z) * k;
+    L.X.addScaledVector(L.v, dt); L.H.push([now, L.X.x, L.X.z]); while (L.H.length > 2 && L.H[1][0] < now - .6) L.H.shift();
+    const t0 = now - Math.min(.5, L.T + (this.sD || 0)); let i = L.H.length - 1; while (i > 0 && L.H[i][0] > t0) i--;
+    const w = _n1.set(L.X.x - L.H[i][1], 0, L.X.z - L.H[i][2]).multiplyScalar(on ? PRG : 0);
+    // 상대 쪽으로는 몸이 닿는 거리(0.95m)보다 더 들어가 보이지 않게, 철망 밖으로도 나가지 않게
+    { const ux = o.J[0].x - f.J[0].x, uz = o.J[0].z - f.J[0].z, dl = Math.hypot(ux, uz) || 1, inn = (w.x * ux + w.z * uz) / dl, mxi = Math.max(0, dl - .95); if (inn > mxi) { w.x -= ux / dl * (inn - mxi); w.z -= uz / dl * (inn - mxi); } }
+    _n2.set(f.J[0].x + w.x, 0, f.J[0].z + w.z); arenaClamp(_n2, .3); w.set(_n2.x - f.J[0].x, 0, _n2.z - f.J[0].z);
+    L.o.lerp(w, 1 - Math.exp(-dt / .025)); if (L.o.lengthSq() < 1e-7 && L.fo[0].lengthSq() + L.fo[1].lengthSq() < 1e-6) return;
+    const J0 = f.J; f.pos.add(L.o);
+    // 무릎이 굽은 방향(옮기기 전 다리에서 잰다). 다리가 거의 펴지면 방향이 흔들리므로 굽은 만큼만 새로 따라간다
+    for (let q = 0; q < 2; q++) { const h = J0[HIP_IDX[q]], a = J0[FT_IDX[q]], e = _n1.subVectors(a, h); L.len[q] = e.length(); const v = _n2.subVectors(J0[KN_IDX[q]], h); v.addScaledVector(e, -v.dot(e) / Math.max(1e-6, e.lengthSq())); const b = v.length(), K = L.kp[q]; if (b > 1e-4) { v.multiplyScalar(1 / b); if (K.lengthSq() < .5) K.copy(v); else K.lerp(v, clamp((b - .02) / .08, .05, 1)).normalize(); } }
+    for (let j = 0; j < NJ; j++) if (j < J.HIPL || j === J.HIPR) J0[j].add(L.o);
+    for (let q = 0; q < 2; q++) { const h = HIP_IDX[q], n = KN_IDX[q], a = FT_IDX[q], y = J0[a].y, F = L.fo[q], air = y > .115 || Math.abs(y - L.fy[q]) > .004; L.fy[q] = y;
+      if (air) F.lerp(L.o, 1 - Math.exp(-dt / .04)); else { const e = _n1.subVectors(L.o, F), m = e.length(); if (m > .22) F.addScaledVector(e, (m - .22) / m); else if (L.o.lengthSq() < 1e-4 && m > 0) F.addScaledVector(e, Math.min(1, .12 * dt / m)); }
+      // 몸이 앞서 다리가 끝까지 펴지면 무릎이 잠겼다 풀리며 튀었다: 원래보다 더 펴지는 몫은 부드럽게 눌러 발꿈치가 들리게 한다
+      _n2.copy(F); { const e = _n1.addVectors(J0[a], F).sub(J0[h]), l = e.length(), R = Math.max(.8, L.len[q]), m = Math.max(.01, DIM.th + DIM.sh - .01 - R); if (l > R) _n2.addScaledVector(e, (R + m * (1 - Math.exp((R - l) / m))) / l - 1); }
+      J0[a].add(_n2); J0[a + 1].add(_n2); _n1.copy(J0[a]); twoBone(J0[h], _n1, DIM.th, DIM.sh, L.kp[q], J0[n], J0[a]); }
+  },
   // --- 호스트: 경기 상태를 presence로 ---
   rec(type, ...a) { if (this.role !== 'host' || !game.netMode) return; this.evq.push([++this.evId, type, ...a]); if (this.evq.length > 14) this.evq.shift(); },
   sendSnap(g, dt) {
@@ -201,7 +229,7 @@ const Net = {
     this.sendT -= dt; if (this.sendT > .004) return; this.sendT = Math.max(0, this.sendT + 1 / 30); // 남은 몫을 이어 센다: 반올림 때문에 3프레임마다(초당 20번) 나가곤 했다
     if (this.r.busy && this.r.busy()) return; // 보낼 것이 밀려 있으면 옛 자세를 더 쌓지 않는다
     const R = v => Math.round(v * 1000);
-    const fs = f => ({ J: f.J.flatMap(v => [R(v.x), R(v.y), R(v.z)]), hp: ['head', 'body', 'legs'].map(k => Math.round(f.hp[k])), cap: ['head', 'body', 'legs'].map(k => Math.round(f.cap[k])), st: Math.round(f.stam), sm: Math.round(f.stamMax), ij: [...f.inj.br, ...f.inj.jt].map(Math.round), u: f.hup ? [f.hup.x, f.hup.y, f.hup.z].map(v => Math.round(v * 100)) : 0, s: f.state, rk: f.rockT > 0 ? 1 : 0, y: Math.round(f.yaw * 100) / 100, p: [R(f.pos.x), R(f.pos.z)] });
+    const fs = f => ({ J: f.J.flatMap(v => [R(v.x), R(v.y), R(v.z)]), hp: ['head', 'body', 'legs'].map(k => Math.round(f.hp[k])), cap: ['head', 'body', 'legs'].map(k => Math.round(f.cap[k])), st: Math.round(f.stam), k: f.strike ? 1 : 0, sm: Math.round(f.stamMax), ij: [...f.inj.br, ...f.inj.jt].map(Math.round), u: f.hup ? [f.hup.x, f.hup.y, f.hup.z].map(v => Math.round(v * 100)) : 0, s: f.state, rk: f.rockT > 0 ? 1 : 0, y: Math.round(f.yaw * 100) / 100, p: [R(f.pos.x), R(f.pos.z)] });
     const gr = g.gr, gf = g.F[1];
     const gi = gr ? { p: gr.pos, t: gr.top.idx, A: [R(gr.A.x), R(gr.A.z)],
       tr: gr.tr ? { w: gr.tr.who.idx, d: gr.tr.dir, n: gr.tr.def.n, t: Math.round(gr.tr.t * 100) / 100 } : null,
@@ -209,7 +237,7 @@ const Net = {
       sb: (sg => sg ? { k: sg.kind, a: sg.atk.idx, n: sg.d.n, x: +sg.x.toFixed(3), na: sg.na, nd: sg.nd,
         pa: +sg.pa.toFixed(3), pd: +sg.pd.toFixed(3), wa: +sg.wa.toFixed(3), wd: +sg.wd.toFixed(3), ov: sg.ov ? 1 : 0, t: +sg.t.toFixed(2) } : null)(gr.struggle()) } : null;
     const kind = this.inp && this.inp.kind;
-    const s = { q: (this.q = (this.q || 0) + 1), ht: Math.round(performance.now()) % 1e9, ph: g.phase, pt: Math.round(g.phaseT * 10) / 10, tm: Math.round(g.timer * 10) / 10, rd: g.round, n: g.cfg.rounds, ex: g.ext ? 1 : 0, F: g.F.map(fs), g: gi, e: this.evq,
+    const s = { q: (this.q = (this.q || 0) + 1), ht: Math.round(performance.now()) % 1e9, ia: this.inp && this.inp.n | 0, ph: g.phase, pt: Math.round(g.phaseT * 10) / 10, tm: Math.round(g.timer * 10) / 10, rd: g.round, n: g.cfg.rounds, ex: g.ext ? 1 : 0, F: g.F.map(fs), g: gi, e: this.evq,
       L: kind === 'touch' ? g.touchLayout(gf) : null, cx: kind !== 'touch' ? g.ctxFor(gf) : null, tele: g.cfg.tele ? 1 : 0, kb: g.cfg.kb ? 1 : 0 };
     if (g.phase === 'over' && g.result) {
       const r = g.result; s.res = { w: r.w ? r.w.idx : -1, m: r.method, d: r.detail || '', r: r.round, t: Math.round(r.time) };
