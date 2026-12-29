@@ -931,7 +931,7 @@ class Fighter {
   knockdown(att, imp, why) {
     this.state = 'down'; this.downT = 0; this.strike = null; this.sh = null; this.buf = null; this.kdRound++;
     att.stats.kd++; this.g.rs(att).score += 15; this.g.rs(att).kd = (this.g.rs(att).kd || 0) + 1; this.stun = 18; this.rockT = 9; // 쓰러진 뒤 몇 초는 흔들린 상태: 파운딩을 막지 못하면 심판이 멈춘다
-    if ((why === 'body' || why === 'legs') && this.g.cfg.kb) { this.rag = this.krag || (this.krag = new KneelRag()); this.rag.start(this, why === 'legs' ? imp.pos : null); } else this.ragStart(imp);
+    if (why === 'body' || why === 'legs') { this.rag = this.krag || (this.krag = new KneelRag()); this.rag.start(this, why === 'legs' ? imp.pos : null); } else this.ragStart(imp);
     SFX.thud(); this.g.onKnockdown(this, att, why);
     // UFC엔 3넉다운 룰이 없다. 다만 같은 라운드에 거듭 쓰러지고 머리가 많이 상했으면 심판이 멈춘다
     if (this.g.cfg.kb) { if (this.kdRound >= 3) this.g.finish(att, 'TKO', '3 넉다운'); else this.g.kbCount(this, att); return 'kd'; } // 킥복싱: 같은 라운드 3번 다운이면 TKO, 아니면 카운트

@@ -75,7 +75,7 @@ const Phys = {
   step(dt, key) {
     if (key === this.t) return; this.t = key;
     for (const r of this.live.slice()) if (key - r.key > .1 || key < r.key) r.remove();
-    if (this.live.length) this.ji.Step(clamp(dt, 1 / 240, 1 / 30), dt > 1 / 50 ? 2 : 1);
+    if (this.live.length) this.ji.Step(clamp(dt, 1 / 240, 1 / 30), dt > 1 / 50 ? 4 : 2); // 한 프레임에 두 번: 한 번이면 접힌 무릎이 바닥에 눌렸다가 20cm씩 튀었다
   }
 };
 
@@ -145,7 +145,8 @@ class JoltRagdoll {
         const s = new Jo.HingeConstraintSettings(); s.mSpace = Jo.EConstraintSpace_WorldSpace;
         s.mPoint1 = s.mPoint2 = new Jo.RVec3(at2.x, at2.y, at2.z);
         s.mHingeAxis1 = s.mHingeAxis2 = new Jo.Vec3(h.x, h.y, h.z); s.mNormalAxis1 = s.mNormalAxis2 = new Jo.Vec3(n.x, n.y, n.z);
-        s.mLimitsMin = Math.min(-.03 - th0, 0); s.mLimitsMax = Math.max(2.6 - th0, 0); s.mMaxFrictionTorque = d.m * .8;
+        // 무릎은 126°까지: 150°까지 접히면 발꿈치가 엉덩이에 끼여 눌린 힘이 한 번에 풀리며 무릎이 튀었다
+        s.mLimitsMin = Math.min(-.03 - th0, 0); s.mLimitsMax = Math.max((d.k === 'kn' ? 2.2 : 2.6) - th0, 0); s.mMaxFrictionTorque = d.m * .8;
         c = s.Create(this.bodies[d.par], this.bodies[i]); Jo.destroy(s);
         fwd.subVectors(Jc[J.NOSE], Jc[J.HEAD]); fwd.y = 0; if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, 1); fwd.normalize();
       }
