@@ -5,7 +5,7 @@
 // 받은 데이터는 상대가 보낸 것이라 믿지 않는다: 글자는 textContent로만 넣고, 숫자는 범위를 자른다.
 // claude.ai 밖(GitHub Pages 등)에서 열면 room 대신 P2P(WebRTC, PeerJS)로 붙는다. 계정이 필요 없다.
 const NET_V = 1;
-const NBW = 30, PRG = .3, PWT = .26, PWD = .02, PWK = .8, _n1 = new V3(), _n2 = new V3();
+const NBW = 30, PRG = .3, PWT = .26, PWD = .02, PWK = .8, DGK = .8, PWH = .09, _n1 = new V3(), _n2 = new V3(), _n3 = new V3(), _n4 = new V3(), _n5 = new V3(), _nq = new QT();
 const _netO = { J: null, p: null, ok: -1 }; // 게스트 보간 결과(선수 하나분)
 // ---- P2P 전송: room 핸들과 같은 모양(presence / onPeers / leave)으로 감싼다 ----
 // 신호 교환은 PeerJS 공개 서버(0.peerjs.com), 연결 후 데이터는 두 기기 사이로 직접 오간다.
@@ -86,7 +86,7 @@ const Net = {
   usable() { return this.mode === 'p2p' || !!this.room; },
   async open(role, code) {
     await this.leave();
-    this.role = role; this.code = code; this.other = null; this.snap = null; this.sb = []; this.sOff = null; this.evH = []; this.inp = null; this.inC = null; this.flC = 0; this.lastEv = 0; this.lastK = null; this.ld = null; this.pw = null; this.sN = []; this.sW = .07; this.sX = null; this.rc = this.rcT = 0; this.sD = 0; this.pend = null; this.evq = []; this.evId = 0;
+    this.role = role; this.code = code; this.other = null; this.snap = null; this.sb = []; this.sOff = null; this.evH = []; this.inp = null; this.inC = null; this.flC = 0; this.lastEv = 0; this.lastK = null; this.ld = null; this.dg = null; this.pw = null; this.sN = []; this.sW = .07; this.sX = null; this.rc = this.rcT = 0; this.sD = 0; this.pend = null; this.evq = []; this.evId = 0;
     try { this.r = this.mode === 'p2p' ? await P2P.join(code, role) : await this.room.join('mma-' + code); }
     catch (e) { this.role = null; return e && e.code || 'error'; }
     this.r.presence({ role, v: NET_V });
@@ -248,6 +248,37 @@ const Net = {
       _n2.copy(F); { const e = _n1.addVectors(J0[a], F).sub(J0[h]), l = e.length(), R = Math.max(.8, L.len[q]), m = Math.max(.01, DIM.th + DIM.sh - .01 - R); if (l > R) _n2.addScaledVector(e, (R + m * (1 - Math.exp((R - l) / m))) / l - 1); }
       J0[a].add(_n2); J0[a + 1].add(_n2); _n1.copy(J0[a]); twoBone(J0[h], _n1, DIM.th, DIM.sh, L.kp[q], J0[n], J0[a]); }
   },
+  // --- 게스트: 가드와 회피도 먼저 보인다 ---
+  // 가드를 누르거나 몸을 빼도 왕복 지연+보간만큼(0.2~0.4초) 뒤에야 몸이 움직였다. 호스트와 같은 식으로 내 입력을 풀어 두고,
+  //   '지금 값 - 그만큼 전 값'만 화면의 몸에 더한다: 진짜 자세가 도착하면 차이가 0이 되어 저절로 빠진다. 맞고 막는 판정은 그대로 호스트가 한다
+  dodge(f, d, dt) {
+    const s = this.snap, L = this.ld, now = performance.now() / 1000, p = f.pad; if (!L) return;
+    const D = this.dg || (this.dg = { x: 0, y: 0, g: 0, H: [], o: [0, 0, 0, 0], w: 0, kf: 1, h0: [new V3(-.1, .1, .3), new V3(.1, .1, .3)], ok: 0 });
+    const on = game.phase === 'fight' && !s.g && f.state === 'stand' && !game.menu.open, m = !on ? 0 : f.rockT ? .5 : 1, k = 1 - Math.exp(-15 * (.55 + .45 * clamp(f.stam / STAM_MAX, 0, 1)) * dt);
+    D.x += (p.rx * m - D.x) * k; D.y += (p.ry * m - D.y) * k; D.g = clamp(D.g + (on && p.held(BTN.RT) ? 1 : -1) * dt / .08, 0, 1);
+    if (d.k) D.kT = now; const st = now - (D.kT || 0) < this.sD + .06; D.kf += ((st ? 0 : 1) - D.kf) * (1 - Math.exp(-dt / .04)); // 치는 동안 손은 진짜 타격을 따른다
+    const F = [D.x, Math.min(1, Math.abs(D.x)), Math.max(0, -D.y), Math.max(0, D.y), sstep(D.g)], H = D.H; H.push([now, ...F]); while (H.length > 2 && H[1][0] < now - .7) H.shift();
+    const t0 = now - Math.min(.55, L.T + (this.sD || 0) + .02); let i = H.length - 1; while (i > 0 && H[i][0] > t0) i--;
+    const A = H[i], B = H[Math.min(H.length - 1, i + 1)], u = B[0] > A[0] ? clamp((t0 - A[0]) / (B[0] - A[0]), 0, 1) : 0, e = 1 - Math.exp(-dt / .025), O = D.o;
+    for (let q = 0; q < 4; q++) O[q] += ((on ? (F[q] - lerp(A[q + 1], B[q + 1], u)) * DGK : 0) - O[q]) * e;
+    const gl = lerp(A[5], B[5], u), gd = F[4] - gl; D.w += ((!on || Math.abs(gd) < .02 ? 0 : gd > 0 ? gd / (1 - gl) : gd / gl) - D.w) * e; const w = D.w * D.kf; // +면 가드 자리로, -면 가드 전 손 자리로 옮기는 비율
+    const J0 = f.J, [lat, slp, duck, sway] = O, P = J0[J.PEL];
+    const hand = (v, x, y, z) => { const X = _n1.subVectors(J0[J.SHL], J0[J.SHR]).normalize(), Y = _n2.subVectors(J0[J.CHE], P); Y.addScaledVector(X, -Y.dot(X)).normalize(); const Z = _n3.crossVectors(X, Y); return v.copy(J0[J.CHE]).addScaledVector(X, x).addScaledVector(Y, y).addScaledVector(Z, z); };
+    if (F[4] < .02 && gl < .02 && !st && !f.rockT) for (let q = 0; q < 2; q++) { hand(_n4, 0, 0, 0); const v = _n5.subVectors(J0[HA_IDX[q]], J0[J.CHE]); D.h0[q].lerp(_n4.set(v.dot(_n1), v.dot(_n2), v.dot(_n3)), .2); }
+    const mv = Math.abs(lat) + slp * slp + Math.abs(duck) + Math.abs(sway); if (mv < .004 && Math.abs(w) < .004) return;
+    if (mv >= .004) {
+      const fx = [0, 1].map(q => J0[FT_IDX[q]].clone()), kp = [0, 1].map(q => { const h = J0[HIP_IDX[q]], v = J0[KN_IDX[q]].clone().sub(h), g = fx[q].clone().sub(h); return v.addScaledVector(g, -v.dot(g) / Math.max(1e-6, g.lengthSq())); });
+      const o = flDir(f.yaw, -lat * .1, -.2 * duck - .06 * slp, -.08 * sway, new V3()), Y = qYaw(f.yaw, new QT()); _nq.copy(Y).multiply(qEul(.5 * duck + .1 * slp - .35 * sway, -.45 * lat, .26 * lat)).multiply(Y.conjugate());
+      const nz = _n4.subVectors(J0[J.NOSE], J0[J.HEAD]);
+      for (let j = 0; j < J.HIPL; j++) if (j !== J.PEL && j !== J.NOSE) J0[j].sub(P).applyQuaternion(_nq).add(P).add(o);
+      J0[J.NOSE].copy(J0[J.HEAD]).add(nz); P.add(o); // 고개는 상대를 계속 본다
+      for (let q = 0; q < 2; q++) { J0[HIP_IDX[q]].add(o); twoBone(J0[HIP_IDX[q]], fx[q], DIM.th, DIM.sh, kp[q].lengthSq() > 1e-8 ? kp[q] : fwdV(f.yaw, _n1), J0[KN_IDX[q]], J0[FT_IDX[q]]); }
+    }
+    if (Math.abs(w) >= .004) for (let q = 0; q < 2; q++) { const S = J0[SH_IDX[q]], E = J0[EL_IDX[q]], N = J0[HA_IDX[q]], z = q ? -1 : 1, h = D.h0[q];
+      const T = w > 0 ? hand(_n4, z * .085, .17, .2) : hand(_n4, h.x, h.y, h.z), v = _n5.subVectors(N, S), kp = E.clone().sub(S); kp.addScaledVector(v, -kp.dot(v) / Math.max(1e-6, v.lengthSq())).normalize();
+      if (w > 0) kp.lerp(_n5.set(0, 0, 0).addScaledVector(_n1, z * .1).addScaledVector(_n2, -1).addScaledVector(_n3, .25).normalize(), w).normalize();
+      const t = N.clone().lerp(T, Math.abs(w)); twoBone(S, t, DIM.up, DIM.fo, kp, E, N); }
+  },
   // --- 게스트: 버튼을 누른 순간 먼저 어깨가 나간다 ---
   // 주먹·발차기는 왕복 지연 뒤에야 시작해 버튼이 안 먹은 것처럼 보였다. 판정은 호스트가 하므로 타격을 미리 내지는 않고,
   //   칠 쪽 어깨가 나가며 몸을 살짝 낮추는 시작 동작만 바로 보인다. 진짜 타격이 화면에 나오면 그 몫을 풀고, 받아들여지지 않으면 0.45초 뒤 푼다
@@ -256,18 +287,21 @@ const Net = {
     const n = f.readStrike(p), D = n && STR[n]; if (!D || D.s360) return;
     const fw = fwdV(f.yaw, _n1), l0 = _n2.subVectors(f.J[J.FTL], f.J[J.FTR]).dot(fw) > 0 ? 1 : -1, side = D.lead ? l0 : -l0; // 앞에 있는 발이 앞손·앞발 쪽(왼쪽이 1)
     if (performance.now() - (this.kSeen || 0) < 1000 * this.sD + 30) return; // 화면에는 아직 앞 타격이 거두어지는 중이다
-    const o = this.pw; this.pw = { t: 0, g: side * (D.limb === 'f' ? PWK : 1), at: 0, w: o ? o.w : 0, v: o ? o.v : 0 }; // w는 방향까지 담는다: 왼쪽·오른쪽을 잇달아 눌러도 이어서 돈다
+    const o = this.pw; this.pw = { t: 0, g: side * (D.limb === 'f' ? PWK : 1), at: 0, w: o ? o.w : 0, v: o ? o.v : 0, h: D.limb === 'h' ? 1 : 0 }; // w는 방향까지 담는다: 왼쪽·오른쪽을 잇달아 눌러도 이어서 돈다
   },
   windup(f, d, dt) {
     if (d.k) this.kSeen = performance.now(); const q = this.pw; if (!q) return; q.t += dt;
     if (d.k && !q.at) q.at = q.t + Math.max(0, this.sD - .03); // 최신 자세에는 이미 타격이 있다: 보간 지연만큼 뒤에 화면에 나온다
-    const go = f.state === 'stand' && !(this.snap && this.snap.g) && q.t < .45 && !(q.at && q.t > q.at) ? q.g : 0, om = go ? 38 : 22;
+    const go = f.state === 'stand' && !(this.snap && this.snap.g) && q.t < .45 && !(q.at && q.t > q.at) ? q.g : 0, om = go ? 30 : 22;
     q.v += (om * om * (go - q.w) - 2 * om * q.v) * Math.min(dt, .02); q.w += q.v * Math.min(dt, .02);
     if (!go && Math.abs(q.w) < .01 && Math.abs(q.v) < .2) { this.pw = null; return; }
     const w = Math.abs(q.w), th = -PWT * q.w, c = Math.cos(th), sn = Math.sin(th), J0 = f.J, P = J0[0], px = P.x, pz = P.z, fx = [0, 1].map(i => J0[FT_IDX[i]].clone());
     const kp = [0, 1].map(i => { const h = J0[HIP_IDX[i]], v = J0[KN_IDX[i]].clone().sub(h), e = fx[i].clone().sub(h); return v.addScaledVector(e, -v.dot(e) / Math.max(1e-6, e.lengthSq())); });
     for (let j = 0; j < NJ; j++) if (j < J.HIPL || j === J.HIPR) { const v = J0[j], hp = j === J.HIPL || j === J.HIPR || j === J.PEL ? .4 : 1, C = hp === 1 ? c : Math.cos(th * hp), S = hp === 1 ? sn : Math.sin(th * hp), x = v.x - px, z = v.z - pz; v.x = px + x * C + z * S; v.z = pz - x * S + z * C; v.y -= PWD * w; }
     for (let i = 0; i < 2; i++) twoBone(J0[HIP_IDX[i]], fx[i], DIM.th, DIM.sh, kp[i].lengthSq() > 1e-8 ? kp[i] : fwdV(f.yaw, _n1), J0[KN_IDX[i]], J0[FT_IDX[i]]);
+    // 주먹이면 칠 손도 상대 쪽으로 조금 먼저 나간다
+    if (q.h) { const i = q.w > 0 ? 0 : 1, S = J0[SH_IDX[i]], E = J0[EL_IDX[i]], N = J0[HA_IDX[i]], v = _n5.subVectors(N, S), k = E.clone().sub(S); k.addScaledVector(v, -k.dot(v) / Math.max(1e-6, v.lengthSq()));
+      const t = N.clone().addScaledVector(_n4.subVectors(f.opp.J[J.HEAD], N).normalize(), PWH * w); twoBone(S, t, DIM.up, DIM.fo, k.lengthSq() > 1e-8 ? k : _n4.set(0, -1, 0), E, N); }
   },
   // --- 호스트: 경기 상태를 presence로 ---
   rec(type, ...a) { if (this.role !== 'host' || !game.netMode) return; this.evq.push([++this.evId, type, ...a]); if (this.evq.length > 14) this.evq.shift(); },
