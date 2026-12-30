@@ -127,7 +127,8 @@ function solveLeg(H, tgt, pole, K, F, sw, k, pq, sd, AX) {
 // 발목 제한: 발은 무릎이 굽는 평면 안에서 정강이와 60°(발등 굽힘 30°)~170°(발끝 펴기 80°) 사이,
 // 평면 밖으로는 35°(정강이 회전+발목 안팎 기울기)까지만. 무릎이 앞으로 굽는데 발끝이 뒤(정강이 뒤쪽)를 보면 반대로 꺾인 것이므로 앞쪽으로 뒤집는다
 const _ft = { su: new V3(), an: new V3(), ax: new V3(), f: new V3() }, D2R = Math.PI / 180;
-function fixToe(H, K, F, To) {
+// lim을 주면 평면 밖 한계를 lim도로 하고, 그 60%부터 부드럽게 눌러 한계에서 멈추는 티가 안 나게 한다
+function fixToe(H, K, F, To, lim) {
   const { su, an, ax, f } = _ft;
   su.subVectors(F, K); const ls = su.length(); if (ls < 1e-5) return; su.multiplyScalar(1 / ls);
   f.subVectors(To, F); const lf = f.length(); if (lf < 1e-5) return;
@@ -138,7 +139,7 @@ function fixToe(H, K, F, To) {
   const fs = f.dot(su), fa = f.dot(an), fx = f.dot(ax);
   let be = Math.atan2(Math.abs(fa), -fs), ga = Math.atan2(fx, Math.hypot(fs, fa));
   if (fa < 0 && !bent) be = Math.atan2(fa, -fs);
-  be = clamp(be, 60 * D2R, 170 * D2R); ga = clamp(ga, -35 * D2R, 35 * D2R);
+  be = clamp(be, 60 * D2R, 170 * D2R); if (lim) { const k = lim * .6 * D2R, r = lim * .4 * D2R, g = Math.abs(ga); if (g > k) ga = Math.sign(ga) * (k + r * (1 - Math.exp(-(g - k) / r))); } else ga = clamp(ga, -35 * D2R, 35 * D2R);
   const cg = Math.cos(ga);
   To.copy(F).addScaledVector(su, -Math.cos(be) * cg * DIM.toe).addScaledVector(an, Math.sin(be) * cg * DIM.toe).addScaledVector(ax, Math.sin(ga) * DIM.toe);
 }

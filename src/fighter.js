@@ -1774,7 +1774,8 @@ class Fighter {
     const N = _cv1.copy(c.f[i]).applyQuaternion(yq).add(this.J[HIP_IDX[i]]); if (N.y < .07) N.y = .07;
     P.f[i].lerp(N, w);
     P.kp[i].normalize().lerp(_cv1.copy(c.kp[i]).applyQuaternion(yq), w * (st.clip.kw ?? 1));
-    P.td[i].normalize().lerp(_cv1.copy(c.td[i]).applyQuaternion(yq), w);
+    // 무릎 방향을 클립에서 덜 가져오면(kw) 발끝의 수평 방향도 그만큼 덜 가져온다: 앞발 팁킥은 무릎이 정면인데 발끝만 63° 돌아가 발목이 옆으로 59° 꺾였다
+    const T = P.td[i].normalize(), C = _cv1.copy(c.td[i]).applyQuaternion(yq), kw = st.clip.kw ?? 1; if (kw < 1) C.applyAxisAngle(UPV, Math.atan2(T.x * C.z - T.z * C.x, T.x * C.x + T.z * C.z) * (1 - kw)); T.lerp(C, w);
   }
   // 무게중심(골반과 상체 질량)을 발이 딛고 있는 범위 안으로 옮긴다. 킥을 찰 때는 디딤발 위로, 걸음 중에는 딛고 있는 발 쪽으로
   balance(P, cq, st) {
@@ -2131,7 +2132,7 @@ class Fighter {
       if (st.ph === 2) P.kp[i].normalize().lerp(kpb, sstep(clamp(st.r / .65, 0, 1)));
       // 발끝: 라운드킥은 발등을 펴서 정강이 연장선, 팁킥은 발끝을 세워 발바닥(앞꿈치)으로 민다
       if (d.path === 'back') P.td[i].lerp(flDir(yaw, 0, -1, .15, _f3), st.kc); // 발끝은 아래, 뒤꿈치로 민다
-      else if (front) P.td[i].copy(flDir(yaw, 0, .25 + .75 * st.kx, 1 - .6 * st.kx, _f3));
+      else if (front) P.td[i].lerp(flDir(yaw, s * (d.ko || 0) * .4 * (1 - st.kx), .25 + .75 * st.kx, 1 - .6 * st.kx, _f3), Math.min(1, st.kc * 1.6)); // 접는 동안은 발끝도 연 무릎 쪽으로 연다
       else {
         // 라운드킥 발: 발이 뜨면 발등을 펴서(발끝을 정강이 방향으로, 정강이 앞쪽으로 살짝) 찬다. 전에는 무릎을 접은 동안 발끝이
         // 앞을 보고 있어 정강이와 반대로 꺾였다. 바닥에 있을 때(kc≈0)만 스탠스 방향으로 섞는다
@@ -2457,6 +2458,11 @@ class Fighter {
       const rg = this.state === 'down' || this.state === 'ko';
       // 앞차기와 백 스핀 킥(맞은 뒤)의 차는 무릎은 제한 속도의 40%로 돌린다: 다리가 접힌 채 무릎 방향이 프레임당 15°로 돌다 딱 멈춰 0.11~0.2m 튀었다
       for (let i = 0; i < 2; i++) this.swh[i] = limitSwivel(Jn[HIP_IDX[i]], Jn[KN_IDX[i]], Jn[FT_IDX[i]], rg ? null : Jn[TOE_IDX[i]], this.swv[i], this.swh[i], this.state === 'stand' && this.strike && this.strike.li === i && (this.strike.d.path === 'back' && this.strike.ph > 0 || this.strike.d.path === 'front') ? mA * .4 : mA, AX, i ? -1 : 1);
+    }
+    // 무릎 돌림 제한이 무릎만 돌려, 뜬 발이 무릎이 굽는 면에서 40° 가까이 옆으로 꺾였다(발목 제한은 그 앞에서 맞춘 값이다): 발목이 뜬 만큼 발을 다시 맞춘다
+    if (this.state === 'stand') for (let i = 0; i < 2; i++) {
+      const H = this.J[HIP_IDX[i]], K = this.J[KN_IDX[i]], F = this.J[FT_IDX[i]], To = this.J[TOE_IDX[i]], u = sstep((F.y - .1) / .08); if (u <= 0) continue;
+      _f1.copy(To); fixToe(H, K, F, To, 32); if (u < 1) To.lerpVectors(_f1, To, u).sub(F).setLength(DIM.toe).add(F); floorToe(F, To, K, H);
     }
     for (let i = 0; i < 2; i++) this.swh[2 + i] = limitSwivel(this.J[SH_IDX[i]], this.J[EL_IDX[i]], this.J[HA_IDX[i]], null, this.swv[2 + i], this.swh[2 + i], mA);
     // 발끝 방향 돌림 속도 제한(초당 25rad): 발목 제한이 '정강이 뒤를 보는 발끝'을 한 번에 앞으로 뒤집어, 스프롤에서 일어설 때 발끝이 2프레임에 180° 돌았다.
