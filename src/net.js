@@ -5,7 +5,17 @@
 // 받은 데이터는 상대가 보낸 것이라 믿지 않는다: 글자는 textContent로만 넣고, 숫자는 범위를 자른다.
 // claude.ai 밖(GitHub Pages 등)에서 열면 room 대신 P2P(WebRTC, PeerJS)로 붙는다. 계정이 필요 없다.
 const NET_V = 1;
-const NBW = 30, PRG = .3, PWT = .26, PWD = .02, PWK = .8, DGK = .8, PWH = .09, _n1 = new V3(), _n2 = new V3(), _n3 = new V3(), _n4 = new V3(), _n5 = new V3(), _nq = new QT();
+const NBW = 20, PRG = .3, PWT = .26, PWD = .02, PWK = .8, DGK = .8, PWH = .09, _n1 = new V3(), _n2 = new V3(), _n3 = new V3(), _n4 = new V3(), _n5 = new V3(), _nq = new QT();
+// 보간·이어 가기·되돌리기는 관절마다 따로 섞으므로 팔다리가 크게 돌 때 뼈가 짧아졌다(0.25초 막히면 최대 0.29m). 관절 방향은 그대로 두고
+//   골반에서 바깥쪽으로 뼈 길이만 마지막에 받은 자세(F)에 맞춘다. 원래 길이의 60%보다 짧게 눌린 뼈는 방향을 믿을 수 없어 다 늘리지 않는다(다 늘리면 무릎이 뒤집혀 튄다)
+const NBT = [[J.CHE, J.PEL], [J.HEAD, J.CHE], [J.NOSE, J.HEAD], [J.SHL, J.CHE], [J.ELL, J.SHL], [J.HAL, J.ELL], [J.SHR, J.CHE], [J.ELR, J.SHR], [J.HAR, J.ELR], [J.HIPL, J.PEL], [J.KNL, J.HIPL], [J.FTL, J.KNL], [J.TOEL, J.FTL], [J.HIPR, J.PEL], [J.KNR, J.HIPR], [J.FTR, J.KNR], [J.TOER, J.FTR]], NBF = [J.FTL, J.TOEL, J.FTR, J.TOER];
+function netBone(A, F) {
+  const B = F && F.J; if (!B) return; const R = A.slice(), low = X => Math.min(...NBF.map(j => X[j * 3 + 1]));
+  for (const [c, q] of NBT) { const a = c * 3, b = q * 3, x = R[a] - R[b], y = R[a + 1] - R[b + 1], z = R[a + 2] - R[b + 2], l = Math.hypot(x, y, z), L = Math.hypot(B[a] - B[b], B[a + 1] - B[b + 1], B[a + 2] - B[b + 2]), k = l > 1e-5 ? L / Math.max(l, L * .6) : 1;
+    A[a] = A[b] + x * k; A[a + 1] = A[b + 1] + y * k; A[a + 2] = A[b + 2] + z * k; }
+  // 길이를 맞추며 달라진 발 높이는 몸 전체를 올리거나 내려 맞춘다(발이 바닥 근처일 때)
+  const lo = low(R), d = (lo - low(A)) * clamp((.2 - lo) / .1, 0, 1); for (let j = 0; j < NJ; j++) A[j * 3 + 1] += d;
+}
 const _netO = { J: null, p: null, ok: -1 }; // 게스트 보간 결과(선수 하나분)
 // ---- P2P 전송: room 핸들과 같은 모양(presence / onPeers / leave)으로 감싼다 ----
 // 신호 교환은 PeerJS 공개 서버(0.peerjs.com), 연결 후 데이터는 두 기기 사이로 직접 오간다.
@@ -193,13 +203,13 @@ const Net = {
     if (!this.at(i, this.rc, out)) return false;
     const S = this.sX || (this.sX = [null, null]), n = NJ * 3, cur = out.p ? [...out.J, ...out.p] : null, dt = this.rcD; let q = S[i];
     if (!cur) { S[i] = null; return true; }
-    if (!q || !(dt > 0) || dt > .09) { S[i] = { e: cur.map(() => 0), v: cur.map(() => 0), a: cur, b: cur, V: this.sV, dt: dt || .0167 }; return true; }
+    if (!q || !(dt > 0) || dt > .09) { S[i] = { e: cur.map(() => 0), v: cur.map(() => 0), a: cur, b: cur, V: this.sV, dt: dt || .0167 }; out.J = out.J.slice(); netBone(out.J, sb[sb.length - 1].F[i]); return true; }
     if (q.V !== this.sV) { q.V = this.sV; const P = {}, Q = {};
       if (this.at(i, this.rcP, P) && this.at(i, this.rcP - .008, Q) && P.p && Q.p) { const A = [...P.J, ...P.p], B = [...Q.J, ...Q.p]; let m = 0;
         for (let j = 0; j < n + 2; j++) { const e = q.a[j] - A[j]; q.e[j] = e; q.v[j] = (q.a[j] - q.b[j]) / q.dt - (A[j] - B[j]) / .008; if (j < 3 || j >= n) m = Math.max(m, Math.abs(e)); }
         if (m > .9) { q.e.fill(0); q.v.fill(0); } } } // 라운드가 바뀌어 자리를 옮긴 것은 이어 붙이지 않는다
     const w = NBW, x = Math.exp(-w * dt); for (let j = 0; j < n + 2; j++) { const c = q.v[j] + w * q.e[j]; q.v[j] = (q.v[j] - w * c * dt) * x; q.e[j] = (q.e[j] + c * dt) * x; cur[j] += q.e[j]; }
-    q.b = q.a; q.a = cur; q.dt = dt; out.J = cur.slice(0, n); out.p = [cur[n], cur[n + 1]]; return true;
+    q.b = q.a; q.a = cur; q.dt = dt; out.J = cur.slice(0, n); netBone(out.J, sb[sb.length - 1].F[i]); out.p = [cur[n], cur[n + 1]]; return true;
   },
   // 버퍼에 있는 스냅샷으로 호스트 시각 rt의 자세를 구한다
   at(i, rt, out) {
