@@ -846,14 +846,15 @@ class Fighter {
     if (d.path === 'hook' || d.path === 'kick') dir.multiplyScalar(.5).addScaledVector(alf, -st.s * .85);
     if (d.path === 'upp') dir.multiplyScalar(.5).y = .8;
     dir.normalize();
-    const mfw = fwdV(this.yaw, _f3), mlf = leftV(this.yaw, _f4), mlf0 = mlf.clone(), fk = this.flk, pw = dmg * (blocked ? .3 : 1);
+    // 밀어 차기(팁 킥류)는 피해가 작아 배를 맞고도 꼿꼿이 선 채 밀리기만 했다. 미는 힘(push)도 몸이 접히는 양(pp)에 넣는다(피해·다운에는 쓰지 않는다)
+    const mfw = fwdV(this.yaw, _f3), mlf = leftV(this.yaw, _f4), mlf0 = mlf.clone(), fk = this.flk, pw = dmg * (blocked ? .3 : 1), pp = zone === 'body' && d.path === 'front' ? pw + 2.5 * (d.push || 0) * (blocked ? .3 : 1) : pw;
     dmg *= zone === 'head' ? .62 : zone === 'body' ? .5 : .75 * (d.legx || 1); // 몸통은 더 천천히 쌓인다
     if (zone === 'head') {
       this.applyDmg('head', dmg);
       this.stun += (d.stun || dmg) * (blocked ? .15 : 1) * (1 + (100 - this.hp.head) / 80) * (counter ? 1.4 : 1) * (kc ? 1.8 : 1);
       fk.vhp += dir.dot(mfw) * pw * 1.6 - (d.path === 'upp' ? pw : 0); fk.vhy += dir.dot(mlf) * pw * 1.8; fk.vhr -= dir.dot(mlf) * pw * .8; /* 고개 옆 기울기(hr)는 +가 정수리를 오른쪽(-x)으로 눕힌다. 왼쪽(+x)으로 밀리면 정수리도 왼쪽으로 가야 해 부호를 뒤집었다(전에는 훅·하이킥에 정수리가 주먹 쪽으로 기울었다: 외부 검토 지적, 회전 순서로 확인) */
     } else if (zone === 'body') {
-      this.applyDmg('body', dmg); this.stam -= dmg * (blocked ? .3 : .9); fk.vsp += pw * 1.4; if (!blocked) this.bruise(0, dmg * 1.3);
+      this.applyDmg('body', dmg); this.stam -= dmg * (blocked ? .3 : .9); fk.vsp += pp * 1.4; if (!blocked) this.bruise(0, dmg * 1.3);
     } else { this.applyDmg('legs', dmg); fk.vsp += pw * .4; }
     // 다리: 맞은 쪽(공격 발에 가까운 무릎)에 멍과 무릎 부담. 오블리크 킥 정타는 무릎을 뒤로 꺾을 수 있다
     let kneeBreak = false;
@@ -880,7 +881,7 @@ class Fighter {
         }
       }
     }
-    { const m = (zone === 'legs' ? .012 : .03) * pw; fk.vpx += dir.x * m; fk.vpz += dir.z * m; }
+    { const m = (zone === 'legs' ? .012 : .03) * pp; fk.vpx += dir.x * m; fk.vpz += dir.z * m; }
     // 막아도 세게 차이면 가드째로 몸이 밀린다: 막은 피해(5% 미만)로만 밀면 헤드킥을 막고도 머리가 2cm밖에 안 움직여 벽을 찬 것 같았다
     if (blocked && zone !== 'legs' && d.dmg >= 7) { const q = d.dmg * (d.limb === 'f' ? 1 : .6); fk.vpx += dir.x * .05 * q; fk.vpz += dir.z * .05 * q; fk.vhr -= dir.dot(mlf0) * q * .4; fk.vhp += dir.dot(fwdV(this.yaw, _f3)) * q * .7; fk.vbr -= dir.dot(mlf0) * q * .22; fk.vby -= dir.dot(mlf0) * q * .1; }
     if (blocked) this.guardHit(dir, d, zone, mlf0);
@@ -919,7 +920,7 @@ class Fighter {
     if (zone === 'body' && this.hp.body <= 0) { this.hp.body = 14; return this.knockdown(att, imp, 'body'); }
     if (zone === 'legs' && this.hp.legs <= 0) { this.hp.legs = 14; return this.knockdown(att, imp, 'legs'); }
     if (zone === 'head' && this.stun >= 26 && this.rockT <= 0) { this.rockT = ROCK_T; this.rockS = 0; g.event(this, '휘청!'); }
-    this.hitReact(d, zone, dir.dot(mlf0), pw);
+    this.hitReact(d, zone, dir.dot(mlf0), pp);
     return 'hit';
   }
   // 깨끗이 맞은 강타에 모캡 피격 동작을 건다. 약한 잽은 고개만 젖히는 지금 반동(flk)으로 충분해 빼고, 세기만큼 크게 얹는다. lt: 맞은 힘의 왼쪽 성분

@@ -361,3 +361,8 @@
 
 - 자료(검색 발췌): 훅은 맞은 뒤 바로 관자놀이나 가드로 손을 되돌린다. 치는 동안에는 팔꿈치와 손을 바닥과 나란히 두고 팔꿈치가 주먹 뒤에 온다. ([Peloton](https://www.onepeloton.com/blog/hook-punch), [FightCamp](https://blog.joinfightcamp.com/training/how-to-throw-a-boxing-lead-hook-rear-hook/), [Evolve MMA](https://evolve-mma.com/blog/how-to-master-the-lead-hook/))
 - 거둘 때 팔꿈치를 언제 내리는지 적은 자료는 찾지 못했다. 가드에서는 팔꿈치가 갈비뼈 쪽에 있으므로 손과 같이 내려오게 했다(추정).
+
+## 팁 킥을 맞는 쪽 (v0.12.370)
+
+- 자료(검색 발췌): 명치에 깨끗이 들어간 팁 킥은 잠깐 숨을 막고 앞으로 나오던 기세를 끊는다. 몸통에 제대로 들어가면 호흡과 자세를 무너뜨리고, 뒷발 팁 킥은 중심을 크게 흔든다. 발췌만 봐서 문장마다 어느 글에서 나왔는지는 확인하지 못했다. (검색 결과에 나온 글: [Evolve MMA](https://evolve-mma.com/blog/the-complete-guide-to-the-muay-thai-push-kick/), [Fairtex](https://www.fairtex.com/blogs/news/muay-thai-teep-mastery-timing-power-and-control), [Warrior Collective](https://warriorcollective.co.uk/blogs/wcarticles/muay-thai-teep))
+- 몸이 몇 도 접히는지 적은 자료는 찾지 못했다. 게임의 미들킥 반응(40°)과 비슷하게 37~45°로 정했다(추정).
