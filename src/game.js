@@ -26,7 +26,7 @@ class Game {
     this.rigs = [new CamRig(62), new CamRig(62)];
     this.fx = []; const fxg = new THREE.SphereGeometry(1, 10, 8);
     for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(fxg, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); m.visible = false; s.add(m); this.fx.push({ m, t: 1 }); }
-    this.time = 0; this.dt = 1 / 60; this.shake = 0; this.hitstop = 0; this.slowmo = 0;
+    this.time = 0; this.dt = 1 / 60; this.shake = 0; this.hitstop = 0; this.slowmo = 0; this.hts = 1;
     this.gr = null; this.phase = 'none'; this.paused = false; this.rounds = []; this.round = 1;
     this.opts = { sport: 'mma', gst: 'base', diff: 'normal', subDiff: 'normal', rounds: 5, rtime: 300, tele: true, vibe: true };
     this.menu = new Menu(this);
@@ -284,8 +284,11 @@ class Game {
     let dt = rdt;
     // 맞는 순간의 멈춤: 시간이 0.15배까지 느려졌다가 마지막 0.08초 동안 서서히 돌아온다.
     //   전에는 0.1배로 멈췄다가 한 프레임에 되돌아와, 헤드킥 발이 두 프레임 얼었다가 툭 튀고 미들킥은 0.13초 동안 두 선수가 굳었다
-    if (this.hitstop > 0) { dt *= lerp(.15, 1, sstep(clamp(1 - this.hitstop / .08, 0, 1))); this.hitstop -= rdt; }
-    if (this.slowmo > 0) { dt *= lerp(.3, 1, sstep(clamp(1 - this.slowmo / .4, 0, 1))); this.slowmo -= rdt; } // KO 느린 화면도 마지막 0.4초에 서서히 풀린다
+    // KO 느린 화면도 마지막 0.4초에 서서히 풀린다. 느려질 때도 0.05초쯤에 걸쳐 들어간다(전에는 한 프레임에 0.15배가 돼, 빠르게 휘두르던 발·손이 그 자리에 턱 섰다)
+    let ts = 1;
+    if (this.hitstop > 0) { ts = lerp(.15, 1, sstep(clamp(1 - this.hitstop / .08, 0, 1))); this.hitstop -= rdt; }
+    if (this.slowmo > 0) { ts *= lerp(.3, 1, sstep(clamp(1 - this.slowmo / .4, 0, 1))); this.slowmo -= rdt; }
+    this.hts = Math.max(ts, this.hts - rdt * 18); dt *= this.hts;
     this.dt = dt;
     if (!this.paused) this.update(dt);
     if (this.netMode === 'host') Net.sendSnap(this, rdt);
