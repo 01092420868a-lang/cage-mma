@@ -351,3 +351,8 @@
 - 로킥은 균형을 잡기 위해 뒷팔을 뒤로 휘두른다. ([Rajadamnern](https://rajadamnern.com/blog/low-kick-boxing-techniques/))
 - 게임: 팔꿈치가 어깨 높이에 들려 있던 것을 11~16cm 아래로 내렸다(리드 하이킥은 8cm).
 - 추정: 내리는 거리 27cm와 내리는 빠르기.
+
+## 니킥의 차는 쪽 팔 (v0.12.368)
+
+- 잡지 않고 차는 니킥에서 차는 쪽 팔을 어떻게 쓰는지는 이번 검색에서도 찾지 못했다. 자료는 거의 머리를 잡아당기는 니킥을 다룬다. 잡지 않는 니킥도 있다는 설명만 있다. ([Evolve MMA](https://evolve-mma.com/blog/the-ultimate-guide-to-the-muay-thai-spear-knee/))
+- 추정: 돌려차기처럼 팔을 엉덩이 아래로 내려 펴게 했다(굽힘 79 → 62°, 플라잉 니 70 → 50°).

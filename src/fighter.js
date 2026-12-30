@@ -1818,7 +1818,7 @@ class Fighter {
         const wo = sstep(st.opn), dn = Math.min(1, st.kx);
         for (let j = 0; j < 2; j++) {
           _fc.copy(ch).addScaledVector(fw, .34).addScaledVector(lf, (j ? -1 : 1) * .13); _fc.y += .1 - .2 * dn;
-          if (j === i) { _fc2.copy(ch).addScaledVector(fw, .16 - .46 * dn).addScaledVector(lf, s * lerp(.36, .3, dn)); _fc2.y -= lerp(.46, .6, dn); }
+          if (j === i) { _fc2.copy(ch).addScaledVector(fw, .16 - .36 * dn).addScaledVector(lf, s * lerp(.3, .24, dn)); _fc2.y -= lerp(.46, .72, dn); }
           else { _fc2.copy(ch).addScaledVector(fw, .2).addScaledVector(lf, -s * .05); _fc2.y += .16; }
           P.h[j].lerp(_fc.lerp(_fc2, wo), lerp(.7, j === i ? .8 : .85, wo) * ka);
         }
