@@ -1201,6 +1201,12 @@ class Fighter {
       }
       // 디딘 발은 바닥에 있어야 한다: 도는 킥이 끊기거나 공중 발이 다리 길이에 막혀 다 내려오지 못하면 발이 6~9cm 떠 있는 채로 굳어 0.25~1초를 서 있었다
       if (f.p.y > .07) { f.p.y += (.07 - f.p.y) * kexp(LND, dt); if (f.p.y < .072) f.p.y = .07; }
+      // 슈퍼맨 펀치의 뒷발은 떠 있는 동안 걸음을 새로 시작하지 않고(목표가 한 프레임에 25cm 뛰었다), 디딜 자리 쪽으로 초속 3m까지 따라간다
+      if (this.strike && this.strike.d.fake && this.strike.ph < 2 && i === (this.stance > 0 ? 1 : 0)) {
+        const [lx, lz] = this.footLocal(i); fl(this.pos.x + vx * .2, this.pos.z + vz * .2, yaw, lx, .07, lz, _f3); const dx = _f3.x - f.p.x, dz = _f3.z - f.p.z, L = Math.hypot(dx, dz);
+        if (L > .05) { const k = Math.min(1, 3 * dt * sstep(clamp((this.strike.t / this.strike.st - .15) / .35, 0, 1)) / L) * sstep(clamp((L - .05) / .1, 0, 1)); f.p.x += dx * k; f.p.z += dz * k; }
+        continue;
+      }
       if (this.rsP() === i && !this.rsF[i]) continue; // 곧 찰 발은 멀리 벗어났을 때만 고쳐 딛는다
       const [lx, lz] = this.footLocal(i);
       fl(this.pos.x + vx * .12, this.pos.z + vz * .12, yaw, lx, .07, lz, _f3);
@@ -1468,6 +1474,8 @@ class Fighter {
       if (st && st.hj && st.d.fly && st.d.limb === 'h') { const r = st.hj / st.d.fly; P.f[i].y += st.hj + (lead ? .04 : .3) * r; if (!lead) P.f[i].addScaledVector(fwdV(yaw, _gk1), -.18 * r); }
       // 뛰기 전에 뒷무릎을 차는 척 앞으로 들었다가 뒤로 뻗으며 친다
       if (st && st.d.fake && !lead && st.t < st.st * .85) { const b = Math.sin(PI * st.t / (st.st * .85)) ** 2; P.f[i].y += .3 * b; P.f[i].addScaledVector(fwdV(yaw, _gk1), .32 * b); }
+      // 뒤로 뻗는 발 목표가 다리 길이보다 20~30cm 멀어, 접었던 다리가 다 펴지는 순간 무릎이 걸려 튀었다: 엉덩이에서 0.7m부터 부드럽게 눌러 0.89m를 넘지 않게 한다
+      if (st && st.d.fake && !lead) { const H = this.J[HIP_IDX[i]], L = P.f[i].distanceTo(H), a = .7, b = .19; if (L > a) P.f[i].lerp(_gk1.copy(P.f[i]).sub(H).multiplyScalar((a + b * (1 - Math.exp((a - L) / b))) / L).add(H), sstep(clamp((st.t / st.st - .3) / .2, 0, 1)) * (1 - sstep(clamp((st.r - .3) / .7, 0, 1)))); }
       flDir(yaw, s * (lead ? .05 : .5), 0, 1, P.kp[i]);
       if (this.ft[i].air && this.ft[i].k0) P.kp[i].lerp(this.ft[i].k0, 1 - sstep(this.ft[i].t / .8)); // 끊긴 킥: 들려 있던 무릎 방향을 서서히 푼다(한 번에 바꾸면 무릎이 0.19m 홱 돌았다)
       fwdV(yaw - ls * (lead ? .25 : .85), P.td[i]).y = -.15 - .3 * hl[i] - .22 * hup - (st && st.d.s360 && lead ? 9 * (this.pvh || 0) : 0);
