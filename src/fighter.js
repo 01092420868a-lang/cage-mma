@@ -608,6 +608,10 @@ class Fighter {
     // 단 치지 않는 팔에 걸린 것은 남긴다: 이어 치던 펀치가 끊긴 바로 다음 발을 차면 보간이 한 프레임에 사라져 팔꿈치가 0.31 튀었다
     { const li = d.limb === 'h' ? ((d.lead ? this.stance : -this.stance) > 0 ? 0 : 1) : -1, on = this.inNew || this.inE < this.inD;
       if (on && li >= 0 && this.inArm < 0) this.inArm = 1 - li; else if (!on || li >= 0 && this.inArm === li) { this.inNew = false; this.inE = this.inD = 0; } } // 킥은 끄지 않는다: 끊긴 킥 뒤에 바로 차면 두 팔의 보간이 한 프레임에 사라져 손이 0.12~0.19 튀었다
+    // 치던 중 맞아 끊기거나 킥을 거두던 중에 눌러 둔 펀치가 바로 나가면, 움직이던 손이 새 타격의 출발점에서 한 프레임에 멈췄다(뒷발 팁킥 → 뒷손 0.14m 튐).
+    //   그 손이나 팔꿈치가 어깨 기준 초속 1.5m보다 빠르면 속도를 이어받는다
+    if (d.limb === 'h') { const li = (d.lead ? this.stance : -this.stance) > 0 ? 0 : 1, S = SH_IDX[li], dv = Math.max(this.fdt || 1 / 60, 1 / 480), v = j => _f1.subVectors(this.J[j], this.Jp[j]).add(this.Jp[S]).sub(this.J[S]).length() / dv;
+      if (Math.max(v(HA_IDX[li]), v(EL_IDX[li])) > 1.5) { this.inNew = true; this.inD = .26; this.inArm = li; } }
     let re = 0;
     // 펀치를 회수하는 도중(팔꿈치 초속 10m)에 펀치를 이어 치면 새 타격이 지금 손 위치에서 속도 0으로 출발해 팔꿈치가 한 프레임에 멈췄다(0.18 튐).
     // 이때는 팔에 관성 보간을 새로 건다: 지난 속도로 조금 더 가다가 0.26초 안에 새 궤적으로 붙는다
@@ -1213,7 +1217,8 @@ class Fighter {
         //   전에는 머리 높이에서 뒤쪽 디딜 자리까지 곧장 내려와 골반 24cm 옆을 스치며 무릎이 몸 뒤로 뒤집혔다(헤드킥이 끊긴 뒤 크로스를 치면 0.32 튐)
         if (f.air && f.a.y > .35) { const w = 2 * sstep(f.t) * (1 - sstep(f.t)) * clamp((f.a.y - .35) / .4, 0, 1), H = this.J[HIP_IDX[i]]; f.p.x += (H.x + f.u.x * .45 - (f.a.x + f.b.x) / 2) * w; f.p.z += (H.z + f.u.z * .45 - (f.a.z + f.b.z) / 2) * w; f.p.y += (-.15 - (f.a.y + f.b.y) / 2) * w; }
         // 끊긴 킥은 무릎을 접어 들인 뒤 내려놓는다: 전에는 관성으로 다리를 0.15초 넘게 편 채 떠 있다가 내려왔다. 스텝의 40%까지 엉덩이-발 거리의 한계를 ADL로 줄였다가 50%부터 푼다
-        if (f.air) { f.te += dt; f.p.addScaledVector(f.v0, .035 * (2 - (2 + f.te / .035) * Math.exp(-f.te / .035)) * (1 - sstep(f.t))); if (f.p.y < .07) f.p.y = .07; { const H = this.J[HIP_IDX[i]], w = _f3.subVectors(f.p, H), L = w.length(); const R = lerp(.78, ADL, sstep(f.t / .4) * (1 - sstep((f.t - .5) / .4))); if (L > R) f.p.copy(H).addScaledVector(w, (R + .14 * (1 - Math.exp((R - L) / .14))) / L); } /* 다리가 다 펴지기 전에 부드럽게 멈춘다 */ if (f.t >= 1) f.air = false; }
+        if (f.air) { f.te += dt; const vq = k => k * (2 - (2 + f.te / k) * Math.exp(-f.te / k)) * (1 - sstep(f.t)), y0 = f.p.y; f.p.addScaledVector(f.v0, vq(.035));
+          if (f.v0.y > 0) f.p.y = y0 + f.v0.y * vq(.02); /* 올라가던 속도는 빨리 줄인다: 팁킥을 들다 끊기면 발이 0.28m 더 올라가 접힌 무릎이 가슴까지 솟았다 */ if (f.p.y < .07) f.p.y = .07; { const H = this.J[HIP_IDX[i]], w = _f3.subVectors(f.p, H), L = w.length(); const R = lerp(.78, ADL, sstep(f.t / .4) * (1 - sstep((f.t - .5) / .4))); if (L > R) f.p.copy(H).addScaledVector(w, (R + .14 * (1 - Math.exp((R - L) / .14))) / L); } /* 다리가 다 펴지기 전에 부드럽게 멈춘다 */ if (f.t >= 1) f.air = false; }
         if (f.a.y > .12 && f.u) { const H = this.J[HIP_IDX[i]], w = _f3.subVectors(f.p, H), c = w.lengthSq() - .32 * .32; if (c < 0) { const b = w.dot(f.u); f.p.addScaledVector(f.u, -b + Math.sqrt(b * b - c)); } }
         continue;
       }
