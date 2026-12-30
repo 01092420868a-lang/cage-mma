@@ -518,7 +518,10 @@ class Fighter {
     const q = dt - 1 / 60, pd = this.fdt; if (Math.abs(q) < 1e-4 && Math.abs(pd - 1 / 60) < 1e-4 || !pd) return this.buildStand();
     const A = this.J, B = this.Jp, X = this.Jx || (this.Jx = mkJ()), Y = this.Jy || (this.Jy = mkJ()), k = 1 / Math.max(pd, .001);
     for (let i = 0; i < NJ; i++) { const v = _evj.subVectors(A[i], B[i]).multiplyScalar(k).clampLength(0, 15); X[i].copy(A[i]).addScaledVector(v, q); Y[i].copy(X[i]).addScaledVector(v, -1 / 60); }
-    this.J = X; this.Jp = Y; try { this.buildStand(); } finally { this.J = A; this.Jp = B; }
+    // 상대 관절도 지난 프레임 것이라 같은 시각으로 맞춘다. 그대로 두면 맞닿은 손발이 프레임 길이에 따라 2~3cm씩 앞뒤로 흔들렸다
+    const o = this.opp, OA = o && o.J, OB = o && o.Jp, ov = o && o.state === 'stand';
+    if (ov) { const OX = o.Jx || (o.Jx = mkJ()), OY = o.Jy || (o.Jy = mkJ()); for (let i = 0; i < NJ; i++) { const v = _evj.subVectors(OA[i], OB[i]).multiplyScalar(k).clampLength(0, 15); OX[i].copy(OA[i]).addScaledVector(v, q); OY[i].copy(OX[i]).addScaledVector(v, -1 / 60); } o.J = OX; o.Jp = OY; }
+    this.J = X; this.Jp = Y; try { this.buildStand(); } finally { this.J = A; this.Jp = B; if (ov) { o.J = OA; o.Jp = OB; } }
   }
   readActions(p, dist, o) {
     if (p.held(BTN.LT) && this.g.cfg.kb) { const n = this.readStrike(p); if (n) { if (this.canChain(n)) this.startStrike(n); else this.buf = { n, t: .22 }; } return; } // 킥복싱: 테이크다운·클린치·파운딩 대신 전용 기술
@@ -2292,6 +2295,11 @@ class Fighter {
       // 뼈 길이 때문에 어쩔 수 없는 만큼만 움직이게 한다(엉덩이가 옆으로 움직이면 무릎을 축으로 돈다). 자세가 무릎을 크게 다른 쪽으로 보내려 하면 놓는다
       const kpk = this.state === 'grapple' && !this.jb ? this.kneePlant(dt) : null;
       if (!kpk && this.kpS) for (const st of this.kpS) st.on = false;
+      // 돌려차기 디딤 무릎: 무릎이 꺾이는 방향의 기억(swm)은 월드 기준이라 발이 빨리 돌면 무릎이 뒤처졌다(차고 거둘 때 무릎이 발끝에서 41°까지 비틀렸다).
+      //   발끝이 도는 만큼 기억도 같이 돌린다(→ 18°). 킥이 끝나면 0.15초에 걸쳐 푼다
+      { const st = this.strike, m = this.sfy || (this.sfy = { i: 0, a: null, w: 0 });
+        if (st && st.d.path === 'kick' && !st.d.s360) { if (m.i !== 1 - st.li) { m.i = 1 - st.li; m.a = null; } m.w = 1; } else m.w = Math.max(0, m.w - dt / .15);
+        if (m.w > 0 && this.state === 'stand') { const td = this.pose.td[m.i], y = Math.atan2(td.x, td.z); if (m.a != null) this.swm.sw[2 + m.i].applyAxisAngle(UPV, Math.atan2(Math.sin(y - m.a), Math.cos(y - m.a)) * m.w); m.a = y; } else m.a = null; }
       solvePose(this.pose, this.J, this.swm);
       if (fp) for (let i = 0; i < 2; i++) this.pose.f[i].copy(fp[i]);
       if (kpk) this.kneePlantPost(kpk, dt);
