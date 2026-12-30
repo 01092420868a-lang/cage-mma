@@ -7,7 +7,7 @@ const SH_IDX = [J.SHL, J.SHR], EL_IDX = [J.ELL, J.ELR], HA_IDX = [J.HAL, J.HAR];
 const HIP_IDX = [J.HIPL, J.HIPR], KN_IDX = [J.KNL, J.KNR], FT_IDX = [J.FTL, J.FTR], TOE_IDX = [J.TOEL, J.TOER];
 
 // 2본 IK: root→mid→end, pole 방향으로 관절이 꺾임. 반환값 = 닿지 못한 거리
-const SWA = .08, SWM = .35;
+const SWA = .08, SWM = .35; let _swk = 1;
 const _tb = { d: new V3(), dir: new V3(), p: new V3(), q: new V3() };
 function twoBone(root, tgt, a, b, pole, mid, end, sw, k, mn, soft) {
   const d = _tb.d.subVectors(tgt, root), L = d.length();
@@ -34,11 +34,11 @@ function twoBone(root, tgt, a, b, pole, mid, end, sw, k, mn, soft) {
       const dq = q.dot(p);
       // 팔(sw.av가 있는 것): 축 둘레 회전 속도를 프레임당 SWA rad까지만 바꾼다. 타격이 끊겨 손이 옆·뒤로 돌아가 있을 때 폴이 팔 축을 가로지르면
       //   멈춰 있던 팔꿈치가 한 프레임에 0.35rad로 돌기 시작해 0.15~0.26m 튀었다
-      if (sw.av != null) { const c = _tb.c || (_tb.c = new V3()); c.crossVectors(dir, q); const an = Math.atan2(c.dot(p), dq); let st = Math.abs(an) < 1.57 ? an * k * sstep(pl / .35) : clamp(an, -SWM, SWM);
-        st = clamp(st, sw.av - SWA, sw.av + SWA); if (st * an > 0 && Math.abs(st) > Math.abs(an)) st = an; sw.av = st; p.copy(q).multiplyScalar(Math.cos(st)).addScaledVector(c, Math.sin(st)).normalize(); }
+      if (sw.av != null) { const c = _tb.c || (_tb.c = new V3()); c.crossVectors(dir, q); const an = Math.atan2(c.dot(p), dq); let st = Math.abs(an) < 1.57 ? an * k * sstep(pl / .35) : clamp(an, -SWM * _swk, SWM * _swk);
+        st = clamp(st, (sw.av - SWA * _swk) * _swk, (sw.av + SWA * _swk) * _swk); if (st * an > 0 && Math.abs(st) > Math.abs(an)) st = an; sw.av = st / _swk; p.copy(q).multiplyScalar(Math.cos(st)).addScaledVector(c, Math.sin(st)).normalize(); }
       else {
       if (dq > 0) p.lerpVectors(q, p, k * sstep(pl / .35)).normalize();
-      else if (pl < .6) { const c = _tb.c || (_tb.c = new V3()); c.crossVectors(dir, q); const an = Math.atan2(c.dot(p), dq), st = clamp(an, -.35, .35);
+      else if (pl < .6) { const c = _tb.c || (_tb.c = new V3()); c.crossVectors(dir, q); const an = Math.atan2(c.dot(p), dq), st = clamp(an, -.35 * _swk, .35 * _swk);
         p.copy(q).multiplyScalar(Math.cos(st)).addScaledVector(c, Math.sin(st)).normalize(); } } } }
     sw.copy(p);
   }
@@ -324,7 +324,7 @@ function springPose(P, V, T, w, wl, dt) {
 }
 const _cq = new QT(), _hq = new QT();
 function solvePose(P, Jo, M) {
-  const sw = M ? M.sw : null, sk = M ? M.sk : null;
+  const sw = M ? M.sw : null, sk = M ? M.sk : null; _swk = M && M.k60 || 1;
   Jo[J.PEL].copy(P.pel);
   _cq.copy(P.pq).multiply(P.sp); _hq.copy(_cq).multiply(P.nk);
   Jo[J.CHE].set(0, DIM.spine, 0).applyQuaternion(_cq).add(P.pel);
@@ -574,14 +574,16 @@ class Ragdoll {
       this.v[i].addScaledVector(imp.vec, w);
     }
     this.c = RAG_LINKS.map(([a, b, k]) => [a, b, Jc[a].distanceTo(Jc[b]), k]);
-    this.dp = this.v.map(v => v.clone().multiplyScalar(Math.max(dt, 1 / 120)));
+    this.dp = this.v.map(v => v.clone().multiplyScalar(Math.max(dt, 1 / 120))); this.pdt = Math.max(dt, 1 / 120);
   }
   step(dt) {
     this.t += dt;
-    const n = 3, h = dt / n, P = this.p, O = this.o, Vv = this.v, S0 = this.s0 || (this.s0 = P.map(v => v.clone()));
+    // 감쇠(d1~d3)와 이동 변화 한도는 1/180초 단계에서 맞춘 값이다: 프레임 길이가 바뀌면(느린 화면, 프레임 밀림) 실제 시간에 맞춰 바꾼다.
+    //   전에는 간격이 들쭉날쭉하면 지난 프레임의 이동량을 다른 길이의 프레임에 그대로 써서, KO된 몸이 눕지 못하고 계속 튀어 올랐다(머리 높이 최대 1.7m)
+    const n = 3, h = dt / n, kq = clamp(h * 180, .02, 3), d1 = .996 ** kq, d2 = .82 ** kq, d3 = .7 ** kq, P = this.p, O = this.o, Vv = this.v, S0 = this.s0 || (this.s0 = P.map(v => v.clone()));
     for (let i = 0; i < NJ; i++) S0[i].copy(P[i]);
     for (let s = 0; s < n; s++) {
-      for (let i = 0; i < NJ; i++) { Vv[i].y -= 9.8 * h; Vv[i].multiplyScalar(.996); O[i].copy(P[i]); P[i].addScaledVector(Vv[i], h); }
+      for (let i = 0; i < NJ; i++) { Vv[i].y -= 9.8 * h; Vv[i].multiplyScalar(d1); O[i].copy(P[i]); P[i].addScaledVector(Vv[i], h); }
       for (let it = 0; it < 6; it++) {
         for (const [a, b, L, k] of this.c) this._link(a, b, L, k, 0);
         for (const [a, b, L] of RAG_MIN) { const lg = a === 10 || a === 14; this._link(a, b, L, lg ? .2 : 1, 1); } // 깔린 다리가 끝까지 접히면 지렛대처럼 엉덩이를 밀어 올려 무릎이 튀었다: 다리는 약하게 밀어 천천히 벌린다
@@ -595,11 +597,11 @@ class Ragdoll {
         Vv[i].subVectors(P[i], O[i]).multiplyScalar(1 / h);
         // 제약(특히 고관절 범위)이 관절을 크게 옮기면 그 보정이 그대로 속도가 되어 다리가 초속 30m로 휘둘린다. 넘어지는 사람 팔다리 속도 정도로 묶는다
         if (Vv[i].lengthSq() > RAG_VMAX * RAG_VMAX) Vv[i].setLength(RAG_VMAX);
-        if (P[i].y <= RAG_R[i] + .003) { Vv[i].x *= .82; Vv[i].z *= .82; if (Vv[i].y < 0) Vv[i].y *= -.15; }
+        if (P[i].y <= RAG_R[i] + .003) { Vv[i].x *= d2; Vv[i].z *= d2; if (Vv[i].y < 0) Vv[i].y *= -.15; }
       }
       // 등으로 넘어지면 골반이 바닥에 멈춘 뒤에도 다리가 넘어가던 회전을 이어 가 수직으로 솟았다(0.8~1초). 힘이 빠진 다리는 그렇게 휘둘리지 않는다:
       // 골반이나 가슴이 바닥 가까이 있으면 무릎·발·발끝이 위로 올라가는 속도를 줄인다(부분 단계마다 0.7배: 발 최고 높이 0.79 → 0.13m)
-      if (Math.min(P[J.PEL].y, P[J.CHE].y) < .3) for (const i of RAG_LEGJ) if (Vv[i].y > 0) Vv[i].y *= .7;
+      if (Math.min(P[J.PEL].y, P[J.CHE].y) < .3) for (const i of RAG_LEGJ) if (Vv[i].y > 0) Vv[i].y *= d3;
     }
     // 다리가 몸통 쪽으로 접혀 고관절 한계·바닥·뼈 길이가 서로 맞서면 한 프레임에 관절이 수십 cm 튄다.
     // 프레임당 이동을 넘어지는 팔다리 속도 정도로 묶고, 남은 보정은 다음 프레임들이 나눠 맡는다
@@ -607,9 +609,9 @@ class Ragdoll {
     for (let i = 0; i < NJ; i++) { const d = _a.subVectors(P[i], S0[i]), l = d.length(); if (l > mx) P[i].copy(S0[i]).addScaledVector(d, mx / l); }
     // 이동 한계만 두면 멈춰 있던 무릎이 다음 프레임에 그 한계(0.15m)만큼 한 번에 움직였다. 프레임 사이 이동량의 변화(가속)도 묶어
     // 바닥에 걸린 다리가 풀릴 때 몇 프레임에 걸쳐 속도를 붙인다. 바닥 아래로는 내려가지 않게 한다
-    const DP = this.dp || (this.dp = P.map(() => new V3())), am = RAG_AMAX * dt * dt;
+    const DP = this.dp || (this.dp = P.map(() => new V3())), am = RAG_AMAX * dt * dt, dr = clamp(dt / (this.pdt || dt), .05, 20); this.pdt = dt;
     for (let i = 0; i < NJ; i++) {
-      const d = _a.subVectors(P[i], S0[i]), e = _b.subVectors(d, DP[i]), l = e.length();
+      DP[i].multiplyScalar(dr); const d = _a.subVectors(P[i], S0[i]), e = _b.subVectors(d, DP[i]), l = e.length();
       if (l > am) { d.copy(DP[i]).addScaledVector(e, am / l); P[i].copy(S0[i]).add(d); if (P[i].y < RAG_R[i]) P[i].y = RAG_R[i]; }
       DP[i].subVectors(P[i], S0[i]);
     }

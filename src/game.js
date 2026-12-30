@@ -290,10 +290,18 @@ class Game {
     if (this.slowmo > 0) { ts *= lerp(.3, 1, sstep(clamp(1 - this.slowmo / .4, 0, 1))); this.slowmo -= rdt; }
     this.hts = Math.max(ts, this.hts - rdt * 18); dt *= this.hts;
     this.dt = dt;
-    if (!this.paused) this.update(dt);
+    if (!this.paused) this.step(dt);
     if (this.netMode === 'host') Net.sendSnap(this, rdt);
     this.render(rdt);
     this.hud();
+  }
+  // 프레임이 밀려 길어지면(21ms 넘게) 1/60초쯤으로 나눠 여러 번 계산한다. 한 번에 33ms를 건너뛰면 어깨가 빨라지는 중에 손이 뒤처졌다가 튀었고, 30fps 기기에서는 모든 동작이 거칠었다
+  step(dt) {
+    const n = clamp(Math.ceil(dt * 60 - .25), 1, 3);
+    for (let i = 0; i < n; i++) {
+      if (i) for (const f of this.F) if (!f.ai && f.pad) f.pad.latch(); // 누른 순간은 첫 번째 계산에서만 센다
+      this.update(dt / n);
+    }
   }
   // ---- 온라인 ----
   netStart(role) {

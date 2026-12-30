@@ -364,6 +364,7 @@ class Fighter {
     this.stam = clamp(this.stam, 0, this.stamMax);
   }
   update(dt) {
+    this.k60 = clamp(dt * 60, .05, 2); this.swm && (this.swm.k60 = this.k60); // 프레임당 정한 한도를 실제 시간에 맞춘다
     this.tick(dt);
     const S = this.state;
     if (S === 'down') return this.updateDown(dt);
@@ -1008,7 +1009,7 @@ class Fighter {
   // Jolt가 준비됐으면 Jolt 래그돌, 아니면 점-막대 래그돌
   ragStart(imp) {
     this.rag = Phys.ready ? (this.jrag || (this.jrag = new JoltRagdoll(this.idx))) : this.prag;
-    this.rag.start(this.J, this.Jp, this.g.dt, imp, this.g.time);
+    this.rag.start(this.J, this.Jp, this.fdt || this.g.dt, imp, this.g.time);
   }
   updateDown(dt) {
     this.rag.step(dt, this.g.time); this.downT += dt;
@@ -1753,7 +1754,7 @@ class Fighter {
         { const c = st.hv.dot(_f2.subVectors(st.aim, this.J[HA_IDX[i]]).normalize()) / 2; st.hv.multiplyScalar(clamp(c, 0, 1)); } } // 거두던 손(목표 반대쪽)은 그대로 바꿔 나간다: 이어받으면 잽 → 잽이 0.12 → 0.20으로 커졌다
       // 펀치가 시작되며 가드 목표 자체가 한 프레임에 크게 바뀌면(커버를 풀 때 등) 손이 그만큼 튀었다(잽 시작 0.15m).
       // 몸 기준 가드 목표가 한 프레임에 2cm보다 크게 움직이면 넘친 몫을 오프셋에서 빼 상쇄한다(몸이 돌며 생기는 보통 움직임은 그대로 따른다)
-      { const dg = _f2.set(px, 0, pz).sub(G).add(st.pg).negate(), L = dg.length(); const m = .02 * clamp(st.t / .1, 0, 1); /* 치기 시작하며 몸이 비틀리는 몫은 0.1초에 걸쳐 서서히 넣는다 */ if (L > m) st.h0.addScaledVector(dg, -(1 - m / L)); st.pg.copy(G).sub(_f2.set(px, 0, pz)); }
+      { const dg = _f2.set(px, 0, pz).sub(G).add(st.pg).negate(), L = dg.length(); const m = .02 * (this.k60 || 1) * clamp(st.t / .1, 0, 1); /* 치기 시작하며 몸이 비틀리는 몫은 0.1초에 걸쳐 서서히 넣는다 */ if (L > m) st.h0.addScaledVector(dg, -(1 - m / L)); st.pg.copy(G).sub(_f2.set(px, 0, pz)); }
       if (st.ph < 2) G.addScaledVector(st.h0, 1 - sstep(Math.min(1, st.e / .6))).addScaledVector(st.hv, .035 * (1 - Math.exp(-(st.t + (this.dt || 1 / 60)) / .035)) * (1 - sstep(Math.min(1, st.e / .6)))); /* 첫 프레임(st.t 0)부터 한 프레임 몫을 넣는다: 빼먹으면 킥을 거두며 올라오던 손이 한 프레임 멈췄다가 따라잡아 니킥 → 크로스 팔꿈치가 0.1 튀었다 */
       st.dir.subVectors(st.aim, G).normalize();
       const A = _f4.copy(st.aim).addScaledVector(st.dir, d.over || .08);
@@ -1811,18 +1812,18 @@ class Fighter {
         // 눌려 있던 손은 상대 머리가 빠져도 한 프레임에 풀리지 않는다(빠지는 순간 막혀 있던 손이 18cm 튀어 나갔다): 밀어낸 양이 줄 때는 프레임마다 25%씩만 줄인다
         const h0 = _fcH.copy(P.h[i]); if (!odn) softContact(P.h[i], this.J[SH_IDX[i]], o.J, sstep(Math.min(1, st.e / .4)));
         const D = P.h[i].sub(h0), cD = st.cD || (st.cD = new V3());
-        if (cD.lengthSq() > D.lengthSq()) D.lerp(cD, .75);
+        const k6 = (this.k60 || 1); if (cD.lengthSq() > D.lengthSq()) D.lerp(cD, .75 ** k6);
         // 거두는 중(ph2)에는 미는 양이 커지거나 방향이 바뀌는 것도 프레임당 3cm로 묶는다: 뻗은 손이 상대 머리 옆에 걸친 채 상대가 움직이면
         // 미는 방향이 한 프레임에 바뀌어 손이 0.09m, 팔꿈치가 0.17m 튀었다(거둘 때는 손이 상대에서 멀어지므로 조금 파고들어도 보이지 않는다)
         // 맞히기 전에도 묶는다(PGC): 숙이거나 들어오는 상대 머리에 스치면 막는 양이 한 프레임에 9cm 늘어 글러브가 위로 11cm 튀었다
         // 맞힌 뒤(st.hit)에도 묶는다(프레임당 5cm): 상대 머리가 밀려나며 미는 방향이 한 프레임에 반대로 바뀌어 주먹이 옆으로 12cm 튀었다(최대 0.27)
         //   백 피스트는 주먹이 머리를 스치듯 지나 미는 방향이 금방 바뀌어, 맞힌 뒤 5cm로 두면 손이 최대 89mm 튀었다(2.5cm면 64~78mm, 머리에 1cm쯤 더 눌린다)
-        { const dd = _fc2.subVectors(D, cD), l = dd.length(), q = st.ph === 2 ? .03 : st.hit ? d.s360 ? .025 : .05 : PGC; if (l > q) D.copy(cD).addScaledVector(dd, q / l); }
+        { const dd = _fc2.subVectors(D, cD), l = dd.length(); let q = st.ph === 2 ? .03 : st.hit ? d.s360 ? .025 : .05 : PGC; if (l > (q *= k6)) D.copy(cD).addScaledVector(dd, q / l); }
         cD.copy(D); P.h[i].add(h0);
         // 가드한 상대: 주먹은 글러브에서 멈춘다. 상대가 가드를 내리거나 글러브가 비켜도 한 프레임에 3~8cm보다 크게 바뀌지 않는다(묶지 않으면 손이 12~15cm 튀었다)
         if (!d.s360) { const gk = !odn && o.state === 'stand' && Math.abs(wrapA(Math.atan2(px - o.pos.x, pz - o.pos.z) - o.yaw)) < 1.1 ? sstep(o.gk || 0) : 0, g0 = _fcH.copy(P.h[i]);
           st.gt = guardStop(P.h[i], this.J[SH_IDX[i]], o.J, gk * sstep(Math.min(1, st.e / .4)), d.path !== 'hook' && d.path !== 'upp') && gk > .5;
-          const D = P.h[i].sub(g0), gD = st.gD || (st.gD = new V3()), dd = _fc2.subVectors(D, gD), l = dd.length(); { const q = st.ph === 2 ? .03 : st.hit ? .05 : .08; if (l > q) D.copy(gD).addScaledVector(dd, q / l); } gD.copy(D); P.h[i].add(g0); }
+          const D = P.h[i].sub(g0), gD = st.gD || (st.gD = new V3()), dd = _fc2.subVectors(D, gD), l = dd.length(); { const q = (st.ph === 2 ? .03 : st.hit ? .05 : .08) * k6; if (l > q) D.copy(gD).addScaledVector(dd, q / l); } gD.copy(D); P.h[i].add(g0); }
       }
       _epg.copy(P.ep[i]); // 가드 때 팔꿈치 방향
       if (d.s360) { const w = st.ph < 2 ? sstep(clamp((st.e - .3) / .5, 0, 1)) : sstep(st.e); flDir(yaw, st.s * lerp(.6, .25, w), lerp(-1, -.5, w), lerp(-.2, -1, w), P.ep[i]); } // 팔꿈치가 먼저 돌고 손이 뒤따라 휘둘러진다
@@ -2027,8 +2028,8 @@ class Fighter {
         // 펀치처럼, 맞은 상대 머리·몸통이 빠져도 눌려 있던 발이 한 프레임에 튀어 나가지 않게 밀어낸 양을 프레임마다 25%씩만 줄인다
         const D = P.f[i].sub(f0), cD = st.cD || (st.cD = new V3());
         // 헤드킥으로 상대가 쓰러지면 밀어낸 양이 0.8m까지 커서 25%도 0.2m라 발이 건너뛰었다: 한 번에 6cm까지만 푼다
-        if (cD.lengthSq() > D.lengthSq()) { D.lerp(cD, .75); const dv = _fc2.subVectors(D, cD), L = dv.length(); if (L > .06) D.copy(cD).addScaledVector(dv, .06 / L); }
-        else if (st.ph < 2 && d.path !== 'back') D.lerp(cD, 1 - GRW); // 막는 양이 한두 프레임에 다 들어오면 뻗은 다리가 도로 접히며 무릎이 튀어나왔다: 늘어날 때도 나눠 넣는다
+        const k6 = (this.k60 || 1); if (cD.lengthSq() > D.lengthSq()) { D.lerp(cD, .75 ** k6); const dv = _fc2.subVectors(D, cD), L = dv.length(); if (L > .06 * k6) D.copy(cD).addScaledVector(dv, .06 * k6 / L); }
+        else if (st.ph < 2 && d.path !== 'back') D.lerp(cD, (1 - GRW) ** k6); // 막는 양이 한두 프레임에 다 들어오면 뻗은 다리가 도로 접히며 무릎이 튀어나왔다: 늘어날 때도 나눠 넣는다
         cD.copy(D); P.f[i].add(f0);
       } }
       else if (st.tgt === 'leg') { const o = this.opp; if (o && o.state !== 'down' && o.state !== 'ko') {
@@ -2038,7 +2039,7 @@ class Fighter {
         // 발만 밀면 맞은 직후 다리가 접히며 무릎이 솟아(굽힘 28 → 66°, 무릎 78 → 91cm) 니킥처럼 보였다: 미들킥처럼 다리 전체를 엉덩이 수직축으로 되돌려 편 채로 걸친다
         if (d.path === 'kick') { const H = this.J[HIP_IDX[i]], rx = f0.x - H.x, rz = f0.z - H.z, h2 = rx * rx + rz * rz; if (h2 > .09) { /* 밀 방향이 도는 방향과 어긋난 만큼 덜 밀려 정강이가 8cm 파고들었다: nt로 나눠 메운다 */ const dx = P.f[i].x - f0.x, dz = P.f[i].z - f0.z, tq = dz * rx - dx * rz, nt = tq * tq / Math.max(1e-9, h2 * (dx * dx + dz * dz)), th = clamp(tq / h2 / lerp(1, Math.max(.3, nt), st.hit ? .8 : .5), -.6, .6), c = Math.cos(th), sn = Math.sin(th); P.f[i].x = H.x + rx * c - rz * sn; P.f[i].z = H.z + rx * sn + rz * c; } }
         const D = P.f[i].sub(f0), cD = st.cD || (st.cD = new V3());
-        if (cD.lengthSq() > D.lengthSq()) D.lerp(cD, .75);
+        if (cD.lengthSq() > D.lengthSq()) D.lerp(cD, .75 ** (this.k60 || 1));
         cD.copy(D); P.f[i].add(f0);
       } }
       // 무릎 방향: 접을 때는 앞·위, 골반이 넘어가면(turn over) 무릎이 차는 방향(가로)을 향해 정강이가 수평으로 눕는다
@@ -2639,7 +2640,7 @@ class Fighter {
     P.multiplyScalar(sstep(Math.min(1, u / .25)));
     // 상대 관절이 튀거나 미는 방향이 바뀌면 밀기도 한 프레임에 0.13m 튀었다: 프레임당 1.5cm까지만 바꾼다
     const Q = this.tdPv || (this.tdPv = new V3()); if (u < .05) Q.set(0, 0, 0);
-    const dq = _tdp2.subVectors(P, Q), ml = .015; if (dq.lengthSq() > ml * ml) dq.setLength(ml); P.copy(Q.add(dq)); // 태클 자세에서 이미 겹쳐 있으면 첫 프레임에 한꺼번에 밀려 엉덩이가 튀었다(0.17): 넘어지기 시작하며 서서히 민다
+    const dq = _tdp2.subVectors(P, Q), ml = .015 * (this.k60 || 1); if (dq.lengthSq() > ml * ml) dq.setLength(ml); P.copy(Q.add(dq)); // 태클 자세에서 이미 겹쳐 있으면 첫 프레임에 한꺼번에 밀려 엉덩이가 튀었다(0.17): 넘어지기 시작하며 서서히 민다
     for (const j of TD_UP_J) if (j !== J.HAL && j !== J.HAR && j !== J.ELL && j !== J.ELR) T[j].add(P);
   }
   // 거는 쪽 손은 상대 무릎 뒤를 감고, 당하는 쪽 손은 거는 쪽 어깨를 누른다. 끝으로 갈수록 그래플 자세(w)가 덮는다
