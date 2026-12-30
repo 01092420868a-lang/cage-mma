@@ -346,7 +346,7 @@
 
 ## 돌려차기의 차는 쪽 팔 (v0.12.367)
 
-- 자료(검색 발췌): 전통 무에타이는 차는 쪽 팔을 엉덩이를 지나 아래로 던져 힘을 더한다. 디딤발 쪽 손은 가드에 남긴다. ([Fairtex](https://eu.fairtex.com/pages/training-tips))
+- 자료(검색 발췌): 전통 무에타이는 차는 쪽 팔을 엉덩이를 지나 아래로 던져 힘을 더한다. 디딤발 쪽 손은 가드에 남긴다. (Fairtex. 검색 결과에 [훈련 팁](https://eu.fairtex.com/pages/training-tips)과 [무에타이 소개](https://www.fairtex.com/blogs/news/what-is-muay-thai) 두 쪽이 나와 어느 쪽 내용인지는 확인하지 못했다)
 - 팔 휘두르기는 균형, 속도, 회전력, 제자리로 돌아오는 데 영향을 준다. 가드가 내려가 위험하다는 의견도 있다. ([8limbsus](https://8limbsus.com/?p=10350))
 - 로킥은 균형을 잡기 위해 뒷팔을 뒤로 휘두른다. ([Rajadamnern](https://rajadamnern.com/blog/low-kick-boxing-techniques/))
 - 게임: 팔꿈치가 어깨 높이에 들려 있던 것을 11~16cm 아래로 내렸다(리드 하이킥은 8cm).
