@@ -66,7 +66,7 @@ const punchE = (st, T, off) => {
   const w = clamp((T - st.st) / st.ac, 0, 1), k = clamp(.88 * PM * st.ac / ((1 - off) * st.st * .12), 1, 8); return .88 + .12 * (1 - Math.pow(1 - w, k));
 };
 const T1s = st => Math.min(1, st.t / (st.st + st.ac * .5)); // 백 피스트 팔 휘두르기 진행(시간 기준: e는 뒤로 갈수록 빨라져 몸 회전이 가장 빠른 순간과 겹쳤다)
-const _fcH = new V3(); // 펀치 접촉 전 손 목표
+const _fcA = new V3(), _fcH = new V3(); // 펀치 접촉 전 손 목표
 const _fcK = new V3(); // 하이킥 회수 경로를 엉덩이 쪽으로 옮기는 양
 const _fr1 = new V3(); // 딛은 발 닿기: 엉덩이 관절 위치
 // p에서 선분 ab 위 가장 가까운 점을 out에 넣는다
@@ -1842,7 +1842,13 @@ class Fighter {
         else if (d.ovh) { C = _fc.lerpVectors(G, A, .45); C.y += .32; C.addScaledVector(leftV(yaw, _fc2), st.s * .22); } // 오버핸드: 어깨 위·바깥으로 크게 돌려 내려찍는다
         else C = _fc.lerpVectors(G, A, .5);
         bez(G, C, A, st.e, P.h[i]);
-      } else P.h[i].lerpVectors(G, A, st.e);
+      } else {
+        // 멀리서 헛친 훅·어퍼는 목표가 팔 길이 밖에 있어, 거두기 시작해도 손 목표가 팔이 닿는 데로 돌아올 때까지 0.2초쯤 팔을 뻗은 채 떠 있었다.
+        // 거두는 동안 목표를 팔이 닿는 거리(Lc) 안으로 서서히 당긴다(진행도가 절반 줄 때까지). 더 빨리 당기면 앞손 훅 연타의 팔꿈치가 자주 튄다
+        const u = d.path === 'upp', hk = d.path === 'hook'; let B = A;
+        if ((hk || u) && !d.s360) { const sh = this.J[SH_IDX[i]], v = _fcA.subVectors(A, sh), L = v.length(), AL = DIM.up + DIM.fo, R0 = AL * (hk ? .66 : d.lead ? .75 : .78), R1 = AL * (hk ? .8 : d.lead ? .92 : .95), Lc = R0 + (R1 - R0) * 2.2;
+          if (L > Lc) B = v.multiplyScalar(lerp(1, Lc / L, sstep(clamp((1 - st.e) / .5, 0, 1)))).add(sh); }
+        P.h[i].lerpVectors(G, B, st.e); }
       // 스피닝 백 피스트: 손을 가슴 앞에 감아 둔 채 돌다가, 어깨 둘레로 안쪽 → 바깥으로 휘둘러 친다. 어깨 기준 방향각과 거리로 몸과 같이 도는 궤적을 만든다.
       //   전에는 몸이 도는 동안에도 상대 쪽으로 곧게 가는 훅 궤적을 써서 손이 어깨 관절 8cm 안쪽(몸속)을 지나가고 팔꿈치가 한 프레임에 0.2~0.4m 뒤집혔다
       // 손은 일찍부터 천천히 바깥으로 풀리고(15%부터), 팔은 늦게 뻗는다(w^1.5): 늦게 한꺼번에 풀면 몸 회전과 겹쳐 손이 0.09~0.14m 튀었다
@@ -1853,9 +1859,9 @@ class Fighter {
         const a = lerp(.4, st.thS, w), q = lerp(.26, .57, w ** 1.5), y = lerp(.02, clamp(A.y - sh.y, -.1, .3), w);
         _fc4.copy(sh).addScaledVector(fw, Math.cos(a) * q).addScaledVector(lf, st.s * Math.sin(a) * q); _fc4.y += y; P.h[i].lerpVectors(G, _fc4, w0); }
       // 훅·어퍼는 팔을 굽힌 채 친다: 상대가 조금 멀면 손이 팔 길이 끝까지 뻗으며, 굽어 있던 팔꿈치가 어깨-손 직선 위로
-      // 한 프레임에 0.18m 솟았다(리드 어퍼 0.14). 어깨-손 거리를 팔 길이의 75~78%부터 부드럽게 줄여 끝까지 펴지지 않게 한다(닿는 거리는 거의 그대로)
+      // 한 프레임에 0.18m 솟았다(리드 어퍼 0.14). 어깨-손 거리를 팔 길이의 60~78%부터 부드럽게 줄여 끝까지 펴지지 않게 한다(닿는 거리는 거의 그대로)
       // 훅은 팔꿈치를 90~105도로 굽힌 채 옆에서 돌아 들어가야 한다(다 펴면 크로스처럼 보였다): 어깨-손 거리를 팔 길이의 66~80%로 묶는다
-      if (d.path === 'upp' || d.path === 'hook') { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(P.h[i], sh), L = v.length(), AL = DIM.up + DIM.fo, hk = d.path === 'hook', R0 = AL * (hk ? .66 : d.lead ? .75 : .78), R1 = AL * (hk ? .8 : d.lead ? .92 : .95);
+      if (d.path === 'upp' || d.path === 'hook') { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(P.h[i], sh), L = v.length(), AL = DIM.up + DIM.fo, hk = d.path === 'hook', R0 = AL * (hk ? .66 : d.lead ? .6 : .78), R1 = AL * (hk ? .8 : d.lead ? .92 : .95); // 앞손 어퍼는 60%부터 줄인다: 75%면 콤보에서 초속 9~11m로 뻗다가 한 프레임에 멈췄다(0.12~0.14m)
         if (L > R0) P.h[i].copy(sh).addScaledVector(v, (R0 + (R1 - R0) * Math.tanh((L - R0) / (R1 - R0))) / L); }
       // 잽·크로스도 목표가 팔 길이 밖이면 손이 초속 10m로 뻗다가 팔 길이에서 한 프레임에 멈췄다(팁킥 뒤 바로 낸 잽은 어깨가 뒤에 남아 팔꿈치 0.12 튐).
       // 어깨-손 거리를 팔 길이의 65%부터 부드럽게 줄여 끝에서 미리 감속한다(먼 목표는 그대로 팔 끝까지 뻗는다. 맞는 거리는 1cm 안팎, 가장 먼 거리 판정이 1프레임 늦다)
