@@ -43,7 +43,7 @@ const bmp = x => 16 * x * x * (1 - x) * (1 - x);
 //   CWE·CWA 회수 끝에 남기는 클립 비율(몸통·팔), CLK 킥에서 팔이 클립을 따르는 정도, KGA 그중 가드 손의 비율, HTL 고개가 상체와 같이 기우는 정도, HDW 클립 고개를 따르는 정도
 // 연타: 디딤발이 이만큼(m, 찼던 발은 RSL) 벗어나면 고쳐 딛는다, 기다리는 한계(초), 도는·뛰는 기술 뒤 최소로 쉬는 시간(초), 기다리는 동안의 이동 속도 비율
 const RSE = .08, RSL = .2, RST = .4, RSM = .15, RPV = .25;
-const KHD = .02, KRW = .5, KRE = .95, KGT = .45, CWE = .55, CWA = .2, CLK = .9, KGA = .5, HTL = .45, HDW = .6;
+const SCT = .05, KHD = .02, KRW = .5, KRE = .95, KGT = .45, CWE = .55, CWA = .2, CLK = .9, KGA = .5, HTL = .45, HDW = .6;
 // 킥 착지: KLL 디딜 때 엉덩이-발 거리(m, 다리 길이 0.91), KLC 골반을 낮추는 한도(m), KLH·KLO 디딘 뒤 버티고 푸는 시간(초), KSA·KSB 디딤발에서 이만큼 벗어나면 몸을 멈춘다(m)
 const KLL = .78, KLC = .14, KLH = .1, KLO = .4, KSA = .1, KSB = .15;
 const HUW = 14, _hu1 = new V3(), _hu2 = new V3(), _hu3 = new V3();
@@ -619,6 +619,8 @@ class Fighter {
     if (this.counterT > 0) { st.ctr = d.path === 'upp' || d.path === 'str' && !d.lead; st.st *= st.ctr ? .9 : .8; st.bonus = 1.3; this.counterT = 0; }
     { const w = d.limb === 'f' ? this.legW(st.li) : this.armW(st.li); if (w > 0) { st.st *= 1 + .25 * w; st.rc *= 1 + .2 * w; } } // 다친 팔다리는 느리다
     if (this.slipT < .5) st.bonus = Math.max(st.bonus, 1.25);
+    // 걷던 중에 도는 기술을 시작하면 떠 있던 발의 속도와 높이를 적어 두었다가 spinCarry에서 이어 준다
+    if (d.s360) { const k = 1 / clamp(this.g.dt || 1 / 60, 1 / 120, 1 / 30); st.fc = this.ft.map((f, i) => f.t < 1 && !(d.limb === 'f' && i === st.li) ? { v: this.J[FT_IDX[i]].clone().sub(this.Jp[FT_IDX[i]]).multiplyScalar(k).clampLength(0, 6), y: f.p.y - .07, t: 0 } : null); }
     if (d.limb === 'f') {
       // 킥 경로는 지금 발이 실제로 있는 곳(스프링을 거친 자세의 발)에서 시작한다. 걸음 중인 발은 스프링 때문에 걸음 경로보다 0.2~0.3m 뒤처져 있어,
       // 걸음 위치에서 시작하면 첫 프레임에 발이 그만큼 끌려가 튀었다(옆걸음하며 스탠스를 바꾸고 바로 앞발 킥 0.17). 움직이던 속도(vs)는 KVT초 시간상수로
@@ -1162,6 +1164,14 @@ class Fighter {
     const f = this.ft[1 - i], o = f.t < 1 ? f.b : f.p, [ox] = this.footLocal(1 - i), sg = Math.sign(lx - ox) || 1, lv = leftV(this.yaw, _f4), c = ((t.x - o.x) * lv.x + (t.z - o.z) * lv.z) * sg;
     if (c < .1) t.addScaledVector(lv, (.1 - c) * sg);
   }
+  // 도는 기술을 시작할 때 떠 있던 발: SCT초에 걸쳐 속도를 줄이며 그만큼 더 가서 내려 딛는다.
+  //   전에는 그 자리에 한 프레임 멈췄다가 바닥으로 뚝 떨어져, 옆이나 뒤로 가다가 돌면 발이 한 프레임에 9cm 튀었다
+  spinCarry(st, i, f, dt) {
+    const c = st.fc && st.fc[i]; if (!c) return;
+    const k0 = Math.exp(-c.t / SCT); c.t += dt; const e = Math.exp(-c.t / SCT), k = SCT * (k0 - e);
+    for (const p of st.pb && i === (this.stance > 0 ? 0 : 1) ? [f.p, st.pb] : [f.p]) { p.x += c.v.x * k; p.z += c.v.z * k; }
+    f.p.y = Math.max(.07, (st.y0 == null ? .07 : f.p.y) + (c.y + (c.v.y + c.y / SCT) * c.t) * e); if (c.t > .35) st.fc[i] = null;
+  }
   updateFeet(dt) {
     const yaw = this.yaw, vx = this.vel.x, vz = this.vel.z, spd = Math.hypot(vx, vz);
     if (this.gsStep > 0) this.gsStep -= dt;
@@ -1170,7 +1180,7 @@ class Fighter {
     for (let i = 0; i < 2; i++) {
       const f = this.ft[i];
       if (this.strike && this.strike.d.limb === 'f' && this.strike.li === i) continue;
-      if (this.strike && this.strike.d.s360) continue; // 한 바퀴 도는 동안 발은 위(앞발 축 회전)에서 직접 놓는다
+      if (this.strike && this.strike.d.s360) { this.spinCarry(this.strike, i, f, dt); continue; } // 한 바퀴 도는 동안 발은 위(앞발 축 회전)에서 직접 놓는다
       if (this.chkT > 0 && this.chkLi === i && !f.air) continue; // 체크로 든 발은 걸음을 옮기지 않는다
       if (f.t < 1) {
         // 떠 있는 발도 디딜 자리를 다시 잡는다: 몸이 방향을 바꾸거나 멈추면 새 속도로 내려앉을 때의 자리 쪽으로 목표를 옮긴다(초속 최대 5m, 끝으로 갈수록 덜).
@@ -1449,7 +1459,8 @@ class Fighter {
       // 스프링은 움직이는 목표를 2/w초(약 0.04초)만큼 늦게 따라간다. 그만큼 앞선 자리를 목표로 줘서 발이 계획한 순간에 내려앉게 한다
       //   (전에는 디딘 뒤에도 3프레임 동안 8cm쯤 미끄러지며 도착했다). 차는 동안에는 0.1초에 걸쳐 뺀다
       { const F = this.ft[i], fv = this.ffv || (this.ffv = [0, 0]); fv[i] += clamp((kick ? 0 : .8) - fv[i], -.13, .13);
-        if (F.t < 1 && !F.air && F.a.y < .1) { const ht = Math.min(1, F.t / HFE), q = fv[i] * .0388 * 6 * ht * (1 - ht) / (F.d * HFE); P.f[i].x += (F.b.x - F.a.x) * q; P.f[i].z += (F.b.z - F.a.z) * q; } }
+        const cr = st && st.fc && st.fc[i]; if (cr) P.f[i].addScaledVector(cr.v, fv[i] * .0388 * Math.exp(-cr.t / SCT)); // 도는 기술로 이어 간 발(spinCarry)
+        else if (F.t < 1 && !F.air && F.a.y < .1) { const ht = Math.min(1, F.t / HFE), q = fv[i] * .0388 * 6 * ht * (1 - ht) / (F.d * HFE); P.f[i].x += (F.b.x - F.a.x) * q; P.f[i].z += (F.b.z - F.a.z) * q; } }
       P.f[i].y += .02 * hl[i] + (this.ft[i].t >= 1 ? .018 * hup : .018 * hup * (1 - Math.sin(PI * this.ft[i].t)));
       // 슈퍼맨 펀치: 뒷발로 차는 시늉을 하며 앞발로 뛰어오른다. 뒷발은 뒤·위로 차 올리고 앞발은 몸과 함께 뜬다
       //   손 기술만: 플라잉 니는 아래 킥 쪽에서 디딤발을 따로 띄우는데 여기까지 걸려 디딤발이 0.78m로 두 번 떴다
@@ -1570,7 +1581,7 @@ class Fighter {
     if (ARENA_N === OCT) for (let i = 0; i < 2; i++) { arenaClamp(P.f[i], .14); arenaClamp(P.h[i], .07); }
   }
   // 걷던 발로 바로 찰 때, 떠 있던 발의 속도(vs)를 KVT초에 걸쳐 줄이며 킥 궤적에 얹는다.
-  //   발을 끄는 스프링은 움직이는 목표보다 2/w초만큼 뒤처지므로 그 60%(앞발 하이킥은 30%)를 미리 더한다: 안 더하면 첫 프레임에 발 속도가 반으로 뚝 떨어졌다
+  //   발을 끄는 스프링은 움직이는 목표보다 2/w초만큼 뒤처지므로 그 60%(앞발 하이킥은 30%)를 미리 더한다(백 스핀 킥은 130%): 안 더하면 첫 프레임에 발 속도가 반으로 뚝 떨어졌다
   // 백 스핀 킥의 가슴 비틀기와 고개(몸 방향 기준 rad). 태권도 뒤차기처럼 어깨와 고개가 골반보다 먼저 돌아 다리가 나가기 전에 어깨 너머로 상대를 보고,
   //   거둘 때는 몸이 마저 도는 동안 상대를 계속 본다(남은 각만큼만 돌린다). 고개는 스피닝 백 피스트도 같이 쓴다
   bskTw(st) { return st && st.d.path === 'back' ? st.s * BSKT * sstep(clamp(st.t / st.st / .5, 0, 1)) * (st.ph < 2 ? 1 : 1 - sstep(clamp((st.r - BSKU) / (.85 - BSKU), 0, 1))) : 0; }
@@ -1614,7 +1625,7 @@ class Fighter {
   }
   kickCarry(F, st) {
     if (!st.vs || st.t >= KVR) return;
-    F.addScaledVector(st.vs, (KVT * (1 - Math.exp(-st.t / KVT)) + (st.d.lead && st.d.turn > 1.3 ? .6 : 1.2) / (st.d.kw || KICK_W)) * (1 - sstep(st.t / KVR))); if (F.y < .07) F.y = .07;
+    F.addScaledVector(st.vs, (KVT * (1 - Math.exp(-st.t / KVT)) + (st.d.lead && st.d.turn > 1.3 ? .6 : st.d.path === 'back' ? 2.6 : 1.2) / (st.d.kw || KICK_W)) * (1 - sstep(st.t / KVR))); if (F.y < .07) F.y = .07;
   }
   // ---- 모캡 타격 동작 ----
   // 클립 동작이 끝까지 가지 못하고 끊기면(맞거나 다음 타격으로 이을 때) 마지막 클립 자세를 GHT초에 걸쳐 스탠스(또는 다음 타격)로 푼다.
