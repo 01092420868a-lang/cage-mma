@@ -1915,6 +1915,13 @@ class Fighter {
         const C2 = Q.copy(Pp).multiplyScalar(2).add(st.G).multiplyScalar(1 / 3);
         bez3(A, C1, C2, st.G, 1 - st.fp, P.f[i]);
       }
+      // 헛친 돌려차기: 한 프레임에 10°씩 돌던 발 목표가 회수 첫 프레임에 딱 멈춰 발이 9~10cm 튀었다. 돌던 각속도(st.wF)를 0.05초에 걸쳐 줄이며 조금 더 지나갔다가 돌아온다
+      if (rk && st.ph === 2 && !(st.hit && st.n === 'lhead')) { // 맞은 리드 하이킥은 더 돌리면 발끝이 튀어(7 → 8cm) 뺀다
+        const H = this.J[HIP_IDX[i]], F = P.f[i], dt = clamp(this.g.dt || 1 / 60, 1 / 120, 1 / 30);
+        if (st.wF == null) { const p = this.J[FT_IDX[i]], p0 = this.Jp[FT_IDX[i]], H0 = this.Jp[HIP_IDX[i]], ax = p.x - H.x, az = p.z - H.z, bx = p0.x - H0.x, bz = p0.z - H0.z; st.wF = clamp(Math.atan2(ax * bz - az * bx, ax * bx + az * bz) / dt, -14, 14); st.tF = st.t - dt; }
+        const a = st.wF * .05 * (1 - Math.exp(-(st.t - st.tF) / .05)) * (1 - sstep(clamp(st.r / .6, 0, 1))), c = Math.cos(a), n = Math.sin(a), x = F.x - H.x, z = F.z - H.z;
+        F.x = H.x + x * c + z * n; F.z = H.z - x * n + z * c;
+      }
       // 라운드킥은 다리를 거의 편 채 정강이로 맞힌다. 베지어만 따르면 맞는 순간에도 발이 바깥 조절점(P2) 쪽에 28%쯤 남아
       // 무릎이 110~130° 접힌 채 맞았다(접은 다리로 때리는 모양). 펴는 단계(kx)만큼 엉덩이에서 발까지를 다리 길이의 98%까지 밀어 낸다.
       // 방향은 그대로라 발은 같은 궤적의 바깥 원을 돌고, 회수 때는 kx가 먼저 줄어 무릎이 다시 접힌다
@@ -1956,7 +1963,7 @@ class Fighter {
       // 앞차기·백 스핀 킥: 다 펴지기 직전에는 발이 조금만 나가도 무릎이 두 프레임에 50°씩 펴졌다가 딱 멈췄다(무릎 66mm, 헛친 백 스핀 킥 110mm).
       // 엉덩이~발 거리를 a부터 부드럽게 눌러 0.91m를 넘지 않게 한다(무릎을 살짝 남기고 민다)
       // 돌려차기는 거둘 때만 건다: 맞고 멈춘 발 목표가 다리 길이 너머(1.09m)에 있다가 네 프레임 만에 0.58m로 당겨져 발·무릎이 튀었다. 찰 때도 걸면 맞는 순간 무릎이 20° 대신 35~40° 굽어 있다
-      if (front || st.ph === 2) { const H = this.J[HIP_IDX[i]], v = _f2.subVectors(P.f[i], H), L = v.length(), a = d.path === 'front' ? .82 : .78, b = .91 - a; if (L > a) P.f[i].copy(H).addScaledVector(v, (a + b * (1 - Math.exp((a - L) / b))) / L); }
+      if (front || st.ph === 2) { const H = this.J[HIP_IDX[i]], v = _f2.subVectors(P.f[i], H), L = v.length(), a = d.path === 'front' ? .82 : .78, b = .91 - a; if (L > a) P.f[i].copy(H).addScaledVector(v, lerp(1, (a + b * (1 - Math.exp((a - L) / b))) / L, front || st.hit ? 1 : sstep(clamp((st.r + .04) / .2, 0, 1)))); } // 헛친 돌려차기는 회수 20%에 걸쳐 건다
       // 회수 때 하이킥 발이 몸 앞을 가로질러 돌아오며 엉덩이 24cm 옆까지 붙어 지나가 다리가 다 접히고 무릎이 한 프레임에 30cm 튀었다.
       // 엉덩이와 발 사이를 최소 0.5m로 지킨다(엉덩이→발 방향으로만 밀어 위치에 대해 연속이다)
       // 차는 중(ph0~1)에도 지킨다(0.4m): 가까이(0.6~0.7m)서 미들킥을 차면 발 경로가 엉덩이 16cm 옆을 지나 다리가 다 접히고
