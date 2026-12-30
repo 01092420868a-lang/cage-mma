@@ -1375,6 +1375,8 @@ class Fighter {
     // 머리를 맞으면 고개만 젖히지 않고 상체도 같이 뒤로 젖힌다(fk.hp의 45%). 전에는 머리·가슴·골반이 거의 한 덩어리로 같은 거리(잽 6cm)를 밀려나
     //   맞은 게 아니라 통째로 떠밀린 것처럼 보였다
     let sprL = 0, pitch = gpt + duck * .5 + .1 * slp - sway * .35 + leanF + fkSp + .45 * fk.hp + kb * 1.5 + .025 * bn, fwdOff = lunge - sway * .08 + (this.hopO ? this.hopO[1] : 0), k = 0;
+    // 배를 맞고 접힐 때 엉덩이를 뒤로 뺀다(최대 25cm). 전에는 골반은 제자리인데 상체만 앞으로 접혀, 인사하듯 숙이며 찬 상대의 정강이 위로 가슴이 덮였다
+    if (S === 'stand' && fkSp > 0) fwdOff -= .25 * Math.tanh(fkSp * 2);
     if (S === 'shoot') { k = sstep(this.sh.t / .26); ph = lerp(ph, .52, k); pitch = lerp(pitch, 1.0, k); fwdOff += k * .12; }
     else if (S === 'stuffed') { if (this.sprw) { ph = lerp(this.spr0 ? this.spr0[4] : .34, .34, sstep(clamp((.9 - this.stuffT) / .5, 0, 1))); pitch = 1.45; } else { ph = .45; pitch = 1.15; } }
     // 스프롤: 다리를 뒤로 쭉 빼고 골반을 바닥 쪽으로 떨어뜨려, 가슴으로 상대 등(어깻죽지)을 위에서 누른다
