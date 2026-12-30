@@ -47,7 +47,13 @@ class CamRig {
       const fwd = _c3.subVectors(n, h).normalize();
       tp.copy(h).addScaledVector(fwd, .09); tp.y += .03;
       tl.copy(h).addScaledVector(fwd, 2);
-      if (o) tl.lerp(o.J[J.HEAD], .45);
+      // 서 있을 때: 상대를 보는 방향에 내 얼굴 방향을 최대 45%까지 섞는다. 얼굴이 상대에게서 돌아갈수록 덜 섞는다.
+      //   전에는 '얼굴 앞 2m'와 상대 머리를 점끼리 섞어서, 도는 기술로 얼굴이 뒤를 보면 보는 점이 눈을 지나가며 화면이 한 프레임에 30도씩 뒤집혔다
+      if (o && !gr) {
+        const od = _c4.subVectors(o.J[J.HEAD], h), ol = od.length() || 1; od.multiplyScalar(1 / ol);
+        const w = .45 * sstep((fwd.dot(od) - .1) / .8);
+        tl.copy(h).addScaledVector(od.multiplyScalar(1 - w).addScaledVector(fwd, w).normalize(), 2);
+      } else if (o) tl.lerp(o.J[J.HEAD], .45);
       k = 22;
     } else { // shoulder
       const fc = f.J[J.CHE], oc = o.J[J.CHE];
@@ -78,19 +84,24 @@ class CamRig {
       if (d0 > .5 && d1 < d0) { const q = 1 - d1 / d0; tp.y += q * 1.6; if (tl.y > .6) tl.y -= q * .5; } }
     // 어깨 시점: 내 선수가 로프·철장을 등지면 카메라가 바로 뒤 1.5m까지 붙어 내 등이 상대를 가렸다. 줄어든 만큼 카메라를 올려 머리 너머로 내려다본다
     else if (mode === 'shoulder' && f && !g.gr) { const d0 = Math.hypot(bpx - f.pos.x, bpz - f.pos.z), d1 = Math.hypot(tp.x - f.pos.x, tp.z - f.pos.z); if (d1 < d0) { const q = 1 - d1 / d0; tp.y += q * 1.3; tl.y -= q * .15; } }
-    if (!this.init) { this.pos.copy(tp); this.look.copy(tl); this.vp.set(0, 0, 0); this.vl.set(0, 0, 0); this.init = true; (this.tpf || (this.tpf = new V3())).copy(tp); (this.tlf || (this.tlf = new V3())).copy(tl); }
+    if (!this.init) { this.pos.copy(tp); this.look.copy(tl); this.vp.set(0, 0, 0); this.vl.set(0, 0, 0); this.init = true; this.fpt = 1; (this.tpf || (this.tpf = new V3())).copy(tp); (this.tlf || (this.tlf = new V3())).copy(tl); }
     // 목표가 한 번에 바뀌면(가드→사이드에서 내려다보는 축이 45° 돎) 스프링이 첫 프레임에 바로 큰 가속으로 출발해 화면이 툭 움직였다.
     // 목표를 짧게(시간상수 1/(4k)) 한 번 더 걸러 가속이 0에서부터 붙게 한다
     if (mode !== 'fp') { const a = kexp(4 * k, dt); tp.copy(this.tpf.lerp(tp, a)); tl.copy(this.tlf.lerp(tl, a)); } else { this.tpf.copy(tp); this.tlf.copy(tl); }
     // 1인칭은 머리에 붙어 있어야 해서 그대로 바짝 따라간다. 나머지는 스프링(고유진동수 2k: 일정 속도로 따라갈 때 지연이 예전 lerp와 같다)
-    if (mode === 'fp') { const a = kexp(k, dt); this.pos.lerp(tp, a); this.look.lerp(tl, a); this.vp.set(0, 0, 0); this.vl.set(0, 0, 0); }
+    // 다운에서 일어나 1인칭으로 돌아올 때(또는 시점을 바꿀 때)는 0.6초에 걸쳐 머리로 들어간다. 전에는 두세 프레임에 3m를 건너뛰었다
+    this.fpt = mode !== 'fp' ? 0 : Math.min(1, (this.fpt || 0) + dt / .6);
+    if (mode === 'fp') { const a = kexp(k * this.fpt * this.fpt, dt); this.pos.lerp(tp, a); this.look.lerp(tl, a); this.vp.set(0, 0, 0); this.vl.set(0, 0, 0); }
     else { CamRig.spr(this.pos, this.vp, tp, 2 * k, dt); CamRig.spr(this.look, this.vl, tl, 2 * k, dt); }
-    const sh = g.shake;
+    // 흔들림 세기도 스프링으로 따라간다(0.1초쯤 뒤에 가장 세다). 전에는 맞는 프레임에 바로 최대가 돼 화면이 한 프레임에 5~6% 확 당겨졌다
+    const sa = this.shs || (this.shs = [0, 0]);
+    { const w = 40, e = Math.exp(-w * dt), y = sa[0] - g.shake, q = sa[1] + w * y; sa[0] = g.shake + (y + q * dt) * e; sa[1] = (sa[1] - w * q * dt) * e; }
+    const sh = (sa[0] > .004 ? sa[0] : 0) * (mode === 'fp' ? .6 : 1); // 1인칭은 상대가 가까워 같은 흔들림도 크게 보인다
     this.cam.position.copy(this.pos);
-    // 타격 흔들림: 매 프레임 무작위로 옮기면(60Hz 잡음) 화면이 지글거렸다. 축마다 다른 주파수의 사인(7~12Hz)으로 부드럽게 떤다
+    // 타격 흔들림: 매 프레임 무작위로 옮기면(60Hz 잡음) 화면이 지글거렸다. 축마다 다른 주파수의 사인(6~9Hz)으로 부드럽게 떤다
     this.sclk = (this.sclk || 0) + dt; // 히트스톱 동안 게임 시간은 느려지므로 화면 시간으로 흔든다
     if (sh > 0) { const t = this.sclk * 2 * PI, ph = this.shp || (this.shp = [rnd(0, 6.3), rnd(0, 6.3), rnd(0, 6.3)]);
-      this.cam.position.add(_c3.set(Math.sin(t * 9 + ph[0]), Math.sin(t * 12 + ph[1]), Math.sin(t * 7 + ph[2])).multiplyScalar(sh * .04));
+      this.cam.position.add(_c3.set(Math.sin(t * 7.5 + ph[0]), Math.sin(t * 9 + ph[1]), Math.sin(t * 6 + ph[2])).multiplyScalar(sh * .04));
       this.cam.position.lerp(this.look, Math.min(.06, sh * .05)); } // 맞는 순간 카메라가 살짝 당겨 들어갔다 돌아온다
     this.cam.lookAt(this.look);
     this.cam.layers.enableAll();
