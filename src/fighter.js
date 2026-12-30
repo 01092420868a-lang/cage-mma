@@ -2552,6 +2552,7 @@ class Fighter {
         }
       }
     }
+    this.headPush(dt || 1 / 60);
     // 관성 보간은 팔꿈치 돌림 제한 뒤에 걸려, 몸 안쪽에 있던 팔로 훅을 치면 팔꿈치가 어깨-손 축을 가로질러 한 프레임에 0.2~0.35m 넘어갔다.
     // 서 있을 때는 보이는 팔꿈치에도 한 번 더 건다(초당 10rad). 몸째 도는 기술은 팔도 그만큼 빨리 돌아야 해 뺀다
     { const V = this.swa || (this.swa = [new V3(), new V3()]), O = this.swo || (this.swo = [false, false]); if (this.J[J.PEL].distanceTo(this.Jp[J.PEL]) > .3) O.fill(false);
@@ -2597,6 +2598,20 @@ class Fighter {
     t.addScaledVector(z, -t.dot(z)); if (t.lengthSq() < 1e-4) return; t.normalize();
     up.addScaledVector(z, -up.dot(z)); if (up.lengthSq() < 1e-4 || Jn[J.PEL].distanceTo(this.Jp[J.PEL]) > .3) { up.copy(t); return; } up.normalize();
     const a = Math.atan2(_hu3.crossVectors(up, t).dot(z), up.dot(t)), m = (rg ? 7 : HUW) * dt; if (Math.abs(a) <= m) up.copy(t); else up.applyAxisAngle(z, Math.sign(a) * m);
+  }
+  // 하이킥·스피닝 백 피스트에 맞은 머리를 정강이(팔뚝) 바깥으로 바로 밀어낸다. 반동(flk)만으로는 맞고 한두 프레임 동안 머리가 3~8cm만 움직여
+  //   정강이가 머리 속을 지나갔다. 가슴을 축으로 고개를 돌려 목 길이를 지키고, 한 프레임에 4cm까지만 밀며 천천히 되돌린다
+  headPush(dt) {
+    const o = this.opp, st = o && o.strike, D = this.hpD || (this.hpD = new V3()), Jn = this.J, h = Jn[J.HEAD], k = dt * 60, w = _f1.set(0, 0, 0);
+    if (this.state !== 'stand') { D.set(0, 0, 0); return; }
+    if (st && st.hit && st.tgt === 'head' && (st.d.s360 || st.d.limb === 'f' && st.d.path !== 'knee')) {
+      const arm = st.d.limb === 'h', a = o.J[(arm ? EL_IDX : KN_IDX)[st.li]], b = o.J[(arm ? HA_IDX : FT_IDX)[st.li]], v = _f2.addVectors(h, D).sub(segClosest(_f2, a, b, _f3)), l = v.length(), R = .15;
+      if (l < R && l > .01) w.copy(D).addScaledVector(v, (R - l) / l); else if (l < R + .02) w.copy(D);
+    }
+    const g = w.lengthSq() > D.lengthSq() * .98 ? .6 : .12, e = _f4.subVectors(w, D).multiplyScalar(1 - Math.pow(1 - g, k)), el = e.length(), m = .04 * k; if (el > m) e.multiplyScalar(m / el); D.add(e);
+    { const l = D.length(); if (l > .16) D.multiplyScalar(.16 / l); if (l < .002) return; }
+    const C = Jn[J.CHE], v0 = _f2.subVectors(h, C), L = v0.length(), v1 = _f3.copy(v0).add(D).setLength(L), qd = _fq.setFromUnitVectors(v0.divideScalar(L), _f4.copy(v1).divideScalar(L));
+    const n = _f5.subVectors(Jn[J.NOSE], h).applyQuaternion(qd); h.copy(C).add(v1); Jn[J.NOSE].copy(h).add(n);
   }
   // 그라운드·클린치에서 맞은 반동. 이 상태의 자세 보간은 느려서(초당 약 19rad) 0.1초짜리 반동을 지워 버리므로 관절에 직접 얹는다.
   // 몸통: 골반을 축으로 상체가 앞으로 접힌다(누워 있으면 웅크리듯 말린다). 머리: 가슴을 축으로 고개가 젖혀지고 돌아간다
