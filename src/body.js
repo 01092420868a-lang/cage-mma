@@ -86,6 +86,9 @@ function hipViol(H, K, X, Y, Z, sd) {
 // 고관절이 범위를 벗어나면 무릎을 엉덩이-발목 축 둘레로 돌려(발 위치·뼈 길이 그대로) 범위 안에서 지금과 가장 가까운 곳으로 옮긴다.
 // 범위 안이 없으면 가장 덜 벗어나는 곳으로
 // pq 대신 골반 축을 직접 넘길 수도 있다(X=왼쪽, Y=위, Z=앞; 보간된 관절에서 구한 것)
+// 비슷하게 좋은 자리가 양쪽에 있으면 프레임마다 반대편을 골라 무릎이 가다 되돌아왔다(헤드킥을 거두며 펀치로 이을 때 0.15~0.18m).
+// 자세를 푸는 동안(solvePose)은 지난 프레임의 무릎 방향(_hfp)에 가까운 쪽을 더 쳐준다(1rad에 3점)
+let _hfp = null; const _hfd = new V3();
 function hipFit(H, K, F, pq, sd, AX) {
   const { X, Y, Z } = _hp;
   if (AX) { X.copy(AX[0]); Y.copy(AX[1]); Z.copy(AX[2]); } else { X.set(1, 0, 0).applyQuaternion(pq); Y.set(0, 1, 0).applyQuaternion(pq); Z.set(0, 0, 1).applyQuaternion(pq); }
@@ -94,12 +97,12 @@ function hipFit(H, K, F, pq, sd, AX) {
   u.subVectors(F, H); const L = u.length(); if (L < 1e-5) return; u.multiplyScalar(1 / L);
   c.copy(H).addScaledVector(u, _lk.t.subVectors(K, H).dot(u));
   e1.subVectors(K, c); const r = e1.length(); if (r < 1e-4) return; e1.multiplyScalar(1 / r); e2.crossVectors(u, e1);
-  let best = 0, bv = Infinity;
+  let best = 0, bv = Infinity, pa = null; if (_hfp && _hfp.lengthSq() > .5) pa = Math.atan2(_hfp.dot(e2), _hfp.dot(e1)); // e1·e2는 다리 축에 수직이라 그대로 내적해도 된다
   for (let n = 1; n < 48; n++) {
     const th = (n < 24 ? n : n - 48) * (Math.PI / 24); // 가까운 각도부터 양쪽으로
     _lt.copy(c).addScaledVector(e1, r * Math.cos(th)).addScaledVector(e2, r * Math.sin(th));
     if (_lt.y < KNEE_FLOOR) continue;
-    const v = hipViol(H, _lt, X, Y, Z, sd) + Math.abs(th) * .5; // 같은 수준이면 덜 돌린 쪽
+    const v = hipViol(H, _lt, X, Y, Z, sd) + Math.abs(th) * .5 + (pa === null ? 0 : 3 * Math.abs(Math.atan2(Math.sin(th - pa), Math.cos(th - pa)))); // 같은 수준이면 덜 돌린 쪽
     if (v < bv) { bv = v; best = th; }
   }
   // 7.5° 간격으로만 찾으면 범위 경계를 지날 때 무릎이 한 번에 7.5°씩(반지름 0.3m면 4cm) 건너뛰고, 경계가 움직이는 동안 옆으로 덜컥거렸다(팁킥 무릎 0.14).
@@ -324,7 +327,9 @@ function springPose(P, V, T, w, wl, dt) {
   }
 }
 const _cq = new QT(), _hq = new QT();
+function keepHip(d, H, K, F) { const u = _hfd.subVectors(F, H).normalize(); d.subVectors(K, H); d.addScaledVector(u, -d.dot(u)); if (d.lengthSq() > 1e-6) d.normalize(); }
 function solvePose(P, Jo, M) {
+  const hf = M ? M.hf || (M.hf = [new V3(), new V3()]) : null;
   const sw = M ? M.sw : null, sk = M ? M.sk : null; _swk = M && M.k60 || 1;
   Jo[J.PEL].copy(P.pel);
   _cq.copy(P.pq).multiply(P.sp); _hq.copy(_cq).multiply(P.nk);
@@ -337,8 +342,9 @@ function solvePose(P, Jo, M) {
   const r1 = twoBone(Jo[J.SHR], P.h[1], DIM.up, DIM.fo, P.ep[1].lengthSq() > 1e-6 ? P.ep[1] : UPV, Jo[J.ELR], Jo[J.HAR], sw && sw[1], sk && sk[1], 0, .06);
   Jo[J.HIPL].set(DIM.hipX, DIM.hipY, 0).applyQuaternion(P.pq).add(P.pel);
   Jo[J.HIPR].set(-DIM.hipX, DIM.hipY, 0).applyQuaternion(P.pq).add(P.pel);
-  const r2 = solveLeg(Jo[J.HIPL], P.f[0], P.kp[0], Jo[J.KNL], Jo[J.FTL], sw && sw[2], sk && sk[2], P.pq, 1);
-  const r3 = solveLeg(Jo[J.HIPR], P.f[1], P.kp[1], Jo[J.KNR], Jo[J.FTR], sw && sw[3], sk && sk[3], P.pq, -1);
+  _hfp = hf && hf[0]; const r2 = solveLeg(Jo[J.HIPL], P.f[0], P.kp[0], Jo[J.KNL], Jo[J.FTL], sw && sw[2], sk && sk[2], P.pq, 1);
+  _hfp = hf && hf[1]; const r3 = solveLeg(Jo[J.HIPR], P.f[1], P.kp[1], Jo[J.KNR], Jo[J.FTR], sw && sw[3], sk && sk[3], P.pq, -1); _hfp = null;
+  if (hf) for (let i = 0; i < 2; i++) keepHip(hf[i], Jo[HIP_IDX[i]], Jo[KN_IDX[i]], Jo[FT_IDX[i]]);
   for (let i = 0; i < 2; i++) {
     const t = P.td[i]; const L = t.length() || 1;
     const To = Jo[TOE_IDX[i]].copy(t).multiplyScalar(DIM.toe / L).add(Jo[FT_IDX[i]]);
