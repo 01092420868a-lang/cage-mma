@@ -166,7 +166,6 @@ const SCLIP = {
   teep: { k: 'Kicking_1', side: 1, f: [18, 35, 38, 50], kw: 0 }, rteep: { k: 'Kicking_2', side: -1, f: [13, 28, 30.5, 44], kw: 0, a: .8 },
   rbody: { k: 'Kicking_3', side: -1, f: [8, 20, 22, 36], p: .3 }, swk: { k: 'Kicking_3', side: -1, f: [8, 20, 22, 36], p: .3 }, // p: 골반이 클립을 따르는 비율. 이 클립은 골반을 14°만 돌린다
   rkick: { k: 'Kicking_3', side: -1, f: [8, 20, 22, 36], l: 0, b: .6, a: .8, p: .3 }, lkick: { k: 'Kicking_3', side: -1, f: [11, 20, 22, 34], l: 0, b: .4, a: .5, p: .5 }, // 다리는 원래 궤적, 몸통·팔·고개만
-  fkick: { k: 'Kicking', side: -1, f: [21, 38, 40.5, 55], air: 1, in: .6, kw: 0, a: .6 },
   rhead: { k: 'Roundhouse_Kick', side: -1, f: [14, 28, 31, 52], a: .9 }, lhead: { k: 'Roundhouse_Kick', side: -1, f: [17, 28, 31, 52], l: .75, a: .6 },
 };
 // 클립마다 프레임별 43개 값(끝 4개는 머리 회전): 골반 회전(4)·가슴 회전(4)·골반 높이(1), 그다음 왼쪽·오른쪽마다 어깨→손, 팔꿈치 방향, 엉덩이→발목, 무릎 방향, 발끝 방향(각 3). 몸이 보는 쪽이 +z
