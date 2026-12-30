@@ -366,3 +366,8 @@
 
 - 자료(검색 발췌): 명치에 깨끗이 들어간 팁 킥은 잠깐 숨을 막고 앞으로 나오던 기세를 끊는다. 몸통에 제대로 들어가면 호흡과 자세를 무너뜨리고, 뒷발 팁 킥은 중심을 크게 흔든다. 발췌만 봐서 문장마다 어느 글에서 나왔는지는 확인하지 못했다. (검색 결과에 나온 글: [Evolve MMA](https://evolve-mma.com/blog/the-complete-guide-to-the-muay-thai-push-kick/), [Fairtex](https://www.fairtex.com/blogs/news/muay-thai-teep-mastery-timing-power-and-control), [Warrior Collective](https://warriorcollective.co.uk/blogs/wcarticles/muay-thai-teep))
 - 몸이 몇 도 접히는지 적은 자료는 찾지 못했다. 게임의 미들킥 반응(40°)과 비슷하게 37~45°로 정했다(추정).
+
+## 헤드킥을 막는 쪽 (v0.12.371)
+
+- 자료(검색 발췌): 차는 쪽 팔에 힘을 주어 충격을 버티고, 팔은 살짝 굽혀 둔다. 두 팔뚝을 이마 높이로 올리고 턱을 당긴다. 발췌만 봐서 문장마다 어느 글에서 나왔는지는 확인하지 못했다. (검색 결과에 나온 글: [Muay Thai Guy](https://www.muay-thai-guy.com/blog/improve-muay-thai-defense), [Dynamic Striking](https://dynamicstriking.com/blogs/news/blocking-high-kicks-with-jean-charles-skarbowsky), [Evolve MMA](https://evolve-mma.com/blog/10-essential-muay-thai-defense-techniques-to-master/))
+- 막은 팔을 언제 내리는지 적은 자료는 찾지 못했다. 다리가 거의 빠질 때까지(회수 70%) 버티게 했다(추정).

@@ -566,8 +566,9 @@ class Fighter {
   }
   // 헤드킥은 위력이 커서 쉽게 맞으면 안 된다(사용자 요청: 10번에 3번꼴): 서서 상대를 보고 있으면 가드를 누르지 않아도 HK_REF 확률로 팔이 올라가 막는다.
   //   킥 하나에 한 번만 정하고, 준비 동작의 35%쯤(0.15초)에 반응한다. 치는 중·휘청일 때·옆이나 뒤에서 차이면 못 막는다. CPU는 스스로 막고 피하므로 조금만 더한다
+  // 막은 뒤에는 상대가 다리를 거의 거둘 때까지(회수 70%, 0.27초쯤) 버틴다: 정강이가 닿자마자 가드를 내려 막은 사람이 발 쪽으로 몸을 내밀었다
   hkGuard() {
-    const o = this.opp, st = o && o.strike; if (!st || (st.d.path !== 'kick' && !st.d.jump) || st.tgt !== 'head' || st.ph > 1 || st.t < st.st * .35 || this.rockT > 0) return false;
+    const o = this.opp, st = o && o.strike; if (!st || (st.d.path !== 'kick' && !st.d.jump) || st.tgt !== 'head' || (st.ph > 1 ? !(st.hkR && st.r < .7) : st.t < st.st * .35) || this.rockT > 0) return false;
     if (Math.abs(wrapA(Math.atan2(o.pos.x - this.pos.x, o.pos.z - this.pos.z) - this.yaw)) > 1.1) return false;
     if (st.hkR == null) st.hkR = chance(this.ai ? HK_REF[1] : HK_REF[0]);
     return st.hkR;
