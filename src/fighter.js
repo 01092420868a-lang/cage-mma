@@ -2075,7 +2075,8 @@ class Fighter {
       if (this.pSnap) { this.pSnap = false; const h0 = this.pose.h.map(v => v.clone()), e0 = this.pose.ep.map(v => v.clone()); this.pose.copy(this.tp); for (let i = 0; i < 2; i++) { this.pose.h[i].copy(h0[i]); this.pose.ep[i].copy(e0[i]); } }
       // 그라운드 타격 중에는 몸통도 빠르게 따라간다(보통 그라운드 스프링으로는 0.2초 안에 어깨가 돌지 못한다). 끝나면 0.25초에 걸쳐 되돌린다
       this.gsW = this.gs && !this.gs.leg ? Math.min(1, (this.gsW || 0) + dt / .06) : Math.max(0, (this.gsW || 0) - dt / .25);
-      const w = 2.15 * (this.gr ? lerp(this.gr.blendK, Math.max(this.gr.blendK, 14), this.gsW) : this.state === 'tapped' ? 5 : (this.riseT > 0 ? 7 : soft ? 11 * rise : 24)), wl = [w, w, w, w], sk = this.swm.sk;
+      // 무르게 한 시간이 끝나면 0.15초에 걸쳐 보통 세기로 되돌린다: 한 프레임에 되돌리면 맞고 바로 반격할 때 몸통이 갑자기 돌아 팔꿈치가 0.13m 튀었다
+      const w = 2.15 * (this.gr ? lerp(this.gr.blendK, Math.max(this.gr.blendK, 14), this.gsW) : this.state === 'tapped' ? 5 : (this.riseT > 0 ? 7 : soft ? 11 * rise : lerp(11, 24, sstep(clamp(-this.sbT / .15, 0, 1))))), wl = [w, w, w, w], sk = this.swm.sk;
       for (let i = 0; i < 4; i++) sk[i] = kexp(this.gr ? 12 : 16, dt);
       if (this.strike) { const h = this.strike.d.limb === 'h', i = h ? this.strike.li : 2 + this.strike.li; wl[i] = h ? Infinity : this.strike.ph === 2 ? Math.min(this.strike.d.kw || KICK_W, KICK_W_RC) : (this.strike.d.kw || KICK_W); sk[i] = kexp(h ? 40 : KICK_SK + (this.strike.ph === 2 && this.strike.d.path !== 'back' ? 30 * sstep(clamp((this.strike.r - .3) / .3, 0, 1)) : 0), dt); }
       // 맞아서 끊기면 몸 스프링이 물러지는데(sbT) 차던 다리까지 한 번에 물러지면 발이 한 프레임에 40% 느려졌다: 공중에 있는 그 발만 킥 때 세기에서 0.1초에 걸쳐 낮춘다
