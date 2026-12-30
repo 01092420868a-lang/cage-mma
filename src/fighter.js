@@ -1624,7 +1624,7 @@ class Fighter {
     g.t += dt; const f = 1 - sstep(g.t / (g.cl ? KGT : GHT)); if (f <= 0) { g.st = null; return; }
     if (g.cl) { g.x = Math.min(g.x + g.v * dt * (1 - .5 * g.t / KGT), g.cl.f[3] + 14); const y = g.y; clipSample(g.cl.k, g.x, g.mir, g); g.y = y; }
     this.cgW = f; const wb = f * g.wb, qy = qYaw(yaw, _cl1), q = _cl2.copy(P.pq).multiply(P.sp).slerp(_cl3.copy(qy).multiply(g.cq), wb);
-    P.pq.slerp(_cl3.copy(qy).multiply(g.pq), wb); P.sp.copy(P.pq).invert().multiply(q); P.pel.y += f * g.y;
+    P.pq.slerp(_cl3.copy(qy).multiply(g.pq), wb * g.p); P.sp.copy(P.pq).invert().multiply(q); P.pel.y += f * g.y;
   }
   // 킥 중 머리: 전에는 상체가 옆으로 23°, 뒤로 41° 누워도 머리는 상대를 향해 수평으로 못 박혀 있어 목만 꺾였다.
   //   고개가 상체 기울기의 HTL만큼 같이 기울고, 클립이 있는 킥은 클립의 고개 방향을 HDW만큼 따른다
@@ -1647,7 +1647,7 @@ class Fighter {
     if (st.d.limb === 'h') P.pel.y += wb * (drop + c.y - (st.cy0 ?? (st.cy0 = clipSample(st.clip.k, st.clip.f[0], st.cmir, mkClipPose()).y)));
     else P.pel.y += wb * (Math.min(c.y, st.clip.air ? 9 : 1.02) + (st.clip.air ? 0 : KUC * Math.min(1, st.kr)) - P.pel.y);
     if (this.cg && this.cg.st && this.cg.st !== st) { const o = this.cgO; this.cgO = this.cg; this.cg = o; } // 아직 풀리는 중인 앞 동작의 자세는 따로 두고 끝까지 푼다: 덮어쓰면 남은 비틀림이 한 프레임에 사라졌다(리드 하이킥 연타 때 어깨가 첫 프레임부터 초당 7rad로 돌았다)
-    const g = this.cg || (this.cg = mkClipPose()); g.pq.copy(c.pq); g.cq.copy(c.cq); g.y = P.pel.y - y0; g.w = w; g.wa = st.cwa; g.wb = wb; g.kick = st.d.limb === 'f'; g.li = st.li; g.path = st.d.path; g.kr = st.kq || 0; g.st = st; g.t = 0; g.hq.copy(c.hq);
+    const g = this.cg || (this.cg = mkClipPose()); g.pq.copy(c.pq); g.cq.copy(c.cq); g.y = P.pel.y - y0; g.w = w; g.p = st.clip.p ?? 1; g.wa = st.cwa * (st.clip.a ?? 1); /* 클립마다 정한 골반·팔 비율은 풀 때도 지킨다: 빠뜨려서 스위치 킥이 끝나는 프레임에 골반이 30% → 100%로 클립을 따라 휙 돌았다 */ g.wb = wb; g.kick = st.d.limb === 'f'; g.li = st.li; g.path = st.d.path; g.kr = st.kq || 0; g.st = st; g.t = 0; g.hq.copy(c.hq);
     for (let i = 0; i < 2; i++) for (const k of ['h', 'ep', 'kp', 'td']) g[k][i].copy(c[k][i]);
     // 차고 거두던 중이었으면 이어질 클립 프레임을 기억한다(clipGhost)
     g.cl = g.kick && st.ph === 2 ? st.clip : null; g.x = clipX(st, st.t + .035); g.v = (st.clip.f[3] - st.clip.f[2]) / strRc(st); g.mir = st.cmir;
@@ -1785,7 +1785,8 @@ class Fighter {
         // 미는 방향이 한 프레임에 바뀌어 손이 0.09m, 팔꿈치가 0.17m 튀었다(거둘 때는 손이 상대에서 멀어지므로 조금 파고들어도 보이지 않는다)
         // 맞히기 전에도 묶는다(PGC): 숙이거나 들어오는 상대 머리에 스치면 막는 양이 한 프레임에 9cm 늘어 글러브가 위로 11cm 튀었다
         // 맞힌 뒤(st.hit)에도 묶는다(프레임당 5cm): 상대 머리가 밀려나며 미는 방향이 한 프레임에 반대로 바뀌어 주먹이 옆으로 12cm 튀었다(최대 0.27)
-        { const dd = _fc2.subVectors(D, cD), l = dd.length(), q = st.ph === 2 ? .03 : st.hit ? .05 : PGC; if (l > q) D.copy(cD).addScaledVector(dd, q / l); }
+        //   백 피스트는 주먹이 머리를 스치듯 지나 미는 방향이 금방 바뀌어, 맞힌 뒤 5cm로 두면 손이 최대 89mm 튀었다(2.5cm면 64~78mm, 머리에 1cm쯤 더 눌린다)
+        { const dd = _fc2.subVectors(D, cD), l = dd.length(), q = st.ph === 2 ? .03 : st.hit ? d.s360 ? .025 : .05 : PGC; if (l > q) D.copy(cD).addScaledVector(dd, q / l); }
         cD.copy(D); P.h[i].add(h0);
         // 가드한 상대: 주먹은 글러브에서 멈춘다. 상대가 가드를 내리거나 글러브가 비켜도 한 프레임에 3~8cm보다 크게 바뀌지 않는다(묶지 않으면 손이 12~15cm 튀었다)
         if (!d.s360) { const gk = !odn && o.state === 'stand' && Math.abs(wrapA(Math.atan2(px - o.pos.x, pz - o.pos.z) - o.yaw)) < 1.1 ? sstep(o.gk || 0) : 0, g0 = _fcH.copy(P.h[i]);
