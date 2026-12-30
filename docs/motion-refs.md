@@ -21,6 +21,7 @@
 | 연속 공격 이음새·킥을 막을 때 상체 | v0.12.352에서 고침. 훅에서 뒷발 킥으로 넘어갈 때 체중이 뒤로 가는 것은 자료와 맞아 그대로(.356에서 확인) |
 | 로킥이 맞은 뒤 | v0.12.356, .358에서 고침 |
 | 로킥 발 궤적 | v0.12.360에서 고침 |
+| 카프킥 각도 | v0.12.361에서 고침(비켜 딛기는 남음) |
 | 팁킥 발 길 | v0.12.358에서 고침 |
 | 붙어서 차는 뒷발 팁킥 | v0.12.359에서 고침 |
 | 하이 가드 웅크림·팔꿈치 높이 | v0.12.357에서 고침 |
@@ -323,3 +324,9 @@
 - 자료(검색 발췌): 발이 무지개 모양으로 올라갔다가 정강이로 허벅지를 내려찍는다. 다리는 살짝 굽힌 채 골반이 먼저 돈다. ([Muay Thai Guy](https://www.muay-thai-guy.com/blog/how-to-muay-thai-low-kick), [Evolve MMA](https://evolve-mma.com/blog/how-to-develop-powerful-crushing-low-kicks-in-muay-thai/))
 - 게임: 맞기 직전 발의 방향이 +14~18° → −2~+6°(거리 0.85m에서만 아직 조금 올라간다).
 - 추정: 내려오는 각도와 끝 높이(노리는 곳보다 22cm 아래). 각도를 적은 자료는 찾지 못했다.
+
+## 카프킥이 닿는 각도 (v0.12.361)
+
+- 자료(검색 발췌): 정면에서는 정강이가 종아리에 닿지 않으니 45°쯤 비켜 디디며 찬다. 골반을 돌려 힘을 싣고, 크게 휘두르지 않고 짧게 찬다. ([Evolve MMA](https://evolve-mma.com/blog/the-rise-of-the-calf-kick-in-mma/), [LowKickMMA](https://www.lowkickmma.com/how-to-defend-against-calf-kicks-according-to-mma-muay-thai-and-kickboxing-pros/))
+- 게임: 맞기 직전 발의 방향 +8~18° → 0~14°.
+- 추정: 거의 수평으로 들어가게 한 것. 발의 위아래 각도를 적은 자료는 찾지 못했다. 비켜 딛기는 아직 넣지 않았다.

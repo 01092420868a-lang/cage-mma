@@ -253,30 +253,32 @@ const Net = {
   //   '지금 값 - 그만큼 전 값'만 화면의 몸에 더한다: 진짜 자세가 도착하면 차이가 0이 되어 저절로 빠진다. 맞고 막는 판정은 그대로 호스트가 한다
   dodge(f, d, dt) {
     const s = this.snap, L = this.ld, now = performance.now() / 1000, p = f.pad; if (!L) return;
-    const D = this.dg || (this.dg = { x: 0, y: 0, g: 0, H: [], o: [0, 0, 0, 0], w: 0, kf: 1, h0: [new V3(-.1, .1, .3), new V3(.1, .1, .3)], ok: 0 });
+    const D = this.dg || (this.dg = { x: 0, y: 0, g: 0, b: 0, H: [], o: [0, 0, 0, 0, 0], w: 0, kf: 1, h0: [new V3(-.1, .1, .3), new V3(.1, .1, .3)], ok: 0 });
     const on = game.phase === 'fight' && !s.g && f.state === 'stand' && !game.menu.open, m = !on ? 0 : f.rockT ? .5 : 1, k = 1 - Math.exp(-15 * (.55 + .45 * clamp(f.stam / STAM_MAX, 0, 1)) * dt);
-    D.x += (p.rx * m - D.x) * k; D.y += (p.ry * m - D.y) * k; D.g = clamp(D.g + (on && p.held(BTN.RT) ? 1 : -1) * dt / .08, 0, 1);
+    D.x += (p.rx * m - D.x) * k; D.y += (p.ry * m - D.y) * k; D.g = clamp(D.g + (on && p.held(BTN.RT) ? 1 : -1) * dt / .08, 0, 1); D.b = clamp(D.b + (on && p.held(BTN.RT) ? 1 : -1) * dt / .18, 0, 1);
     if (d.k) D.kT = now; const st = now - (D.kT || 0) < this.sD + .06; D.kf += ((st ? 0 : 1) - D.kf) * (1 - Math.exp(-dt / .04)); // 치는 동안 손은 진짜 타격을 따른다
-    const F = [D.x, Math.min(1, Math.abs(D.x)), Math.max(0, -D.y), Math.max(0, D.y), sstep(D.g)], H = D.H; H.push([now, ...F]); while (H.length > 2 && H[1][0] < now - .7) H.shift();
+    const F = [D.x, Math.min(1, Math.abs(D.x)), Math.max(0, -D.y), Math.max(0, D.y), sstep(D.g), sstep(D.b) * (1 - .6 * Math.min(1, Math.max(0, -D.y)))], H = D.H; H.push([now, ...F]); while (H.length > 2 && H[1][0] < now - .7) H.shift();
     const t0 = now - Math.min(.55, L.T + (this.sD || 0) + .02); let i = H.length - 1; while (i > 0 && H[i][0] > t0) i--;
     const A = H[i], B = H[Math.min(H.length - 1, i + 1)], u = B[0] > A[0] ? clamp((t0 - A[0]) / (B[0] - A[0]), 0, 1) : 0, e = 1 - Math.exp(-dt / .025), O = D.o;
-    for (let q = 0; q < 4; q++) O[q] += ((on ? (F[q] - lerp(A[q + 1], B[q + 1], u)) * DGK : 0) - O[q]) * e;
+    for (let q = 0; q < 5; q++) { const k = q < 4 ? q : 5; O[q] += ((on ? (F[k] - lerp(A[k + 1], B[k + 1], u)) * (q < 4 ? DGK : 1) : 0) - O[q]) * e; }
     const gl = lerp(A[5], B[5], u), gd = F[4] - gl; D.w += ((!on || Math.abs(gd) < .02 ? 0 : gd > 0 ? gd / (1 - gl) : gd / gl) - D.w) * e; const w = D.w * D.kf; // +면 가드 자리로, -면 가드 전 손 자리로 옮기는 비율
-    const J0 = f.J, [lat, slp, duck, sway] = O, P = J0[J.PEL];
+    const J0 = f.J, [lat, slp, duck, sway, hun] = O, P = J0[J.PEL];
     const hand = (v, x, y, z) => { const X = _n1.subVectors(J0[J.SHL], J0[J.SHR]).normalize(), Y = _n2.subVectors(J0[J.CHE], P); Y.addScaledVector(X, -Y.dot(X)).normalize(); const Z = _n3.crossVectors(X, Y); return v.copy(J0[J.CHE]).addScaledVector(X, x).addScaledVector(Y, y).addScaledVector(Z, z); };
     if (F[4] < .02 && gl < .02 && !st && !f.rockT) for (let q = 0; q < 2; q++) { hand(_n4, 0, 0, 0); const v = _n5.subVectors(J0[HA_IDX[q]], J0[J.CHE]); D.h0[q].lerp(_n4.set(v.dot(_n1), v.dot(_n2), v.dot(_n3)), .2); }
-    const mv = Math.abs(lat) + slp * slp + Math.abs(duck) + Math.abs(sway); if (mv < .004 && Math.abs(w) < .004) return;
+    const mv = Math.abs(lat) + slp * slp + Math.abs(duck) + Math.abs(sway) + Math.abs(hun); if (mv < .004 && Math.abs(w) < .004) return;
     if (mv >= .004) {
       const fx = [0, 1].map(q => J0[FT_IDX[q]].clone()), kp = [0, 1].map(q => { const h = J0[HIP_IDX[q]], v = J0[KN_IDX[q]].clone().sub(h), g = fx[q].clone().sub(h); return v.addScaledVector(g, -v.dot(g) / Math.max(1e-6, g.lengthSq())); });
-      const o = flDir(f.yaw, -lat * .1, -.2 * duck - .06 * slp, -.08 * sway, new V3()), Y = qYaw(f.yaw, new QT()); _nq.copy(Y).multiply(qEul(.5 * duck + .1 * slp - .35 * sway, -.45 * lat, .26 * lat)).multiply(Y.conjugate());
+      const o = flDir(f.yaw, -lat * .1, -.2 * duck - .06 * slp - .02 * hun, -.08 * sway - .1 * hun, new V3()), Y = qYaw(f.yaw, new QT()); _nq.copy(Y).multiply(qEul(.5 * duck + .1 * slp - .35 * sway + .2 * hun, -.45 * lat, .26 * lat)).multiply(Y.conjugate());
       const nz = _n4.subVectors(J0[J.NOSE], J0[J.HEAD]);
       for (let j = 0; j < J.HIPL; j++) if (j !== J.PEL && j !== J.NOSE) J0[j].sub(P).applyQuaternion(_nq).add(P).add(o);
       J0[J.NOSE].copy(J0[J.HEAD]).add(nz); P.add(o); // 고개는 상대를 계속 본다
       for (let q = 0; q < 2; q++) { J0[HIP_IDX[q]].add(o); twoBone(J0[HIP_IDX[q]], fx[q], DIM.th, DIM.sh, kp[q].lengthSq() > 1e-8 ? kp[q] : fwdV(f.yaw, _n1), J0[KN_IDX[q]], J0[FT_IDX[q]]); }
     }
     if (Math.abs(w) >= .004) for (let q = 0; q < 2; q++) { const S = J0[SH_IDX[q]], E = J0[EL_IDX[q]], N = J0[HA_IDX[q]], z = q ? -1 : 1, h = D.h0[q];
-      const T = w > 0 ? hand(_n4, z * .085, .17, .2) : hand(_n4, h.x, h.y, h.z), v = _n5.subVectors(N, S), kp = E.clone().sub(S); kp.addScaledVector(v, -kp.dot(v) / Math.max(1e-6, v.lengthSq())).normalize();
-      if (w > 0) kp.lerp(_n5.set(0, 0, 0).addScaledVector(_n1, z * .1).addScaledVector(_n2, -1).addScaledVector(_n3, .25).normalize(), w).normalize();
+      const T = hand(_n4, h.x, h.y, h.z);
+      if (w > 0) { const G = fwdV(f.yaw, _n3); G.addScaledVector(_n2, -G.dot(_n2)).normalize(); _n1.crossVectors(_n2, G); T.copy(J0[J.CHE]).addScaledVector(_n1, z * .085).addScaledVector(_n2, .11).addScaledVector(G, .19 + (z === f.stance ? .02 : 0)); } // 가드 손 자리: buildStand의 하이 가드와 같은 값(얼굴이 보는 쪽 기준)
+      const v = _n5.subVectors(N, S), kp = E.clone().sub(S); kp.addScaledVector(v, -kp.dot(v) / Math.max(1e-6, v.lengthSq())).normalize();
+      if (w > 0) kp.lerp(_n5.set(0, 0, 0).addScaledVector(_n1, z * .4).addScaledVector(_n2, -1).normalize(), w).normalize();
       const t = N.clone().lerp(T, Math.abs(w)); twoBone(S, t, DIM.up, DIM.fo, kp, E, N); }
   },
   // --- 게스트: 버튼을 누른 순간 먼저 어깨가 나간다 ---

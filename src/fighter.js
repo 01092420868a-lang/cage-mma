@@ -1585,8 +1585,8 @@ class Fighter {
     const q = K[0], k = (t < q ? t * t / (2 * q) : t - q / 2) / (1 - q / 2) * K[6], p = st.pr = sstep((t - K[1]) / (K[2] - K[1]));
     const a = a0 + (a1 - a0) * k, r = lerp(lerp(st.pg, K[3], sstep(t / K[1])), Math.min(Math.hypot(ax, az), KRM), p), cx = Math.cos(a) * r, sx = Math.sin(a) * r;
     // 로킥: 발이 맞은 뒤까지 계속 올라가 허벅지를 아래에서 쓸어 올렸다. 먼저 올렸다가 닿을 때 살짝 내려온다(무지개 모양).
-    //   끝 높이는 노리는 곳보다 22cm 낮다: 무릎이 발보다 높아 정강이가 비스듬히 허벅지에 닿는다
-    const y = st.tgt === 'leg' ? lerp(st.G.y, A.y - .1, sstep((t - .15) / .65)) - .12 * sstep((t - .55) / .45) : lerp(st.G.y, A.y, sstep((t - K[4]) / (K[5] - K[4])));
+    //   끝 높이는 노리는 곳보다 22cm 낮다: 무릎이 발보다 높아 정강이가 비스듬히 허벅지에 닿는다. 카프킥은 거의 수평으로 들어간다
+    const y = st.tgt === 'leg' ? lerp(st.G.y, A.y - .1, sstep((t - .15) / .65)) - .12 * sstep((t - .55) / .45) : st.tgt === 'calf' ? lerp(st.G.y, A.y - .05, sstep((t - .15) / .65)) - .05 * sstep((t - .55) / .45) : lerp(st.G.y, A.y, sstep((t - K[4]) / (K[5] - K[4])));
     return out.set(H.x + fx * cx + lx * sx, y, H.z + fz * cx + lz * sx);
   }
   kickCarry(F, st) {
