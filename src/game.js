@@ -459,8 +459,10 @@ class Game {
   checkHits() {
     for (const a of this.F) {
       const st = a.strike; if (!st || st.hit || a.state !== 'stand') continue;
-      if (!(st.t >= st.st * (st.d.hwin || .75) && st.t <= st.st + st.ac)) continue;
-      const o = a.opp; if (!['stand', 'shoot', 'stuffed', 'reach', 'sprawl'].includes(o.state)) continue;
+      // 이미 상대 글러브에 닿아 멈춘 주먹은 판정 구간을 기다리지 않는다: 소리와 반응이 닿은 뒤 2~3프레임 늦게 나왔다
+      const o = a.opp, gt = st.gt && o.block && st.tgt === 'head' && st.t >= st.st * .5;
+      if (!(st.t >= st.st * (st.d.hwin || .75) || gt) || st.t > st.st + st.ac) continue;
+      if (!['stand', 'shoot', 'stuffed', 'reach', 'sprawl'].includes(o.state)) continue;
       const [p, q, r] = a.strikeSeg(); const p0 = p.clone();
       let best = null; const want = st.tgt === 'leg' || st.tgt === 'calf' || st.tgt === 'knee' ? 'legs' : st.tgt;
       const kn = st.d.path === 'knee', push = st.d.path === 'front' || st.d.path === 'back';
