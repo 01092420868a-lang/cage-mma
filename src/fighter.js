@@ -99,8 +99,10 @@ function shinContact(f, k, f0, oj, kw) {
 // 다리 킥(로킥)용: 정강이가 상대 허벅지(엉덩이-무릎, 반지름 0.075)·정강이(무릎-발, 0.055)를 뚫지 않게 발 목표를 민다(내 정강이 0.06 포함).
 // 맞으면 킥 목표는 멈추지만 실제 발은 스프링으로 0.08m 뒤처져 따라오다 허벅지 속 목표까지 들어가 0.13m(두 다리 굵기 합 0.135) 파고들었다
 const _lc1 = new V3(), _lc2 = new V3();
-function legContact(f, k, f0, oj, kw) {
+// hd(맞은 뒤): 덜 눌리고 더 세게 민다. 맞기 전부터 이러면 먼 거리에서 덜 맞았다
+function legContact(f, k, f0, oj, kw, hd) {
   if (kw <= 0) return f;
+  const cap = hd ? .16 : .15, sf = hd ? .015 : .03;
   let best = 0; const n = _fb7.set(0, 0, 0), m = _fb8;
   for (const t of [.35, .5, .65, .8, 1]) {
     const p = _fb5.lerpVectors(k, f, t);
@@ -109,7 +111,7 @@ function legContact(f, k, f0, oj, kw) {
       const w = _fb4.subVectors(p, c); if (w.lengthSq() >= R * R) continue;
       m.lerpVectors(k, f0, t).sub(c); m.y = 0; const ml = m.length(); if (ml < 1e-4) continue; m.multiplyScalar(1 / ml);
       const din = R - _lc2.copy(w).setY(0).dot(m); if (din <= 0) continue;
-      const q = Math.min(.15, (din - .03 * Math.tanh(din / .03)) / t);
+      const q = Math.min(cap, (din - sf * Math.tanh(din / sf)) / t);
       if (q > best) { best = q; n.copy(m); }
     }
   }
@@ -649,7 +651,7 @@ class Fighter {
     if (st.tgt === 'head') st.aim.copy(oj[J.HEAD]);
     // 몸통 돌려차기(미들킥·스위치 킥)는 가슴 쪽 90%를 노린다. 60%(손 기술과 같은 곳)를 노리면 다리가 다 펴지기 전에 정강이가 먼저 닿아
     // 배꼽·허리띠 높이(정강이 1.05~1.1m)를 찼다. 90%면 맞는 순간 발이 1.18~1.22m(갈비뼈)까지 올라가고, 무릎이 덜 급하게 멈춰 튐도 0.184 → 0.156
-    else if (st.tgt === 'body') st.aim.lerpVectors(oj[J.PEL], oj[J.CHE], st.d.path === 'kick' ? .9 : st.d.path === 'back' ? BSKA : .6);
+    else if (st.tgt === 'body') st.aim.lerpVectors(oj[J.PEL], oj[J.CHE], st.d.path === 'kick' ? .9 : st.d.path === 'back' ? BSKA : st.d.path === 'front' && !st.d.jump ? .35 : .6);
     else if (st.tgt === 'knee') { const li = o.stance > 0 ? 0 : 1; st.aim.lerpVectors(oj[KN_IDX[li]], oj[HIP_IDX[li]], .14); 
       // 상대가 킥을 차려고 앞무릎을 들면 목표가 1.02m까지 따라 올라가 밟는 킥이 허리 높이로 솟았다(무릎 0.22 튐): 선 다리의 무릎 높이(0.55m쯤)를 넘지 않게 한다
       if (st.aim.y > .55) st.aim.y = .55 + .06 * Math.tanh((st.aim.y - .55) / .06); }
@@ -1833,7 +1835,7 @@ class Fighter {
       let P1, P2;
       // 팁킥은 차는 동안 골반이 몸 기준점(pos)보다 0.3m 넘게 앞으로 나간다. 접어 올리는 점을 pos 기준으로 잡으면 P2가 실제 골반 0.1m 앞이라
       // 다리가 다 접혀 무릎이 엉덩이 위 뒤로 올라가고 양옆으로 0.2m씩 흔들렸다(걸으며 스탠스를 바꾸고 바로 찰 때 0.24). 지금 골반 위치를 기준으로 잡는다
-      if (front) { const bx = this.J[J.PEL].x, bz = this.J[J.PEL].z; P1 = fl(bx, bz, ky, s * .12, ch, .12, _fc); P2 = fl(bx, bz, ky, s * .06, ch + .12, .45, _fc2); }
+      if (front) { const bx = this.J[J.PEL].x, bz = this.J[J.PEL].z; /* 팁킥: 발을 허리 높이까지 먼저 올린 뒤 앞으로 민다. 낮게 접었다 뻗으면 발이 상대 배를 22~30cm 쓸며 올라갔다 */ const tp = d.path === 'front' && !d.jump; P1 = fl(bx, bz, ky, s * .12, ch + (tp ? .3 : 0), .12, _fc); P2 = fl(bx, bz, ky, s * .06, ch + .12 + (tp ? .2 : 0), tp ? .5 : .45, _fc2); }
       else if (st.tgt === 'leg') { P1 = fl(px, pz, yaw, s * .5, ch, .16, _fc); P2 = fl(px, pz, yaw, s * .72, h, .5, _fc2); } // 로우킥: 발을 처음부터 옆·앞으로 뺀다(엉덩이 옆 뒤에서 접어 올리면 정강이가 뒤로 눕고 뒤꿈치가 엉덩이 쪽으로 들렸다)
       else { P1 = fl(px, pz, yaw, s * .3, ch, rk ? .15 : -.02, _fc); P2 = fl(px, pz, yaw, s * (d.wide || (rk ? .95 : .68)), h, rk ? .6 : .32, _fc2); } // 카프킥은 옆으로 크게 돌지 않고 짧게 끊어 찬다(wide)
       // 도는 점(P2)은 지금 엉덩이보다 0.55m 이상 앞에 둔다: 걸으며 차면 골반이 앞으로 나가 발 경로가 엉덩이 0.2~0.37m 옆을 스쳤고,
@@ -1957,9 +1959,9 @@ class Fighter {
       else if (st.tgt === 'leg') { const o = this.opp; if (o && o.state !== 'down' && o.state !== 'ko') {
         // 로킥: 정강이가 상대 다리를 뚫고 지나가지 않게 막는다(위 몸통 킥과 같이, 밀어낸 양은 프레임마다 25%씩만 줄인다)
         const f0 = _fcH.copy(P.f[i]);
-        legContact(P.f[i], this.J[KN_IDX[i]], this.J[FT_IDX[i]], o.J, st.ph < 2 ? 1 : st.kc);
+        legContact(P.f[i], this.J[KN_IDX[i]], this.J[FT_IDX[i]], o.J, st.ph < 2 ? 1 : st.kc, st.hit);
         // 발만 밀면 맞은 직후 다리가 접히며 무릎이 솟아(굽힘 28 → 66°, 무릎 78 → 91cm) 니킥처럼 보였다: 미들킥처럼 다리 전체를 엉덩이 수직축으로 되돌려 편 채로 걸친다
-        if (d.path === 'kick') { const H = this.J[HIP_IDX[i]], rx = f0.x - H.x, rz = f0.z - H.z, h2 = rx * rx + rz * rz; if (h2 > .09) { const th = clamp(((P.f[i].z - f0.z) * rx - (P.f[i].x - f0.x) * rz) / h2, -.6, .6), c = Math.cos(th), sn = Math.sin(th); P.f[i].x = H.x + rx * c - rz * sn; P.f[i].z = H.z + rx * sn + rz * c; } }
+        if (d.path === 'kick') { const H = this.J[HIP_IDX[i]], rx = f0.x - H.x, rz = f0.z - H.z, h2 = rx * rx + rz * rz; if (h2 > .09) { /* 밀 방향이 도는 방향과 어긋난 만큼 덜 밀려 정강이가 8cm 파고들었다: nt로 나눠 메운다 */ const dx = P.f[i].x - f0.x, dz = P.f[i].z - f0.z, tq = dz * rx - dx * rz, nt = tq * tq / Math.max(1e-9, h2 * (dx * dx + dz * dz)), th = clamp(tq / h2 / lerp(1, Math.max(.3, nt), st.hit ? .8 : .5), -.6, .6), c = Math.cos(th), sn = Math.sin(th); P.f[i].x = H.x + rx * c - rz * sn; P.f[i].z = H.z + rx * sn + rz * c; } }
         const D = P.f[i].sub(f0), cD = st.cD || (st.cD = new V3());
         if (cD.lengthSq() > D.lengthSq()) D.lerp(cD, .75);
         cD.copy(D); P.f[i].add(f0);
