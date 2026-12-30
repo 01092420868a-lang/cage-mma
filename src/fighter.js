@@ -750,7 +750,8 @@ class Fighter {
       // 무릎·발이 튀었다(팁킥 0.18). 끝 기울기가 m인 3차 곡선(시작 기울기 0)으로 바꿔 두 단계의 발 속도를 잇는다
       // 킥(돌려차기·앞차기): 전에는 발이 준비 중간에 가장 빠르고 목표 앞에서 미리 느려져, 맞는 순간 속도가 최고 속도의 35~59%였다(갖다 대고 미는 모양).
       //   준비 끝 진행도를 FE로 낮추고 끝 속도(m)를 높여 닿을 때까지 빨라지게 한다. 두 구간(kc·kx) 사이에서 발이 멈칫하지 않게 뻗는 구간도 일찍(xf) 시작한다
-      { const sn = st.d.path === 'kick' || st.d.path === 'front' || st.d.path === 'back', kf = st.d.path === 'front' || st.d.path === 'back' ? KFF : st.d.tgt === 'leg' ? KFL : rk && !st.d.lead ? st.d.tgt === 'head' ? KFH : KFR : KFK, xf = sn ? x0 * kf[2] : x0, x = clamp((v - xf) / (1 - xf), 0, 1), m = sn ? kf[0] : clamp(.12 * (1 - x0) * (1 - u0) * st.st / (.88 * (1 - ka) * (st.ac || .1)), 0, 1), FE = sn ? kf[1] : .88;
+      //   오블리크 킥도 같다: 전에는 접힌 채 있다가 마지막 3프레임에 한꺼번에 펴져 무릎이 7~12cm 튀었다
+      { const sn = st.d.path === 'obl' || st.d.path === 'kick' || st.d.path === 'front' || st.d.path === 'back', kf = st.d.path === 'obl' ? [1.5, .65, .5] : st.d.path === 'front' || st.d.path === 'back' ? KFF : st.d.tgt === 'leg' ? KFL : rk && !st.d.lead ? st.d.tgt === 'head' ? KFH : KFR : KFK, xf = sn ? x0 * kf[2] : x0, x = clamp((v - xf) / (1 - xf), 0, 1), m = sn ? kf[0] : clamp(.12 * (1 - x0) * (1 - u0) * st.st / (.88 * (1 - ka) * (st.ac || .1)), 0, 1), FE = sn ? kf[1] : .88;
         st.fE = FE; if (sn) st.fS = FE * (1 - ka) * m / ((1 - xf) * (1 - u0) * st.st);
         st.fp = FE * (ka * st.kc + (1 - ka) * ((3 - m) * x * x + (m - 2) * x * x * x));
         if (rk) { const a = (1 - u0) * st.st, K = st.pK = st.d.tgt === 'calf' ? PKC : st.d.tgt === 'leg' ? PKR : st.d.lead ? st.d.sw ? PKS : PKL : st.d.tgt === 'head' ? PKH : PKB; st.pol = a / (a + st.ac * K[8]); st.fp = st.pol * v; } }
@@ -1625,7 +1626,7 @@ class Fighter {
   }
   kickCarry(F, st) {
     if (!st.vs || st.t >= KVR) return;
-    F.addScaledVector(st.vs, (KVT * (1 - Math.exp(-st.t / KVT)) + (st.d.lead && st.d.turn > 1.3 ? .6 : st.d.path === 'back' ? 2.6 : 1.2) / (st.d.kw || KICK_W)) * (1 - sstep(st.t / KVR))); if (F.y < .07) F.y = .07;
+    F.addScaledVector(st.vs, (KVT * (1 - Math.exp(-st.t / KVT)) + (st.d.path === 'back' || st.d.path === 'knee' || st.d.jump ? 2.6 : st.d.lead || st.tgt === 'leg' ? 1.2 : 1.9) / (st.d.kw || KICK_W)) * (1 - sstep(st.t / KVR))); if (F.y < .07) F.y = .07;
   }
   // ---- 모캡 타격 동작 ----
   // 클립 동작이 끝까지 가지 못하고 끊기면(맞거나 다음 타격으로 이을 때) 마지막 클립 자세를 GHT초에 걸쳐 스탠스(또는 다음 타격)로 푼다.
