@@ -601,7 +601,9 @@ class Fighter {
     const st = this.strike = { d, n, id: ++SID, t: 0, st: d.st / sm * STRIKE_TEMPO, ac: d.ac * (.5 + .5 * STRIKE_TEMPO) * (d.path === 'kick' && d.tgt !== 'calf' ? lerp(1, KAC[n] || KAC.d, cz) : 1), cz, rc: d.rc / sm * STRIKE_TEMPO, s, li: s > 0 ? 0 : 1, tgt, e: 0, ph: 0, r: 0, hit: false, aim: new V3(), dir: new V3(0, 0, 1), G: new V3(), bonus: 1, kc: 0, kr: 0, kx: 0, fp: 0, pv: 0, cv: 0, kf: 0, kp: 0, ks: 0 };
     { const o = this.opp, dd = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); st.lm = clamp((dd - .62) / (d.path === 'str' ? .62 : .4), .15, 1); /* 곧은 펀치는 팔이 펴질 자리가 있어야 한다: 1.02m부터 몸을 다 실으면 1m에서 크로스가 85° 접힌 채 맞았다 */ if (tgt === 'leg') st.lm *= clamp((dd - .9) / .5, .2, 1); else if (d.path === 'kick' && d.stepz) st.lm *= clamp((dd - 1.1) / .4, .2, 1); if (d.lunge > .3 && d.limb === 'h') st.lm = Math.min(st.lm, bigLungeLm(dd, d.lunge)); } // 바짝 붙어 있으면 상체를 내밀 공간이 없다: 체중 이동을 줄인다
     if (re > 0 && d.chain) st.st *= 1 + .4 * re; // 같은 뒷손을 이어 치면 뒤로 빠지던 어깨가 바로 앞으로 튀었다(크로스 → 크로스 손 0.135): 덜 거둔 만큼 다시 장전할 시간을 준다
-    if (this.counterT > 0) { st.st *= .8; st.bonus = 1.3; this.counterT = 0; }
+    // 카운터 크로스·어퍼컷은 손을 뒤로 뺐다 치는 준비(모캡 클립)를 20%만 쓴다: 빨라진 준비 시간 안에 손이 9cm 내려갔다 튀어나가 팔꿈치가 0.1m 튀었다. 실제로도 가드 자리에서 바로 나간다.
+    //   준비 시간 단축도 이 둘은 .8 대신 .9배로 한다(.8이면 손이 3프레임째 0.1m 튀었다)
+    if (this.counterT > 0) { st.ctr = d.path === 'upp' || d.path === 'str' && !d.lead; st.st *= st.ctr ? .9 : .8; st.bonus = 1.3; this.counterT = 0; }
     { const w = d.limb === 'f' ? this.legW(st.li) : this.armW(st.li); if (w > 0) { st.st *= 1 + .25 * w; st.rc *= 1 + .2 * w; } } // 다친 팔다리는 느리다
     if (this.slipT < .5) st.bonus = Math.max(st.bonus, 1.25);
     if (d.limb === 'f') {
@@ -633,7 +635,7 @@ class Fighter {
         sp.a.copy(sp.p); sp.b.lerpVectors(sp.p, st.G0, .45); sp.b.y = .07; sp.t = 0; sp.air = false; sp.d = st.st * .38; st.kd = .36;
       }
     }
-    { const c = SCLIP[st.tgt === 'body' && d.limb === 'h' && SCLIP['b' + n] ? 'b' + n : n]; if (c) { st.clip = c; st.cmir = c.side !== s; st.chs = this.cg && this.cg.st && !this.cg.kick && this.cg.li === st.li ? CHS : 1; /* 같은 손을 이어 칠 때 */ const o = this.opp; st.cn = d.path === 'front' && !d.jump ? sstep((Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z) - CN0) / .25) : 1; } } // 모캡 타격 동작(mocap.js SCLIP)
+    { const c = SCLIP[st.tgt === 'body' && d.limb === 'h' && SCLIP['b' + n] ? 'b' + n : n]; if (c) { st.clip = c; st.cmir = c.side !== s; st.chs = this.cg && this.cg.st && !this.cg.kick && this.cg.li === st.li ? CHS : st.ctr ? .2 : 1; /* 같은 손을 이어 칠 때 */ const o = this.opp; st.cn = d.path === 'front' && !d.jump ? sstep((Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z) - CN0) / .25) : 1; } } // 모캡 타격 동작(mocap.js SCLIP)
     if (d.limb === 'h' && !d.s360 && !d.fly && this.state === 'stand') this.stepIn(st);
     this.aimAt(st, this.opp);
     this.stam -= d.stam; this.stats.thr++; this.g.rs(this).thr++; this.unans = Math.max(0, this.unans - .5);

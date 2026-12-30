@@ -371,3 +371,8 @@
 
 - 자료(검색 발췌): 차는 쪽 팔에 힘을 주어 충격을 버티고, 팔은 살짝 굽혀 둔다. 두 팔뚝을 이마 높이로 올리고 턱을 당긴다. 발췌만 봐서 문장마다 어느 글에서 나왔는지는 확인하지 못했다. (검색 결과에 나온 글: [Muay Thai Guy](https://www.muay-thai-guy.com/blog/improve-muay-thai-defense), [Dynamic Striking](https://dynamicstriking.com/blogs/news/blocking-high-kicks-with-jean-charles-skarbowsky), [Evolve MMA](https://evolve-mma.com/blog/10-essential-muay-thai-defense-techniques-to-master/))
 - 막은 팔을 언제 내리는지 적은 자료는 찾지 못했다. 다리가 거의 빠질 때까지(회수 70%) 버티게 했다(추정).
+
+## 카운터 크로스·어퍼컷 (v0.12.373)
+
+- 검색 발췌: 힘을 실으려고 장전하면 카운터가 늦어지고 맞기 쉬워진다, 너무 뒤로 빼지 말라, 뒷손을 준비 자리에 두고 바로 맞받아치라는 조언이 있었다(expertboxing.com 등의 글, 발췌만 봐서 문장마다 어느 글인지는 확인하지 못했다).
+- "손을 내리지 말라"를 카운터 크로스에 대해 직접 말한 자료는 찾지 못했다. 준비 동작 20%와 준비 시간 0.9배는 급변을 재서 고른 값이다(추정).
