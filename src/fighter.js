@@ -609,9 +609,10 @@ class Fighter {
     { const li = d.limb === 'h' ? ((d.lead ? this.stance : -this.stance) > 0 ? 0 : 1) : -1, on = this.inNew || this.inE < this.inD;
       if (on && li >= 0 && this.inArm < 0) this.inArm = 1 - li; else if (!on || li >= 0 && this.inArm === li) { this.inNew = false; this.inE = this.inD = 0; } } // 킥은 끄지 않는다: 끊긴 킥 뒤에 바로 차면 두 팔의 보간이 한 프레임에 사라져 손이 0.12~0.19 튀었다
     // 치던 중 맞아 끊기거나 킥을 거두던 중에 눌러 둔 펀치가 바로 나가면, 움직이던 손이 새 타격의 출발점에서 한 프레임에 멈췄다(뒷발 팁킥 → 뒷손 0.14m 튐).
-    //   그 손이나 팔꿈치가 어깨 기준 초속 1.5m보다 빠르면 속도를 이어받는다
+    //   그 손이나 팔꿈치가 어깨 기준 초속 1.5m보다 빠르면 속도를 이어받는다.
+    //   뻗은 채 멈춘 손(어깨에서 0.38m 넘게)도 그렇다: 잽이 닿은 순간 바로 앞손 훅으로 이으면 팔꿈치가 첫 프레임에 0.12m 접혔다
     if (d.limb === 'h') { const li = (d.lead ? this.stance : -this.stance) > 0 ? 0 : 1, S = SH_IDX[li], dv = Math.max(this.fdt || 1 / 60, 1 / 480), v = j => _f1.subVectors(this.J[j], this.Jp[j]).add(this.Jp[S]).sub(this.J[S]).length() / dv;
-      if (Math.max(v(HA_IDX[li]), v(EL_IDX[li])) > 1.5) { this.inNew = true; this.inD = .26; this.inArm = li; } }
+      if (Math.max(v(HA_IDX[li]), v(EL_IDX[li])) > 1.5 || this.J[HA_IDX[li]].distanceTo(this.J[S]) > .38) { this.inNew = true; this.inD = .26; this.inArm = li; } }
     let re = 0;
     // 펀치를 회수하는 도중(팔꿈치 초속 10m)에 펀치를 이어 치면 새 타격이 지금 손 위치에서 속도 0으로 출발해 팔꿈치가 한 프레임에 멈췄다(0.18 튐).
     // 이때는 팔에 관성 보간을 새로 건다: 지난 속도로 조금 더 가다가 0.26초 안에 새 궤적으로 붙는다
