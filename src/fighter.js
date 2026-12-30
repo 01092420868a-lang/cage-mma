@@ -2303,6 +2303,8 @@ class Fighter {
         const pn = st && st.d.limb === 'h' && (st.d.chain || st.d.path === 'hook' || st.d.path === 'upp'); // 펀치는 치는 쪽 발이 돈다
         if (st && !st.d.s360 && (pn || st.d.path === 'kick')) { const n = pn ? st.li : 1 - st.li; if (m.i !== n) { m.i = n; m.a = null; } m.w = 1; } else m.w = Math.max(0, m.w - dt / .15);
         if (m.w > 0 && this.state === 'stand') { const td = this.pose.td[m.i], y = Math.atan2(td.x, td.z); if (m.a != null) this.swm.sw[2 + m.i].applyAxisAngle(UPV, Math.atan2(Math.sin(y - m.a), Math.cos(y - m.a)) * m.w); m.a = y; } else m.a = null; }
+      // 도는 기술의 뒷다리도 같다: 몸째 도는 동안 무릎이 목표보다 60° 가까이 뒤처져 발이 안으로 35~39° 꺾인 채 끌려왔다. 앞다리는 지금도 발과 맞아 그대로 둔다(같이 돌리면 오히려 앞서 나갔다)
+      { const st = this.strike; if (st && st.d.s360 && this.state === 'stand') { const n = this.stance > 0 ? 1 : 0, td = this.pose.td[n], y = Math.atan2(td.x, td.z); if (this.sfr != null) this.swm.sw[2 + n].applyAxisAngle(UPV, Math.atan2(Math.sin(y - this.sfr), Math.cos(y - this.sfr)) * (st.d.limb === 'h' ? 1 : .4)); this.sfr = y; } else this.sfr = null; }
       solvePose(this.pose, this.J, this.swm);
       if (fp) for (let i = 0; i < 2; i++) this.pose.f[i].copy(fp[i]);
       if (kpk) this.kneePlantPost(kpk, dt);
