@@ -41,6 +41,8 @@ const bmp = x => 16 * x * x * (1 - x) * (1 - x);
 //   CLB 몸통, CLA 나머지 팔·디딤발, CLL 차는 다리가 클립을 따르는 정도, CLQ 준비의 이 비율부터 손발을 상대에게 겨눈다. CN0 팁킥은 이 거리(m)보다 붙으면 클립을 쓰지 않는다(다리가 접힐 자리가 없어 무릎이 뒤집혔다). CHS 같은 손을 바로 이어 칠 때 치는 손의 클립 비율
 // 킥 마무리: KHD 맞은 돌려차기를 거두기 시작할 때까지(초), KRW·KRE 회수 초반을 당기는 정도와 발이 닿는 시점(회수 비율), KGT 거둔 뒤 클립을 이어 재생하는 시간(초),
 //   CWE·CWA 회수 끝에 남기는 클립 비율(몸통·팔), CLK 킥에서 팔이 클립을 따르는 정도, KGA 그중 가드 손의 비율, HTL 고개가 상체와 같이 기우는 정도, HDW 클립 고개를 따르는 정도
+// 연타: 디딤발이 이만큼(m) 벗어나면 고쳐 딛는다, 기다리는 한계(초), 도는·뛰는 기술 뒤 최소로 쉬는 시간(초), 기다리는 동안의 이동 속도 비율
+const RSE = .08, RST = .4, RSM = .15, RPV = .25;
 const KHD = .02, KRW = .5, KRE = .95, KGT = .45, CWE = .55, CWA = .2, CLK = .9, KGA = .5, HTL = .45, HDW = .6;
 // 킥 착지: KLL 디딜 때 엉덩이-발 거리(m, 다리 길이 0.91), KLC 골반을 낮추는 한도(m), KLH·KLO 디딘 뒤 버티고 푸는 시간(초), KSA·KSB 디딤발에서 이만큼 벗어나면 몸을 멈춘다(m)
 const KLL = .78, KLC = .14, KLH = .1, KLO = .4, KSA = .1, KSB = .15;
@@ -310,7 +312,7 @@ class Fighter {
     this.state = 'stand'; this.strike = null; this.buf = null; this.sh = null; this.gr = null; this.gs = null;
     this.stun = 0; this.rockT = 0; this.rockS = 9; this.stumT = 0; this.stumX = 0; this.stumZ = 0; this.block = false; this.cover = false;
     this.rtT = 9; this.ltT = 9; this.chkT = 0; this.chkD = .45; this.chkLi = 0; this.slipT = 9; this.prevLm = 0; this.dashCd = 0; this.lockT = 0; this.sprawlLock = 0; this.sprw = false;
-    this.downT = 0; this.kdRound = 0; this.counterT = 0; this.unans = 0; this.unansT = 0; this.subDefLock = 0; this.riseT = 0; this.pnT = 0; this.jb = null; this.tapAx = null; this.tapT = 0; this.tapLim = null;
+    this.downT = 0; this.kdRound = 0; this.counterT = 0; this.rsT = 0; this.rsF = [false, false]; this.unans = 0; this.unansT = 0; this.subDefLock = 0; this.riseT = 0; this.pnT = 0; this.jb = null; this.tapAx = null; this.tapT = 0; this.tapLim = null;
     this.lndT = 9; this.lndW = this.lowS = 0; // 비워 두면 첫 킥을 디딜 때까지 lkw가 NaN이라 골반을 디딘 발에 맞춰 낮추지 못했다
     this.lean.x = this.lean.y = 0; for (const k in this.flk) this.flk[k] = 0; this.hrc = this.hr0 = this.hrV = null; this.hrw = 1;
     // 무릎·팔꿈치·발끝 방향 기억도 지운다: 새 라운드가 같은 자리에서 시작되면 지난 자세의 방향이 남아 무릎을 0.3m 비틀었다
@@ -447,7 +449,7 @@ class Fighter {
     const rz = this.jb && this.jb.kd ? sstep(clamp((this.jb.t / this.jb.dur - .75) / .2, 0, 1)) : 1; mx *= rz; my *= rz;
     const fw = fwdV(this.yaw, _f1), lf = leftV(this.yaw, _f2);
     const base = my < -.3 ? 1.95 : 2.2;
-    const mul = (1 - .3 * Math.max(this.legW(0), this.legW(1))) * (.4 + .6 * this.hp.legs / 100) * (.7 + .3 * this.stamF) * (this.strike ? .35 : 1) * (this.block ? .55 : 1) * (this.rockT > 0 ? .55 : 1);
+    const mul = (1 - .3 * Math.max(this.legW(0), this.legW(1))) * (.4 + .6 * this.hp.legs / 100) * (.7 + .3 * this.stamF) * (this.strike ? this.strike.d.s360 ? 0 : .35 : this.rsP() >= 0 ? RPV : 1) * (this.block ? .55 : 1) * (this.rockT > 0 ? .55 : 1);
     if (S !== 'shoot') {
       let tvx = (fw.x * my - lf.x * mx) * base * mul, tvz = (fw.z * my - lf.z * mx) * base * mul;
       // 휘청이면 발이 꼬여 제멋대로 비틀거린다(주로 뒤나 옆으로)
@@ -488,7 +490,7 @@ class Fighter {
     if (this.dsgT > 0) { this.dsgT -= dt; if (this.state === 'stand' && o.state === 'stuffed' && dist < 1.25) { const sp = Math.min(3.2, (1.25 - dist) * 9), k2 = kexp(18, dt); this.vel.x += (-fw.x * sp - this.vel.x) * k2; this.vel.z += (-fw.z * sp - this.vel.z) * k2; } }
     if (this.strike) this.updateStrike(dt, o);
     if (this.shB) { this.shB.t -= dt; if (this.shB.t <= 0 || this.state !== 'stand') this.shB = null; else if (!this.kickUp()) this.startShoot(this.shB.kind); }
-    if (this.buf) { if (!this.away() && !(STR[this.buf.n].limb === 'h' && !this.strike && this.armOut(STR[this.buf.n]))) this.buf.t -= dt; /* 돌아서는 동안 누른 버튼은 돌아선 뒤 나간다 */ if (this.buf.t <= 0) this.buf = null; else if (this.state === 'stand' && this.canChain(this.buf.n)) { this.startStrike(this.buf.n); this.buf = null; } }
+    if (this.buf) { if (!this.away() && !this.rsW(this.buf.n) && !(STR[this.buf.n].limb === 'h' && !this.strike && this.armOut(STR[this.buf.n]))) this.buf.t -= dt; /* 돌아서는 동안 누른 버튼은 돌아선 뒤 나간다 */ if (this.buf.t <= 0) this.buf = null; else if (this.state === 'stand' && this.canChain(this.buf.n)) { this.startStrike(this.buf.n); this.buf = null; } }
     // 킥을 거두며 한 발로 서 있을 때는 디딤발에서 멀어지는 쪽으로 미끄러지지 않는다: 회수하는 동안 몸만 0.3~0.5m 흘러가, 내려설 때 뒤에 남은 디딤 다리가 끝까지 펴졌다(킥의 20~30%)
     { const st = this.strike; if (st && st.d.limb === 'f' && st.ph === 2 && !st.d.fly && !st.d.s360) { const F = this.ft[1 - st.li]; if (F.t >= 1) { const [lx, lz] = this.footLocal(1 - st.li), e = fl(this.pos.x, this.pos.z, this.yaw, lx, 0, lz, _f3).sub(F.p).setY(0), l = e.length();
       if (l > KSA) { const c = (this.vel.x * e.x + this.vel.z * e.z) / l; if (c > 0) { const k = c * sstep((l - KSA) / KSB) / l; this.vel.x -= e.x * k; this.vel.z -= e.z * k; } } } } }
@@ -545,6 +547,13 @@ class Fighter {
     const li = (d.lead ? this.stance : -this.stance) > 0 ? 0 : 1, fw = fwdV(this.yaw, _fv), H = this.J[HA_IDX[li]], S = this.J[SH_IDX[li]];
     return (H.x - S.x) * fw.x + (H.z - S.z) * fw.z < XH;
   }
+  // 킥·도는 기술이 끝났을 때 디딤발이 스탠스 자리에서 벗어나 있으면, 그 발을 고쳐 딛은 뒤에 다음 킥이 나간다.
+  //   전에는 발은 그대로 둔 채 몸만 흘러간 자세에서 바로 다시 차서, 연타할수록 벌어져(뒤차기 4번째 1.6m) 몸이 발을 축으로 크게 휘둘렸다
+  rsP() { const b = this.buf; if (!b || !this.rsW(b.n)) return -1; const d = STR[b.n]; return d.s360 ? 2 : (d.lead ? this.stance : -this.stance) > 0 ? 0 : 1; } // 기다리는 킥이 있으면 찰 발(없으면 -1, 도는 기술 2)
+  rsW(n) {
+    const d = STR[n]; if (!(this.rsT > 0) || this.strike || !(d.limb === 'f' || d.s360)) return false;
+    const li = (d.lead ? this.stance : -this.stance) > 0 ? 0 : 1; return this.rsT > this.rsM || (d.s360 ? this.rsF[0] || this.rsF[1] : this.rsF[1 - li]);
+  }
   canChain(n) {
     const s = this.strike; if (s && !(s.ph === 2 && s.r > (s.d.limb === 'f' ? .6 : .35))) return false;
     // 빗나간 킥의 스핀 스루 중에는 잇지 않는다. 몸통이 크게 비틀린 채 다음 타격이 끼어들면 그 비틀림이 한꺼번에 풀려 어깨가 프레임당 0.28m씩 움직였다(팔꿈치 0.33).
@@ -556,6 +565,8 @@ class Fighter {
     // 회전 기술이 끊기거나 다 돌기 전에 이으면 등을 돌린 채 뒤에 있는 상대에게 펀치를 냈다(팔이 몸을 가로질러 0.26~0.74 튐): 상대를 50° 안으로 볼 때까지 기다린다
     if (this.hsT > 0) return false;
     if (this.away()) return false;
+    if (d && this.rsW(n)) return false;
+    if (s && s.d.s360 && d && (d.limb === 'f' || d.s360)) return false; // 다 돌고 두 발로 선 뒤에 잇는다
     if (d && d.limb === 'h' && !s && this.armOut(d)) return false;
     // 스피닝 백 피스트는 두 발로 딛고 돈다: 끊긴 킥의 발이 아직 높이 떠 있을 때(최고 1.5m) 돌기 시작하면 그 발이 0.2초 만에 바닥으로 떨어지며 몸을 따라 돌았다. 디딜 때까지 입력은 버퍼에 남는다
     if (d && d.s360 && d.limb === 'h' && (s && s.d.limb === 'f' || this.ft.some(f => f.t < 1 && f.a.y > .12))) return false;
@@ -695,7 +706,8 @@ class Fighter {
       //   실제 발 위치를 디딤점으로 박아서, 로우킥 뒤 앞뒤 스탠스가 51 → 37cm로 좁아진 채 굳고 미들·하이킥은 디딘 지 0.1초 만에 발을 또 떼어 뒤로 옮겼다
       const lnd = st.d.limb === 'f' && !st.d.s360;
       if (lnd) { const [lx, lz] = this.footLocal(st.li), tl = Math.min(.3, Math.max(0, 1 - st.r) * strRc(st)); fl(this.pos.x + this.vel.x * tl, this.pos.z + this.vel.z * tl, this.yaw, lx, .07, lz, st.G); this.uncross(st.li, lx, st.G); }
-      if (st.r >= 1) { this.strike = null; if (st.d.limb === 'f') { this.ft[st.li].p.copy(lnd ? st.G : this.J[FT_IDX[st.li]]); this.ft[st.li].p.y = .07; } }
+      if (st.r >= 1) { this.strike = null; if (st.d.limb === 'f') { this.ft[st.li].p.copy(lnd ? st.G : this.J[FT_IDX[st.li]]); this.ft[st.li].p.y = .07; }
+        if (st.d.limb === 'f' || st.d.s360) { this.rsT = RST; this.rsM = st.d.fly || st.d.s360 ? RST - RSM : 9; for (let i = 0; i < 2; i++) { const [lx, lz] = this.footLocal(i), f = this.ft[i]; fl(this.pos.x, this.pos.z, this.yaw, lx, .07, lz, _f3); this.rsF[i] = f.t < 1 || Math.hypot(_f3.x - f.p.x, _f3.z - f.p.z) > RSE; } } }
     }
     if (st.d.limb === 'f') this.kickPhase(st, T);
     else if (st.d.chain) this.chainPhase(st, T);
@@ -1151,6 +1163,7 @@ class Fighter {
   updateFeet(dt) {
     const yaw = this.yaw, vx = this.vel.x, vz = this.vel.z, spd = Math.hypot(vx, vz);
     if (this.gsStep > 0) this.gsStep -= dt;
+    if (this.rsT > 0) this.rsT -= dt;
     let worst = -1, we = -9;
     for (let i = 0; i < 2; i++) {
       const f = this.ft[i];
@@ -1164,7 +1177,7 @@ class Fighter {
           const [lx, lz] = this.footLocal(i), tl = (1 - f.t) * f.d + (spd > .3 ? (f.hd || 0) : 0); fl(this.pos.x + vx * tl, this.pos.z + vz * tl, yaw, lx, .07, lz, _f3); this.uncross(i, lx, _f3);
           const dx = _f3.x - f.b.x, dz = _f3.z - f.b.z, L = Math.hypot(dx, dz), m = 5 * dt * (1 - f.t); if (L > .02) { const k = Math.min(1, m / L); f.b.x += dx * k; f.b.z += dz * k; }
         }
-        f.t = Math.min(1, f.t + dt / f.d); /* 옆으로 가는 것은 HFE에서 끝내고 남은 동안은 곧게 내려 딛는다: 내려앉는 프레임에도 1~2cm씩 미끄러졌다 */ f.p.lerpVectors(f.a, f.b, sstep(f.air ? f.t : Math.min(1, f.t / HFE))); f.p.y = lerp(f.a.y, .07, sstep(f.t)) + Math.sin(PI * f.t) * .07 * clamp(Math.hypot(f.b.x - f.a.x, f.b.z - f.a.z) / .2, .4, 1) * (!f.air && this.ft[1 - i].air ? AHL : 1); // 짧은 걸음은 낮게 든다. 공중에서 시작한 스텝(끊긴 킥)은 그 높이에서 내려온다
+        f.t = Math.min(1, f.t + dt / f.d); if (f.t > .9) this.rsF[i] = false; /* 옆으로 가는 것은 HFE에서 끝내고 남은 동안은 곧게 내려 딛는다: 내려앉는 프레임에도 1~2cm씩 미끄러졌다 */ f.p.lerpVectors(f.a, f.b, sstep(f.air ? f.t : Math.min(1, f.t / HFE))); f.p.y = lerp(f.a.y, .07, sstep(f.t)) + Math.sin(PI * f.t) * .07 * clamp(Math.hypot(f.b.x - f.a.x, f.b.z - f.a.z) / .2, .4, 1) * (!f.air && this.ft[1 - i].air ? AHL : 1); // 짧은 걸음은 낮게 든다. 공중에서 시작한 스텝(끊긴 킥)은 그 높이에서 내려온다
         // 끊긴 킥의 발은 몸 앞에서 무릎을 접어 아래로 내린 뒤 디딜 자리로 간다(골반 앞 45cm, 바닥 쪽 조절점을 지나는 곡선).
         //   전에는 머리 높이에서 뒤쪽 디딜 자리까지 곧장 내려와 골반 24cm 옆을 스치며 무릎이 몸 뒤로 뒤집혔다(헤드킥이 끊긴 뒤 크로스를 치면 0.32 튐)
         if (f.air && f.a.y > .35) { const w = 2 * sstep(f.t) * (1 - sstep(f.t)) * clamp((f.a.y - .35) / .4, 0, 1), H = this.J[HIP_IDX[i]]; f.p.x += (H.x + f.u.x * .45 - (f.a.x + f.b.x) / 2) * w; f.p.z += (H.z + f.u.z * .45 - (f.a.z + f.b.z) / 2) * w; f.p.y += (-.15 - (f.a.y + f.b.y) / 2) * w; }
@@ -1175,13 +1188,14 @@ class Fighter {
       }
       // 디딘 발은 바닥에 있어야 한다: 도는 킥이 끊기거나 공중 발이 다리 길이에 막혀 다 내려오지 못하면 발이 6~9cm 떠 있는 채로 굳어 0.25~1초를 서 있었다
       if (f.p.y > .07) { f.p.y += (.07 - f.p.y) * kexp(LND, dt); if (f.p.y < .072) f.p.y = .07; }
+      if (this.rsP() === i) continue; // 곧 찰 발은 걸음을 떼지 않는다(디딤발만 고쳐 딛는다)
       const [lx, lz] = this.footLocal(i);
       fl(this.pos.x + vx * .12, this.pos.z + vz * .12, yaw, lx, .07, lz, _f3);
       const err = _f3.distanceTo(f.p);
       // 움직이는 쪽에 있는 발부터 옮긴다(오른쪽으로 돌면 오른발 먼저). 몸 전체가 옮겨 가면 두 발의 오차가 거의 같아 먼저 확인한 발이 나가곤 했는데,
       //   반대쪽 발이 먼저 나가면 다른 발 앞을 지나 3~8cm 엇갈려 딛었다(옆으로 돌 때 서 있는 시간의 8%가 다리 꼬임)
       const sc = err + (spd > .3 ? .5 * ((_f3.x - this.pos.x) * vx + (_f3.z - this.pos.z) * vz) / spd : 0);
-      if (err > (spd > .3 ? .13 : this.gsStep > 0 ? .04 : .2) && sc > we) { we = sc; worst = i; }
+      if (err > (this.rsT > 0 && this.rsF[i] ? .04 : spd > .3 ? .13 : this.gsStep > 0 ? .04 : .2) && sc > we) { we = sc; worst = i; }
     }
     // 푸시 스텝: 가는 쪽 발이 먼저 나가고, 3분의 1쯤 갔을 때 뒤따르는 발이 떠서 두 발이 '타닥' 짝지어 옮겨진 뒤 잠깐 함께 딛는다(실제 선수의 전진·후진·옆 스텝).
     //   전에는 두 발이 같은 간격으로 번갈아 나가 종종걸음처럼 보였다. 느린 걸음(초속 0.8m 아래)은 한 발씩 옮긴다
@@ -1189,7 +1203,7 @@ class Fighter {
     if (worst >= 0 && spd > .3) { const [ax, az] = this.footLocal(worst), [bx, bz] = this.footLocal(1 - worst), fw = fwdV(yaw, _f4), dx = ax - bx, dz = az - bz; ld = (dx * fw.z + dz * fw.x) * vx + (dz * fw.z - dx * fw.x) * vz > 0; }
     if (this.ft[0].t >= 1 && this.ft[1].t >= 1) this.ftH = (this.ftH || 0) + dt; else this.ftH = 0; // 두 발이 함께 딛고 있은 시간
     const lap = ld ? 0 : .65 * pu + MVL * hbs, hold = ld ? .045 * pu + MVH * hbs : 0, T = fdur * (1 + .35 * pu - MVL * hbs) + .06 * pu + MVH * hbs; // T: 한 발이 다시 나갈 때까지의 시간(짝 스텝)
-    const ahead = lerp(fdur * 1.5, (T + fdur) / 2, pu);
+    const ahead = this.rsP() >= 0 ? fdur : lerp(fdur * 1.5, (T + fdur) / 2, pu);
     // 끊긴 킥의 발이 아직 공중이어도, 몸이 밀려 디딤다리가 다 펴지면 디딤발이 낮게 반 걸음 따라간다: 전에는 기다리다가 다리에 끌려 바닥에서 7~10cm 떠올랐다
     const ovr = worst >= 0 && this.ft[1 - worst].air && this.J[HIP_IDX[worst]].distanceTo(this.ft[worst].p) > LSR;
     if (worst >= 0 && (ovr || this.ft[1 - worst].t >= 1 - lap) && (!hold || this.ftH >= hold) && !(this.strike && this.strike.d.limb === 'f') && !(this.state !== 'stand' && this.state !== 'idle' && this.state !== 'grapple')) {
