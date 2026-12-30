@@ -721,7 +721,7 @@ class Fighter {
       const u = T / st.st;
       // 스텝이 있으면 차는 발은 디딤발이 땅에 닿을 무렵부터 뜬다(두 발이 동시에 뜨지 않게)
       const u0 = (st.kd || 0) * .8, v = Math.max(0, u - u0) / (1 - u0);
-      if (st.Gs) { const a = sstep(clamp(u / Math.max(u0, .01), 0, 1)); st.G.lerpVectors(st.G0, st.Gs, a); st.G.y = .07 + .05 * Math.sin(PI * a); }
+      if (st.Gs) { const a = sstep(clamp(u / Math.max(u0, .01), 0, 1)); st.G.lerpVectors(st.G0, st.Gs, a); st.G.y += .05 * Math.sin(PI * a); } // 높이도 G0에서 이어 간다: 로킥을 체크하느라 든 발이 한 프레임에 바닥으로 떨어졌다
       // 미들·하이킥(rk)은 모캡 라운드하우스 순서에 맞춘다: 골반은 맞는 순간까지 계속 돌고, 발은 일찍부터 앞으로 나온다.
       //   전에는 골반이 준비 80%에 다 돌아 버리고 발은 뒤에 처져, 무릎이 접힌 채(88°) 맞고 막판에 무릎이 안쪽으로 0.15m 튀었다
       const rk = st.d.path === 'kick' && st.d.turn > 1.3, x0 = rk ? .2 : .42, ka = rk ? .5 : .4;

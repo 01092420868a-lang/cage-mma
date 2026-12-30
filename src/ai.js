@@ -20,6 +20,8 @@ const KB_COMBOS = [['rbody'], ['jab', 'rbody'], ['jab', 'cross', 'rbody'], ['lho
   ['cross', 'lhook', 'rhead'], ['jab', 'rhead'], ['lhead'], ['jab', 'rknee']];
 // 특수기(킥복싱·MMA 공통)
 const SP_COMBOS = [['sman'], ['jab', 'ovh'], ['swk'], ['rteep'], ['fknee'], ['jab', 'cross', 'swk'], ['ovh', 'lhook'], ['sbf'], ['lkick', 'sbf'], ['bsk'], ['jab', 'bsk'], ['fkick']];
+// 로킥을 체크한 뒤 받아치는 것(자료: 바로 로킥, 크로스, 팁킥)
+const CHK_RET = [['rkick'], ['rkick'], ['cross'], ['cross', 'lhook'], ['teep'], ['swk']];
 // 서 있는 상대에게 실제로 닿는 거리(고정 테스트 kreach)에서 0.02~0.04 뺀 값. 앞다리 킥은 스텝이 없어 뒷다리 킥보다 짧다
 // (예전 값으로는 팁킥·왼 로킥을 닿지 않는 1.2~1.3m에서 차서 헛발질만 했다)
 const REACH = { jab: 1.16, cross: 1.2, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp: 1.0, lkick: 1.14, rkick: 1.3, teep: 1.12, rbody: 1.32, lhead: 1.18, rhead: 1.25, bjab: 1.08, bcross: 1.14, blhook: 1.02, brhook: .96, obliq: 1.06, rknee: .9, sman: 1.5, ovh: 1.12, swk: 1.22, rteep: 1.22, fknee: 1.25, sbf: 1.12, bsk: 1.2, fkick: 1.3 };
@@ -126,6 +128,11 @@ class AI {
       }
       return;
     }
+    // 로킥을 정강이로 막았으면 찬 쪽이 다리를 거두기 전에 바로 받아친다(체크 앤 리턴). 전에는 체크하고 가만히 서 있는 일이 절반을 넘었다
+    { const c = f.stats.chk, d = c > (this.ckN ?? c); this.ckN = c;
+      if (d && chance(.3 + .6 * p.combo)) this.ckR = .45;
+      if (this.ckR > 0) this.ckR -= dt;
+      if (this.ckR > 0 && !(f.chkT > .06) && f.stam > 18 && f.rockT <= 0) { this.ckR = 0; /* 든 발이 거의 내려온 뒤에 찬다 */ const w = CHK_RET.filter(q => dist < REACH[q[0]] + .12); if (w.length) { this.plan = pick(w).slice(); this.planT = .5; this.holdRT = this.backT = 0; return; } } }
     if (o.strike && o.strike.ph === 2 && dist < 1.45 && this.seen1('p' + o.strike.id) && chance(p.aggr * .12)) { this.plan = [pick(['cross', 'lhook', 'rkick'])]; this.planT = .4; return; }
     // 사거리 안에서는 가드를 자주 올려 둔다. 잽처럼 빠른 공격은 보고 막을 수 없어서 미리 올린 가드로 막아야 한다
     if (dist < 1.4 && !(this.holdRT > 0) && chance(dt * p.block * 2.4)) this.holdRT = rnd(.5, 1.1);

@@ -336,3 +336,10 @@
 - 자료(검색 발췌): 하이 가드는 두 글러브를 관자놀이나 이마 높이에 두고 팔꿈치를 갈비뼈에 붙여 머리로 오는 주먹을 받아 낸다. 막을 때마다 체력이 깎인다. ([FightCamp](https://blog.joinfightcamp.com/training/boxing-defense-101-blocking-and-catching/), [Evolve MMA](https://evolve-mma.com/blog/boxing-defense-101-how-to-block-punches-in-boxing/))
 - 게임: 글러브 위치와 팔꿈치는 자료와 맞고, 막으면 체력이 준다. 막은 손은 0.1~0.15초에 가장 많이 밀렸다가 0.4초쯤 지나 돌아온다.
 - 추정: 막힌 쪽의 몸이 얼마나 덜 들어가는지(최대 15cm)와 막은 손이 돌아오는 시간. 숫자를 적은 자료는 찾지 못했다.
+
+## 로킥 체크 뒤 받아치기 (v0.12.366)
+
+- 자료(검색 발췌): 킥을 정강이로 막고, 상대가 자세를 되찾기 전에 로킥으로 돌려준다. ([Rajadamnern](https://rajadamnern.com/blog/low-kick-boxing-techniques/))
+- 로킥을 체크하고 곧바로 로킥으로 갚은 경기 분석이 있다. ([Muay Thai Guy](https://www.muay-thai-guy.com/blog/fight-breakdown-kick-counters-hand-trapping-low-kicks-round-2))
+- 어느 다리로 받아치는지는 자료마다 분명하지 않았다. 게임은 뒷발 로킥, 크로스, 팁킥, 스위치 킥을 섞는다(추정).
+- 받아치기까지의 시간(약 0.35~0.55초)과 확률은 자료에 숫자가 없어 추정으로 정했다.
