@@ -317,7 +317,7 @@ class Fighter {
     if (this.swh) this.swh.fill(false); if (this.swo) this.swo.fill(false); if (this.tdh) this.tdh[0] = this.tdh[1] = false; this.rtdOn = false; this.sbT = 0; this.kdOk = false;
     // 지난 라운드·경기의 움직임 기억(골반 속도·가속, 가드 섞기, 들썩임, 손 흔들림 타이머, 팔꿈치·무릎 방향 기억, 거리)도 지운다.
     //   남아 있으면 새 라운드 첫 자세가 지난 장면(예: 거리 1.1m의 붙은 가드)에서 출발해 매번 달라졌고, 같은 시드로 돌려도 첫 프레임부터 손이 5cm 달랐다
-    this.acc.set(0, 0, 0); this.pvel.set(0, 0, 0); this.bnc = 0; this.hopO = this.hopG = null; this.gdk = null; this.lgh = 0; this.gk = 0; this.gkb = 0; this.dist = 3; this.hbT = 0; this.hsA = null; this.hjT = null; this.hjP = null; this.hl = null; this.pkk = false; this.pst = null; this.kdp = null; this.Jpp = null; this.hlf = 125; this.bhw = 0; this.bhOn = false; this.swv = null; this.tdv = null;
+    this.acc.set(0, 0, 0); this.pvel.set(0, 0, 0); this.bnc = 0; this.hopO = this.hopG = null; this.gdk = null; this.lgh = 0; this.gbk = 0; this.gk = 0; this.gkb = 0; this.dist = 3; this.hbT = 0; this.hsA = null; this.hjT = null; this.hjP = null; this.hl = null; this.pkk = false; this.pst = null; this.kdp = null; this.Jpp = null; this.hlf = 125; this.bhw = 0; this.bhOn = false; this.swv = null; this.tdv = null;
     for (const v of this.swm.sw) v.set(0, 0, 0); this.swm.sk.fill(1); this.swm.sw[0].av = this.swm.sw[1].av = 0;
     this.initFeet();
     this.buildStand(); this.pose.copy(this.tp); this.pv.zero(); solvePose(this.pose, this.J);
@@ -1272,7 +1272,9 @@ class Fighter {
     // 펀치를 이어 칠 때는 앞으로 실은 체중을 거의 그대로 두고 다음 펀치로 넘어간다: 전에는 칠 때마다 몸이 뒤로 빠졌다가(앞발 쪽 81% → 65%) 다시 나갔다. 이어 치지 않으면 바로 돌아온다
     if (lunge > (this.lgh || 0)) this.lgh = lunge;
     else { const nx = this.buf && STR[this.buf.n], on = st && st.d.limb === 'h' && (st.ph < 2 || nx && nx.limb === 'h'); this.lgh = Math.max(lunge, (this.lgh || 0) * Math.exp(-dtg / (on ? .45 : .05))); }
-    if (!kick) lunge = Math.max(lunge, this.lgh); roll += fk.br; twist += fk.by;
+    // 주먹이 가드에 막히면 몸도 덜 나간다(최대 15cm): 전에는 주먹이 글러브에서 멈춰도 골반은 얼굴을 치는 만큼 다 들어가 팔이 120° 접히고 머리끼리 가까웠다
+    { const w = st && st.gD && st.d.limb === 'h' && !st.d.s360 ? sstep(clamp(st.gD.length() / .15, 0, 1)) : 0; this.gbk = (this.gbk || 0) + (w - (this.gbk || 0)) * (1 - Math.exp(-dtg / (w > (this.gbk || 0) ? .04 : .1))); }
+    if (!kick) lunge = Math.max(lunge, this.lgh); lunge -= .15 * this.gbk; roll += fk.br; twist += fk.by;
     // 칠 때 스탠스를 기본 쪽으로 푸는 정도(gsk). 높이·숙임·튼 각도에 같이 쓴다(이유는 아래 골반 방향 계산에)
     { const w = !st ? 0 : kick ? Math.min(1, st.kr) : chn ? st.kp : Math.min(1, st.e / .8); this.gsk = (this.gsk || 0) + (clamp(w, 0, 1) - (this.gsk || 0)) * (1 - Math.exp(-dtg / .03)); }
     const gpt = lerp(gv('pitch'), GSTANCE.base.pitch, this.gsk);

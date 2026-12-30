@@ -330,3 +330,9 @@
 - 자료(검색 발췌): 정면에서는 정강이가 종아리에 닿지 않으니 45°쯤 비켜 디디며 찬다. 골반을 돌려 힘을 싣고, 크게 휘두르지 않고 짧게 찬다. ([Evolve MMA](https://evolve-mma.com/blog/the-rise-of-the-calf-kick-in-mma/), [LowKickMMA](https://www.lowkickmma.com/how-to-defend-against-calf-kicks-according-to-mma-muay-thai-and-kickboxing-pros/))
 - 게임: 맞기 직전 발의 방향 +8~18° → 0~14°.
 - 추정: 거의 수평으로 들어가게 한 것. 발의 위아래 각도를 적은 자료는 찾지 못했다. 비켜 딛기는 v0.12.362에서 넣었다: 디딤발을 25cm 비켜 디뎌 맞을 때 각도 5~6° → 11~15°(자료의 45°에는 못 미친다).
+
+## 가드에 막힌 펀치 (v0.12.364)
+
+- 자료(검색 발췌): 하이 가드는 두 글러브를 관자놀이나 이마 높이에 두고 팔꿈치를 갈비뼈에 붙여 머리로 오는 주먹을 받아 낸다. 막을 때마다 체력이 깎인다. ([FightCamp](https://blog.joinfightcamp.com/training/boxing-defense-101-blocking-and-catching/), [Evolve MMA](https://evolve-mma.com/blog/boxing-defense-101-how-to-block-punches-in-boxing/))
+- 게임: 글러브 위치와 팔꿈치는 자료와 맞고, 막으면 체력이 준다. 막은 손은 0.1~0.15초에 가장 많이 밀렸다가 0.4초쯤 지나 돌아온다.
+- 추정: 막힌 쪽의 몸이 얼마나 덜 들어가는지(최대 15cm)와 막은 손이 돌아오는 시간. 숫자를 적은 자료는 찾지 못했다.
