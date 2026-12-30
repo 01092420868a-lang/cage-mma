@@ -343,3 +343,11 @@
 - 로킥을 체크하고 곧바로 로킥으로 갚은 경기 분석이 있다. ([Muay Thai Guy](https://www.muay-thai-guy.com/blog/fight-breakdown-kick-counters-hand-trapping-low-kicks-round-2))
 - 어느 다리로 받아치는지는 자료마다 분명하지 않았다. 게임은 뒷발 로킥, 크로스, 팁킥, 스위치 킥을 섞는다(추정).
 - 받아치기까지의 시간(약 0.35~0.55초)과 확률은 자료에 숫자가 없어 추정으로 정했다.
+
+## 돌려차기의 차는 쪽 팔 (v0.12.367)
+
+- 자료(검색 발췌): 전통 무에타이는 차는 쪽 팔을 엉덩이를 지나 아래로 던져 힘을 더한다. 디딤발 쪽 손은 가드에 남긴다. ([Fairtex](https://eu.fairtex.com/pages/training-tips))
+- 팔 휘두르기는 균형, 속도, 회전력, 제자리로 돌아오는 데 영향을 준다. 가드가 내려가 위험하다는 의견도 있다. ([8limbsus](https://8limbsus.com/?p=10350))
+- 로킥은 균형을 잡기 위해 뒷팔을 뒤로 휘두른다. ([Rajadamnern](https://rajadamnern.com/blog/low-kick-boxing-techniques/))
+- 게임: 팔꿈치가 어깨 높이에 들려 있던 것을 11~16cm 아래로 내렸다(리드 하이킥은 8cm).
+- 추정: 내리는 거리 27cm와 내리는 빠르기.
