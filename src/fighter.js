@@ -931,6 +931,8 @@ class Fighter {
     { const m = (zone === 'legs' ? .012 : .03) * pp; fk.vpx += dir.x * m; fk.vpz += dir.z * m; }
     // 막아도 세게 차이면 가드째로 몸이 밀린다: 막은 피해(5% 미만)로만 밀면 헤드킥을 막고도 머리가 2cm밖에 안 움직여 벽을 찬 것 같았다
     if (blocked && zone !== 'legs' && d.dmg >= 7) { const q = d.dmg * (d.limb === 'f' ? 1 : .6); fk.vpx += dir.x * .05 * q; fk.vpz += dir.z * .05 * q; fk.vhr -= dir.dot(mlf0) * q * .4; fk.vhp += dir.dot(fwdV(this.yaw, _f3)) * q * .7; fk.vbr -= dir.dot(mlf0) * q * .22; fk.vby -= dir.dot(mlf0) * q * .1; }
+    // 헤드킥·스피닝 백 피스트를 깨끗이 맞으면 상체가 맞은 쪽으로 휘청이고 몸도 그쪽으로 밀린다. 머리가 밀리는 거리가 24~26cm로 오버핸드(31cm)보다 작아서 큰 기술에 맞은 티가 안 났다(값은 추정)
+    if (!blocked && zone === 'head' && this.state === 'stand' && (d.path === 'kick' || d.s360)) { const q = pw * .8, x = dir.dot(mlf0); fk.vbr -= x * q * .3; fk.vby -= x * q * .12; fk.vpx += dir.x * .06 * q; fk.vpz += dir.z * .06 * q; this.vel.x += dir.x * .8; this.vel.z += dir.z * .8; }
     if (blocked) this.guardHit(dir, d, zone, mlf0);
     const push = (d.push || .7) * (blocked ? .6 : 1);
     this.vel.x += dir.x * push; this.vel.z += dir.z * push;
