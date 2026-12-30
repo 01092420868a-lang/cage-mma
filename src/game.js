@@ -5,6 +5,33 @@ const DIFF_N = { easy: '쉬움', normal: '보통', hard: '어려움' };
 const CAM_N = { shoulder: '3인칭', fp: '1인칭', broadcast: '중계 시점', split: '분할 3인칭', splitfp: '분할 1인칭' };
 
 const SEP_J = [[J.CHE, .17], [J.HEAD, .11], [J.SHL, .07], [J.SHR, .07], [J.PEL, .15]];
+// 타격 효과: 맞은 자리의 짧고 부드러운 번쩍임과, 때린 방향으로 튀는 땀방울. 전에는 거의 불투명한 공이 반지름 0.4m 가까이 커져 맞은 얼굴을 다 가렸다
+const _hs1 = new V3(), _hs2 = new V3(), HS_N = 18, HS_T = .5;
+class HitSpark {
+  constructor(sc) {
+    if (!HitSpark.tex) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); HitSpark.tex = new THREE.CanvasTexture(c); }
+    this.t = 1; this.v = new Float32Array(HS_N * 3); this.a = new THREE.BufferAttribute(new Float32Array(HS_N * 3), 3);
+    this.s = new THREE.Sprite(new THREE.SpriteMaterial({ map: HitSpark.tex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', this.a);
+    this.d = new THREE.Points(g, new THREE.PointsMaterial({ map: HitSpark.tex, color: 0xe6f0ff, size: .03, transparent: true, opacity: 0, depthWrite: false })); this.d.frustumCulled = false;
+    this.s.visible = this.d.visible = false; sc.add(this.s, this.d);
+  }
+  start(p, from, pw, blocked) {
+    this.t = 0; this.pw = pw; const w = from ? _hs1.subVectors(p, from).setY(0) : _hs1.set(0, 0, 1); if (w.lengthSq() < 1e-6) w.set(0, 0, 1); w.normalize();
+    this.s.visible = true; this.s.position.copy(p).addScaledVector(w, -.12); this.s.material.color.set(blocked ? 0x9cc4ff : pw > 9 ? 0xffd2a0 : 0xffffff);
+    const n = blocked ? 0 : Math.min(HS_N, Math.round(3 + pw * .9)), sd = _hs2.set(w.z, 0, -w.x), A = this.a.array, V = this.v, k = .8 + Math.min(1.4, pw * .07); this.n = n; this.d.visible = n > 0; this.d.geometry.setDrawRange(0, n);
+    for (let i = 0; i < n; i++) { const a = Math.random() * 2 - 1, u = Math.random(), f = (.5 + 1.4 * Math.random()) * k;
+      A[i * 3] = p.x + sd.x * a * .1; A[i * 3 + 1] = p.y + (u - .3) * .14; A[i * 3 + 2] = p.z + sd.z * a * .1;
+      V[i * 3] = w.x * f + sd.x * a * 1.1 * k; V[i * 3 + 1] = (.2 + 1.3 * u) * k; V[i * 3 + 2] = w.z * f + sd.z * a * 1.1 * k; }
+    this.a.needsUpdate = true;
+  }
+  step(dt) {
+    this.t += dt / HS_T; const T = this.t * HS_T, f = Math.max(0, 1 - T / .1);
+    this.s.material.opacity = .85 * f; this.s.scale.setScalar(.2 + Math.min(.16, this.pw * .008) + .08 * (1 - f)); if (!f) this.s.visible = false;
+    if (this.n) { const A = this.a.array, V = this.v, q = Math.exp(-1.5 * dt); for (let i = 0; i < this.n * 3; i += 3) { V[i] *= q; V[i + 2] *= q; V[i + 1] -= 9.8 * dt; for (let c = 0; c < 3; c++) A[i + c] += V[i + c] * dt; if (A[i + 1] < .01) A[i + 1] = .01; } this.a.needsUpdate = true; this.d.material.opacity = .85 * Math.min(1, 2 * Math.max(0, 1 - this.t)); }
+    if (this.t >= 1) this.s.visible = this.d.visible = false;
+  }
+}
 class Game {
   constructor() {
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -24,8 +51,7 @@ class Game {
     this.oct = new Octagon(s); // 옥타곤(매트·철망·기둥·조명·객석)
     this.F = [new Fighter(this, 0, { name: '레드', col: 0xd23a2e, css: '#e5483b' }), new Fighter(this, 1, { name: '블루', col: 0x2e6bd2, css: '#4a86ea' })];
     this.rigs = [new CamRig(62), new CamRig(62)];
-    this.fx = []; const fxg = new THREE.SphereGeometry(1, 10, 8);
-    for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(fxg, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); m.visible = false; s.add(m); this.fx.push({ m, t: 1 }); }
+    this.fx = []; for (let i = 0; i < 14; i++) this.fx.push(new HitSpark(s));
     this.time = 0; this.dt = 1 / 60; this.shake = 0; this.hitstop = 0; this.slowmo = 0; this.hts = 1;
     this.gr = null; this.phase = 'none'; this.paused = false; this.rounds = []; this.round = 1;
     this.opts = { sport: 'mma', gst: 'base', diff: 'normal', subDiff: 'normal', rounds: 5, rtime: 300, tele: true, vibe: true };
@@ -251,8 +277,7 @@ class Game {
   hitFx(f, ji, pw, blocked) {
     Net.rec('fx', f.idx, ji, pw, blocked ? 1 : 0);
     const s = this.fx.find(x => x.t >= 1) || this.fx[0];
-    s.t = 0; s.pw = pw; s.m.visible = true; s.m.position.copy(f.J[ji]);
-    s.m.material.color.set(blocked ? 0x9cc4ff : pw > 9 ? 0xffd2a0 : 0xffffff);
+    s.start(f.J[ji], f.opp ? f.opp.J[J.CHE] : null, pw, blocked);
     // 맞는 순간 화면이 더 세게 멈추고 흔들린다(박진감). 막힌 타격도 짧게 멈춰 손맛을 준다
     if (blocked) { this.hitstop = Math.max(this.hitstop, .03); this.shake = Math.max(this.shake, .08); }
     if (!blocked) { this.hitstop = Math.max(this.hitstop, clamp(pw / 150, .035, .1)); this.shake = Math.max(this.shake, clamp(pw / 13, .15, 1)); if (pw > 9) this.oct.cheer(clamp((pw - 9) / 12, .15, .5), .8); } // 큰 타격엔 관중이 들썩인다
@@ -400,7 +425,7 @@ class Game {
     }
     this.hitstop = 0;
     this.shake = Math.max(0, this.shake - dt * 3);
-    for (const x of this.fx) if (x.t < 1) { x.t += dt / .18; x.m.scale.setScalar(.04 + x.t * (.12 + x.pw * .012)); x.m.material.opacity = (1 - x.t) * .85; if (x.t >= 1) x.m.visible = false; }
+    for (const x of this.fx) if (x.t < 1) x.step(dt);
     if (this.phase === 'over' && s.res && this.phaseT > 4 && !this.menu.open && !this.resShown) {
       const r = s.res; this.result = { w: r.w === 0 || r.w === 1 ? F[r.w] : null, method: String(r.m), detail: String(r.d || ''), round: num(r.r, 1, 9) | 0, time: num(r.t, 0, 600) };
       if (Array.isArray(s.stt)) s.stt.slice(0, 2).forEach((st, i) => { for (const key in F[i].stats) F[i].stats[key] = num(st && st[key], 0, 9999) | 0; });
@@ -429,10 +454,7 @@ class Game {
     for (const f of F) f.finalize(dt);
     this.checkHits();
     this.shake = Math.max(0, this.shake - dt * 3);
-    for (const s of this.fx) if (s.t < 1) {
-      s.t += dt / .18; const sc = .04 + s.t * (.12 + s.pw * .012);
-      s.m.scale.setScalar(sc); s.m.material.opacity = (1 - s.t) * .85; if (s.t >= 1) s.m.visible = false;
-    }
+    for (const s of this.fx) if (s.t < 1) s.step(dt);
   }
   // 서서 붙었을 때: 발 사이 최소 거리만 보면 앞으로 숙인 가슴·머리가 서로 파고든다.
   // 지난 프레임 상체 관절(가슴·머리·어깨)의 수평 겹침만큼 몇 프레임에 걸쳐 부드럽게 떼어 놓고, 파고드는 속도는 깎는다.
