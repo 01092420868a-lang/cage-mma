@@ -1918,7 +1918,10 @@ class Fighter {
         const F = _f3.copy(K).addScaledVector(fw, -.16); F.y -= .42; F.sub(K).setLength(DIM.sh * .98).add(K);
         const P1 = fl(px, pz, yaw, s * .12, .25, -.12, _fc), P2 = fl(px, pz, yaw, s * .08, .45, .1, _fc2);
         st.dir.subVectors(K, st.G).normalize();
-        if (st.ph < 2) { bez3(st.G, P1, P2, F, st.fp, P.f[i]); this.kickCarry(P.f[i], st); } else bez(F, P1, st.G, 1 - st.fp, P.f[i]);
+        if (st.ph < 2) { bez3(st.G, P1, P2, F, st.fp, P.f[i]); this.kickCarry(P.f[i], st); } else {
+          // 물러나며 차면 처음 딛던 자리(G)가 앞으로 나간 엉덩이에서 0.8m 뒤라, 발이 뒤로 끌려가다 고관절 한계에 걸려 무릎이 0.09m 튀었다: 엉덩이 뒤 0.3m부터 부드럽게 눌러 0.45m를 넘지 않게 하고, 당긴 만큼 발을 든다
+          bez(F, P1, st.G, 1 - st.fp, P.f[i]); const b = _fc.subVectors(H, P.f[i]).dot(fw); if (b > .3) { const e = b - .3 - .15 * Math.tanh((b - .3) / .15); P.f[i].addScaledVector(fw, e); P.f[i].y += .6 * e; }
+        }
         flDir(yaw, 0, .5, 1, P.kp[i]);
         P.td[i].lerp(flDir(yaw, 0, -1, .3, _f2), kc);
         // MMA에서 붙어 있을 때: 두 손은 앞으로 뻗어 상대 목·어깨를 잡고 무릎 쪽으로 끌어내린다.
