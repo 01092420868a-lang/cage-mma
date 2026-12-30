@@ -162,7 +162,7 @@ function sphMix(a, b, t) {
   return a.applyAxisAngle(_smx.normalize(), an * t).multiplyScalar(lerp(la, lb, t));
 }
 const _RJ = mkJ(), _rs = Array.from({ length: 9 }, () => new V3()), _rq = Array.from({ length: 8 }, () => new QT()), _rm = new THREE.Matrix4(); // 다운에서 일어서기 계산용
-const _FT = mkJ(), _FF = mkJ(), _fc3 = new V3(), _fc4 = new V3(), _fc5 = new V3(), _fc6 = new V3(), _fdr = new V3(), _gk1 = new V3(), _gk2 = new V3(), _gk3 = new V3(); // _gk: 킥 때 가드 손 위치 계산용
+const _FT = mkJ(), _FF = mkJ(), _fc3 = new V3(), _fc4 = new V3(), _fc5 = new V3(), _fc6 = new V3(), _fdr = new V3(), _epg = new V3(), _gk1 = new V3(), _gk2 = new V3(), _gk3 = new V3(); // _gk: 킥 때 가드 손 위치 계산용
 
 // 자세 섞기(jb)에서 팔(팔꿈치·손)은 어깨 기준 상대 위치로 섞는다. 위치로 따로 섞으면 넘어지며 어깨가 손 위를 지나갈 때
 // 어깨-손이 0.1m까지 붙어 팔꿈치 방향이 한 프레임에 뒤집혔다(하프 위 0.135). k=0: 섞기 전 목표 자세의 어깨 기준 팔을 기억, k=1: 섞은 어깨에 다시 붙인다
@@ -1698,13 +1698,13 @@ class Fighter {
         st.pg = G.clone().sub(_f2.set(px, 0, pz));
         // 킥이 끊긴 직후처럼 손이 가드에서 멀리(0.3m 넘게) 휘둘려 있으면 그 거리를 준비 시간 안에 다 건너와야 해 팔꿈치가 0.44 튀었다: 먼 만큼 준비를 늘린다(최대 1.5배)
         if (st.ph === 0 && !d.s360) st.st *= 1 + clamp((st.h0.length() - .3) / .4, 0, .5);
-        // 시작하는 순간 손이 움직이던 속도(몸 기준, 초속 5m까지)도 이어받아 0.05초에 걸쳐 잦아들게 한다: 페인트로 끊긴 잽에서 바로 훅·크로스를 내면 앞으로 나가던 손이 한 프레임에 멈췄다(0.18~0.25)
+        // 시작하는 순간 손이 움직이던 속도(몸 기준, 초속 5m까지)도 이어받아 0.035초에 걸쳐 잦아들게 한다: 페인트로 끊긴 잽에서 바로 훅·크로스를 내면 앞으로 나가던 손이 한 프레임에 멈췄다(0.18~0.25)
         st.hv = this.J[HA_IDX[i]].clone().sub(this.Jp[HA_IDX[i]]).sub(this.J[J.CHE]).add(this.Jp[J.CHE]).multiplyScalar(1 / clamp(this.dt || 1 / 60, 1 / 240, 1 / 30)); if (st.hv.length() > 5) st.hv.setLength(5);
         { const c = st.hv.dot(_f2.subVectors(st.aim, this.J[HA_IDX[i]]).normalize()) / 2; st.hv.multiplyScalar(clamp(c, 0, 1)); } } // 거두던 손(목표 반대쪽)은 그대로 바꿔 나간다: 이어받으면 잽 → 잽이 0.12 → 0.20으로 커졌다
       // 펀치가 시작되며 가드 목표 자체가 한 프레임에 크게 바뀌면(커버를 풀 때 등) 손이 그만큼 튀었다(잽 시작 0.15m).
       // 몸 기준 가드 목표가 한 프레임에 2cm보다 크게 움직이면 넘친 몫을 오프셋에서 빼 상쇄한다(몸이 돌며 생기는 보통 움직임은 그대로 따른다)
       { const dg = _f2.set(px, 0, pz).sub(G).add(st.pg).negate(), L = dg.length(); const m = .02 * clamp(st.t / .1, 0, 1); /* 치기 시작하며 몸이 비틀리는 몫은 0.1초에 걸쳐 서서히 넣는다 */ if (L > m) st.h0.addScaledVector(dg, -(1 - m / L)); st.pg.copy(G).sub(_f2.set(px, 0, pz)); }
-      if (st.ph < 2) G.addScaledVector(st.h0, 1 - sstep(Math.min(1, st.e / .6))).addScaledVector(st.hv, .05 * (1 - Math.exp(-st.t / .05)) * (1 - sstep(Math.min(1, st.e / .6))));
+      if (st.ph < 2) G.addScaledVector(st.h0, 1 - sstep(Math.min(1, st.e / .6))).addScaledVector(st.hv, .035 * (1 - Math.exp(-(st.t + (this.dt || 1 / 60)) / .035)) * (1 - sstep(Math.min(1, st.e / .6)))); /* 첫 프레임(st.t 0)부터 한 프레임 몫을 넣는다: 빼먹으면 킥을 거두며 올라오던 손이 한 프레임 멈췄다가 따라잡아 니킥 → 크로스 팔꿈치가 0.1 튀었다 */
       st.dir.subVectors(st.aim, G).normalize();
       const A = _f4.copy(st.aim).addScaledVector(st.dir, d.over || .08);
       // 상대가 멀면 목표가 팔 닿는 거리(0.62m) 밖 몇 m라, 손이 초속 9m로 뻗다가 팔 길이에서 한 프레임에 멈췄다(잽 팔꿈치 0.15 튐).
@@ -1773,6 +1773,7 @@ class Fighter {
           st.gt = guardStop(P.h[i], this.J[SH_IDX[i]], o.J, gk * sstep(Math.min(1, st.e / .4)), d.path !== 'hook' && d.path !== 'upp') && gk > .5;
           const D = P.h[i].sub(g0), gD = st.gD || (st.gD = new V3()), dd = _fc2.subVectors(D, gD), l = dd.length(); { const q = st.ph === 2 ? .03 : st.hit ? .05 : .08; if (l > q) D.copy(gD).addScaledVector(dd, q / l); } gD.copy(D); P.h[i].add(g0); }
       }
+      _epg.copy(P.ep[i]); // 가드 때 팔꿈치 방향
       if (d.s360) { const w = st.ph < 2 ? sstep(clamp((st.e - .3) / .5, 0, 1)) : sstep(st.e); flDir(yaw, st.s * lerp(.6, .25, w), lerp(-1, -.5, w), lerp(-.2, -1, w), P.ep[i]); } // 팔꿈치가 먼저 돌고 손이 뒤따라 휘둘러진다
       else if (d.path === 'hook') flDir(yaw, st.s, .35, -.2, P.ep[i]);
       else if (d.path === 'upp') flDir(yaw, st.s * .4, -1, -.3, P.ep[i]);
@@ -1781,6 +1782,8 @@ class Fighter {
       // 팔꿈치 방향(폴)도 펀치 중엔 스프링이 없어 한 프레임에 바뀐다(훅 시작 때 팔꿈치가 초속 11m로 튐). 시작 때 방향에서 e 0.4까지 넘어간다
       if (!st.ep0) st.ep0 = this.pose.ep[i].clone();
       if (st.ph < 2) P.ep[i].lerpVectors(st.ep0, _fc2.copy(P.ep[i]), sstep(Math.min(1, st.e / (d.path === 'hook' ? .8 : .4)))); // 훅은 더 천천히: .4면 치기 시작할 때 팔꿈치가 튀었다
+      // 훅·오버핸드를 거둘 때 팔꿈치도 손과 같이 내린다: 끝까지 바깥·위를 보게 두면 손은 가드에 왔는데 팔꿈치만 어깨 위 13~18cm에 떠 있었다
+      else if (d.path === 'hook' || d.ovh) P.ep[i].normalize().lerp(_epg.normalize(), sstep(clamp((st.r - .1) / .9, 0, 1)));
     } else if (d.path === 'obl' || d.path === 'knee') {
       const s = st.s, Jn = this.J, fw = fwdV(yaw, _f5), ka = Math.min(1, st.kr), kc = Math.min(1, st.kc * 1.5), kpb = _kpb.copy(P.kp[i]).normalize();
       if (d.path === 'obl') {

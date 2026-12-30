@@ -356,3 +356,8 @@
 
 - 잡지 않고 차는 니킥에서 차는 쪽 팔을 어떻게 쓰는지는 이번 검색에서도 찾지 못했다. 자료는 거의 머리를 잡아당기는 니킥을 다룬다. 잡지 않는 니킥도 있다는 설명만 있다. ([Evolve MMA](https://evolve-mma.com/blog/the-ultimate-guide-to-the-muay-thai-spear-knee/))
 - 추정: 돌려차기처럼 팔을 엉덩이 아래로 내려 펴게 했다(굽힘 79 → 62°, 플라잉 니 70 → 50°).
+
+## 훅을 거둘 때 (v0.12.369)
+
+- 자료(검색 발췌): 훅은 맞은 뒤 바로 관자놀이나 가드로 손을 되돌린다. 치는 동안에는 팔꿈치와 손을 바닥과 나란히 두고 팔꿈치가 주먹 뒤에 온다. ([Peloton](https://www.onepeloton.com/blog/hook-punch), [FightCamp](https://blog.joinfightcamp.com/training/how-to-throw-a-boxing-lead-hook-rear-hook/), [Evolve MMA](https://evolve-mma.com/blog/how-to-master-the-lead-hook/))
+- 거둘 때 팔꿈치를 언제 내리는지 적은 자료는 찾지 못했다. 가드에서는 팔꿈치가 갈비뼈 쪽에 있으므로 손과 같이 내려오게 했다(추정).
