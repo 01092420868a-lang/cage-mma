@@ -43,7 +43,7 @@ const bmp = x => 16 * x * x * (1 - x) * (1 - x);
 //   CWE·CWA 회수 끝에 남기는 클립 비율(몸통·팔), CLK 킥에서 팔이 클립을 따르는 정도, KGA 그중 가드 손의 비율, HTL 고개가 상체와 같이 기우는 정도, HDW 클립 고개를 따르는 정도
 // 연타: 디딤발이 이만큼(m, 찼던 발은 RSL) 벗어나면 고쳐 딛는다, 기다리는 한계(초), 도는·뛰는 기술 뒤 최소로 쉬는 시간(초), 기다리는 동안의 이동 속도 비율
 const RSE = .08, RSL = .2, RST = .4, RSM = .15, RPV = .25;
-const SCT = .05, KHD = .02, KRW = .5, KRE = .95, KGT = .45, CWE = .55, CWA = .2, CLK = .9, KGA = .5, HTL = .45, HDW = .6;
+const _evj = new V3(), SCT = .05, KHD = .02, KRW = .5, KRE = .95, KGT = .45, CWE = .55, CWA = .2, CLK = .9, KGA = .5, HTL = .45, HDW = .6;
 // 킥 착지: KLL 디딜 때 엉덩이-발 거리(m, 다리 길이 0.91), KLC 골반을 낮추는 한도(m), KLH·KLO 디딘 뒤 버티고 푸는 시간(초), KSA·KSB 디딤발에서 이만큼 벗어나면 몸을 멈춘다(m)
 const KLL = .78, KLC = .14, KLH = .1, KLO = .4, KSA = .1, KSB = .15;
 const HUW = 14, _hu1 = new V3(), _hu2 = new V3(), _hu3 = new V3();
@@ -388,7 +388,8 @@ class Fighter {
       // 몸 중심과 뒷발은 앞발 둘레로 같이 돈다(앞발이 축이라 미끄러지지 않는다)
       if (sp.y0 == null) { sp.y0 = this.yaw; sp.ya = 0; }
       sp.y0 += clamp(wrapA(want - sp.y0), -1.5 * dt, 1.5 * dt);
-      const T = sp.t, T1 = sp.st + sp.ac, A1 = sp.d.s360 === .5 ? PI : TAU - .75; // 백 스핀 킥은 치는 순간 반 바퀴(등이 상대 쪽), 회수하며 나머지 반 바퀴
+      // 팔다리(updateStrike 뒤)보다 늘 1/60초 늦게 돈다. 전에는 '한 프레임' 늦어서, 프레임이 길어지면 몸이 절반만 돌고 다음 프레임에 두 배로 돌았다
+      const T = Math.max(0, sp.t + dt - 1 / 60), T1 = sp.st + sp.ac, A1 = sp.d.s360 === .5 ? PI : TAU - .75; // 백 스핀 킥은 치는 순간 반 바퀴(등이 상대 쪽), 회수하며 나머지 반 바퀴
       // 백 스핀 킥은 먼저 돌고(등이 상대 쪽, 어깨 너머로 본다) 그다음 뒤꿈치를 민다: 치기 단계 80%에 반 바퀴를 마친다.
       //   치는 순간(T1)에 맞춰 돌면 발이 닿을 때 몸이 140°쯤만 돌아 있어 옆차기처럼 보였다
       const Tr = sp.d.s360 === .5 ? sp.st * BSKR : T1;
@@ -507,7 +508,15 @@ class Fighter {
     this.stam = Math.max(0, this.stam);
     this.updateFeet(dt);
     this.hopTick(dt);
-    this.buildStand();
+    this.evenJ(dt);
+  }
+  // 자세를 만들 때 쓰는 '지난 관절'(J, Jp)을 프레임 길이와 상관없이 늘 1/60초 간격으로 맞춘다. 손은 지난 프레임의 어깨를 기준으로 뻗는데,
+  //   프레임이 33ms로 길어지면 어깨가 두 배 뒤처져 손이 멈칫했다가 튀었다(백 피스트 0.36m, 크로스 0.17m). 120Hz 화면에서 프레임이 들쭉날쭉할 때도 같다
+  evenJ(dt) {
+    const q = dt - 1 / 60, pd = this.fdt; if (Math.abs(q) < 1e-4 && Math.abs(pd - 1 / 60) < 1e-4 || !pd) return this.buildStand();
+    const A = this.J, B = this.Jp, X = this.Jx || (this.Jx = mkJ()), Y = this.Jy || (this.Jy = mkJ()), k = 1 / Math.max(pd, .001);
+    for (let i = 0; i < NJ; i++) { const v = _evj.subVectors(A[i], B[i]).multiplyScalar(k).clampLength(0, 15); X[i].copy(A[i]).addScaledVector(v, q); Y[i].copy(X[i]).addScaledVector(v, -1 / 60); }
+    this.J = X; this.Jp = Y; try { this.buildStand(); } finally { this.J = A; this.Jp = B; }
   }
   readActions(p, dist, o) {
     if (p.held(BTN.LT) && this.g.cfg.kb) { const n = this.readStrike(p); if (n) { if (this.canChain(n)) this.startStrike(n); else this.buf = { n, t: .22 }; } return; } // 킥복싱: 테이크다운·클린치·파운딩 대신 전용 기술
@@ -620,7 +629,7 @@ class Fighter {
     { const w = d.limb === 'f' ? this.legW(st.li) : this.armW(st.li); if (w > 0) { st.st *= 1 + .25 * w; st.rc *= 1 + .2 * w; } } // 다친 팔다리는 느리다
     if (this.slipT < .5) st.bonus = Math.max(st.bonus, 1.25);
     // 걷던 중에 도는 기술을 시작하면 떠 있던 발의 속도와 높이를 적어 두었다가 spinCarry에서 이어 준다
-    if (d.s360) { const k = 1 / clamp(this.g.dt || 1 / 60, 1 / 120, 1 / 30); st.fc = this.ft.map((f, i) => f.t < 1 && !(d.limb === 'f' && i === st.li) ? { v: this.J[FT_IDX[i]].clone().sub(this.Jp[FT_IDX[i]]).multiplyScalar(k).clampLength(0, 6), y: f.p.y - .07, t: 0 } : null); }
+    if (d.s360) { const k = 1 / clamp(this.fdt || 1 / 60, 1 / 480, 1 / 20); st.fc = this.ft.map((f, i) => f.t < 1 && !(d.limb === 'f' && i === st.li) ? { v: this.J[FT_IDX[i]].clone().sub(this.Jp[FT_IDX[i]]).multiplyScalar(k).clampLength(0, 6), y: f.p.y - .07, t: 0 } : null); }
     if (d.limb === 'f') {
       // 킥 경로는 지금 발이 실제로 있는 곳(스프링을 거친 자세의 발)에서 시작한다. 걸음 중인 발은 스프링 때문에 걸음 경로보다 0.2~0.3m 뒤처져 있어,
       // 걸음 위치에서 시작하면 첫 프레임에 발이 그만큼 끌려가 튀었다(옆걸음하며 스탠스를 바꾸고 바로 앞발 킥 0.17). 움직이던 속도(vs)는 KVT초 시간상수로
@@ -1131,7 +1140,7 @@ class Fighter {
     fl(this.pos.x, this.pos.z, this.yaw, lx, .07, lz, f.b);
     f.t = 0; f.d = clamp(.14 + (f.a.y - .07) * .25, .14, .33) * 1.3;
     // 끊긴 순간 발이 움직이던 속도를 이어받는다: 공중 스텝이 정지 상태에서 출발하면 회수하던 하이킥 발이 한 프레임에 멈춰 무릎이 0.16m 튀었다
-    const ddt = Math.max(this.g.dt || 1 / 60, 1 / 120); f.v0 = f.v0 || new V3(); f.v0.subVectors(this.J[FT_IDX[i]], this.Jp[FT_IDX[i]]).multiplyScalar(1 / ddt);
+    const ddt = Math.max(this.fdt || 1 / 60, 1 / 480); f.v0 = f.v0 || new V3(); f.v0.subVectors(this.J[FT_IDX[i]], this.Jp[FT_IDX[i]]).multiplyScalar(1 / ddt);
     if (f.v0.lengthSq() > 196) f.v0.setLength(14); f.air = true; f.te = 0;
   }
   // ---- 발 스텝 ----
@@ -1740,7 +1749,7 @@ class Fighter {
         // 킥이 끊긴 직후처럼 손이 가드에서 멀리(0.3m 넘게) 휘둘려 있으면 그 거리를 준비 시간 안에 다 건너와야 해 팔꿈치가 0.44 튀었다: 먼 만큼 준비를 늘린다(최대 1.5배)
         if (st.ph === 0 && !d.s360) st.st *= 1 + clamp((st.h0.length() - .3) / .4, 0, .5);
         // 시작하는 순간 손이 움직이던 속도(몸 기준, 초속 5m까지)도 이어받아 0.035초에 걸쳐 잦아들게 한다: 페인트로 끊긴 잽에서 바로 훅·크로스를 내면 앞으로 나가던 손이 한 프레임에 멈췄다(0.18~0.25)
-        st.hv = this.J[HA_IDX[i]].clone().sub(this.Jp[HA_IDX[i]]).sub(this.J[J.CHE]).add(this.Jp[J.CHE]).multiplyScalar(1 / clamp(this.dt || 1 / 60, 1 / 240, 1 / 30)); if (st.hv.length() > 5) st.hv.setLength(5);
+        st.hv = this.J[HA_IDX[i]].clone().sub(this.Jp[HA_IDX[i]]).sub(this.J[J.CHE]).add(this.Jp[J.CHE]).multiplyScalar(60); if (st.hv.length() > 5) st.hv.setLength(5);
         { const c = st.hv.dot(_f2.subVectors(st.aim, this.J[HA_IDX[i]]).normalize()) / 2; st.hv.multiplyScalar(clamp(c, 0, 1)); } } // 거두던 손(목표 반대쪽)은 그대로 바꿔 나간다: 이어받으면 잽 → 잽이 0.12 → 0.20으로 커졌다
       // 펀치가 시작되며 가드 목표 자체가 한 프레임에 크게 바뀌면(커버를 풀 때 등) 손이 그만큼 튀었다(잽 시작 0.15m).
       // 몸 기준 가드 목표가 한 프레임에 2cm보다 크게 움직이면 넘친 몫을 오프셋에서 빼 상쇄한다(몸이 돌며 생기는 보통 움직임은 그대로 따른다)
@@ -1925,7 +1934,7 @@ class Fighter {
       }
       // 헛친 돌려차기: 한 프레임에 10°씩 돌던 발 목표가 회수 첫 프레임에 딱 멈춰 발이 9~10cm 튀었다. 돌던 각속도(st.wF)를 0.05초에 걸쳐 줄이며 조금 더 지나갔다가 돌아온다
       if (rk && st.ph === 2 && !(st.hit && st.n === 'lhead')) { // 맞은 리드 하이킥은 더 돌리면 발끝이 튀어(7 → 8cm) 뺀다
-        const H = this.J[HIP_IDX[i]], F = P.f[i], dt = clamp(this.g.dt || 1 / 60, 1 / 120, 1 / 30);
+        const H = this.J[HIP_IDX[i]], F = P.f[i], dt = 1 / 60;
         if (st.wF == null) { const p = this.J[FT_IDX[i]], p0 = this.Jp[FT_IDX[i]], H0 = this.Jp[HIP_IDX[i]], ax = p.x - H.x, az = p.z - H.z, bx = p0.x - H0.x, bz = p0.z - H0.z; st.wF = clamp(Math.atan2(ax * bz - az * bx, ax * bx + az * bz) / dt, -14, 14); st.tF = st.t - dt; }
         const a = st.wF * .05 * (1 - Math.exp(-(st.t - st.tF) / .05)) * (1 - sstep(clamp(st.r / .6, 0, 1))), c = Math.cos(a), n = Math.sin(a), x = F.x - H.x, z = F.z - H.z;
         F.x = H.x + x * c + z * n; F.z = H.z - x * n + z * c;
@@ -2075,7 +2084,7 @@ class Fighter {
     // 킥이 중간에 끊겨 무릎이 높은 채로 한계가 한 번에 125°로 돌아오면 무릎이 옆으로 돌 수 있어 초당 60°씩 되돌린다
     this.hlf = this.strike && this.strike.d.limb === 'f' ? 135 : Math.max(125, (this.hlf || 125) - 60 * (dt || 1 / 60));
     HIP_LIM.f = this.hlf;
-    if (!this.Jpp) this.Jpp = mkJ();
+    if (!this.Jpp) this.Jpp = mkJ(); this.fdr = this.fdt ? clamp(dt / this.fdt, .05, 20) : 1; this.fdt = dt; const fr = this.fdr; // fdt: J와 Jp 사이의 시간, fdr: 이번 프레임이 지난 프레임의 몇 배인가
     for (let i = 0; i < NJ; i++) { this.Jpp[i].copy(this.Jp[i]); this.Jp[i].copy(this.J[i]); }
     if (this.state === 'down' || this.state === 'ko') {
       for (let i = 0; i < NJ; i++) this.J[i].copy(this.rag.p[i]); this.wasRag = true;
@@ -2414,12 +2423,12 @@ class Fighter {
         if (this.inNew) {
           // 첫 프레임: 지난 속도 그대로 이어 간 위치에 둔다. 새 자세의 속도는 다음 프레임에야 알 수 있다
           this.inNew = false; this.inE = -1;
-          for (let k = 0; k < 4; k++) if (this.inArm < 0 || (k >> 1) === this.inArm) { N1[k].copy(R(Jn, k)); _fv.copy(R(this.Jp, k)).multiplyScalar(2).sub(R(this.Jpp, k)); if (_fv.distanceTo(N1[k]) < .3) Jn[IN_J[k]].copy(Jn[IN_S[k]]).add(_fv); }
+          for (let k = 0; k < 4; k++) if (this.inArm < 0 || (k >> 1) === this.inArm) { N1[k].copy(R(Jn, k)); _fv.copy(R(this.Jp, k)).multiplyScalar(1 + fr).addScaledVector(R(this.Jpp, k), -fr); if (_fv.distanceTo(N1[k]) < .3) Jn[IN_J[k]].copy(Jn[IN_S[k]]).add(_fv); }
         } else {
           if (this.inE < 0) {
             // 둘째 프레임: 위치 차이 x0 = (첫 프레임 위치 + 그 속도) - 새 자세, 속도 차이 v0 = 지난 속도 - 새 자세 속도
             this.inE = 0;
-            for (let k = 0; k < 4; k++) if (this.inArm < 0 || (k >> 1) === this.inArm) { const vo = _fv.copy(R(this.Jp, k)).sub(R(this.Jpp, k)), p1 = _fc2.copy(R(this.Jp, k)), nw = R(Jn, k);
+            for (let k = 0; k < 4; k++) if (this.inArm < 0 || (k >> 1) === this.inArm) { const vo = _fv.copy(R(this.Jp, k)).sub(R(this.Jpp, k)).multiplyScalar(fr), p1 = _fc2.copy(R(this.Jp, k)), nw = R(Jn, k);
               X[k].copy(p1).add(vo).sub(nw); Vv[k].copy(vo).sub(nw).add(N1[k]).multiplyScalar(1 / ddt);
               if (X[k].lengthSq() > .09) X[k].setLength(.3); if (Vv[k].lengthSq() > 64) Vv[k].setLength(8); }
           }
@@ -2461,7 +2470,7 @@ class Fighter {
         const K = this.J[KN_IDX[i]], Kp = this.Jp[KN_IDX[i]], H = this.J[HIP_IDX[i]], Fo = this.J[FT_IDX[i]];
         const ka = this.kaT || (this.kaT = [0, 0]); ka[i] = this.ft[i].air && !this.strike ? .2 : Math.max(0, ka[i] - (dt || 1 / 60));
         if (on || bo || (ka[i] > 0 && !this.strike)) {
-          const e = _f1.subVectors(K, Kp).sub(kd[i]), el = e.length();
+          kd[i].multiplyScalar(fr); const e = _f1.subVectors(K, Kp).sub(kd[i]), el = e.length();
           if (el > am) {
             const want = _f2.copy(Kp).add(kd[i]).addScaledVector(e, am / el), u = _f3.subVectors(Fo, H), d = u.length();
             if (d > 1e-4 && d < 2 * DIM.th) {
@@ -2524,7 +2533,7 @@ class Fighter {
     }
     this.startJB(dur, { piv, axis, ang, mv: m, td });
     // 킥·회전 기술 도중에 태클에 걸리면 초속 14m로 돌던 발·손이 넘어지는 첫 프레임에 멈춰 0.25m 튀었다: 그 속도를 이어받아 JVT초 시간상수로 줄이고, 밀려난 만큼은 JVR초에 걸쳐 되돌린다
-    { const k = 1 / Math.max(this.g.dt || 1 / 60, 1 / 120), P = this.J[J.PEL], Q = this.Jp[J.PEL];
+    { const k = 1 / Math.max(this.fdt || 1 / 60, 1 / 480), P = this.J[J.PEL], Q = this.Jp[J.PEL];
       this.jb.v0 = this.J.map((v, i) => { const u = new V3(); if (!LIMB_J.includes(i)) return u; u.subVectors(v, this.Jp[i]).sub(P).add(Q).multiplyScalar(k); const l = u.length(); return l > 16 ? u.multiplyScalar(16 / l) : u; }); }
   }
   // 당하는 쪽(더블렉): 넘어지기 전 선 자세에서 두 발을 골반 아래로 모으고 거는 쪽으로 살짝 끌려가게 한다(다리를 감겨 들리는 느낌)
