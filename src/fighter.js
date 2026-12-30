@@ -1403,6 +1403,10 @@ class Fighter {
     else if (S === 'sprawl') this.sprLv = sprL; else if (this.sprLv) { this.sprLv *= Math.exp(-(this.g.dt || 1 / 60) * 10); if (Math.abs(this.sprLv) < 1e-3) this.sprLv = 0; }
     fl(this.pos.x, this.pos.z, yaw, -lat * .1 + rk * .3 + (this.sprLv || 0) + ls * GS.pelX * .5 + (this.hopO ? this.hopO[0] : 0), ph, fwdOff, P.pel);
     P.pel.x += fk.px; P.pel.z += fk.pz;
+    // 니킥·플라잉 니: 골반끼리 0.58m(넓적다리 + 배 반쪽) 안으로 들어가지 않게 부드럽게 민다. 몸을 앞으로 싣는 거리(lunge 0.42m)를 상대와 상관없이 다 써서
+    //   상대가 마주 들어오면 두 몸통이 3cm까지 겹쳐 서로를 통과했다
+    if (st && st.d.path === 'knee' && this.opp && this.opp.state === 'stand') { const q = this.opp.J[J.PEL], dx = P.pel.x - q.x, dz = P.pel.z - q.z, L = Math.hypot(dx, dz), R = .58, B = .05;
+      if (L > .02 && L < R + 4 * B) { const m = (R + B * Math.log1p(Math.exp((L - R) / B)) - L) / L; P.pel.x += dx * m; P.pel.z += dz * m; } }
     const hr = this.hitReactTick(dtg); if (hr) { P.pel.addScaledVector(leftV(yaw, _f5), hr[0]).addScaledVector(fwdV(yaw, _f5), hr[2]); P.pel.y += hr[1]; }
     // 킥은 골반째 디딤발 쪽으로 더 기운다(실제 하이킥은 골반이 기울어 고관절이 열린다). 몸통 전체 기울기(골반+척추 = 1.6·roll)는 그대로.
     //   미들·하이킥은 거의 전부 골반에서 기울인다(1.5 + 0.1): 모캡은 맞는 순간 골반이 58~67° 기울고 허리는 곧은데, 전에는 골반 31°에 허리가 옆으로 꺾였다
