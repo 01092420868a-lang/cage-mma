@@ -254,8 +254,8 @@ class Game {
     s.t = 0; s.pw = pw; s.m.visible = true; s.m.position.copy(f.J[ji]);
     s.m.material.color.set(blocked ? 0x9cc4ff : pw > 9 ? 0xffd2a0 : 0xffffff);
     // 맞는 순간 화면이 더 세게 멈추고 흔들린다(박진감). 막힌 타격도 짧게 멈춰 손맛을 준다
-    if (blocked) { this.hitstop = Math.max(this.hitstop, .018); this.shake = Math.max(this.shake, .08); }
-    if (!blocked) { this.hitstop = Math.max(this.hitstop, clamp(pw / 110, .035, .12)); this.shake = Math.max(this.shake, clamp(pw / 13, .15, 1)); if (pw > 9) this.oct.cheer(clamp((pw - 9) / 12, .15, .5), .8); } // 큰 타격엔 관중이 들썩인다
+    if (blocked) { this.hitstop = Math.max(this.hitstop, .03); this.shake = Math.max(this.shake, .08); }
+    if (!blocked) { this.hitstop = Math.max(this.hitstop, clamp(pw / 150, .035, .1)); this.shake = Math.max(this.shake, clamp(pw / 13, .15, 1)); if (pw > 9) this.oct.cheer(clamp((pw - 9) / 12, .15, .5), .8); } // 큰 타격엔 관중이 들썩인다
   }
   event(f, text, small) {
     Net.rec('ev', f.idx, text, small ? 1 : 0);
@@ -282,8 +282,10 @@ class Game {
     }
     this.paused = this.menu.open && this.cfg.mode !== 'attract' && this.cfg.mode !== 'online';
     let dt = rdt;
-    if (this.hitstop > 0) { this.hitstop -= rdt; dt *= .1; }
-    if (this.slowmo > 0) { this.slowmo -= rdt; dt *= .3; }
+    // 맞는 순간의 멈춤: 시간이 0.15배까지 느려졌다가 마지막 0.08초 동안 서서히 돌아온다.
+    //   전에는 0.1배로 멈췄다가 한 프레임에 되돌아와, 헤드킥 발이 두 프레임 얼었다가 툭 튀고 미들킥은 0.13초 동안 두 선수가 굳었다
+    if (this.hitstop > 0) { dt *= lerp(.15, 1, sstep(clamp(1 - this.hitstop / .08, 0, 1))); this.hitstop -= rdt; }
+    if (this.slowmo > 0) { dt *= lerp(.3, 1, sstep(clamp(1 - this.slowmo / .4, 0, 1))); this.slowmo -= rdt; } // KO 느린 화면도 마지막 0.4초에 서서히 풀린다
     this.dt = dt;
     if (!this.paused) this.update(dt);
     if (this.netMode === 'host') Net.sendSnap(this, rdt);
