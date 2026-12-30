@@ -615,10 +615,12 @@ class Fighter {
       //   거의 수직으로 올라갔다(하이킥, 도끼 차기처럼). 몸통은 1.3m, 머리는 1.4m 거리가 되도록 뒤로 빠지며 차고, 앞으로 내미는 체중 이동(lunge)도 줄인다
       // 0.9m보다 가까우면 라운드킥(뒷발)을 찰 공간이 없어 발이 자기 엉덩이 옆을 지나며 다리가 다 접히고 무릎이 뒤집혔다(0.6m 0.23).
       // 실제처럼 디딤발을 그만큼 뒤로 딛고, 무릎을 접어 올리는 동안(st의 70%) 몸도 뒤로 빼서 거리를 만든다(최대 0.3m)
-      { const o = this.opp, dd = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); st.bk = d.path === 'kick' && d.stepz ? (st.tgt === 'leg' ? clamp(1.3 - dd, 0, .35) : st.tgt === 'head' ? clamp(KBK_H - dd, 0, .4) : clamp(KBK_B - dd, 0, .35)) : st.tgt === 'calf' ? -clamp(dd - 1.0, 0, .3) : st.n === 'teep' ? -clamp(dd - 1.0, 0, .35) : 0; /* 앞발 팁킥도 뒷발을 끌어 붙이며 들어간다: 뒷발에 체중이 남아 1.1m까지밖에 안 닿았다 */ st.bkU = 0; } // 카프킥은 멀면(1.0m 넘게) 그만큼 미끄러져 들어가며 찬다(최대 0.3m) // 로우킥은 1.3m 안이면 물러나며 찬다: 1.1m에서 파고들면 엉덩이가 상대 허벅지 0.5m 앞까지 가 다리를 못 펴고 무릎이 접힌 채 엉덩이 위로 솟았다(니킥 모양)
+      { const o = this.opp, dd = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); st.bk = d.path === 'kick' && d.stepz ? (st.tgt === 'leg' ? clamp(1.3 - dd, 0, .35) : st.tgt === 'head' ? clamp(KBK_H - dd, 0, .4) : clamp(KBK_B - dd, 0, .35)) : st.tgt === 'calf' ? -clamp(dd - 1.0, 0, .3) : st.n === 'teep' ? -clamp(dd - 1.0, 0, .35) : st.n === 'rteep' ? clamp(1.25 - dd, 0, .3) : 0; /* 앞발 팁킥도 뒷발을 끌어 붙이며 들어간다: 뒷발에 체중이 남아 1.1m까지밖에 안 닿았다 */ st.bkU = 0; } // 카프킥은 멀면(1.0m 넘게) 그만큼 미끄러져 들어가며 찬다(최대 0.3m) // 로우킥은 1.3m 안이면 물러나며 찬다: 1.1m에서 파고들면 엉덩이가 상대 허벅지 0.5m 앞까지 가 다리를 못 펴고 무릎이 접힌 채 엉덩이 위로 솟았다(니킥 모양)
       if (st.bk < 0 && sp.t >= 1) { // 카프킥 미끄러져 들어가기: 디딤발(뒷발)을 그만큼 끌어 붙인다. 몸 기준점만 옮기면 골반이 제자리 디딤발 위에 남아 발이 목표에 못 미쳤다
         const fw = fwdV(this.yaw, _f1); sp.a.copy(sp.p); sp.b.set(sp.p.x - fw.x * st.bk, .07, sp.p.z - fw.z * st.bk); sp.t = 0; sp.air = false; sp.d = st.st * .5;
       }
+      // 뒷발 팁킥: 앞발로 체중이 옮겨 가며 골반이 0.25m 나가, 0.8m에서 차면 무릎이 95°까지밖에 안 펴졌다. 가까울수록 앞발을 뒤로 끌어 딛으며 찬다
+      if (st.n === 'rteep' && st.bk > .02 && sp.t >= 1) { const fw = fwdV(this.yaw, _f1); sp.a.copy(sp.p); sp.b.set(sp.p.x - fw.x * st.bk, .07, sp.p.z - fw.z * st.bk); sp.t = 0; sp.air = false; sp.d = st.st * .45; }
       if (d.stepz && sp.t >= 1) {
         sp.a.copy(sp.p); fl(sp.p.x, sp.p.z, this.yaw, -s * d.stepx, .07, d.stepz - st.bk, sp.b); sp.t = 0; sp.air = false; sp.d = st.st * .42; st.kd = .36;
       }
@@ -1739,6 +1741,9 @@ class Fighter {
       if (d.chain) { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(P.h[i], sh), L = v.length();
         if (st.L0 == null) st.L0 = this.J[HA_IDX[i]].distanceTo(sh);
         const Lm = Math.max(.24 + .38 * st.e, st.L0 * (1 - .2 * sstep(Math.min(1, st.e / .5)))); if (L > Lm) P.h[i].copy(sh).addScaledVector(v, Lm / L); }
+      // 동작이 끊긴 직후에 치면 어깨는 프레임당 8cm씩 앞으로 도는데 손은 턱 옆에 남아, 손이 어깨 위·뒤로 넘어가며 팔꿈치가 한 프레임에 45cm 뒤집혔다(슈퍼맨 펀치):
+      //   치기 시작하는 손을 어깨보다 0.12m 앞에 둔다(그보다 앞에 있으면 거의 그대로다)
+      if (st.ph === 0) { const sh = this.J[SH_IDX[i]], fx = Math.sin(yaw), fz = Math.cos(yaw), q = (.12 - (P.h[i].x - sh.x) * fx - (P.h[i].z - sh.z) * fz) / .025, w = q > 20 ? .025 * q : .025 * Math.log(1 + Math.exp(q)); P.h[i].x += fx * w; P.h[i].z += fz * w; }
       // 접촉: 글러브가 상대 얼굴·몸통 속으로 파고들지 않게 한다(전에는 잽·크로스가 머리 속 16cm까지 들어갔다). 판정 거리(머리 .185, 몸통 .225)보다
       // 안쪽까지는 눌려 들어가므로 적중은 그대로 잡힌다. 타격 시작·끝(e가 0 근처)에는 서서히 건다(붙어 있을 때 첫 프레임에 손이 튀었다)
       const o = this.opp;
