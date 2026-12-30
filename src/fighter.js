@@ -668,7 +668,7 @@ class Fighter {
       // 뒷발 팁킥: 앞발로 체중이 옮겨 가며 골반이 0.25m 나가, 0.8m에서 차면 무릎이 95°까지밖에 안 펴졌다. 가까울수록 앞발을 뒤로 끌어 딛으며 찬다
       if (st.n === 'rteep' && st.bk > .02 && sp.t >= 1) { const fw = fwdV(this.yaw, _f1); sp.a.copy(sp.p); sp.b.set(sp.p.x - fw.x * st.bk, .07, sp.p.z - fw.z * st.bk); sp.t = 0; sp.air = false; sp.d = st.st * .45; }
       if (d.stepz && sp.t >= 1) {
-        sp.a.copy(sp.p); fl(sp.p.x, sp.p.z, this.yaw, -s * d.stepx, .07, d.stepz - st.bk, sp.b); sp.t = 0; sp.air = false; sp.d = st.st * .42; st.kd = .36;
+        sp.a.copy(sp.p); fl(sp.p.x, sp.p.z, this.yaw, -s * d.stepx, .07, d.stepz - st.bk - (st.tgt === 'head' ? .08 : 0), sp.b); sp.t = 0; sp.air = false; sp.d = st.st * .42; st.kd = .36;
       }
       // 스위치 킥: 앞발을 그냥 들어 찼다. 실제처럼 먼저 발을 바꿔 딛는다(작게 뛰며 앞발은 뒷발 쪽으로 60% 빠지고, 뒷발은 앞발 쪽으로 45% 나온다).
       //   차는 발은 바뀐 자리에서 출발한다(kickPhase에서 st.G를 G0 → Gs로 옮긴다)
@@ -1674,7 +1674,7 @@ class Fighter {
     // 로킥: 발이 맞은 뒤까지 계속 올라가 허벅지를 아래에서 쓸어 올렸다. 먼저 올렸다가 닿을 때 살짝 내려온다(무지개 모양).
     //   끝 높이는 노리는 곳보다 22cm 낮다: 무릎이 발보다 높아 정강이가 비스듬히 허벅지에 닿는다. 카프킥은 거의 수평으로 들어간다
     //   낮은 킥은 발을 뗀 뒤 K[10]m만큼 더 들었다가 K[11]쯤 도로 내린다: 들지 않으면 무릎이 접히지 않고 편 다리로 바닥을 쓸 듯 나갔다(굽힘 47° → 23°로 펴지기만 함)
-    let y = st.tgt === 'leg' ? lerp(st.G.y, A.y - .1, sstep((t - .15) / .65)) - .12 * sstep((t - .55) / .45) : st.tgt === 'calf' ? lerp(st.G.y, A.y - .05, sstep((t - .15) / .65)) - .05 * sstep((t - .55) / .45) : lerp(st.G.y, A.y, sstep((t - K[4]) / (K[5] - K[4])));
+    let y = st.tgt === 'leg' ? lerp(st.G.y, A.y - .1, sstep((t - .15) / .65)) - .12 * sstep((t - .55) / .45) : st.tgt === 'calf' ? lerp(st.G.y, A.y - .05, sstep((t - .15) / .65)) - .05 * sstep((t - .55) / .45) : lerp(st.G.y, A.y, sstep((t - K[4]) / ((st.tgt === 'head' && !st.d.lead ? K[5] * .9 : K[5]) - K[4]))); // 뒷발 헤드킥은 발을 조금 더 일찍 올린다: 골반이 앞으로 온 만큼 발이 가슴 높이를 지날 때 몸통에 더 가깝다
     if (K[10] && t < K[11]) { const w = t / K[11]; y += K[10] * 16 * w * w * (1 - w) * (1 - w); }
     return out.set(H.x + fx * cx + lx * sx, y, H.z + fz * cx + lz * sx);
   }
@@ -1803,6 +1803,13 @@ class Fighter {
   balance(P, cq, st) {
     const up = _fb.set(0, DIM.spine * .45, 0).applyQuaternion(cq); if (st && st.d.path === 'back') up.x = up.z = 0; // 백 스핀 킥은 상체와 뻗은 다리가 서로 균형을 잡는다: 숙인 만큼 골반을 상대 쪽으로 당기지 않는다
     const cx = P.pel.x + up.x, cz = P.pel.z + up.z;
+    // 뒷발 헤드킥: 상체를 크게 젖히는데 위 계산은 척추의 45%까지만 봐서, 한 발로 선 내내 무게중심이 디딤발보다 19~34cm 뒤에 있었다(실제라면 넘어질 자세).
+    //   이 기술만 상체를 더 크게 치고(0.8) 더 일찍 더 많이(80%) 옮긴다. 더 옮기는 몫(bxs)은 따로 두고 0.13초에 걸쳐 넣고 뺀다: 바로 넣고 빼면 킥이 끝나거나 다음 기술로 넘어갈 때 튀었다.
+    //   0.8~1.1m로 붙어 있으면 그만큼 줄인다(골반이 상대에게 붙어 발이 몸통을 지나갔다)
+    const X = this.bxs || (this.bxs = { x: 0, z: 0 }); { let wx = 0, wz = 0;
+      if (st && st.d.tgt === 'head' && st.d.path === 'kick' && !st.d.lead) { const S = this.ft[1 - st.li], o = this.opp.pos, k = clamp((Math.hypot(o.x - this.pos.x, o.z - this.pos.z) - .8) / .3, 0, 1), g = k * (S.t < 1 ? sstep(S.t) : 1);
+        const b0 = .75 * clamp(st.e * 1.5, 0, 1) * g, b1 = .8 * clamp(st.e * 3, 0, 1) * g, u = .8 / .45; wx = (S.p.x - P.pel.x - up.x * u) * b1 - (S.p.x - cx) * b0; wz = (S.p.z - P.pel.z - up.z * u) * b1 - (S.p.z - cz) * b0; }
+      const q = 1 - Math.exp(-(this.dt || 1 / 60) / .13); X.x += (wx - X.x) * q; X.z += (wz - X.z) * q; P.pel.x += X.x; P.pel.z += X.z; }
     const kick = st && st.d.limb === 'f' ? st.li : -1, A = this.ft[0], B = this.ft[1];
     let tx, tz, beta;
     // 킥 중 디딤발이 아직 걸음 중이면(걸어가다 바로 찰 때, 카프킥 미끄러져 들어가기·뒷발 킥 스텝) 내려앉는 순간에야 체중 이동(0.75)이 한꺼번에 들어가
