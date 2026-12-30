@@ -1008,9 +1008,9 @@ class Fighter {
     return 'kd';
   }
   // Jolt가 준비됐으면 Jolt 래그돌, 아니면 점-막대 래그돌
-  ragStart(imp) {
+  ragStart(imp, out) {
     this.rag = Phys.ready ? (this.jrag || (this.jrag = new JoltRagdoll(this.idx))) : this.prag;
-    this.rag.start(this.J, this.Jp, this.fdt || this.g.dt, imp, this.g.time);
+    this.rag.out = !!out; this.rag.start(this.J, this.Jp, this.fdt || this.g.dt, imp, this.g.time);
   }
   updateDown(dt) {
     this.rag.step(dt, this.g.time); this.downT += dt;
@@ -1114,7 +1114,7 @@ class Fighter {
     if (this.state === 'ko') return 'ko';
     if (this.gr) this.g.endGrapple(true);
     this.state = 'ko'; this.strike = null; this.gs = null;
-    this.ragStart(imp);
+    this.ragStart(imp, true);
     SFX.thud(); this.g.finish(att, how, det);
     return 'ko';
   }

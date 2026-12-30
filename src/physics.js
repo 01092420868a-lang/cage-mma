@@ -130,7 +130,7 @@ class JoltRagdoll {
         s.mPosition1 = s.mPosition2 = new Jo.RVec3(at.x, at.y, at.z);
         s.mTwistAxis1 = s.mTwistAxis2 = new Jo.Vec3(tw.x, tw.y, tw.z); s.mPlaneAxis1 = s.mPlaneAxis2 = new Jo.Vec3(pl.x, pl.y, pl.z);
         s.mNormalHalfConeAngle = s.mPlaneHalfConeAngle = d.cone * D2R; s.mTwistMinAngle = -d.tw * D2R; s.mTwistMaxAngle = d.tw * D2R;
-        s.mMaxFrictionTorque = d.m * 1.2; // 힘 빠진 근육 정도의 저항: 팔다리가 바람개비처럼 돌지 않게
+        s.mMaxFrictionTorque = d.m * (this.out && i === 1 ? .48 : 1.2); // 힘 빠진 근육 정도의 저항: 팔다리가 바람개비처럼 돌지 않게
         c = s.Create(this.bodies[d.par], this.bodies[i]); Jo.destroy(s);
       } else {
         // 경첩: 펴진 상태(0)에서 굽는 쪽으로 150°까지. 축은 지금 굽은 방향(거의 펴졌으면 무릎은 발끝, 팔꿈치는 얼굴 방향으로 굽는다고 본다)
@@ -156,7 +156,14 @@ class JoltRagdoll {
   }
   step(dt, key) {
     if (!this.bodies) return; this.t += dt; if (key !== undefined) this.key = key;
+    if (this.out) this.slump();
     Phys.step(dt, this.key); this.read();
+  }
+  // 정신을 잃은 몸(out)은 균형을 잡지 못한다: 골반이 내려앉았는데 상체가 서 있으면 기운 쪽으로 서서히 무너뜨린다. 허리 저항만으로 꼿꼿이 앉은 채 멈추곤 했다(백 스핀 킥·앞차기 KO 180번 중 13~16번 → 4~7번)
+  slump() {
+    const C = this.p[J.CHE], P = this.p[J.PEL], T = 60 * sstep(clamp((this.t - .3) / .5, 0, 1)) * (1 - sstep(clamp((P.y - .35) / .2, 0, 1))) * sstep(clamp((C.y - P.y - .08) / .15, 0, 1)) * (1 - sstep(clamp((this.t - 4) / .5, 0, 1))); if (T < .6) return;
+    const x = C.x - P.x, z = C.z - P.z, l = Math.max(.05, Math.hypot(x, z));
+    Phys.bi.AddTorque(this.bodies[1].GetID(), Phys.vec(z / l * T, 0, -x / l * T), Phys.J.EActivation_Activate);
   }
   read() {
     for (let i = 0; i < NJ; i++) {
