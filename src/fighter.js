@@ -41,8 +41,8 @@ const bmp = x => 16 * x * x * (1 - x) * (1 - x);
 //   CLB 몸통, CLA 나머지 팔·디딤발, CLL 차는 다리가 클립을 따르는 정도, CLQ 준비의 이 비율부터 손발을 상대에게 겨눈다. CN0 팁킥은 이 거리(m)보다 붙으면 클립을 쓰지 않는다(다리가 접힐 자리가 없어 무릎이 뒤집혔다). CHS 같은 손을 바로 이어 칠 때 치는 손의 클립 비율
 // 킥 마무리: KHD 맞은 돌려차기를 거두기 시작할 때까지(초), KRW·KRE 회수 초반을 당기는 정도와 발이 닿는 시점(회수 비율), KGT 거둔 뒤 클립을 이어 재생하는 시간(초),
 //   CWE·CWA 회수 끝에 남기는 클립 비율(몸통·팔), CLK 킥에서 팔이 클립을 따르는 정도, KGA 그중 가드 손의 비율, HTL 고개가 상체와 같이 기우는 정도, HDW 클립 고개를 따르는 정도
-// 연타: 디딤발이 이만큼(m) 벗어나면 고쳐 딛는다, 기다리는 한계(초), 도는·뛰는 기술 뒤 최소로 쉬는 시간(초), 기다리는 동안의 이동 속도 비율
-const RSE = .08, RST = .4, RSM = .15, RPV = .25;
+// 연타: 디딤발이 이만큼(m, 찼던 발은 RSL) 벗어나면 고쳐 딛는다, 기다리는 한계(초), 도는·뛰는 기술 뒤 최소로 쉬는 시간(초), 기다리는 동안의 이동 속도 비율
+const RSE = .08, RSL = .2, RST = .4, RSM = .15, RPV = .25;
 const KHD = .02, KRW = .5, KRE = .95, KGT = .45, CWE = .55, CWA = .2, CLK = .9, KGA = .5, HTL = .45, HDW = .6;
 // 킥 착지: KLL 디딜 때 엉덩이-발 거리(m, 다리 길이 0.91), KLC 골반을 낮추는 한도(m), KLH·KLO 디딘 뒤 버티고 푸는 시간(초), KSA·KSB 디딤발에서 이만큼 벗어나면 몸을 멈춘다(m)
 const KLL = .78, KLC = .14, KLH = .1, KLO = .4, KSA = .1, KSB = .15;
@@ -552,7 +552,7 @@ class Fighter {
   rsP() { const b = this.buf; if (!b || !this.rsW(b.n)) return -1; const d = STR[b.n]; return d.s360 ? 2 : (d.lead ? this.stance : -this.stance) > 0 ? 0 : 1; } // 기다리는 킥이 있으면 찰 발(없으면 -1, 도는 기술 2)
   rsW(n) {
     const d = STR[n]; if (!(this.rsT > 0) || this.strike || !(d.limb === 'f' || d.s360)) return false;
-    const li = (d.lead ? this.stance : -this.stance) > 0 ? 0 : 1; return this.rsT > this.rsM || (d.s360 ? this.rsF[0] || this.rsF[1] : this.rsF[1 - li]);
+    return this.rsT > this.rsM || this.rsF[0] || this.rsF[1];
   }
   canChain(n) {
     const s = this.strike; if (s && !(s.ph === 2 && s.r > (s.d.limb === 'f' ? .6 : .35))) return false;
@@ -707,7 +707,7 @@ class Fighter {
       const lnd = st.d.limb === 'f' && !st.d.s360;
       if (lnd) { const [lx, lz] = this.footLocal(st.li), tl = Math.min(.3, Math.max(0, 1 - st.r) * strRc(st)); fl(this.pos.x + this.vel.x * tl, this.pos.z + this.vel.z * tl, this.yaw, lx, .07, lz, st.G); this.uncross(st.li, lx, st.G); }
       if (st.r >= 1) { this.strike = null; if (st.d.limb === 'f') { this.ft[st.li].p.copy(lnd ? st.G : this.J[FT_IDX[st.li]]); this.ft[st.li].p.y = .07; }
-        if (st.d.limb === 'f' || st.d.s360) { this.rsT = RST; this.rsM = st.d.fly || st.d.s360 ? RST - RSM : 9; for (let i = 0; i < 2; i++) { const [lx, lz] = this.footLocal(i), f = this.ft[i]; fl(this.pos.x, this.pos.z, this.yaw, lx, .07, lz, _f3); this.rsF[i] = f.t < 1 || Math.hypot(_f3.x - f.p.x, _f3.z - f.p.z) > RSE; } } }
+        if (st.d.limb === 'f' || st.d.s360) { this.rsT = RST; this.rsM = st.d.fly || st.d.s360 ? RST - RSM : 9; for (let i = 0; i < 2; i++) { const [lx, lz] = this.footLocal(i), f = this.ft[i]; fl(this.pos.x, this.pos.z, this.yaw, lx, .07, lz, _f3); this.rsF[i] = f.t < 1 || Math.hypot(_f3.x - f.p.x, _f3.z - f.p.z) > (i === st.li && !st.d.s360 ? RSL : RSE); } } }
     }
     if (st.d.limb === 'f') this.kickPhase(st, T);
     else if (st.d.chain) this.chainPhase(st, T);
@@ -1188,7 +1188,7 @@ class Fighter {
       }
       // 디딘 발은 바닥에 있어야 한다: 도는 킥이 끊기거나 공중 발이 다리 길이에 막혀 다 내려오지 못하면 발이 6~9cm 떠 있는 채로 굳어 0.25~1초를 서 있었다
       if (f.p.y > .07) { f.p.y += (.07 - f.p.y) * kexp(LND, dt); if (f.p.y < .072) f.p.y = .07; }
-      if (this.rsP() === i) continue; // 곧 찰 발은 걸음을 떼지 않는다(디딤발만 고쳐 딛는다)
+      if (this.rsP() === i && !this.rsF[i]) continue; // 곧 찰 발은 멀리 벗어났을 때만 고쳐 딛는다
       const [lx, lz] = this.footLocal(i);
       fl(this.pos.x + vx * .12, this.pos.z + vz * .12, yaw, lx, .07, lz, _f3);
       const err = _f3.distanceTo(f.p);
@@ -1560,7 +1560,7 @@ class Fighter {
         if (c < 0) { const u = fwdV(yaw, _f2); u.y = -.6; u.normalize(); const b = w.dot(u); P.h[i].addScaledVector(u, -b + Math.sqrt(b * b - c)); }
       }
     }
-    if (this.cgW > 0) this.clipArms(P, st, cq, che, this.cg, this.cgW * (this.cg.kick ? CLK * (1 - sstep(this.cg.t / GHT)) : CLA) * this.cg.wa * (1 - sstep(this.gk || 0)), this.cg.kick, this.cg.li);
+    if (this.cgW > 0) { const g = this.cgg; this.clipArms(P, st, cq, che, g, this.cgW * (g.kick ? CLK * (1 - sstep(g.t / GHT)) : CLA) * g.wa * (1 - sstep(this.gk || 0)), g.kick, g.li); }
     if (st && st.clip) this.clipArms(P, st, cq, che, this.cpB, (st.d.limb === 'f' ? st.cwa * CLK : st.cw * CLA) * (st.clip.a ?? 1), st.d.limb === 'f', st.li);
     if (st) this.strikePose(P, duck);
     if (st && st.clip) this.clipLimb(P, st);
@@ -1618,8 +1618,8 @@ class Fighter {
   // 클립 동작이 끝까지 가지 못하고 끊기면(맞거나 다음 타격으로 이을 때) 마지막 클립 자세를 GHT초에 걸쳐 스탠스(또는 다음 타격)로 푼다.
   //   바로 놓으면 60~90° 돌아 있던 골반의 목표가 한 프레임에 스탠스로 돌아가 팔까지 같이 튀었다
   clipGhost(P, st, live, dt, yaw) {
-    const g = this.cg; this.cgW = 0; if (!g || !g.st || g.st === st) return;
-    if (!live) { g.st = null; return; }
+    let g = this.cg; this.cgW = 0; if (!g || !g.st || g.st === st) g = this.cgO; if (!g || !g.st || g.st === st) return;
+    this.cgg = g; if (!live) { g.st = null; return; }
     // 킥을 다 거둔 뒤에는 클립을 멈추지 않고 이어 재생하며 KGT초에 걸쳐 푼다: 바로 스탠스로 보내면 뒤로 젖혔던 상체가 프레임당 6cm로 튕겨 돌아와 딱 멈췄다
     g.t += dt; const f = 1 - sstep(g.t / (g.cl ? KGT : GHT)); if (f <= 0) { g.st = null; return; }
     if (g.cl) { g.x = Math.min(g.x + g.v * dt * (1 - .5 * g.t / KGT), g.cl.f[3] + 14); const y = g.y; clipSample(g.cl.k, g.x, g.mir, g); g.y = y; }
@@ -1629,7 +1629,7 @@ class Fighter {
   // 킥 중 머리: 전에는 상체가 옆으로 23°, 뒤로 41° 누워도 머리는 상대를 향해 수평으로 못 박혀 있어 목만 꺾였다.
   //   고개가 상체 기울기의 HTL만큼 같이 기울고, 클립이 있는 킥은 클립의 고개 방향을 HDW만큼 따른다
   kickHead(P, st, cq, hq) {
-    const g = this.cgW > 0 && this.cg.kick ? this.cg : null, k = st && st.d.limb === 'f' ? st : null; let w = 0, c = null, wc = 0;
+    const g = this.cgW > 0 && this.cgg.kick ? this.cgg : null, k = st && st.d.limb === 'f' ? st : null; let w = 0, c = null, wc = 0;
     if (k) { w = k.clip ? k.cw : k.ph === 0 ? sstep(clamp(k.t / k.st, 0, 1)) : k.ph === 1 ? 1 : 1 - sstep(clamp(k.r, 0, 1)); if (k.clip) { c = this.cpB; wc = w; } }
     if (g) { const x = this.cgW * g.w; w = Math.max(w, x); if (!c || x > wc) { c = g; wc = x; } }
     if (w <= 0) return;
@@ -1646,6 +1646,7 @@ class Fighter {
     const y0 = P.pel.y + drop;
     if (st.d.limb === 'h') P.pel.y += wb * (drop + c.y - (st.cy0 ?? (st.cy0 = clipSample(st.clip.k, st.clip.f[0], st.cmir, mkClipPose()).y)));
     else P.pel.y += wb * (Math.min(c.y, st.clip.air ? 9 : 1.02) + (st.clip.air ? 0 : KUC * Math.min(1, st.kr)) - P.pel.y);
+    if (this.cg && this.cg.st && this.cg.st !== st) { const o = this.cgO; this.cgO = this.cg; this.cg = o; } // 아직 풀리는 중인 앞 동작의 자세는 따로 두고 끝까지 푼다: 덮어쓰면 남은 비틀림이 한 프레임에 사라졌다(리드 하이킥 연타 때 어깨가 첫 프레임부터 초당 7rad로 돌았다)
     const g = this.cg || (this.cg = mkClipPose()); g.pq.copy(c.pq); g.cq.copy(c.cq); g.y = P.pel.y - y0; g.w = w; g.wa = st.cwa; g.wb = wb; g.kick = st.d.limb === 'f'; g.li = st.li; g.path = st.d.path; g.kr = st.kq || 0; g.st = st; g.t = 0; g.hq.copy(c.hq);
     for (let i = 0; i < 2; i++) for (const k of ['h', 'ep', 'kp', 'td']) g[k][i].copy(c[k][i]);
     // 차고 거두던 중이었으면 이어질 클립 프레임을 기억한다(clipGhost)
@@ -1657,14 +1658,14 @@ class Fighter {
     const q = _cl1.copy(cq).multiply(_cl2.copy(c.cq).invert());
     // 돌려차기의 차는 쪽 팔은 클립보다 아래로 내린다: 상체가 디딤발 쪽으로 기울면 클립 팔이 같이 들려 팔꿈치가 어깨 높이에서 날개처럼 벌어졌다.
     //   내릴 때는 몸이 도는 만큼(kr) 내리고 한 번 내린 정도는 거둘 때까지 지킨다(kq): 준비가 짧은 로킥에서 한꺼번에 내리면 팔꿈치가 31 → 48mm 튀었다
-    const own = c === this.cg ? null : st, swg = kick && (own ? own.d.path : c.path) === 'kick', kq = own ? st.kq = Math.max(st.kq || 0, Math.min(1, st.kr || 0)) : c.kr;
+    const own = c === this.cgg ? null : st, swg = kick && (own ? own.d.path : c.path) === 'kick', kq = own ? st.kq = Math.max(st.kq || 0, Math.min(1, st.kr || 0)) : c.kr;
     for (let i = 0; i < 2; i++) { if ((!kick && i === li) || (st && st.d.limb === 'h' && i === st.li)) continue; const w = kick && i !== li ? wk * KGA : wk;
       _cv1.copy(c.h[i]).applyQuaternion(q); _cv2.set(i ? -DIM.shX : DIM.shX, DIM.shY, -.02).applyQuaternion(cq).add(che);
       if (kick) { // 킥은 방향과 길이를 따로 섞는다: 손 위치만 섞으면 뒤로 뻗는 팔과 가드 사이 지름길에서 짧아져, 팔꿈치가 어깨 높이로 들린 채 접혀 있었다
         const h = P.h[i].sub(_cv2), l = lerp(h.length(), _cv1.length(), Math.min(1, w * 1.1)), rs = swg && i === li ? w * kq : 0; h.lerp(_cv1, w); h.y -= .27 * rs; const m = h.length(); if (m > .1) h.multiplyScalar(rs ? l / m : Math.max(1, l / m)); h.add(_cv2);
       } else P.h[i].lerp(_cv1.add(_cv2), w);
       P.ep[i].lerp(_cv1.copy(c.ep[i]).applyQuaternion(q), w); if (swg && i === li) P.ep[i].y -= w * kq; }
-    if (kick && !(st && c === this.cg)) { const i = 1 - li, w = wk, yq = qYaw(this.yaw, _cl3);
+    if (kick && !(st && c === this.cgg)) { const i = 1 - li, w = wk, yq = qYaw(this.yaw, _cl3);
       if (st && st.clip.air) { _cv1.copy(c.f[i]).applyQuaternion(yq).add(this.J[HIP_IDX[i]]); if (_cv1.y < .07) _cv1.y = .07; P.f[i].lerp(_cv1, w); } // 뛰어 차는 기술은 디딤발도 뜬다
       // 돌려차기의 디딤발은 클립을 따르지 않는다: 클립 배우는 디딤발을 거의 돌리지 않아, 뒤꿈치가 상대 쪽으로 돌아야 할 때 발끝이 상대를 보고 있었다
       const wf = w * (st && st.d.path === 'kick' ? 1 - SFK : st && st.d.path === 'front' && st.d.lead ? TPF : 1);
