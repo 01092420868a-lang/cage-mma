@@ -20,6 +20,7 @@
 | 막은 팔이 밀리는 동작·옆걸음 골반 | v0.12.351에서 고침 |
 | 연속 공격 이음새·킥을 막을 때 상체 | v0.12.352에서 고침. 훅에서 뒷발 킥으로 넘어갈 때 체중이 뒤로 가는 것은 자료와 맞아 그대로(.356에서 확인) |
 | 로킥이 맞은 뒤 | v0.12.356, .358에서 고침 |
+| 로킥 발 궤적 | v0.12.360에서 고침 |
 | 팁킥 발 길 | v0.12.358에서 고침 |
 | 붙어서 차는 뒷발 팁킥 | v0.12.359에서 고침 |
 | 하이 가드 웅크림·팔꿈치 높이 | v0.12.357에서 고침 |
@@ -316,3 +317,9 @@
 
 - 자료(검색 발췌): 팁킥은 거리를 재고 들어오는 상대를 멈추고 공간을 만드는 긴 거리 기술이다. ([Evolve MMA](https://evolve-mma.com/blog/mastering-the-teep-how-to-use-muay-thais-push-kick-to-control-distance/)) 거리를 맞출 수 있게 발을 가볍게 둔다. ([Muay Thai Guy](https://www.muay-thai-guy.com/blog/distance-management-muay-thai-fight)) 문장별 출처는 검색에 나오지 않아 추정이 섞여 있다.
 - 추정: 붙었을 때 앞발을 끌어 딛으며 차는 것과 그 거리(1.25m, 최대 0.3m). 이 상황을 직접 다룬 자료는 찾지 못했다. 게임의 라운드 킥이 쓰는 방법을 따랐다.
+
+## 로킥 발 궤적 (v0.12.360)
+
+- 자료(검색 발췌): 발이 무지개 모양으로 올라갔다가 정강이로 허벅지를 내려찍는다. 다리는 살짝 굽힌 채 골반이 먼저 돈다. ([Muay Thai Guy](https://www.muay-thai-guy.com/blog/how-to-muay-thai-low-kick), [Evolve MMA](https://evolve-mma.com/blog/how-to-develop-powerful-crushing-low-kicks-in-muay-thai/))
+- 게임: 맞기 직전 발의 방향이 +14~18° → −2~+6°(거리 0.85m에서만 아직 조금 올라간다).
+- 추정: 내려오는 각도와 끝 높이(노리는 곳보다 22cm 아래). 각도를 적은 자료는 찾지 못했다.
