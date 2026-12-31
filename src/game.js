@@ -253,7 +253,7 @@ class Game {
     for (const f of this.F) {
       if (f.state !== 'idle' || f.jb) continue;
       if (!f.gsr) { f.gsr = 1; if (f.gsb) { f.gsF = gstBlend(null, f.gsb, 1); f.gsT = 0; } }
-      const s = f.idx ? 1 : -1, r = ARENA_A - .85, o = f.opp; let dx = (this.cfg.kb ? s * r : 0) - f.pos.x, dz = s * r - f.pos.z;
+      const s = f.idx ? 1 : -1, r = ARENA_A - (this.cfg.kb ? .65 : .85), o = f.opp; let dx = (this.cfg.kb ? s * r : 0) - f.pos.x, dz = s * r - f.pos.z;
       const d = Math.hypot(dx, dz); dx /= d || 1; dz /= d || 1;
       if (f.cnA || d < .25) { f.cnA = 1; f.cnY = Math.atan2(-f.pos.x, -f.pos.z); continue; }
       // 상대가 길을 막고 있으면 옆으로 비켜 지나간다
@@ -272,7 +272,7 @@ class Game {
       let dm = 9; for (const q of l.J) dm = Math.min(dm, Math.hypot(w.pos.x - q.x, w.pos.z - q.z));
       this.backOff(w, l.J[J.PEL].x, l.J[J.PEL].z, 1.3 * clamp((1.05 - dm) / .35, 0, 1) * clamp((t - .3) / .25, 0, 1));
     }
-    w.wnK = Math.min(1, (w.wnK || 0) + (t > 1.5 ? this.dt / .8 : 0));
+    w.wnK = Math.min(1, (w.wnK || 0) + (t > 1.5 ? this.dt / 1.1 : 0));
   }
   finish(w, method, detail, ftxt) {
     if (this.phase === 'over') return;

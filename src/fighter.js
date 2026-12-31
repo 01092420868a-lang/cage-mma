@@ -327,7 +327,7 @@ class Fighter {
     this.inj = { br: [0, 0, 0, 0, 0], jt: [0, 0, 0, 0, 0, 0], wn: {} }; this.brk = -1;
   }
   place(x, z, yaw) {
-    this.pos.set(x, 0, z); this.vel.set(0, 0, 0); this.yaw = yaw; this.gsb = null; this.cnY = null; this.cnA = this.gsr = this.gsw = 0;
+    this.pos.set(x, 0, z); this.vel.set(0, 0, 0); this.yaw = yaw; this.gsb = null; this.cnY = null; this.cnA = this.gsr = this.gsw = this.cnR = 0;
     this.state = 'stand'; this.strike = null; this.buf = null; this.sh = null; this.gr = null; this.gs = null;
     this.stun = 0; this.rockT = 0; this.rockS = 9; this.stumT = 0; this.stumX = 0; this.stumZ = 0; this.block = false; this.cover = false;
     this.rtT = 9; this.ltT = 9; this.chkT = 0; this.chkD = .45; this.chkLi = 0; this.slipT = 9; this.gbG = 0; this.gbW = 9; this.gbT = 0; this.hrL = null; this.lgE = 0; this.gbK = 0; this.gbI = 0; this.pfT = 0; this.prevLm = 0; this.dashCd = 0; this.lockT = 0; this.sprawlLock = 0; this.sprw = false;
@@ -347,7 +347,7 @@ class Fighter {
   footLocal(i) { // 스탠스상 발 위치(로컬)
     const s = i === 0 ? 1 : -1, lead = s === this.stance;
     const k = .72 + .28 * clamp(this.hp.legs / 100, 0, 1); // 다리가 상하면 보폭이 줄어든다
-    const GS = this.gsb || GSTANCE[this.gsr ? 'rest' : !this.gst || this.gst === 'base' ? 'std' : this.gst], f = lead ? GS.fLead : GS.fRear; const o = this.hopG; return [s * f[0] + (o ? o[0] : 0), f[1] * k + (o ? o[1] : 0)]; // 스탠스의 발 위치(기본: 옆 31cm, 앞뒤 51cm). 바꾸는 중에는 섞인 값
+    const GS = this.gsb || GSTANCE[this.gsr ? 'rest' : !this.gst || this.gst === 'base' ? 'std' : this.gst], f = lead ? GS.fLead : GS.fRear; const o = this.hopG; return [s * (f[0] + (this.cnR > 0 ? .07 : 0)) + (o ? o[0] : 0), f[1] * k + (o ? o[1] : 0)]; // 스탠스의 발 위치(기본: 옆 31cm, 앞뒤 51cm). 바꾸는 중에는 섞인 값
   }
   initFeet() {
     for (let i = 0; i < 2; i++) { const [x, z] = this.footLocal(i); fl(this.pos.x, this.pos.z, this.yaw, x, .07, z, this.ft[i].p); this.ft[i].a.copy(this.ft[i].p); this.ft[i].b.copy(this.ft[i].p); this.ft[i].t = 1; this.ft[i].d = .16; this.ft[i].air = false; }
@@ -1413,6 +1413,8 @@ class Fighter {
     // 칠 때 스탠스를 기본 쪽으로 푸는 정도(gsk). 높이·숙임·튼 각도에 같이 쓴다(이유는 아래 골반 방향 계산에)
     { const w = !st ? 0 : kick ? Math.min(1, st.kr) : chn ? st.kp : Math.min(1, st.e / .8); this.gsk = (this.gsk || 0) + (clamp(w, 0, 1) - (this.gsk || 0)) * (1 - Math.exp(-dtg / .03)); }
     const gpt = lerp(gv('pitch'), GSTANCE.base.pitch, this.gsk);
+    // 코너에서 쉬기: 가운데를 보고 돌아선 뒤 0.9초에 걸쳐 두 팔을 맨 위 로프에 걸치고(MMA는 허리에 손) 뒤로 조금 기대 크게 숨을 쉰다
+    this.cnR = this.cnA && S === 'idle' ? clamp((this.cnR || 0) + (Math.abs(wrapA(this.cnY - yaw)) < .3 ? dtg / .9 : 0), 0, 1) : 0; if (this.cnR > 0 && this.cnR < 1) this.gsStep = 1; /* 어깨너비로 고쳐 딛는다 */ const crw = sstep(this.cnR);
     // 휘청임: 불규칙하게 흔들리고, 무릎이 풀렸다 버텼다 하며, 턱이 떨어진다
     // 휘청임은 0.4초에 걸쳐 들어온다(rockS: 휘청이기 시작한 뒤 시간). 맞는 순간 바로 최대로 걸면 턱 떨굼(+0.22rad)과 앞으로 숙임이
     //   그 타격에 고개·상체가 뒤로 젖혀지는 반동을 첫 프레임부터 덮어 맞은 반대쪽으로 꺾였다가 바로 앞으로 고꾸라졌다
@@ -1438,7 +1440,7 @@ class Fighter {
     if (st && st.hj) ph += st.hj; else if (this.jfl) ph += this.jfl.y;
     // 머리를 맞으면 고개만 젖히지 않고 상체도 같이 뒤로 젖힌다(fk.hp의 45%). 전에는 머리·가슴·골반이 거의 한 덩어리로 같은 거리(잽 6cm)를 밀려나
     //   맞은 게 아니라 통째로 떠밀린 것처럼 보였다
-    let sprL = 0, pitch = gpt + duck * .5 + .1 * slp - sway * .35 + leanF + fkSp + .45 * fk.hp + kb * 1.5 + .025 * bn, fwdOff = lunge - sway * .08 + (this.hopO ? this.hopO[1] : 0), k = 0;
+    let sprL = 0, pitch = gpt - crw * (.1 + .025 * Math.sin(this.g.time * 3.2 + this.idx * 2)) + duck * .5 + .1 * slp - sway * .35 + leanF + fkSp + .45 * fk.hp + kb * 1.5 + .025 * bn, fwdOff = lunge - sway * .08 + (this.hopO ? this.hopO[1] : 0), k = 0;
     // 배를 맞고 접힐 때 엉덩이를 뒤로 뺀다(최대 25cm). 전에는 골반은 제자리인데 상체만 앞으로 접혀, 인사하듯 숙이며 찬 상대의 정강이 위로 가슴이 덮였다
     if (S === 'stand' && fkSp > 0) fwdOff -= .25 * Math.tanh(fkSp * 2);
     if (S === 'shoot') { k = sstep(this.sh.t / .26); ph = lerp(ph, .52, k); pitch = lerp(pitch, 1.0, k); fwdOff += k * .12; }
@@ -1575,10 +1577,15 @@ class Fighter {
       if (this.gdk && gw > 0) P.h[i].addScaledVector(this.gdk[i].p, gw);
       P.ep[i].set(lerp(s * .6, s * .4, gw), -1, -.2 * (1 - gw)).applyQuaternion(cq);
       if (rst > 0) P.ep[i].lerp(_f2.set(s * .5, -.35, -.8).applyQuaternion(cq), rst);
-      if (this.wnK > 0) { // 이긴 뒤 두 팔 들기(game.js winTick): 0.8초에 걸쳐 바깥으로 살짝 돌아 올라가고, 든 채로 조금씩 흔든다
+      if (crw > 0) {
+        if (ARENA_N === RING_N) { const X = this.pos.x > 0 ? 1 : -1, Z = this.pos.z > 0 ? 1 : -1, lx = leftV(yaw, _f2).x * s * X > 0; // 이 손이 x쪽 로프를 잡나 z쪽 로프를 잡나
+          P.h[i].lerp(_f2.set(lx ? X * RING_APO : this.pos.x - X * .42, 1.47, lx ? this.pos.z - Z * .42 : Z * RING_APO), crw); P.ep[i].lerp(_f2.set(0, -1, 0), crw);
+        } else { P.h[i].lerp(_f2.set(s * .2, -.36, .05).applyQuaternion(cq).add(che), crw); P.ep[i].lerp(_f2.set(s, -.1, -.45).applyQuaternion(cq), crw); }
+      }
+      if (this.wnK > 0) { // 이긴 뒤 두 팔 들기(game.js winTick): 1.1초에 걸쳐 바깥으로 크게 돌아 올라가고, 든 채로 조금씩 흔든다
         if (S !== 'idle' || this.g.phase !== 'over') this.wnK = 0;
         else { const w = sstep(this.wnK), pu = .035 * Math.sin((this.g.phaseT - 1.5) * 7) * w; qYaw(yaw, _wq);
-          P.h[i].lerp(_f2.set(s * (.36 + .1 * Math.sin(PI * w)), .6 + pu, .1).applyQuaternion(_wq).add(che), w); P.ep[i].lerp(_f2.set(s, -.3, .35).applyQuaternion(_wq), w); } }
+          P.h[i].lerp(_f2.set(s * (.36 + .25 * Math.sin(PI * w)), .6 + pu, .1).applyQuaternion(_wq).add(che), w); P.ep[i].lerp(_f2.set(s, -.3, .1).applyQuaternion(_wq), w); } }
       // 실제 오소독스 스탠스: 무릎은 발끝 방향을 따라간다(앞무릎은 거의 정면, 45° 돌린 뒷발의 무릎은 그 사이쯤). 뒤꿈치는 뒷발만 살짝 든다(앞꿈치로 딛기)
       // 뒤꿈치 높이는 스탠스를 바꿔도 튀지 않게 0.2초에 걸쳐 옮긴다
       const hl = this.hl || (this.hl = [0, 0]); hl[i] += clamp((!lead && live ? 1 : 0) + (lead && live ? .8 * this.legHurt() : 0) - hl[i], -5 * (this.g.dt || 1 / 60), 5 * (this.g.dt || 1 / 60));
