@@ -80,7 +80,8 @@ class Game {
       // 서 있는 스탠스: 사람이 하는 선수는 메뉴에서 고른 것, 킥복싱 CPU는 스타일에 맞는 것, MMA CPU는 경기마다 네 가지 중 하나(온라인은 양쪽 기본: 서로 화면이 어긋나지 않게)
       f.gst = cfg.mode === 'online' ? null : cfg.gst != null ? (cfg.ctrl[i] !== 'ai' ? cfg.gst : cfg.kb ? f.ai.sty.gst : pick(GST_KEYS)) : null; if (f.gst === 'base') f.gst = null;
     });
-    F[0].name = cfg.mode === 'attract' ? 'CPU 레드' : 'P1'; F[1].name = cfg.streak ? `${cfg.streak}단계 CPU` : cfg.mode === 'cpu' ? 'CPU' : cfg.mode === '2p' ? 'P2' : 'CPU 블루';
+    F[0].name = cfg.mode === 'attract' ? 'CPU 레드' : 'P1'; F[1].name = cfg.mode === 'cpu' ? 'CPU' : cfg.mode === '2p' ? 'P2' : 'CPU 블루';
+    Roster.apply(this);
     this.camModes = cfg.mode === '2p' ? ['broadcast', 'split', 'splitfp'] : cfg.mode === 'cpu' || cfg.mode === 'online' ? ['shoulder', 'fp', 'broadcast'] : ['broadcast']; // 온라인 방장이 빠져 있어 옆에서 보는 중계 시점에 묶였고, 스틱(상대 쪽이 앞)이 화면과 90° 어긋났다
     if (this.camOf !== cfg.mode || !this.camModes.includes(this.camMode)) this.camMode = this.camModes[0]; this.camOf = cfg.mode; // 재대결에서는 고른 시점을 그대로 둔다
     this.round = 1; this.rounds = []; this.result = null; this.ext = 0;
@@ -88,7 +89,7 @@ class Game {
     this.startRound();
   }
   startRound() {
-    this.endGrapple();
+    this.endGrapple(); Corner.hide(); Roster.hideVs();
     // 킥복싱: 레드 코너(-x,-z)와 블루 코너(+x,+z)를 잇는 대각선에서 서로 마주 보고 시작한다(거리 3m, MMA와 같다)
     if (this.cfg.kb) { const c = 1.5 / Math.SQRT2; this.F[0].place(-c, -c, PI / 4); this.F[1].place(c, c, -3 * PI / 4); }
     else { this.F[0].place(0, -1.5, 0); this.F[1].place(0, 1.5, PI); }
@@ -99,7 +100,8 @@ class Game {
     // 킥복싱 첫 라운드: 두 선수를 먼저 부르고(레드 코너 vs 블루 코너) 1.3초 뒤 라운드 글자. 그만큼 시작이 1.2초 늦다
     this.introLen = 1.5; this.introRd = false;
     if (this.cfg.train) { this.introLen = .5; this.flash('연습', .9); return; }
-    if (this.cfg.kb && this.round === 1 && this.cfg.mode !== 'attract') { this.flash(`${this.F[0].name}  VS  ${this.F[1].name}`, 1.3); this.introLen = 2.7; this.introRd = true; SFX.crowd(.6, 1.5); }
+    if (this.foe && this.round === 1) { Roster.vs(this); this.introLen = 3.5; this.introRd = true; SFX.crowd(this.boss ? 1 : .6, this.boss ? 2.5 : 1.5); if (this.boss) this.photo(16, 1.6); }
+    else if (this.cfg.kb && this.round === 1 && this.cfg.mode !== 'attract') { this.flash(`${this.F[0].name}  VS  ${this.F[1].name}`, 1.3); this.introLen = 2.7; this.introRd = true; SFX.crowd(.6, 1.5); }
     else { this.flash(`${this.round}라운드`, 1.4); SFX.bell(); }
   }
   rs(f) { return this.rounds[this.round - 1].s[f.idx]; }
@@ -396,7 +398,7 @@ class Game {
       this.cfg = { mode: 'online', ctrl: [null, dev], rounds: 5, rtime: 300, tele: true };
       F.forEach(f => { f.resetMatch(); f.ai = null; f.tJ = null; });
       F[0].pad = new Pad('net', -1); F[0].remote = true; F[1].pad = dev; F[1].remote = false;
-      F[0].name = 'P1'; F[1].name = 'P2 (나)';
+      F[0].name = 'P1'; F[1].name = 'P2 (나)'; Roster.clear(this);
       this.camModes = ['shoulder', 'fp', 'broadcast']; this.camMode = 'shoulder'; this.result = null; this.phase = 'none';
       $('hud').classList.add('on');
       const s = Net.snap; Net.lastEv = s && s.e && s.e.length ? s.e[s.e.length - 1][0] : 0;
@@ -431,7 +433,7 @@ class Game {
     const s = Net.snap, F = this.F; this.dt = dt; this.time += dt;
     if (!s) return;
     const num = (v, a, b) => clamp(+v || 0, a, b);
-    if (s.ph !== this.phase) { if (this.phase === 'over') Rep.reset(); this.phase = String(s.ph); this.phaseT = num(s.pt, 0, 99); if (this.phase !== 'over' && this.menu.open && this.menu.scr === 'result') this.menu.hide(); }
+    if (s.ph !== this.phase) { if (this.phase === 'over') Rep.reset(); Corner.hide(); this.phase = String(s.ph); this.phaseT = num(s.pt, 0, 99); if (this.phase !== 'over' && this.menu.open && this.menu.scr === 'result') this.menu.hide(); }
     else this.phaseT += dt;
     this.timer = num(s.tm, 0, 600); this.round = num(s.rd, 1, 9) | 0; this.cfg.rounds = num(s.n, 1, 9) | 0; this.ext = s.ex ? 1 : 0; this.cfg.tele = !!s.tele;
     if (!!s.kb !== !!this.cfg.kb) { this.cfg.kb = !!s.kb; this.arenaKind(this.cfg.kb); for (const f of this.F) f.mq.setMode(this.cfg.kb); } // 방장이 고른 종목(경기장·규칙)을 따른다
@@ -475,6 +477,7 @@ class Game {
       else if (t === 'ts') this.toast(String(a));
       else if (t === 'pz') this.punchIn(num(a, 0, 1));
       else if (t === 'kh') this.kbHud(String(a || '').slice(0, 80));
+      else if (t === 'rc') { const d = String(a).split(',').map(v => num(v, 0, 999) | 0); if (d.length === 9) Corner.show(this, d); }
       else if (t === 'rm') Rep.mark(this, F[a ? 1 : 0]);
       else if (t === 'ph') this.photo(num(a, 0, 24) | 0, num(b, 0, 5));
       else if (t === 'cb') this.badge(F[a ? 1 : 0], String(b).slice(0, 40), !!c);
@@ -495,13 +498,14 @@ class Game {
   update(dt) {
     this.dt = dt; this.time += dt; this.phaseT += dt;
     const F = this.F; if (this.phase === 'over') this.winTick();
-    if (this.phase === 'intro' && this.introRd && this.phaseT > 1.3) { this.introRd = false; this.flash(`${this.round}라운드`, 1.4); SFX.bell(); }
+    if (this.phase === 'intro' && this.introRd && this.phaseT > (this.foe ? 2.1 : 1.3)) { this.introRd = false; Roster.hideVs(); this.flash(`${this.round}라운드`, 1.4); SFX.bell(); }
     if (this.phase === 'intro' && this.phaseT > (this.introLen || 1.5)) { this.phase = 'fight'; if (!this.cfg.train) this.flash('파이트!', 1); }
     else if (this.phase === 'fight' && this.kbc) this.kbTick(dt);
     else if (this.phase === 'fight' && this.cfg.train) Train.tick(this, dt);
     else if (this.phase === 'fight') { const t0 = this.timer; this.timer -= dt; if (t0 > 10 && this.timer <= 10 && this.cfg.rtime > 20 && this.cfg.mode !== 'attract') SFX.clap(); if (this.timer <= 0) { this.timer = 0; this.endRound(); } }
-    else if (this.phase === 'roundEnd' && this.phaseT > 3) { if (this.round < this.cfg.rounds) this.nextRound(); else this.decide(); }
-    else if (this.phase === 'over' && this.phaseT > 4 && !this.menu.open && !Rep.on) {
+    else if (this.phase === 'roundEnd') Corner.tick(this);
+    if (this.phase === 'roundEnd' && this.phaseT > (this.round < this.cfg.rounds && this.cfg.mode !== 'attract' ? 6 : 3)) { if (this.round < this.cfg.rounds) this.nextRound(); else this.decide(); }
+    if (this.phase === 'over' && this.phaseT > 4 && !this.menu.open && !Rep.on) {
       if (this.cfg.mode === 'attract') this.newMatch(this.cfg); else this.menu.show('result');
     }
     for (const f of F) if (f.ai) f.ai.update(dt);
@@ -612,7 +616,7 @@ class Game {
     if (!$('hud').classList.contains('on')) return;
     for (const f of this.F) {
       const el = $('pb' + f.idx);
-      { const sn = f.ai && this.cfg.kb ? f.ai.sty.n : '', nm = el.querySelector('.nm'); nm.textContent = sn && this.cfg.streak ? f.name.replace(' CPU', '') : f.name; nm.dataset.sty = sn; } // 킥복싱 CPU의 스타일을 이름 옆에 작게 붙인다
+      { const sn = f.ai && this.cfg.kb ? f.ai.sty.n : '', nm = el.querySelector('.nm'); nm.textContent = f.name; nm.dataset.sty = sn; } // 킥복싱 CPU의 스타일을 이름 옆에 작게 붙인다
       const z = el.querySelectorAll('.dm b');
       const cz = el.querySelectorAll('.dm s'); ['head', 'body', 'legs'].forEach((k, i) => cz[i].style.width = clamp(f.cap[k], 0, 100) + '%');
       z[0].style.width = clamp(f.hp.head, 0, 100) + '%'; z[1].style.width = clamp(f.hp.body, 0, 100) + '%'; z[2].style.width = clamp(f.hp.legs, 0, 100) + '%';
@@ -622,7 +626,7 @@ class Game {
     }
     const t = Math.max(0, Math.ceil(this.timer));
     $('tm').textContent = this.cfg.train ? '연습' : `${(t / 60) | 0}:${String(t % 60).padStart(2, '0')}`;
-    $('rnd').textContent = this.cfg.train ? '' : this.ext && this.round === this.cfg.rounds ? '연장 라운드' : `${this.round}R / ${this.cfg.rounds}`;
+    $('rnd').textContent = this.cfg.train ? '' : this.ext && this.round === this.cfg.rounds ? '연장 라운드' : this.cfg.streak ? `${this.cfg.streak}단계` : `${this.round}R / ${this.cfg.rounds}`;
     const gr = this.gr;
     $('posl').textContent = gr ? `${POS_NAME[gr.pos]} · ${gr.top.name} ${gr.pos === 'CLINCH' ? '주도' : gr.pos === 'BACK' ? '백' : '탑'}` : '';
     let tele = '';
@@ -832,6 +836,7 @@ class Menu {
         // 종목: MMA(타격·레슬링·서브미션) / 킥복싱(서서 치는 타격만, 다운되면 카운트). 바꾸면 그 종목의 기본 라운드로 맞춘다(MMA 5×5분, 킥복싱 3×3분)
         { t: '종목', v: o.sport === 'kb' ? '킥복싱' : 'MMA', l: () => { o.sport = o.sport === 'kb' ? 'mma' : 'kb'; if (o.sport === 'kb') { o.rounds = 3; o.rtime = 180; } else { o.rounds = 5; o.rtime = 300; } this.g.cfg.kb = o.sport === 'kb'; this.g.arenaKind(this.g.cfg.kb); } }, // 뒤 화면도 그 종목 경기장으로
         { t: '스탠스', v: GST_N[o.gst || 'base'], l: d => o.gst = GST_KEYS[(GST_KEYS.indexOf(o.gst || 'base') + d + GST_KEYS.length) % GST_KEYS.length] },
+        { t: '상대', v: o.foe ? Roster.get(o.foe).n : '무작위', l: d => { const K = ['', ...ROSTER.map(r => r.id)]; o.foe = K[(K.indexOf(o.foe || '') + d + K.length) % K.length]; } },
         { t: '난이도', v: DIFF_N[o.diff], l: d => o.diff = ['easy', 'normal', 'hard'][(['easy', 'normal', 'hard'].indexOf(o.diff) + d + 3) % 3] },
         ...(o.sport === 'kb' ? [] : [{ t: '서브미션 걸기', v: DIFF_N[o.subDiff], l: d => o.subDiff = ['easy', 'normal', 'hard'][(['easy', 'normal', 'hard'].indexOf(o.subDiff) + d + 3) % 3] }]), // 킥복싱엔 서브미션이 없다
         { t: '라운드', v: o.rounds + '라운드', l: d => o.rounds = [1, 3, 5][([1, 3, 5].indexOf(o.rounds) + d + 3) % 3] },
@@ -895,7 +900,7 @@ class Menu {
   }
   startCPU() {
     const o = this.g.opts, dev = this.lastDev || (Touch.on ? Touch.pad : Input.kb);
-    this.hide(); this.g.newMatch({ mode: 'cpu', kb: o.sport === 'kb', gst: o.gst, ctrl: [dev, 'ai'], diff: o.diff, rounds: o.rounds, rtime: o.rtime, tele: o.tele });
+    this.hide(); this.g.newMatch({ mode: 'cpu', foe: o.foe, kb: o.sport === 'kb', gst: o.gst, ctrl: [dev, 'ai'], diff: o.diff, rounds: o.rounds, rtime: o.rtime, tele: o.tele });
   }
   devices() { return [...Input.connectedPads(), ...(Touch.on ? [Touch.pad] : []), Input.kb]; }
   update() {

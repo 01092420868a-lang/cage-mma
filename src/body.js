@@ -440,7 +440,7 @@ class Mannequin {
       for (let k = 0; k < n; k++) { const a = q[k * 3] * QZ, b = q[k * 3 + 1] * QZ, c = q[k * 3 + 2] * QZ, x = nn[k * 3] / 127, y = nn[k * 3 + 1] / 127, w = nn[k * 3 + 2] / 127, cc = z[k] ? strap : leather;
         gp[k * 3] = d.x * a + p.x * b + t.x * c; gp[k * 3 + 1] = d.y * a + p.y * b + t.y * c; gp[k * 3 + 2] = d.z * a + p.z * b + t.z * c; gn[k * 3] = d.x * x + p.x * y + t.x * w; gn[k * 3 + 1] = d.y * x + p.y * y + t.y * w; gn[k * 3 + 2] = d.z * x + p.z * y + t.z * w; gc[k * 3] = cc.r; gc[k * 3 + 1] = cc.g; gc[k * 3 + 2] = cc.b; }
       const ix = new Uint16Array(ii); if (flip) for (let k = 0; k < ix.length; k += 3) { const s = ix[k + 1]; ix[k + 1] = ix[k + 2]; ix[k + 2] = s; }
-      const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(gp, 3)); G.setAttribute('normal', new THREE.BufferAttribute(gn, 3)); G.setAttribute('color', new THREE.BufferAttribute(gc, 3)); G.setIndex(new THREE.BufferAttribute(ix, 1));
+      const G = new THREE.BufferGeometry(); G.userData.z = z; G.setAttribute('position', new THREE.BufferAttribute(gp, 3)); G.setAttribute('normal', new THREE.BufferAttribute(gn, 3)); G.setAttribute('color', new THREE.BufferAttribute(gc, 3)); G.setIndex(new THREE.BufferAttribute(ix, 1));
       const m = new THREE.Mesh(G, gm); m.castShadow = m.receiveShadow = true; this.b['hand' + i].add(m); this.gl[kb].push(m);
     } }
     for (let i = 0; i < 2; i++) { // 눈알
@@ -454,6 +454,15 @@ class Mannequin {
       for (let j = 0; j < 4; j++) { const w = H.ww[v * 4 + j] / 255, k = grp[H.wi[v * 4 + j]]; if (H.wi[v * 4 + j] === B.head) hw = w; if (k == null) continue; if (k >= 5) { R[v * 9 + k] += w; R[v * 9 + k - (k > 6 ? 4 : 4)] += w * blot; } else R[v * 9 + k] += w * blot; }
       if (hw > .5 && zz > hc.z + .02) { const f = (cx, cy, r) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (r * r)), s = idx ? 1 : -1; this.fm[v] = clamp(.95 * f(s * (ec[0] + .012), ec[1] - .012, .026) + .6 * f(-s * ec[0], ec[1] - .03, .024) + .45 * f(0, ec[1] - .042, .016) + .5 * f(-s * .03, ec[1] - .085, .02) + .12, 0, 1); } }
     this.bruiseC = [.62, .36, .47]; this.swellC = [1, .42, .36]; this.hurtC = [.86, .34, .32]; this._inj = ''; this._hd = 0; this.br = [0, 0, 0, 0, 0, 0, 0, 0, 0]; this.setMode(0);
+  }
+  // 겉모습: 트렁크·글러브 색, 피부에 곱하는 색, 머리 색(null이면 민머리, 없으면 원래 색), 몸통·다리 굵기. 뼈 길이는 판정과 맞물려 있어 그대로 두고 굵기만 바꾼다
+  setLook(L) {
+    const lin = h => new THREE.Color(h).convertSRGBToLinear(), k = JSON.stringify(L); if (k === this._lk) return; const first = this._lk == null && Object.keys(L).length === 1; this._lk = k; if (first) return;
+    this.team.map.dispose(); this.team.map = shortsTex(L.col); this.team.needsUpdate = true;
+    for (const kb of [0, 1]) { const a = kb ? lin(L.col) : lin(0x17181a), s = kb ? lin(L.col === 0xe9e6df ? 0x2a2c31 : 0xe9e6df) : lin(L.col); for (const m of this.gl[kb]) { const z = m.geometry.userData.z, c = m.geometry.attributes.color; for (let i = 0; i < z.length; i++) { const q = z[i] ? s : a; c.setXYZ(i, q.r, q.g, q.b); } c.needsUpdate = true; } }
+    this.skin.color.copy(L.skin ? lin(L.skin) : lin(0xffffff)); const hm = this.hair.material; if (!this.hc0) this.hc0 = hm.color.clone();
+    this.hair.visible = !(L.skin || L.bd) || L.hair != null; hm.color.copy(L.hair != null ? lin(L.hair) : this.hc0);
+    const [t, l] = L.bd || [1, 1], b = this.b; for (const n of ['abd', 'chest', 'pelv']) b[n].scale.set(t, 1, t); for (const i of [0, 1]) for (const n of ['hip', 'thT', 'th', 'kn', 'shin']) b[n + i].scale.set(l, 1, l);
   }
   // 킥복싱은 권투 글러브(안의 손은 그리지 않는다), MMA는 손가락이 나온 오픈 핑거 글러브
   setMode(kb) { this.hands.visible = !kb; this.gl[0].forEach(m => m.visible = !kb); this.gl[1].forEach(m => m.visible = !!kb); }

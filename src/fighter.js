@@ -879,7 +879,7 @@ class Fighter {
   startCheck(d = .45) { this.chkLi = this.stance > 0 ? 0 : 1; this.chkT = this.chkD = d; }
   takeHit(att, st, zone) {
     const d = st.d, g = this.g, rock0 = this.rockT > 0;
-    let dmg = d.dmg * (.6 + .4 * att.stamF) * st.bonus * (1 - .35 * (d.limb === 'f' ? att.legW(st.li) : att.armW(st.li))); // 다친 팔다리로 치면 약하다
+    let dmg = d.dmg * (att.pw ? att.pw[d.limb === 'f' ? 1 : 0] : 1) * (.6 + .4 * att.stamF) * st.bonus * (1 - .35 * (d.limb === 'f' ? att.legW(st.li) : att.armW(st.li))); // 다친 팔다리로 치면 약하다
     const counter = (this.strike && this.strike.ph < 2) || this.state === 'shoot';
     if (counter) dmg *= 1.35;
     const kc = d.path === 'knee' && this.state === 'shoot'; if (kc) dmg *= 1.6; // 태클로 숙여 들어오는 머리에 니: 들어오는 힘까지 더해진다
@@ -948,7 +948,7 @@ class Fighter {
     this.vel.x += dir.x * push; this.vel.z += dir.z * push;
     // 링: 로프 가까이에서 맞아 로프 쪽으로 밀리면 바로 로프에 튕긴다(다음 프레임엔 걷기 입력이 밀린 속도를 금방 지워 로프까지 못 갔다)
     if (ARENA_N === RING_N) { const r = ropeBounce(this.pos, this.vel, .5); if (r) g.oct.rope(r.i, r.v, this.pos.x, this.pos.z); }
-    if (!blocked) { att.stats.land++; att.stats['l' + zone[0]]++; att.g.rs(att).land++; } else this.stats.blk++;
+    if (!blocked) { att.stats.land++; att.stats['l' + zone[0]]++; att.g.rs(att).land++; } else { this.stats.blk++; const q = g.rs(this); q.blk = (q.blk || 0) + 1; }
     att.stats.dmg += dmg; g.rs(att).score += dmg * (blocked ? .25 : 1);
     g.hitFx(this, zone === 'head' ? J.HEAD : J.CHE, pw, blocked);
     { const k = sndK(d, zone), p = clamp(dmg / 15, 0, 1); if (blocked) SFX.block(clamp(d.dmg / 15, 0, 1), k); else { const big = counter && d.dmg >= 5 || rock0 && zone === 'head'; SFX.hit(p, k, (big ? 1 : 0) | (g.cfg.kb ? 0 : 2)); if (big) g.punchIn(clamp(.35 + pw / 25, 0, 1)); g.combo(att, this, counter && d.dmg >= 5); } }

@@ -7,7 +7,7 @@ const THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.mi
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600&display=swap';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png',
   'src/util.js', 'src/input.js', 'src/audio.js', 'src/human.js', 'src/body.js', 'src/mocap.js', 'src/moves.js', 'src/fighter.js', 'src/grapple.js',
-  'src/ai.js', 'src/camera.js', 'src/touch.js', 'src/net.js', 'src/physics.js', 'src/arena.js', 'src/replay.js', 'src/train.js', 'src/game.js', 'src/vendor/peerjs.min.js', 'src/vendor/jolt-physics.js'];
+  'src/ai.js', 'src/camera.js', 'src/touch.js', 'src/net.js', 'src/physics.js', 'src/arena.js', 'src/roster.js', 'src/replay.js', 'src/train.js', 'src/game.js', 'src/vendor/peerjs.min.js', 'src/vendor/jolt-physics.js'];
 const STATIC_HOSTS = ['cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 // 한글 글꼴은 글자 범위(unicode-range)별로 수백 개 파일로 나뉜다. 게임 파일(코드·화면)에 실제로 들어 있는 글자를 덮는 조각만 받아 둔다(약 90개, 600KB).
