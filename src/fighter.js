@@ -1098,15 +1098,15 @@ class Fighter {
     // 킥복싱: 한쪽 무릎을 꿇은 채 8을 셀 때까지 쉬었다가 일어난다(a 무릎 꿇기까지, h 쉬는 시간, c 서기까지). a가 1.4초일 때는 누운 상체를 0.6초 만에 세워 벌떡 일어나 보였다
     const c = this.g.kbc; if (this.g.cfg.kb && c && c.f === this) { const kr = this.krag && this.rag === this.krag && !this.krag.leg, kn = this.jb.kn = { a: kr ? .9 : 1.8, c: .85, P: kr ? new Pose().copy(this.krag.P) : null }; kn.h = Math.max(.15, 8 * KCNT + .3 - kn.c - c.t - kn.a); this.jb.dur = this.lockT = kn.a + kn.h + kn.c; this.rockT = this.lockT + .8; if (!kr) this.proneRise(kn, from); }
   }
-  // 엎드려 쓰러졌고 머리가 상대 쪽(106° 안)이면 팔로 밀어 네발로 엎드렸다가 한 발을 앞에 딛는다. 전에는 엉덩이로 돌아앉느라 한쪽 다리가 옆으로 높이 들려 돌아갔다
+  // 엎드려 쓰러졌으면 팔로 밀어 네발로 엎드렸다가 상대 쪽으로 돌며 한 발을 앞에 딛는다. 전에는 엉덩이로 돌아앉느라 한쪽 다리가 옆으로 높이 들려 돌아갔다
   //   누운 관절을 자세 값(D)으로 바꾸고, 남는 차이(e)는 0.3초쯤에 걸쳐 푼다
   proneRise(kn, F) {
     const X = _f1.subVectors(F[J.SHL], F[J.SHR]).normalize(), Y = _f2.subVectors(F[J.CHE], F[J.PEL]).normalize(), z = _f3.crossVectors(X, Y); if (z.y > -.6 || Math.abs(Y.y) > .5) return;
-    const y0 = Math.atan2(Y.x, Y.z), tw = wrapA(this.yaw - y0); if (Math.abs(tw) > 1.85) return;
+    const y0 = Math.atan2(Y.x, Y.z), tw = wrapA(this.yaw - y0);
     const D = new Pose().copy(this.pose), fr = (l, r, q) => { const x = _f1.subVectors(F[l], F[r]).normalize(), y = _f2.subVectors(F[J.CHE], F[J.PEL]); y.addScaledVector(x, -y.dot(x)).normalize(); return q.setFromRotationMatrix(_rm.makeBasis(x, y, _f3.crossVectors(x, y))); };
     fr(J.HIPL, J.HIPR, D.pq); fr(J.SHL, J.SHR, D.sp).premultiply(_kq.copy(D.pq).invert()); D.nk.identity(); D.pel.copy(F[J.PEL]);
     for (let i = 0; i < 2; i++) { D.h[i].copy(F[HA_IDX[i]]); D.f[i].copy(F[FT_IDX[i]]); D.ep[i].addVectors(F[SH_IDX[i]], F[HA_IDX[i]]).multiplyScalar(-.5).add(F[EL_IDX[i]]); D.kp[i].addVectors(F[HIP_IDX[i]], F[FT_IDX[i]]).multiplyScalar(-.5).add(F[KN_IDX[i]]); D.td[i].subVectors(F[TOE_IDX[i]], F[FT_IDX[i]]); for (const v of [D.ep[i], D.kp[i]]) if (v.lengthSq() > 1e-4) v.normalize(); }
-    solvePose(D, _KJ); kn.F = { D, y0, tw, sp: [D.ep[0], D.ep[1], D.kp[0], D.kp[1]].map(v => ({ p: v.clone(), v: 0, s: 0 })), e: F.map((v, j) => v.clone().sub(_KJ[j])) };
+    solvePose(D, _KJ); kn.F = { D, y0, tw, ft: [0, 1].map(i => lerp(.26, .52, sstep(clamp((.8 - F[HIP_IDX[i]].distanceTo(F[FT_IDX[i]])) / .35, 0, 1)))), sp: [D.ep[0], D.ep[1], D.kp[0], D.kp[1]].map(v => ({ p: v.clone(), v: 0, a: null })), e: F.map((v, j) => v.clone().sub(_KJ[j])) };
   }
   // 네발로 엎드려 가는 자세(머리 방향 yaw, 골반 자리 x·z). q는 매트에 댄 무릎에서 허벅지가 선 각도(0 엎드림, π/2 네발)
   //   엉덩이 높이와 발 자리를 허벅지 각도에서 정한다: 엉덩이와 발을 따로 옮기면 무릎이 매트 밑으로 들어가야 해서 위로 뒤집혔다
@@ -1118,8 +1118,8 @@ class Fighter {
     return K;
   }
   proneStep(n, u, K, dt) {
-    const q = n.F, D = q.D, S = this.J, a = v => sstep(clamp(v, 0, 1)), r = a((u - .4) / .5), h0 = fwdV(q.y0, _f1), wa = a((u - .04) / .5), wh = a(u / .26), l = this.stance > 0 ? 0 : 1, sl = l ? -1 : 1;
-    const H = this.fourPose(_KH, q.y0 + q.tw * r, D.pel.x - h0.x * .14 * wa, D.pel.z - h0.z * .14 * wa, wa * PI / 2), P = _KP.copy(D).toward(H, wh);
+    const q = n.F, D = q.D, S = this.J, a = v => sstep(clamp(v, 0, 1)), r = a((u - .3) / .68), h0 = fwdV(q.y0, _f1), wa = a((u - .04) / .5), wh = a(u / .26), l = this.stance > 0 ? 0 : 1, sl = l ? -1 : 1;
+    const H = this.fourPose(_KH, q.y0 + q.tw * r, D.pel.x - h0.x * .14 * wa, D.pel.z - h0.z * .14 * wa, wa * PI / 2), P = _KP.copy(D).toward(H, wh, [wh, wh, a(u / q.ft[0]), a(u / q.ft[1])]); // 접힌 다리는 발을 천천히 옮긴다: 빨리 옮기면 뒤로 뻗었다가 다시 당기며 발이 엉덩이 옆을 휙 지나가 무릎이 튀었다
     for (let i = 0; i < 2; i++) { P.h[i].y += Math.sin(PI * wh) * .04; P.kp[i].copy(H.kp[i]); P.ep[i].copy(H.ep[i]); }
     const wt = a((u - .52) / .46), wl = a((u - .5) / .42), wr = a((u - .5) / .5), wg = a((u - .5) / .4); P.toward(K, wt, l ? [wg, wt, wr, wl] : [wt, wg, wl, wr]);
     // 앞발은 엉덩이 옆 바깥으로 돌아 앞에 딛는다
@@ -1128,9 +1128,14 @@ class Fighter {
     // 무릎과 팔꿈치는 누워 있던 방향에서 팔다리 축 둘레로 돌아간다(스프링). 방향을 곧장 섞으면 0을 지나며 한 프레임에 뒤집혔다. 매트 밑으로 돌게 되면 반대쪽으로 돈다
     const wz = a((u - .8) / .2);
     for (let c = 0; c < 4; c++) { const i = c & 1, leg = c > 1, e = q.sp[c], T = (leg ? P.kp : P.ep)[i], A = _KJ[(leg ? HIP_IDX : SH_IDX)[i]], ax = _f1.subVectors(leg ? P.f[i] : P.h[i], A).normalize(), t = _f2.copy(T);
-      e.p.addScaledVector(ax, -e.p.dot(ax)); t.addScaledVector(ax, -t.dot(ax)); if (e.p.lengthSq() < 1e-6) e.p.copy(t); e.p.normalize(); if (t.lengthSq() < 1e-4) continue;
-      let an = Math.atan2(_f3.crossVectors(e.p, t).dot(ax), e.p.dot(t)); if (e.s) { if (e.s * an < -.6) an += e.s * TAU; } else if (Math.abs(an) > .5) { const g = Math.sign(an), y = _f3.copy(e.p).applyAxisAngle(ax, an / 2).y; if (y < -.2) { an -= g * TAU; } e.s = Math.sign(an); } if (Math.abs(an) < .5) e.s = 0;
-      const d = Math.min(dt, 1 / 30), W = 14; e.v = (e.v + W * W * clamp(an, -1.2, 1.2) * d) / (1 + 2 * W * d); e.p.applyAxisAngle(ax, e.v * d); T.copy(t.normalize()).multiplyScalar(wz).addScaledVector(e.p, 1 - wz); }
+      e.p.addScaledVector(ax, -e.p.dot(ax)); t.addScaledVector(ax, -t.dot(ax)); if (e.p.lengthSq() < 1e-6) e.p.copy(t); e.p.normalize(); if (t.lengthSq() < 1e-4) continue; t.normalize();
+      // 엉덩이가 아직 낮으면 무릎이 몸 밑으로 들어갈 자리가 없다: 목표 방향을 매트에 안 닿을 만큼 바깥으로 눕힌다
+      const L = leg ? DIM.th : DIM.up, B = (leg ? P.f : P.h)[i], cy = (A.y + B.y) / 2, h = Math.sqrt(Math.max(1e-4, L * L - A.distanceToSquared(B) / 4));
+      { const U = _f3.set(0, 1, 0).addScaledVector(ax, -ax.y), ul = U.length(); if (ul > .2) { U.multiplyScalar(1 / ul); const sn = t.dot(U), mn = Math.min(.95, (.06 - cy) / (h * ul)); if (sn < mn) { const V = _f4.crossVectors(ax, U), sg = V.dot(leftV(q.y0 + q.tw * r, _f5)) * (i ? -1 : 1) < 0 ? -1 : 1; t.copy(U).multiplyScalar(mn).addScaledVector(V, sg * Math.sqrt(1 - mn * mn)); } } }
+      let an = Math.atan2(_f3.crossVectors(e.p, t).dot(ax), e.p.dot(t)); if (e.a != null) an += TAU * Math.round((e.a - an) / TAU); /* 처음 고른 쪽에서 각도를 이어 센다 */ else if (Math.abs(an) > .5) {
+        // 도는 동안 무릎·팔꿈치가 가장 낮아지는 높이를 두 방향으로 재서, 매트에 닿게 되면 덜 내려가는 쪽으로 돈다: 매트에 걸렸다가 풀리며 한 프레임에 6~8cm 튀었다
+        const low = w => { let m = 9; for (let z = 1; z < 6; z++) m = Math.min(m, cy + h * _f3.copy(e.p).applyAxisAngle(ax, w * z / 6).y); return m; }, a2 = an - Math.sign(an) * TAU, y1 = low(an); if (y1 < .06 && low(a2) > y1 + .03) an = a2; } e.a = an;
+      const d = Math.min(dt, 1 / 30), W = 10; e.v = (e.v + W * W * clamp(an, -1.2, 1.2) * d) / (1 + 2 * W * d); e.p.applyAxisAngle(ax, e.v * d); T.copy(t).multiplyScalar(wz).addScaledVector(e.p, 1 - wz); }
     solvePose(P, _KJ); const x = 1 - a(u / .22); for (let j = 0; j < NJ; j++) { S[j].copy(_KJ[j]); if (x > 0) S[j].addScaledVector(q.e[j], x); }
     // 무릎·팔꿈치 자리는 위에서 정한 방향으로만 둔다(뼈 길이는 뒤에서 맞춘다): 남는 차이를 더하면 팔다리 축을 가로질러 뒤집혔다
     if (wz < 1) for (let c = 0; c < 4; c++) { const i = c & 1, leg = c > 1, m = (leg ? KN_IDX : EL_IDX)[i], A = S[(leg ? HIP_IDX : SH_IDX)[i]], B = S[(leg ? FT_IDX : HA_IDX)[i]], L = leg ? DIM.th : DIM.up, h = Math.sqrt(Math.max(1e-4, L * L - A.distanceToSquared(B) / 4)); S[m].lerp(_f1.addVectors(A, B).multiplyScalar(.5).addScaledVector(q.sp[c].p, h), 1 - wz); }
