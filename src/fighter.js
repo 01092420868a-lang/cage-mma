@@ -502,7 +502,7 @@ class Fighter {
     if (this.strike) this.updateStrike(dt, o);
     if (this.jfl) { const f = this.jfl; if (f.s == null) { f.v -= 9.8 * dt; f.y += f.v * dt; if (f.y <= 0) f.s = 0; } else { f.s += dt; f.y = f.v * f.s * Math.exp(-f.s / .1); } if (f.s > .6 || this.strike && this.strike.hj || this.state === 'ko' || this.state === 'down') this.jfl = null; }
     if (this.shB) { this.shB.t -= dt; if (this.shB.t <= 0 || this.state !== 'stand') this.shB = null; else if (!this.kickUp()) this.startShoot(this.shB.kind); }
-    if (this.buf) { if (!(this.jfl && this.jfl.s == null) && !this.away() && !this.rsW(this.buf.n) && !(STR[this.buf.n].limb === 'h' && !this.strike && this.armOut(STR[this.buf.n]))) this.buf.t -= dt; /* 돌아서거나 공중에서 떨어지는 동안 누른 버튼은 그 뒤에 나간다 */ if (this.buf.t <= 0) this.buf = null; else if (this.state === 'stand' && this.canChain(this.buf.n)) { this.startStrike(this.buf.n); this.buf = null; } }
+    if (this.buf) { if (!(this.jfl && this.jfl.s == null) && !this.cutK() && !this.away() && !this.rsW(this.buf.n) && !(STR[this.buf.n].limb === 'h' && !this.strike && this.armOut(STR[this.buf.n]))) this.buf.t -= dt; /* 돌아서거나 공중에서 떨어지는 동안 누른 버튼은 그 뒤에 나간다 */ if (this.buf.t <= 0) this.buf = null; else if (this.state === 'stand' && this.canChain(this.buf.n)) { this.startStrike(this.buf.n); this.buf = null; } }
     // 킥을 거두며 한 발로 서 있을 때는 디딤발에서 멀어지는 쪽으로 미끄러지지 않는다: 회수하는 동안 몸만 0.3~0.5m 흘러가, 내려설 때 뒤에 남은 디딤 다리가 끝까지 펴졌다(킥의 20~30%)
     { const st = this.strike; if (st && st.d.limb === 'f' && st.ph === 2 && !st.d.fly && !st.d.s360) { const F = this.ft[1 - st.li]; if (F.t >= 1) { const [lx, lz] = this.footLocal(1 - st.li), e = fl(this.pos.x, this.pos.z, this.yaw, lx, 0, lz, _f3).sub(F.p).setY(0), l = e.length();
       if (l > KSA) { const c = (this.vel.x * e.x + this.vel.z * e.z) / l; if (c > 0) { const k = c * sstep((l - KSA) / KSB) / l; this.vel.x -= e.x * k; this.vel.z -= e.z * k; } } } } }
@@ -577,6 +577,9 @@ class Fighter {
     const d = STR[n]; if (!(this.rsT > 0) || this.strike || !(d.limb === 'f' || d.s360)) return false;
     return this.rsT > this.rsM || this.rsF[0] || this.rsF[1];
   }
+  // 킥이 끊겨 차던 발이 아직 높이 떠 있는지. 내려오는 길의 60%까지는 다음 기술을 기다린다(누른 입력은 버퍼에 남는다):
+  //   전에는 맞아서 끊긴 바로 다음 프레임에 펀치가 나가, 한쪽 무릎을 든 채 크로스를 뻗었고 손·무릎이 한 프레임에 13cm씩 꺾였다
+  cutK() { return !this.strike && this.ft.some(f => f.t < .6 && f.air && f.a.y > .25); }
   canChain(n) {
     const s = this.strike; if (s && !(s.ph === 2 && s.r > (s.d.limb === 'f' ? .6 : .35))) return false;
     // 빗나간 킥의 스핀 스루 중에는 잇지 않는다. 몸통이 크게 비틀린 채 다음 타격이 끼어들면 그 비틀림이 한꺼번에 풀려 어깨가 프레임당 0.28m씩 움직였다(팔꿈치 0.33).
@@ -588,6 +591,7 @@ class Fighter {
     // 회전 기술이 끊기거나 다 돌기 전에 이으면 등을 돌린 채 뒤에 있는 상대에게 펀치를 냈다(팔이 몸을 가로질러 0.26~0.74 튐): 상대를 50° 안으로 볼 때까지 기다린다
     if (this.hsT > 0) return false;
     if (this.jfl && this.jfl.s == null) return false; // 뛰는 기술이 공중에서 끊기면 내려설 때까지 기다린다: 떠 있는 채로 팁킥을 시작해 디디려던 발이 한 프레임에 0.4m 건너뛰었다
+    if (this.cutK()) return false;
     if (this.away()) return false;
     if (d && this.rsW(n)) return false;
     if (s && s.d.s360 && d && (d.limb === 'f' || d.s360)) return false; // 다 돌고 두 발로 선 뒤에 잇는다
