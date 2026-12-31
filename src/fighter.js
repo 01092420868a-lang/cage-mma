@@ -54,7 +54,7 @@ const KAC = { d: .6, rhead: .7, lhead: .8 }, KXK = .7, KXKS = { rbody: .5, rhead
 const KRM = 1.15; // 돌려차기 발 목표를 엉덩이에서 이보다(m) 멀리 두지 않는다: 멀리서 헛치다 끊기면 2m 앞의 목표 속도로 발이 튀었다
 const SFK = 1, SFB = .13, SFL = .62; // 돌려차기 디딤발: 클립 대신 기술의 회전(turn)을 따르는 정도, 발목에서 앞꿈치까지(m), 앞발 킥(뒷발이 디딤발이라 처음부터 35° 더 열려 있다)의 회전 비율
 const CHS = .4, GHT = .25, CN0 = .85, CLIN = .4, CLOUT = .35, CLB = .85, CLA = .7, CLL = .9, CLQ = .5;
-const _cl1 = new QT(), _cl2 = new QT(), _cl3 = new QT(), _cv1 = new V3(), _cv2 = new V3();
+const _cl1 = new QT(), _cl2 = new QT(), _cl3 = new QT(), _cv1 = new V3(), _cv2 = new V3(), _cv3 = new V3();
 const LIMB_J = [J.KNL, J.FTL, J.TOEL, J.KNR, J.FTR, J.TOER, J.ELL, J.HAL, J.ELR, J.HAR];
 const _f1 = new V3(), _f2 = new V3(), _f3 = new V3(), _f4 = new V3(), _fc = new V3(), _fc2 = new V3(), _fd = new V3();
 const _fb1 = new V3(), _fb2 = new V3(), _fb3 = new V3(), _fb4 = new V3(), _fb5 = new V3(), _fb6 = new V3(), _fb7 = new V3(), _fb8 = new V3();
@@ -1837,7 +1837,7 @@ class Fighter {
     if (st.d.limb === 'h') P.pel.y += wb * (drop + c.y - (st.cy0 ?? (st.cy0 = clipSample(st.clip.k, st.clip.f[0], st.cmir, mkClipPose()).y)));
     else P.pel.y += wb * (Math.min(c.y, st.clip.air ? 9 : 1.02) + (st.clip.air ? 0 : KUC * Math.min(1, st.kr)) - P.pel.y);
     if (this.cg && this.cg.st && this.cg.st !== st) { const o = this.cgO; this.cgO = this.cg; this.cg = o; } // 아직 풀리는 중인 앞 동작의 자세는 따로 두고 끝까지 푼다: 덮어쓰면 남은 비틀림이 한 프레임에 사라졌다(리드 하이킥 연타 때 어깨가 첫 프레임부터 초당 7rad로 돌았다)
-    const g = this.cg || (this.cg = mkClipPose()); g.pq.copy(c.pq); g.cq.copy(c.cq); g.y = P.pel.y - y0; g.w = w; g.p = st.clip.p ?? 1; g.wa = st.cwa * (st.clip.a ?? 1); g.gd = st.clip.g; /* 클립마다 정한 골반·팔 비율은 풀 때도 지킨다: 빠뜨려서 스위치 킥이 끝나는 프레임에 골반이 30% → 100%로 클립을 따라 휙 돌았다 */ g.wb = wb; g.kick = st.d.limb === 'f'; g.li = st.li; g.path = st.d.path; g.kr = st.kq || 0; g.st = st; g.t = 0; g.hq.copy(c.hq);
+    const g = this.cg || (this.cg = mkClipPose()); g.pq.copy(c.pq); g.cq.copy(c.cq); g.y = P.pel.y - y0; g.w = w; g.p = st.clip.p ?? 1; g.wa = st.cwa * (st.clip.a ?? 1); g.gd = st.clip.g; g.hi = st.d.tgt === 'head'; /* 클립마다 정한 골반·팔 비율은 풀 때도 지킨다: 빠뜨려서 스위치 킥이 끝나는 프레임에 골반이 30% → 100%로 클립을 따라 휙 돌았다 */ g.wb = wb; g.kick = st.d.limb === 'f'; g.li = st.li; g.path = st.d.path; g.kr = st.kq || 0; g.st = st; g.t = 0; g.hq.copy(c.hq);
     for (let i = 0; i < 2; i++) for (const k of ['h', 'ep', 'kp', 'td']) g[k][i].copy(c[k][i]);
     // 차고 거두던 중이었으면 이어질 클립 프레임을 기억한다(clipGhost)
     g.cl = g.kick && st.ph === 2 ? st.clip : null; g.x = clipX(st, st.t + .035); g.v = (st.clip.f[3] - st.clip.f[2]) / strRc(st); g.mir = st.cmir;
@@ -1848,11 +1848,12 @@ class Fighter {
     const q = _cl1.copy(cq).multiply(_cl2.copy(c.cq).invert());
     // 돌려차기의 차는 쪽 팔은 클립보다 아래로 내린다: 상체가 디딤발 쪽으로 기울면 클립 팔이 같이 들려 팔꿈치가 어깨 높이에서 날개처럼 벌어졌다.
     //   내릴 때는 몸이 도는 만큼(kr) 내리고 한 번 내린 정도는 거둘 때까지 지킨다(kq): 준비가 짧은 로킥에서 한꺼번에 내리면 팔꿈치가 31 → 48mm 튀었다
-    const own = c === this.cgg ? null : st, swg = kick && (own ? own.d.path : c.path) === 'kick', kq = own ? st.kq = Math.max(st.kq || 0, Math.min(1, st.kr || 0)) : c.kr;
+    const own = c === this.cgg ? null : st, swg = kick && (own ? own.d.path : c.path) === 'kick', kq = own ? st.kq = Math.max(st.kq || 0, Math.min(1, st.kr || 0)) : c.kr, hi = own ? own.d.tgt === 'head' : c.hi;
+    // 팔은 옆이 아니라 엉덩이를 지나 아래·뒤로 던진다(docs/motion-refs.md): 전에는 어깨 옆으로 44cm, 아래로 38°만 내려가 옆으로 벌린 팔처럼 보였다. 하이킥은 팔이 이미 뒤로 가 있어 더 밀면 허벅지에 닿는다: 예전 그대로 둔다
     for (let i = 0; i < 2; i++) { if ((!kick && i === li) || (st && st.d.limb === 'h' && i === st.li)) continue; const w = kick && i !== li ? wk * ((own ? own.clip.g : c.gd) ?? KGA) : wk;
       _cv1.copy(c.h[i]).applyQuaternion(q); _cv2.set(i ? -DIM.shX : DIM.shX, DIM.shY, -.02).applyQuaternion(cq).add(che);
       if (kick) { // 킥은 방향과 길이를 따로 섞는다: 손 위치만 섞으면 뒤로 뻗는 팔과 가드 사이 지름길에서 짧아져, 팔꿈치가 어깨 높이로 들린 채 접혀 있었다
-        const h = P.h[i].sub(_cv2), l = lerp(h.length(), _cv1.length(), Math.min(1, w * 1.1)), rs = swg && i === li ? w * kq : 0; h.lerp(_cv1, w); h.y -= .27 * rs; const m = h.length(); if (m > .1) h.multiplyScalar(rs ? l / m : Math.max(1, l / m)); h.add(_cv2);
+        const h = P.h[i].sub(_cv2), l = lerp(h.length(), _cv1.length(), Math.min(1, w * 1.1)), rs = swg && i === li ? w * kq : 0; h.lerp(_cv1, w); h.y -= (hi ? .27 : .45) * rs; if (rs && !hi) { const ox = h.dot(_cv3.set(i ? -1 : 1, 0, 0).applyQuaternion(cq).setY(0)); if (ox > 0) h.addScaledVector(_cv3, -.4 * ox * rs); h.addScaledVector(_cv3.set(0, 0, 1).applyQuaternion(cq).setY(0), -.2 * rs); } const m = h.length(); if (m > .1) h.multiplyScalar(rs ? l / m : Math.max(1, l / m)); h.add(_cv2);
       } else P.h[i].lerp(_cv1.add(_cv2), w);
       P.ep[i].lerp(_cv1.copy(c.ep[i]).applyQuaternion(q), w); if (swg && i === li) P.ep[i].y -= w * kq;
       // 팁킥류를 거둘 때 차는 쪽 팔꿈치: 클립의 팔꿈치 방향(안쪽 위)과 가드(바깥 아래)가 거의 반대라 섞는 도중 팔꿈치가 배를 가로질렀다. 먼저 뒤·아래로 돌려 옆구리를 스쳐 올라오게 한다
