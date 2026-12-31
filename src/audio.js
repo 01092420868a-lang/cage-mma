@@ -2,15 +2,25 @@
 // ---------- 효과음 (WebAudio 합성, 외부 파일 없음) ----------
 const SFX = {
   ctx: null, on: true,
+  vol: (() => { try { const v = localStorage.getItem('cage-mma-vol'); return v == null ? 1 : Math.min(1, Math.max(0, +v || 0)); } catch (e) { return 1; } })(), // 메뉴의 음량(0~1). 이 브라우저에 남는다
+  // 귀는 크기를 로그로 느끼므로 제곱해서 건다(50%가 절반쯤으로 들린다)
+  setVol(v) { this.vol = v; if (this.master) this.master.gain.value = .52 * v * v; try { localStorage.setItem('cage-mma-vol', String(v)); } catch (e) {} },
   init() {
     if (this.ctx) return;
     try {
       const C = window.AudioContext || window.webkitAudioContext; this.ctx = new C();
-      this.master = this.ctx.createGain(); this.master.gain.value = .52; this.master.connect(this.ctx.destination);
+      this.master = this.ctx.createGain(); this.master.gain.value = .52 * this.vol * this.vol; this.master.connect(this.limiter());
       const n = this.ctx.sampleRate, buf = this.ctx.createBuffer(1, n, n), d = buf.getChannelData(0);
       for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
       this.nbuf = buf;
     } catch (e) { this.ctx = null; }
+  },
+  // 큰 소리가 겹쳐 1을 넘을 때 찢어지지 않게 하는 리미터. .8 아래는 직선이라 음량과 음색이 그대로고, 그 위만 1에 가까워지며 눌린다.
+  //   (DynamicsCompressor는 음량을 자동으로 되올려 평소 소리까지 바뀐다.) WaveShaper는 ±1 밖의 입력을 잘라 버리므로 LIM배 줄여 넣고 곡선에서 되돌린다
+  limiter() {
+    const LIM = 6, K = .8, n = 6001, cv = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const x = (i / (n - 1) * 2 - 1) * LIM, a = Math.abs(x); cv[i] = a <= K ? x : Math.sign(x) * (K + (1 - K) * Math.tanh((a - K) / (1 - K))); }
+    const g = this.ctx.createGain(), w = this.ctx.createWaveShaper(); g.gain.value = 1 / LIM; w.curve = cv; g.connect(w); w.connect(this.ctx.destination); return g;
   },
   resume() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
   // at: 몇 초 뒤에 시작할지, atk: 커지는 시간(초. 없으면 바로 최대에서 줄어든다)

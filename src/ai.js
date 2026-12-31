@@ -16,13 +16,13 @@ const COMBOS = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'lhook'], ['cross', 
   ['rbody'], ['lhook', 'rbody']]; // 리어 훅·리드 어퍼·리드 하이킥도 쓴다. 미들킥은 3연타 끝에만 있어 MMA 한 라운드(타격 130~155번)에 0~2번뿐이었다
 // 특수기(킥복싱·MMA 공통)
 const SP_COMBOS = [['sman'], ['jab', 'ovh'], ['swk'], ['rteep'], ['fknee'], ['jab', 'cross', 'swk'], ['ovh', 'lhook'], ['sbf'], ['lkick', 'sbf'], ['bsk'], ['jab', 'bsk'], ['fkick']];
-// 킥복싱 CPU의 스타일(경기마다 하나). rg: 유지하려는 거리 더하기(m), cir: 옆으로 도는 정도, out: 치고 빠져나올 확률, dec: 공격 간격 배율, def: 가드·슬립·백스텝 배율,
+// 킥복싱 CPU의 스타일(경기마다 하나). rg: 유지하려는 거리 더하기(m), rl: 그 거리를 바꾸는 폭(없으면 RG_L. 인파이터는 멀리 빠지지 않는다), cir: 옆으로 도는 정도, out: 치고 빠져나올 확률, dec: 공격 간격 배율, def: 가드·슬립·백스텝 배율,
 //   ctr: 상대가 치고 거두는 틈에 받아칠 확률 배율과 받아치는 기술, main·sp: 주로 쓰는 콤보와 특수기, mix: [주 콤보, 특수기] 비율(나머지는 공통 COMBOS), gst: 서는 자세
 const KB_STY = {
-  press: { n: '인파이터', rg: -.07, cir: .6, out: .3, dec: .92, def: [1.3, 1.1, .6], ctr: 1, ret: ['cross', 'lhook', 'rkick'], mix: [.62, .14], gst: 'boxing',
+  press: { n: '인파이터', rg: -.15, rl: [-.08, 0, .05, .1, .15], cir: .6, out: .1, dec: 1, def: [1.6, 1.5, .3], ctr: 1.4, ret: ['cross', 'lhook', 'rkick'], mix: [.62, .14], gst: 'boxing',
     main: [['jab', 'cross', 'rkick'], ['jab', 'cross', 'rkick'], ['cross', 'lhook', 'rkick'], ['jab', 'cross', 'lhook'], ['blhook', 'cross'], ['jab', 'cross', 'blhook'], ['blhook', 'lhook', 'cross'], ['blhook', 'rkick'], ['rupp', 'lhook'], ['cross', 'lkick'], ['cross', 'lhook', 'rbody']],
     sp: [['jab', 'ovh'], ['ovh', 'lhook'], ['sman'], ['jab', 'cross', 'swk']] },
-  kick: { n: '킥 전문가', rg: .06, cir: .7, out: .5, dec: 1.05, def: [.95, .8, 1], ctr: 1.2, ret: ['rbody', 'rkick', 'teep'], mix: [.62, .2], gst: 'kick',
+  kick: { n: '킥 전문가', rg: .12, cir: .7, out: .5, dec: 1.05, def: [.95, .8, 1], ctr: 1.2, ret: ['rbody', 'rkick', 'teep'], mix: [.62, .2], gst: 'kick',
     main: [['rbody'], ['rbody'], ['teep'], ['teep', 'rbody'], ['jab', 'rbody'], ['teep', 'cross'], ['rkick'], ['jab', 'rknee'], ['cross', 'rknee'], ['lhead'], ['jab', 'rhead'], ['lkick']],
     sp: [['swk'], ['rteep'], ['jab', 'cross', 'swk'], ['fknee'], ['fkick']] },
   count: { n: '카운터 파이터', rg: .1, cir: 1.3, out: .85, dec: 1.12, def: [.95, 1.4, 1.8], ctr: 1.6, ret: ['cross', 'cross', 'lhook', 'lkick', 'teep'], mix: [.58, .22], gst: 'base',
@@ -91,7 +91,7 @@ class AI {
       this.rgT = (this.rgT || 0) - dt;
       if (this.wasS && !f.strike && !this.plan.length && chance(sty.out)) { this.rgO = rnd(.3, .5); this.rgT = rnd(.4, .8); }
       this.wasS = !!f.strike;
-      if (this.rgT <= 0) { this.rgO = pick(RG_L); this.rgT = rnd(.4, 1.2); }
+      if (this.rgT <= 0) { this.rgO = pick(sty && sty.rl || RG_L); this.rgT = rnd(.4, 1.2); }
       want += this.rgO; const e = dist - want; my = Math.abs(e) < .07 ? 0 : Math.sign(e) * clamp(Math.abs(e) / .2, .5, 1);
     } else my = dist > want + .06 ? 1 : dist < want - .22 ? -1 : 0;
     if (this.plan.length && this.planT > 0) { this.planT -= dt; if (dist > REACH[this.plan[0]] - .02) my = 1; if (this.planT <= 0) this.plan = []; }

@@ -1491,6 +1491,9 @@ class Fighter {
     // 가드: 올리고 내리는 목표를 0.08초에 걸쳐 부드럽게 옮긴다. 목표가 한 프레임에 뛰면 스프링을 거쳐도 손이 튄다. 막기 판정(this.block)은 그대로 즉시다
     this.gk = clamp((this.gk || 0) + (this.block ? 1 : -1) * (this.g.dt || 1 / 60) / .08, 0, 1);
     const gw = sstep(this.gk);
+    // 상대가 다운 카운트를 받는 동안: 0.5초에 걸쳐 손을 내리고, 다시 싸우면 0.25초에 올린다
+    { const c = this.g.kbc, on = c && c.att === this && c.t > .5 && S === 'stand'; this.cdK = clamp((this.cdK || 0) + (on ? 2 : -4) * (this.g.dt || 1 / 60), 0, 1); }
+    const cdk = sstep(this.cdK);
     // 서로 붙어 있으면(발 사이 0.7~0.95m) 두 선수 앞손이 각자 가슴 앞 0.31m에 나와 있어 가운데서 글러브와 팔뚝이 겹쳤다.
     // 가까울수록 앞손을 얼굴 앞으로 당긴다(목표는 거리에 연속)
     const cd = live && o ? Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z) : 9, cl = sstep((.95 - cd) / .25);
@@ -1507,6 +1510,7 @@ class Fighter {
         const q = go ? (lead ? go.lead : go.rear) : null, m = gow, a = -ls * gcy, c = Math.cos(a), n = Math.sin(a), x = s * .085, z = .19 + (lead ? .02 : 0); gx = lerp(gx, x * c - z * n + (q ? s * q[0] * m : 0), gw); gy = lerp(gy, .11 + (q ? q[1] * m : 0), gw); gz = lerp(gz, x * n + z * c + (q ? q[2] * m : 0), gw); }
       // 휘청일 때 손을 0.14m 내리기만 하면 뒷손 가드가 어깨 11cm까지 붙어, 크로스를 거두며 숙였던 몸이 돌아올 때 팔꿈치가 한 프레임에 0.27m 뒤집혔다: 앞으로도 0.08m 내민다
       if (this.rockT > 0) { gy -= .14; gz += .08; } else if (this.stam < 20) gy -= .07;
+      if (cdk > 0) { gx += s * .02 * cdk; gy -= .15 * cdk * (1 - gw); gz += .05 * cdk * (1 - gw); } // 상대가 카운트를 받는 동안은 손을 조금 내리고 기다린다
       if (hr) { const q = .6 * (1 - gw), b = i ? 10 : 7; gx += hr[b] * q; gy += hr[b + 1] * q; gz += hr[b + 2] * q; } // 놓친 가드: 손이 벌어지고 처졌다 돌아온다
       P.h[i].set(gx, gy, gz).applyQuaternion(cq).add(che);
       if (this.gdk && gw > 0) P.h[i].addScaledVector(this.gdk[i].p, gw);
