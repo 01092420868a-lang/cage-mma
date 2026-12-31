@@ -18,7 +18,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#16181d;color:var(--in
 .pbar{position:absolute;top:8px;width:min(38vw,420px);left:12px;background:rgba(12,13,18,.5);padding:5px 10px 7px;border-radius:8px} /* 밝은 바닥 위에서도 체력바·라벨이 보이도록 어두운 판 */
 .pbar.r{left:auto;right:12px;text-align:right}
 .pbar .nm{font:22px "Black Han Sans",sans-serif;letter-spacing:.02em;text-shadow:0 2px 6px #000}
-#pb0 .nm{color:var(--red)}#pb1 .nm{color:var(--blue)}
+.pbar .nm::before,.pbar .nm::after{font-size:.62em;opacity:.8;letter-spacing:0}#pb0 .nm::after{content:attr(data-sty);margin-left:.6em}#pb1 .nm::before{content:attr(data-sty);margin-right:.6em}
+#pb0 .nm{color:var(--red)}#pb1 .nm{color:var(--blue);display:flex;justify-content:flex-end;align-items:baseline}
 .dm{display:grid;grid-template-columns:2fr 1fr 1fr;gap:4px;margin:4px 0}
 .dm span{display:block;height:12px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.18);position:relative}
 .r .dm{direction:rtl}
@@ -105,7 +106,7 @@ kbd{font:600 12px "IBM Plex Sans KR",sans-serif;color:#111;background:#e9e6df;bo
 .stats td{text-align:center;padding:4px;font-weight:600}
 .stats th{font-weight:400;color:var(--dim);font-size:13px}
 .stats tr+tr{border-top:1px solid rgba(255,255,255,.08)}
-@media(max-width:700px){.ctx{transform:scale(.8);transform-origin:bottom}.pbar .nm{font-size:17px}}
+@media(max-width:700px){.ctx{transform:scale(.8);transform-origin:bottom}.pbar .nm{font-size:17px;white-space:nowrap}.pbar .nm::before,.pbar .nm::after{font-size:.55em}}
 /* 터치 조작 (갤럭시 탭 가로 기준, 휴대폰도 비율로 맞춤) */
 #touch{--u:clamp(50px,9vmin,80px);position:fixed;inset:0;display:none;pointer-events:none;z-index:5;-webkit-user-select:none;user-select:none}
 #touch.on{display:block}

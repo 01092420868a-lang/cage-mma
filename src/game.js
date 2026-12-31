@@ -77,8 +77,8 @@ class Game {
     F.forEach((f, i) => {
       f.resetMatch(); f.kbStay = false;
       if (cfg.ctrl[i] === 'ai') f.ai = new AI(f, cfg.streak ? stageAIP(cfg.streak) : cfg.diff); else { f.ai = null; f.pad = cfg.ctrl[i]; }
-      // 서 있는 스탠스: 사람이 하는 선수는 메뉴에서 고른 것, CPU는 경기마다 네 가지 중 하나(온라인은 양쪽 기본: 서로 화면이 어긋나지 않게)
-      f.gst = cfg.mode === 'online' ? null : cfg.gst != null ? (cfg.ctrl[i] === 'ai' ? pick(GST_KEYS) : cfg.gst) : null; if (f.gst === 'base') f.gst = null;
+      // 서 있는 스탠스: 사람이 하는 선수는 메뉴에서 고른 것, 킥복싱 CPU는 스타일에 맞는 것, MMA CPU는 경기마다 네 가지 중 하나(온라인은 양쪽 기본: 서로 화면이 어긋나지 않게)
+      f.gst = cfg.mode === 'online' ? null : cfg.gst != null ? (cfg.ctrl[i] !== 'ai' ? cfg.gst : cfg.kb ? f.ai.sty.gst : pick(GST_KEYS)) : null; if (f.gst === 'base') f.gst = null;
     });
     F[0].name = cfg.mode === 'attract' ? 'CPU 레드' : 'P1'; F[1].name = cfg.streak ? `${cfg.streak}단계 CPU` : cfg.mode === 'cpu' ? 'CPU' : cfg.mode === '2p' ? 'P2' : 'CPU 블루';
     this.camModes = cfg.mode === '2p' ? ['broadcast', 'split', 'splitfp'] : cfg.mode === 'cpu' || cfg.mode === 'online' ? ['shoulder', 'fp', 'broadcast'] : ['broadcast']; // 온라인 방장이 빠져 있어 옆에서 보는 중계 시점에 묶였고, 스틱(상대 쪽이 앞)이 화면과 90° 어긋났다
@@ -567,7 +567,7 @@ class Game {
     if (!$('hud').classList.contains('on')) return;
     for (const f of this.F) {
       const el = $('pb' + f.idx);
-      el.querySelector('.nm').textContent = f.name;
+      { const sn = f.ai && this.cfg.kb ? f.ai.sty.n : '', nm = el.querySelector('.nm'); nm.textContent = sn && this.cfg.streak ? f.name.replace(' CPU', '') : f.name; nm.dataset.sty = sn; } // 킥복싱 CPU의 스타일을 이름 옆에 작게 붙인다
       const z = el.querySelectorAll('.dm b');
       const cz = el.querySelectorAll('.dm s'); ['head', 'body', 'legs'].forEach((k, i) => cz[i].style.width = clamp(f.cap[k], 0, 100) + '%');
       z[0].style.width = clamp(f.hp.head, 0, 100) + '%'; z[1].style.width = clamp(f.hp.body, 0, 100) + '%'; z[2].style.width = clamp(f.hp.legs, 0, 100) + '%';

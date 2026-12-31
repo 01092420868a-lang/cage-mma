@@ -14,12 +14,21 @@ function stageAIP(n) {
 const COMBOS = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'lhook'], ['cross', 'lhook'], ['jab', 'rkick'], ['lkick'], ['rkick'], ['jab', 'cross', 'rbody'], ['rhead'], ['teep'], ['lhook', 'cross'], ['jab', 'rupp', 'lhook'], ['bjab', 'lhook'],
   ['jab', 'rhook'], ['lupp', 'cross'], ['cross', 'lhook', 'rhook'], ['lhead'], ['obliq'], ['jab', 'rknee'],
   ['rbody'], ['lhook', 'rbody']]; // 리어 훅·리드 어퍼·리드 하이킥도 쓴다. 미들킥은 3연타 끝에만 있어 MMA 한 라운드(타격 130~155번)에 0~2번뿐이었다
-// 킥복싱 전용: 미들킥·로우킥·하이킥·팁킥으로 끝나는 콤보. 전에는 미들킥이 3연타 콤보 끝에만 있어(콤보를 자르면 빠진다)
-// CPU 킥복싱 한 라운드에 미들킥이 0번이었다(잽 29·크로스 21·리드 훅 18번)
-const KB_COMBOS = [['rbody'], ['jab', 'rbody'], ['jab', 'cross', 'rbody'], ['lhook', 'rbody'], ['jab', 'cross', 'rkick'], ['lhook', 'rkick'], ['teep'], ['jab', 'teep'],
-  ['cross', 'lhook', 'rhead'], ['jab', 'rhead'], ['lhead'], ['jab', 'rknee']];
 // 특수기(킥복싱·MMA 공통)
 const SP_COMBOS = [['sman'], ['jab', 'ovh'], ['swk'], ['rteep'], ['fknee'], ['jab', 'cross', 'swk'], ['ovh', 'lhook'], ['sbf'], ['lkick', 'sbf'], ['bsk'], ['jab', 'bsk'], ['fkick']];
+// 킥복싱 CPU의 스타일(경기마다 하나). rg: 유지하려는 거리 더하기(m), cir: 옆으로 도는 정도, out: 치고 빠져나올 확률, dec: 공격 간격 배율, def: 가드·슬립·백스텝 배율,
+//   ctr: 상대가 치고 거두는 틈에 받아칠 확률 배율과 받아치는 기술, main·sp: 주로 쓰는 콤보와 특수기, mix: [주 콤보, 특수기] 비율(나머지는 공통 COMBOS), gst: 서는 자세
+const KB_STY = {
+  press: { n: '인파이터', rg: -.07, cir: .6, out: .3, dec: .92, def: [1.3, 1.1, .6], ctr: 1, ret: ['cross', 'lhook', 'rkick'], mix: [.62, .14], gst: 'boxing',
+    main: [['jab', 'cross', 'rkick'], ['jab', 'cross', 'rkick'], ['cross', 'lhook', 'rkick'], ['jab', 'cross', 'lhook'], ['blhook', 'cross'], ['jab', 'cross', 'blhook'], ['blhook', 'lhook', 'cross'], ['blhook', 'rkick'], ['rupp', 'lhook'], ['cross', 'lkick'], ['cross', 'lhook', 'rbody']],
+    sp: [['jab', 'ovh'], ['ovh', 'lhook'], ['sman'], ['jab', 'cross', 'swk']] },
+  kick: { n: '킥 전문가', rg: .06, cir: .7, out: .5, dec: 1.05, def: [.95, .8, 1], ctr: 1.2, ret: ['rbody', 'rkick', 'teep'], mix: [.62, .2], gst: 'kick',
+    main: [['rbody'], ['rbody'], ['teep'], ['teep', 'rbody'], ['jab', 'rbody'], ['teep', 'cross'], ['rkick'], ['jab', 'rknee'], ['cross', 'rknee'], ['lhead'], ['jab', 'rhead'], ['lkick']],
+    sp: [['swk'], ['rteep'], ['jab', 'cross', 'swk'], ['fknee'], ['fkick']] },
+  count: { n: '카운터 파이터', rg: .1, cir: 1.3, out: .85, dec: 1.12, def: [.95, 1.4, 1.8], ctr: 1.6, ret: ['cross', 'cross', 'lhook', 'lkick', 'teep'], mix: [.58, .22], gst: 'base',
+    main: [['jab'], ['jab'], ['jab', 'cross'], ['cross'], ['jab', 'rhead'], ['jab', 'cross', 'lkick'], ['lhead'], ['lkick'], ['jab', 'teep'], ['jab', 'lhook'], ['teep']],
+    sp: [['sbf'], ['bsk'], ['jab', 'bsk'], ['lkick', 'sbf'], ['rteep']] },
+};
 // 로킥을 체크한 뒤 받아치는 것(자료: 바로 로킥, 크로스, 팁킥)
 const CHK_RET = [['rkick'], ['rkick'], ['cross'], ['cross', 'lhook'], ['teep'], ['swk']];
 // 서 있는 상대에게 실제로 닿는 거리(고정 테스트 kreach)에서 0.02~0.04 뺀 값. 앞다리 킥은 스텝이 없어 뒷다리 킥보다 짧다
@@ -28,15 +37,14 @@ const REACH = { jab: 1.16, cross: 1.2, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp:
 const STRIKE_KEYS = { jab: ['X'], cross: ['Y'], lhook: ['LB', 'X'], rhook: ['LB', 'Y'], lupp: ['RB', 'X'], rupp: ['RB', 'Y'], lkick: ['A'], rkick: ['B'], lhead: ['LB', 'A'], rhead: ['LB', 'B'], teep: ['RB', 'A'], rbody: ['RB', 'B'], bjab: ['X'], bcross: ['Y'], blhook: ['LB', 'X'], brhook: ['LB', 'Y'], obliq: ['A'], rknee: ['B'], sman: ['LT', 'X'], ovh: ['LT', 'Y'], swk: ['LT', 'A'], rteep: ['LT', 'B'], fknee: ['LT', 'B'], sbf: ['LT', 'Y'], bsk: ['LT', 'A'], fkick: ['LT', 'B'] };
 
 const _ai1 = new V3(), _ai2 = new V3();
-// 킥복싱 CPU 스텝: RG_L 유지하려는 거리를 바꾸는 폭(m), RG_C 옆돌기(0이면 안 돎), RG_OUT 치고 나서 빠져나올 확률,
-//   RG_D 공격 결정 간격 배율(드나드느라 줄어든 타격 수를 예전만큼 맞춘다), RG_P 들어가서 치기까지 기다리는 시간(초)
-const RG_L = [-.08, 0, .15, .3, .4], RG_C = [-1, -.5, 0, 0, 0, .5, 1], RG_OUT = .6, RG_D = .8, RG_P = .95;
+// 킥복싱 CPU 스텝: RG_L 유지하려는 거리를 바꾸는 폭(m), RG_C 옆돌기(0이면 안 돎), RG_D 공격 결정 간격 배율(드나드느라 줄어든 타격 수를 예전만큼 맞춘다), RG_P 들어가서 치기까지 기다리는 시간(초)
+const RG_L = [-.08, 0, .15, .3, .4], RG_C = [-1, -.5, 0, 0, 0, .5, 1], RG_D = .77, RG_P = .95;
 class AI {
   constructor(f, diff) {
     this.f = f; this.p = typeof diff === 'object' && diff ? diff : AIP[diff] || AIP.normal; this.pad = new Pad('ai', -1); f.pad = this.pad;
     this.hist = []; this.t = 0; this.plan = []; this.decT = 1; this.circ = 1; this.circT = 0; this.ropeT = 0;
     this.holdRT = 0; this.slip = { x: 0, y: 0, t: 0 }; this.seen = new Set(); this.gT = 0; this.stickA = 0; this.subT = 0;
-    this.style = pick(['striker', 'grappler', 'balanced']);
+    this.style = pick(['striker', 'grappler', 'balanced']); this.sty = KB_STY[pick(Object.keys(KB_STY))];
   }
   snap(o, gr) {
     return {
@@ -61,33 +69,33 @@ class AI {
     if (f.state === 'stand' || f.state === 'reach' || f.state === 'shoot' || f.state === 'stuffed' || f.state === 'sprawl') this.stand(dt, s, o);
   }
   stand(dt, s, o) {
-    const f = this.f, p = this.p, dist = f.dist || 3;
+    const f = this.f, p = this.p, dist = f.dist || 3, sty = f.g.cfg.kb ? this.sty : null, D = sty ? sty.def : [1, 1, 1], pb = p.block * D[0], ps = p.slip * D[1], pk = p.back * D[2];
     // 방어 반응
     // 태클을 읽으면 대개 스프롤, 가까우면 가끔 카운터 니
     if (s.st === 'shoot' && this.seen1(s.shid) && s.sht < .3) { if (dist < 1.15 && f.canChain() && chance(p.read * .4)) { this.press('B'); this.stick('R', 0, -1); } else if (chance(p.sprawl)) this.press('LT'); }
     if (s.sid && s.sph >= 0 && s.sph < 2 && dist < 1.8 && this.seen1(s.sid)) {
       const r = Math.random();
-      if (s.stgt === 'leg' || s.stgt === 'calf' || s.stgt === 'knee') { if (r < p.block) this.press('RT'); }
-      else if (r < p.block) this.holdRT = rnd(.3, .5);
-      else if (r < p.block + p.slip) { this.slip.t = .28; if (s.spath === 'hook') { this.slip.x = 0; this.slip.y = -1; } else { this.slip.x = pick([-1, 1]); this.slip.y = -.3; } }
-      else if (r < p.block + p.slip + p.back) this.backT = .35;
+      if (s.stgt === 'leg' || s.stgt === 'calf' || s.stgt === 'knee') { if (r < pb) this.press('RT'); }
+      else if (r < pb) this.holdRT = rnd(.3, .5);
+      else if (r < pb + ps) { this.slip.t = .28; if (s.spath === 'hook') { this.slip.x = 0; this.slip.y = -1; } else { this.slip.x = pick([-1, 1]); this.slip.y = -.3; } }
+      else if (r < pb + ps + pk) this.backT = .35;
     }
     if (this.holdRT > 0) { this.holdRT -= dt; this.press('RT'); }
     if (this.slip.t > 0) { this.slip.t -= dt; this.stick('R', this.slip.x, this.slip.y); }
     // 거리 관리
-    let want = this.style === 'grappler' ? 1.05 : this.style === 'striker' ? 1.22 : 1.12, my;
+    let want = sty ? 1.14 + sty.rg : this.style === 'grappler' ? 1.05 : this.style === 'striker' ? 1.22 : 1.12, my;
     const kb = f.g.cfg.kb;
     if (kb) {
       // 킥복싱: 한 거리에 서서 옆으로만 돌지 않고, 유지하려는 거리를 0.4~1.2초마다 바꿔 들어갔다 빠진다. 치고 나면 자주 빠져나온다
       // (전에는 서 있는 시간의 74%가 옆돌기, 앞뒤 움직임은 8%였다)
       this.rgT = (this.rgT || 0) - dt;
-      if (this.wasS && !f.strike && !this.plan.length && chance(RG_OUT)) { this.rgO = rnd(.3, .5); this.rgT = rnd(.4, .8); }
+      if (this.wasS && !f.strike && !this.plan.length && chance(sty.out)) { this.rgO = rnd(.3, .5); this.rgT = rnd(.4, .8); }
       this.wasS = !!f.strike;
       if (this.rgT <= 0) { this.rgO = pick(RG_L); this.rgT = rnd(.4, 1.2); }
       want += this.rgO; const e = dist - want; my = Math.abs(e) < .07 ? 0 : Math.sign(e) * clamp(Math.abs(e) / .2, .5, 1);
     } else my = dist > want + .06 ? 1 : dist < want - .22 ? -1 : 0;
     if (this.plan.length && this.planT > 0) { this.planT -= dt; if (dist > REACH[this.plan[0]] - .02) my = 1; if (this.planT <= 0) this.plan = []; }
-    this.circT -= dt; if (this.circT <= 0) { this.circ = pick(kb ? RG_C : [-1, -.5, 0, .5, 1]); this.circT = rnd(.6, 1.8); }
+    this.circT -= dt; if (this.circT <= 0) { this.circ = pick(kb ? RG_C : [-1, -.5, 0, .5, 1]) * (sty ? sty.cir : 1); this.circT = rnd(.6, 1.8); }
     if (this.backT > 0) { this.backT -= dt; my = -1; }
     if (f.stam < 25 && dist < 1.6) my = -.8;
     // 휘청이면 가드를 올리고 물러나거나 붙잡아 버틴다. 가끔은 받아친다(심판에게 방어 의사를 보여야 한다)
@@ -133,9 +141,9 @@ class AI {
       if (d && chance(.3 + .6 * p.combo)) this.ckR = .45;
       if (this.ckR > 0) this.ckR -= dt;
       if (this.ckR > 0 && !(f.chkT > .06) && f.stam > 18 && f.rockT <= 0) { this.ckR = 0; /* 든 발이 거의 내려온 뒤에 찬다 */ const w = CHK_RET.filter(q => dist < REACH[q[0]] + .12); if (w.length) { this.plan = pick(w).slice(); this.planT = .5; this.holdRT = this.backT = 0; return; } } }
-    if (o.strike && o.strike.ph === 2 && dist < 1.45 && this.seen1('p' + o.strike.id) && chance(p.aggr * .12)) { this.plan = [pick(['cross', 'lhook', 'rkick'])]; this.planT = .4; return; }
+    if (o.strike && o.strike.ph === 2 && dist < 1.45 && this.seen1('p' + o.strike.id) && chance(p.aggr * .12 * (sty ? sty.ctr : 1))) { this.plan = [pick(sty ? sty.ret : ['cross', 'lhook', 'rkick'])]; this.planT = .4; return; }
     // 사거리 안에서는 가드를 자주 올려 둔다. 잽처럼 빠른 공격은 보고 막을 수 없어서 미리 올린 가드로 막아야 한다
-    if (dist < 1.4 && !(this.holdRT > 0) && chance(dt * p.block * 2.4)) this.holdRT = rnd(.5, 1.1);
+    if (dist < 1.4 && !(this.holdRT > 0) && chance(dt * pb * 2.4)) this.holdRT = rnd(.5, 1.1);
     // 앞다리가 로우킥으로 많이 상하면 스탠스를 바꿔 다친 다리를 뒤로 뺀다(실제 경기에서 흔한 대응). 한 번 바꾸면 다시 돌아가지 않는다
     if (!this.swSt && f.legHurt() > .45 && !f.strike && chance(dt * .5)) { this.swSt = 1; this.press('RS'); }
     // 상대가 휘청이면 몰아쳐 끝내러 간다
@@ -143,7 +151,7 @@ class AI {
     if (this.decT <= 0 && dist < 1.7 && f.stam > 18) {
       // 실제 경기처럼 거리 재기·페인트 시간을 둔다(예전엔 초당 1회 넘게 쳐서 라운드당 유효타가 너무 많았다)
       // 4~10초면 CPU끼리 둘이 합쳐 분당 14번쯤밖에 안 쳐서 밋밋했다(사용자: '박진감 넘치게'). 2.8~7초로 줄인다
-      this.decT = rnd(2.8, 7) / p.aggr * (1.25 - .25 * f.stamF) * (kb ? RG_D : 1);
+      this.decT = rnd(2.8, 7) / p.aggr * (1.25 - .25 * f.stamF) * (kb ? RG_D * sty.dec : 1);
       const shootW = this.style === 'grappler' ? 2.5 : this.style === 'striker' ? .5 : 1;
       // 라운드 초반 10초는 거리를 재느라 태클을 거의 안 한다
       const feel = (f.g.cfg.rtime - f.g.timer) < 10 ? .15 : 1;
@@ -158,11 +166,11 @@ class AI {
       // 몸통 공략: 7번에 1번꼴로(상대 몸통이 다쳤으면 더 자주) 바디 훅·바디 크로스를 섞는다. 전에는 몸통 펀치가 바디 잽 하나뿐이었다
       //   b로 시작하는 이름은 같은 버튼에 오른스틱 아래를 더한 것(목표만 몸통으로 바뀐다). 레벨을 바꿔 바디로 들어갔다가 머리로 올리는 콤보도 쓴다
       if (chance(.14 + .3 * clamp((70 - o.hp.body) / 50, 0, 1))) c = pick([['blhook'], ['jab', 'blhook'], ['jab', 'bcross'], ['bjab', 'lhook'], ['cross', 'blhook', 'lhook'], ['brhook', 'lhook'], ['jab', 'cross', 'blhook']]);
-      // 킥복싱: 특수기 28%, 킥으로 끝내는 콤보 32%를 한 번에 나눠 고른다(따로 굴리면 뒤의 선택이 앞의 킥 콤보를 덮어써 킥이 17%만 남았다).
+      // 킥복싱: 스타일의 주 콤보와 특수기를 mix 비율로 한 번에 나눠 고른다(따로 굴리면 뒤의 선택이 앞의 킥 콤보를 덮어써 킥이 17%만 남았다).
       //   킥 콤보를 자를 때는 킥을 남기고, 다친 다리로 차는 콤보면 펀치로 바꾼다
       if (f.g.cfg.kb) { const r = rnd(0, 1);
-        if (r < .28) c = pick(SP_COMBOS);
-        else if (r < .6) { c = pick(KB_COMBOS); if (!chance(p.combo)) c = c.slice(-1); if (c.some(bad)) c = pick([['jab', 'cross'], ['jab'], ['cross', 'lhook']]); } }
+        if (r < sty.mix[1]) c = pick(sty.sp);
+        else if (r < sty.mix[0] + sty.mix[1]) { c = pick(sty.main); if (!chance(p.combo)) c = c.slice(-1); if (c.some(bad)) c = pick([['jab', 'cross'], ['jab'], ['cross', 'lhook']]); } }
       // MMA도 특수기를 섞는다. 빗나가면 태클에 걸리기 쉬워 킥복싱(28%)보다 드물게, 그래플러는 더 드물게 쓴다
       else if (chance(this.style === 'grappler' ? .08 : .16)) { c = pick(SP_COMBOS); if (c.some(bad)) c = pick([['jab', 'ovh'], ['sman'], ['sbf']]); }
       this.plan = c.slice(); this.planT = kb ? RG_P : .7;
