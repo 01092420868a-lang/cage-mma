@@ -1,5 +1,5 @@
 const _hkA = new QT(), _hkB = new QT(), _hkC = new QT(), _hkD = new QT();
-const MVF = .2, MVO = .3, MVA = .045, MVH = .04, MVB = .9, MVP = .93, MVU = .005, MVD = .022, TDA = 300, KFF = [1.8, .75, .5], GRW = .8, XKD = .3, KFK = [1.5, .82, .3], KFR = [1.8, .78, .2], KFH = [1.8, .78, 0], KFL = [1.8, .88, .5], KTA = .35, LKF = 18, DKH = .085, DKQ = .15, HFE = .85, KTW = 2.5, PGC = .04, PVL = .035, PVB = .12, _pvb = new V3(); // 이동 중 통통 튀기: 걸음 늘림, 두 발이 함께 뜨는 비율 상한, 앞질러 딛기 줄임(s), 함께 딛는 시간(s), 세기, 앞발이 떠날 때의 위상, 올라가는·눌리는 높이(m)
+const MVF = .2, MVO = .3, MVA = .045, MVH = .04, MVB = .9, MVP = .93, MVU = .005, MVD = .022, TDA = 300, KFF = [1.8, .75, .5], GRW = .8, XKD = .3, KFK = [1.5, .82, .3], KFR = [1.8, .78, .2], KFH = [1.8, .78, 0], KFL = [1.8, .88, .5], KTA = .35, LKF = 18, BWS = .75, DKH = .085, DKQ = .15, HFE = .85, KTW = 2.5, PGC = .04, PVL = .035, PVB = .12, _pvb = new V3(); // 이동 중 통통 튀기: 걸음 늘림, 두 발이 함께 뜨는 비율 상한, 앞질러 딛기 줄임(s), 함께 딛는 시간(s), 세기, 앞발이 떠날 때의 위상, 올라가는·눌리는 높이(m)
 'use strict';
 // 3차 베지어를 길이 비율 f만큼 간 곳의 매개변수. 매개변수를 그대로 쓰면 조절점 간격에 따라 발이 빨라졌다 느려졌다 한다
 const _baL = new Float64Array(17), _baP = new V3(), _baQ = new V3();
@@ -1836,11 +1836,12 @@ class Fighter {
     // 두 발로 딛고 있을 때는 기본 자세가 이미 두 발 사이에 무게중심이 오게 짜여 있어 손대지 않는다.
     // 걸음 중이면 발을 든 정도(sin)만큼만 디딤발(다른 발)로 체중을 옮겨, 발을 들고 내리는 순간 골반이 튀지 않게 한다. 두 발이 잠깐 겹쳐 떠도 이어지게 발마다 따로 더한다
     // 움직이는 방향으로는 옮기지 않는다(초속 0.6m부터 전부 뺀다): 뒤에 남은 디딤발로 당겼다 놓아, 고르게 걷는데도 골반 속도가 40~70%씩 출렁였다
+    // 가는 방향의 수직으로도 빠른 스텝에서는 25%만 옮긴다(BWS): 걸음이 1초에 5~6번이면 몸이 걸음마다 디딤발 위로 갈 시간이 없는데, 옆으로 돌 때 상체 전체가 상대 쪽으로 12~16cm씩, 앞뒤로 갈 때 좌우로 8cm씩 흔들렸다
     let mx = 0, mz = 0;
     for (let i = 0; i < 2; i++) { const sw = this.ft[i], F = this.ft[1 - i]; if (sw.t >= 1) continue; const w = .3 * Math.sin(Math.PI * clamp(sw.t, 0, 1)) * clamp(Math.hypot(sw.b.x - sw.a.x, sw.b.z - sw.a.z) / .3, .15, 1); /* 몇 cm짜리 자리 고치기에서는 체중을 거의 옮기지 않는다 */ mx += (F.p.x - cx) * w; mz += (F.p.z - cz) * w; }
     if (!mx && !mz) return;
     const vx = this.vel.x, vz = this.vel.z, v2 = vx * vx + vz * vz;
-    if (v2 > 1e-4) { const a = (mx * vx + mz * vz) / v2 * clamp(Math.sqrt(v2) / .6, 0, 1); mx -= vx * a; mz -= vz * a; }
+    if (v2 > 1e-4) { const a = (mx * vx + mz * vz) / v2 * clamp(Math.sqrt(v2) / .6, 0, 1); mx -= vx * a; mz -= vz * a; const q = 1 - BWS * clamp((Math.sqrt(v2) - .6) / .8, 0, 1); mx *= q; mz *= q; }
     P.pel.x += mx; P.pel.z += mz;
   }
   strikePose(P, duck) {
