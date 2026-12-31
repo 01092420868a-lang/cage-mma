@@ -247,6 +247,23 @@ class Game {
     const [a, b] = this.F, d = Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z), v = 1.2 * clamp((2.3 - d) / .5, 0, 1) * clamp((this.phaseT - .3) / .3, 0, 1);
     for (const f of this.F) if (f.state === 'idle' && !f.jb) this.backOff(f, f.opp.pos.x, f.opp.pos.z, v);
   }
+  // 라운드 사이: 1초 뒤 돌아서서 자기 코너로 걸어가고(레드 -, 블루 +), 닿으면 링 가운데를 보고 돌아선다. 전에는 6초 동안 마주 보고 서 있었다
+  corners() {
+    if (this.round >= this.cfg.rounds || this.cfg.mode === 'attract' || this.phaseT < 1) return false;
+    for (const f of this.F) {
+      if (f.state !== 'idle' || f.jb) continue;
+      if (!f.gsr) { f.gsr = 1; if (f.gsb) { f.gsF = gstBlend(null, f.gsb, 1); f.gsT = 0; } }
+      const s = f.idx ? 1 : -1, r = ARENA_A - .85, o = f.opp; let dx = (this.cfg.kb ? s * r : 0) - f.pos.x, dz = s * r - f.pos.z;
+      const d = Math.hypot(dx, dz); dx /= d || 1; dz /= d || 1;
+      if (f.cnA || d < .25) { f.cnA = 1; f.cnY = Math.atan2(-f.pos.x, -f.pos.z); continue; }
+      // 상대가 길을 막고 있으면 옆으로 비켜 지나간다
+      const ox = o.pos.x - f.pos.x, oz = o.pos.z - f.pos.z, ah = ox * dx + oz * dz, sd = ox * dz - oz * dx, w = ah > 0 && ah < 2.2 ? clamp((1.2 - Math.abs(sd)) / .5, 0, 1) : 0;
+      if (w > 0) { const k = (sd > 0 ? -.9 : .9) * w, x = dx + dz * k, z = dz - dx * k, l = Math.hypot(x, z) || 1; dx = x / l; dz = z / l; }
+      f.cnY = Math.atan2(dx, dz); const v = clamp(d / Math.max(.5, 4.9 - this.phaseT), 1.35, 1.75) * clamp(d / .5, .25, 1) * sstep(clamp((1.3 - Math.abs(wrapA(f.cnY - f.yaw))) / .9, 0, 1)); // 거의 돌아선 뒤에 걷기 시작한다. 코너가 멀면 조금 빨리 걷는다
+      f.bkV = [Math.sin(f.yaw) * v, Math.cos(f.yaw) * v];
+    }
+    return true;
+  }
   winTick() {
     const w = this.result && this.result.w; if (!w || w.state !== 'idle' || w.jb) return;
     const l = w.opp, t = this.phaseT;
@@ -533,7 +550,7 @@ class Game {
     else if (this.phase === 'fight' && this.kbc) this.kbTick(dt);
     else if (this.phase === 'fight' && this.cfg.train) Train.tick(this, dt);
     else if (this.phase === 'fight') { const t0 = this.timer; this.timer -= dt; if (t0 > 10 && this.timer <= 10 && this.cfg.rtime > 20 && this.cfg.mode !== 'attract') SFX.clap(); if (this.timer <= 0) { this.timer = 0; this.endRound(); } }
-    else if (this.phase === 'roundEnd') { Corner.tick(this); this.apart(); }
+    else if (this.phase === 'roundEnd') { Corner.tick(this); this.corners() || this.apart(); }
     if (this.phase === 'roundEnd' && this.phaseT > (this.round < this.cfg.rounds && this.cfg.mode !== 'attract' ? 6 : 3)) { if (this.round < this.cfg.rounds) this.nextRound(); else this.decide(); }
     if (this.phase === 'over' && this.phaseT > 4 && !this.menu.open && !Rep.on) {
       if (this.cfg.mode === 'attract') this.newMatch(this.cfg); else this.menu.show('result');

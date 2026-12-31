@@ -224,7 +224,8 @@ const Net = {
       out.J = B.J.map((v, j) => v + (v - A.J[j]) * el + (j % 3 === 0 ? vx : j % 3 === 2 ? vz : 0)); out.p = B.p && A.p ? [B.p[0] + (B.p[0] - A.p[0]) * eb, B.p[1] + (B.p[1] - A.p[1]) * eb] : B.p; return true;
     }
     const s1 = sb[k - 1], s2 = sb[k], s0 = sb[Math.max(0, k - 2)], s3 = sb[Math.min(sb.length - 1, k + 1)];
-    const P0 = s0.F[i], P1 = s1.F[i], P2 = s2.F[i], P3 = s3.F[i]; if (!P1 || !P2 || !P0 || !P3) return false;
+    let P0 = s0.F[i], P3 = s3.F[i]; const P1 = s1.F[i], P2 = s2.F[i], far = (a, b) => Math.hypot(a.J[0] - b.J[0], a.J[2] - b.J[2]) > 800; if (!P1 || !P2 || !P0 || !P3) return false;
+    if (far(P0, P1)) P0 = P1; if (far(P2, P3)) P3 = P2; if (far(P1, P2)) { out.J = P2.J; out.p = P2.p; return true; } // 새 라운드에서 자리를 옮긴 두 스냅샷 사이를 이으면 코너에서 가운데까지 몸이 날아갔다
     const h = s2.ht - s1.ht, u = clamp((rt - s1.ht) / Math.max(1e-3, h), 0, 1), u2 = u * u, u3 = u2 * u;
     const c1 = 2 * u3 - 3 * u2 + 1, c2 = u3 - 2 * u2 + u, c3 = -2 * u3 + 3 * u2, c4 = u3 - u2;
     const t02 = h / Math.max(1e-3, s2.ht - s0.ht), t13 = h / Math.max(1e-3, s3.ht - s1.ht);

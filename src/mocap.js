@@ -86,6 +86,8 @@ const GSTANCE = (() => {
   for (const k in POSE) if (S[k]) Object.assign(S[k], POSE[k]);
   // 제자리 흔들림: 복싱은 Boxing(가드한 채 머리·골반을 흔드는 클립), 기본·킥복싱은 Idle(제자리에서 무릎으로 반동을 주는 클립)
   S.std = Object.assign({}, S.base, POSE.std); S.boxing.ov = loop('Boxing').ov; S.base.ov = S.std.ov = S.kick.ov = loop('Idle').ov;
+  // 라운드 사이에 코너로 걸어갈 때(game.js corners): 몸은 정면, 두 발은 나란히. 값은 연속 사진을 보고 고른 추정이다
+  S.rest = Object.assign({}, S.std, { ph: 1, pitch: .06, py: 0, cy: 0, fLead: [.1, .03], fRear: [.1, -.03] });
   return S;
 })();
 // 지금 자세 값(o)을 목표 스탠스(T) 쪽으로 k(0~1)만큼 옮긴다. o가 비면 T를 복사한다
