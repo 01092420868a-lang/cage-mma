@@ -1864,7 +1864,8 @@ class Fighter {
     const c = clipSample(st.clip.k, clipX(st, st.t + .035), st.cmir, this.cpB || (this.cpB = mkClipPose())), u = st.t / st.st, r = clamp((st.t - strTe(st)) / strRc(st), 0, 1);
     const w0 = sstep(u / (st.clip.in || CLIN)), ro = sstep((r - CLOUT) / (1 - CLOUT)), w = st.cw = w0 * (1 - (st.d.limb === 'f' ? 1 - CWE : 1) * ro), wb = w * CLB * (st.clip.b ?? 1) * st.cn, qy = qYaw(yaw, _cl1), q = _cl2.copy(P.pq).multiply(P.sp).slerp(_cl3.copy(qy).multiply(c.cq), wb);
     P.pq.slerp(_cl3.copy(qy).multiply(c.pq), wb * (st.clip.p ?? 1)); P.sp.copy(P.pq).invert().multiply(q);
-    st.cwa = w0 * (1 - (st.d.limb === 'f' ? 1 - CWA : 1) * ro);
+    // 팔만 늦게 들어오는 클립(ia): 뒷발 팁킥은 뒷손이 0.08초 만에 가드에서 엉덩이 뒤까지 50cm를 갔다
+    st.cwa = (st.clip.ia ? sstep(u / st.clip.ia) : w0) * (1 - (st.d.limb === 'f' ? 1 - CWA : 1) * ro);
     const y0 = P.pel.y + drop;
     if (st.d.limb === 'h') P.pel.y += wb * (drop + c.y - (st.cy0 ?? (st.cy0 = clipSample(st.clip.k, st.clip.f[0], st.cmir, mkClipPose()).y)));
     else P.pel.y += wb * (Math.min(c.y, st.clip.air ? 9 : 1.02) + (st.clip.air ? 0 : KUC * Math.min(1, st.kr)) - P.pel.y);
@@ -2586,8 +2587,8 @@ class Fighter {
             if (dl > mx) { jb.lag = Math.max(jb.lag, dl - mx); _fc2.sub(dv.multiplyScalar(1 - mx / dl)); } }
           // 섞는 동안 손이 자기 어깨 바로 앞을 지나가면(백에서 일어설 때 3cm) 다 접힌 팔의 팔꿈치가 한 프레임에 뒤집혔다(가속 0.36).
           // 어깨 0.3m 안에서는 손을 아래팔 방향(섞인 팔꿈치→손, 매끄럽게 움직인다)으로 부드럽게 밀어낸다
-          { const q = Math.max(0, 1 - _fc2.distanceTo(Jn[SH_IDX[i]]) / .3); if (q > 0) { const d = _fc3.subVectors(_fc2, Jn[EL_IDX[i]]); if (d.lengthSq() > 1e-6) _fc2.addScaledVector(d.normalize(), .3 * q * q * (jb.kd ? sstep(jb.t / .3) : 1)); } } // 다운에서 일어설 때는 서서히: 접힌 채 누워 있던 팔이 첫 프레임에 밀려 팔꿈치가 0.11m 튀었다
-          twoBone(Jn[SH_IDX[i]], _fc2, DIM.up, DIM.fo, _fv, Jn[EL_IDX[i]], Jn[HA_IDX[i]], null, 0, 0, jb.kd ? .001 + .049 * sstep(jb.t / .3) : .05); // 부드러운 펴짐: 다 펴진 팔(0.626m)이 한 프레임에 0.556m로 굽으며 팔꿈치가 0.14m 튀어나왔다(테이크다운 거는 쪽)
+          { const q = Math.max(0, 1 - _fc2.distanceTo(Jn[SH_IDX[i]]) / .3); if (q > 0) { const d = _fc3.subVectors(_fc2, Jn[EL_IDX[i]]); if (d.lengthSq() > 1e-6) _fc2.addScaledVector(d.normalize(), .3 * q * q * (jb.rise ? sstep(jb.t / .3) : 1)); } } // 일어설 때는 서서히: 접힌 채 누워 있던 팔이 첫 프레임에 밀려 팔꿈치가 튀었다(다운 0.11m, 그라운드에서 일어날 때 0.1~0.2m)
+          twoBone(Jn[SH_IDX[i]], _fc2, DIM.up, DIM.fo, _fv, Jn[EL_IDX[i]], Jn[HA_IDX[i]], null, 0, 0, jb.rise ? .001 + .049 * sstep(jb.t / .3) : .05); // 부드러운 펴짐: 다 펴진 팔(0.626m)이 한 프레임에 0.556m로 굽으며 팔꿈치가 0.14m 튀어나왔다(테이크다운 거는 쪽)
         } };
         refit();
         // 되돌린 위치를 목표·폴로 한 번 더 맞춰 뼈 길이를 지킨다(u=1이면 보정 전 자세 그대로가 된다)
