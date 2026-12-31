@@ -1155,7 +1155,9 @@ class Fighter {
       } else O[ft].lerpVectors(F[ft], M, p1);
       if (!lead) O[ft].lerp(S[ft], p); O[ft].y += Math.sin(PI * p1) ** 2 * Math.min(.1, .02 + .1 * D) + Math.sin(PI * p) ** 2 * Math.min(.06, .15 * D2);
       // 엎드리거나 다리를 접고 쓰러졌으면 발이 엉덩이 바로 옆을 지나가 무릎이 반대편으로 뒤집혔다: 엉덩이 0.42m 안에서는 바깥·앞으로 부드럽게 밀어 돌아 나오게 한다
-      if (!jb.kd || p > 0 && !lead) { const e = 1 - sstep(clamp((u - .7) / .3, 0, 1)), g = sstep(u / .12), q = Math.max(0, 1 - O[ft].distanceTo(O[h]) / .42) * e * g; if (q > 0) { const kx = sstep(clamp((_rs[7].subVectors(O[ft], O[h]).dot(lf) * sd + .1) / .2, 0, 1)); /* 다리가 꼬여 반대쪽에 있으면 앞으로 */ O[ft].addScaledVector(lf, sd * .42 * q * kx).addScaledVector(fw, (.5 - .3 * kx) * q); } }
+      if (!jb.kd || p > 0 && !lead) { const e = 1 - sstep(clamp((u - .7) / .3, 0, 1)), g = sstep(u / .12), q = Math.max(0, 1 - O[ft].distanceTo(O[h]) / .42) * e * g; const t = _rs[8].set(0, 0, 0); if (q > 0) { const kx = sstep(clamp((_rs[7].subVectors(O[ft], O[h]).dot(lf) * sd + .1) / .2, 0, 1)); /* 다리가 꼬여 반대쪽에 있으면 앞으로 */ t.addScaledVector(lf, sd * .42 * q * kx).addScaledVector(fw, (.5 - .3 * kx) * q); }
+        // 그라운드가 풀려 빨리 설 때는 미는 양을 0.05초쯤 늦춰 따라가게 한다: 발이 엉덩이 옆을 빨리 지나가면 미는 양이 한두 프레임에 바뀌어 발이 13cm 튀었다
+        if (jb.kd) O[ft].add(t); else { const V = (R.fo || (R.fo = [new V3(), new V3()]))[i]; V.lerp(t, kexp(20, dt)); O[ft].addScaledVector(V, 1 - sstep(clamp((u - .8) / .2, 0, 1))); } }
       O[to].subVectors(F[to], F[ft]).lerp(_rs[7].subVectors(S[to], S[ft]), p).add(O[ft]);
       O[kn].subVectors(F[kn], F[h]).lerp(kz ? _rs[7].copy(fw).multiplyScalar(.3).addScaledVector(lf, sd * .25).setY(.2 - O[h].y) : _rs[7].copy(fw).multiplyScalar(.3).addScaledVector(lf, sd * .16).setY(.26), sstep(u / (jb.kd ? .4 : .3))).lerp(_rs[7].subVectors(S[kn], S[h]), sstep((u - .35) / .65)).add(O[h]);
       if (jb.kn) { // 무릎 방향도 팔꿈치처럼 엉덩이-발 축 둘레의 각도를 스프링으로 돌린다: 곧장 섞으면 엎드려 쓰러졌다 일어날 때 무릎이 한 프레임에 70mm 튀었다
@@ -1171,7 +1173,7 @@ class Fighter {
     }
     // 손: 어깨 기준으로 섞되, 짚는 손은 엉덩이 옆 뒤 매트에 붙였다가(u .12~.62) 밀고 일어나며 뗀다. 다른 손은 앞 무릎 위로 가드
     for (let i = 0; i < 2; i++) {
-      const ha = HA_IDX[i], el = EL_IDX[i], sh = SH_IDX[i], sd = i ? -1 : 1, me = i === R.side, m = me ? sstep((u - .02) / .36) * (1 - sstep((u - .46) / .3)) : 0;
+      const ha = HA_IDX[i], el = EL_IDX[i], sh = SH_IDX[i], sd = i ? -1 : 1, me = i === R.side, m = me ? sstep((u - .02) / .36) * (1 - sstep((u - (jb.kd ? .46 : .3)) / (jb.kd ? .3 : .6))) : 0; /* 그라운드가 풀려 빨리 설 때는 짚은 손을 더 천천히 뗀다 */
       // 팔은 가슴 틀 안에서 섞는다(누운 몸통이 돌아 있어, 선 방향을 기준으로 잡으면 팔꿈치가 몸 안쪽으로 뒤집혔다)
       //   손은 어깨에서 본 방향(구면)과 거리로 나눠 섞는다: 위치로 섞으면 등 뒤에 깔린 손이 어깨를 뚫고 지나가며 팔꿈치가 뒤집혔다
       const c = off(F, ha, sh, R.q0c, _rs[2]);
@@ -1436,7 +1438,7 @@ class Fighter {
     { const w = !st ? 0 : kick ? Math.min(1, st.kr) : chn ? st.kp : Math.min(1, st.e / .8); this.gsk = (this.gsk || 0) + (clamp(w, 0, 1) - (this.gsk || 0)) * (1 - Math.exp(-dtg / .03)); }
     const gpt = lerp(gv('pitch'), GSTANCE.base.pitch, this.gsk);
     // 코너에서 쉬기: 가운데를 보고 돌아선 뒤 0.9초에 걸쳐 두 팔을 맨 위 로프에 걸치고(MMA는 허리에 손) 뒤로 조금 기대 크게 숨을 쉰다
-    this.cnR = this.cnA && S === 'idle' ? clamp((this.cnR || 0) + (Math.abs(wrapA(this.cnY - yaw)) < .3 ? dtg / .9 : 0), 0, 1) : 0; if (this.cnR > 0 && this.cnR < 1) this.gsStep = 1; /* 어깨너비로 고쳐 딛는다 */ const crw = sstep(this.cnR);
+    this.cnR = this.cnA && S === 'idle' ? clamp((this.cnR || 0) + (Math.abs(wrapA(this.cnY - yaw)) < .3 ? dtg / .8 : 0), 0, 1) : 0; if (this.cnR > 0 && this.cnR < 1) this.gsStep = 1; /* 어깨너비로 고쳐 딛는다 */ const crw = sstep(this.cnR);
     // 휘청임: 불규칙하게 흔들리고, 무릎이 풀렸다 버텼다 하며, 턱이 떨어진다
     // 휘청임은 0.4초에 걸쳐 들어온다(rockS: 휘청이기 시작한 뒤 시간). 맞는 순간 바로 최대로 걸면 턱 떨굼(+0.22rad)과 앞으로 숙임이
     //   그 타격에 고개·상체가 뒤로 젖혀지는 반동을 첫 프레임부터 덮어 맞은 반대쪽으로 꺾였다가 바로 앞으로 고꾸라졌다
