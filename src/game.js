@@ -272,7 +272,12 @@ class Game {
       let dm = 9; for (const q of l.J) dm = Math.min(dm, Math.hypot(w.pos.x - q.x, w.pos.z - q.z));
       this.backOff(w, l.J[J.PEL].x, l.J[J.PEL].z, 1.3 * clamp((1.05 - dm) / .35, 0, 1) * clamp((t - .3) / .25, 0, 1));
     }
-    w.wnK = Math.min(1, (w.wnK || 0) + (t > 1.5 ? this.dt / 1.1 : 0));
+    if (l.state === 'idle' && t > 1) l.lsK = Math.min(1, (l.lsK || 0) + this.dt / 1.4); // 판정에서 진 선수는 고개를 떨군다
+    if (t <= 1.5) return;
+    // 이긴 선수: 두 팔을 들었다가(3.4초) 내리고, 좌우로 천천히 돌아서며 한 팔씩 들어 관중에게 답한다. 전에는 두 팔을 든 채 결과 화면 내내 굳어 있었다
+    w.wnK = Math.min(1, (w.wnK || 0) + this.dt / 1.1); const q = w.wnS = (w.wnS || 0) + this.dt, A = w.wnA || (w.wnA = [0, 0]), c = q - 5.6, n = Math.floor(c / 7), up = c > 0 && c - n * 7 < 3.2 ? n & 1 : -1;
+    for (let i = 0; i < 2; i++) A[i] = clamp(A[i] + (q < 3.4 || up === i ? 1 : -1) * this.dt / 1.1, 0, 1);
+    if (q > 3.4) { if (w.wnB == null) w.wnB = w.yaw; w.wnY = w.wnB + (Math.floor((q - 3.4) / 7) & 1 ? -.7 : .7); }
   }
   finish(w, method, detail, ftxt) {
     if (this.phase === 'over') return;

@@ -331,7 +331,7 @@ class Fighter {
     this.state = 'stand'; this.strike = null; this.buf = null; this.sh = null; this.gr = null; this.gs = null;
     this.stun = 0; this.rockT = 0; this.rockS = 9; this.stumT = 0; this.stumX = 0; this.stumZ = 0; this.block = false; this.cover = false;
     this.rtT = 9; this.ltT = 9; this.chkT = 0; this.chkD = .45; this.chkLi = 0; this.slipT = 9; this.gbG = 0; this.gbW = 9; this.gbT = 0; this.hrL = null; this.lgE = 0; this.gbK = 0; this.gbI = 0; this.pfT = 0; this.prevLm = 0; this.dashCd = 0; this.lockT = 0; this.sprawlLock = 0; this.sprw = false;
-    this.downT = 0; this.kdRound = 0; this.counterT = 0; this.rsT = 0; this.rsF = [false, false]; this.unans = 0; this.unansT = 0; this.subDefLock = 0; this.riseT = 0; this.pnT = 0; this.jb = null; this.tapAx = null; this.tapT = 0; this.tapLim = null;
+    this.downT = 0; this.kdRound = 0; this.counterT = 0; this.rsT = 0; this.rsF = [false, false]; this.unans = 0; this.unansT = 0; this.subDefLock = 0; this.riseT = 0; this.pnT = 0; this.jb = null; this.tapAx = null; this.tapT = 0; this.wnK = this.wnS = this.lsK = 0; this.wnA = this.wnY = this.wnB = null; this.tapLim = null;
     this.lndT = 9; this.lndW = this.lowS = 0; // 비워 두면 첫 킥을 디딜 때까지 lkw가 NaN이라 골반을 디딘 발에 맞춰 낮추지 못했다
     this.lean.x = this.lean.y = 0; for (const k in this.flk) this.flk[k] = 0; this.hrc = this.hr0 = this.hrV = null; this.hrw = 1;
     // 무릎·팔꿈치·발끝 방향 기억도 지운다: 새 라운드가 같은 자리에서 시작되면 지난 자세의 방향이 남아 무릎을 0.3m 비틀었다
@@ -404,6 +404,7 @@ class Fighter {
     let want = Math.atan2(dx, dz);
     let tr = this.strike ? 3 : 7.5; if (this.rockT > 0) tr *= .5; if (S !== 'stand' && S !== 'idle') tr = 1.2;
     if (S === 'idle' && this.g.phase === 'roundEnd' && this.cnY != null) { want = this.cnY; tr = Math.min(3.6, .6 + 5 * Math.abs(wrapA(want - this.yaw))); } // 코너로 돌아선다
+    if (this.wnY != null && S === 'idle' && this.g.phase === 'over') { want = this.wnY; tr = Math.min(1.1, .1 + 2 * Math.abs(wrapA(want - this.yaw))); } // 이긴 뒤 관중 쪽으로 천천히 돌아선다
     const sp = this.strike && this.strike.d.s360 ? this.strike : null;
     if (sp) {
       // 한 바퀴 돌기: 처음 방향(y0, 상대를 천천히 따라간다)에서 뒷손 쪽 어깨가 뒤로 가는 방향으로 돈다. 치는 순간 2π-0.75(손등이 상대 쪽으로 휘두르며 나감), 회수 끝에 2π.
@@ -1560,7 +1561,8 @@ class Fighter {
     const hkc = !chn && st && st.d.limb === 'h' && (st.d.path === 'hook' || st.d.path === 'upp') ? st : null, hkw = hkc ? sstep(Math.min(1, (hkc.e || 0) / .7)) : 0;
     // 백 스핀 킥: 고개가 몸보다 먼저 돌아 차는 쪽 어깨 너머로 상대를 찾고, 몸이 나머지 반 바퀴를 도는 동안 정면으로 돌아온다
     const bkh = this.bskHd(st);
-    const hq = qYaw(yaw + bkh + fk.hy + (hr ? hr[14] * .7 : 0), _fq3).multiply(qEul((S === 'stuffed' && this.sprw ? .75 : S === 'sprawl' ? .55 : 0) + .08 + .38 * sstep(this.gkb) * (1 - .6 * Math.min(1, duck)) + duck * .15 + fk.hp + (hr ? hr[13] * .7 : 0) + ra * .22 + .16 * chin, 0, lat * .2 + fk.hr - (hr ? hr[4] * .5 : 0) + rk * 1.6 + (chn ? chn.s : 0) * .12 * chin, _fq4));
+    if (this.lsK > 0 && (S !== 'idle' || this.g.phase !== 'over')) this.lsK = 0; const lsk = sstep(this.lsK || 0); // 진 선수 고개
+    const hq = qYaw(yaw + bkh + fk.hy + (hr ? hr[14] * .7 : 0), _fq3).multiply(qEul((S === 'stuffed' && this.sprw ? .75 : S === 'sprawl' ? .55 : 0) + .08 + .38 * sstep(this.gkb) * (1 - .6 * Math.min(1, duck)) + duck * .15 + fk.hp + (hr ? hr[13] * .7 : 0) + ra * .22 + .16 * chin + .5 * lsk, 0, lat * .2 + fk.hr - (hr ? hr[4] * .5 : 0) + rk * 1.6 + (chn ? chn.s : 0) * .12 * chin, _fq4));
     this.headSoft(P, st, cq, hq, dtg);
     this.kickHead(P, st, cq, hq);
     P.nk.copy(cq).invert().multiply(hq);
@@ -1604,9 +1606,9 @@ class Fighter {
           P.h[i].lerp(_f2.set(lx ? X * RING_APO : this.pos.x - X * .42, 1.47, lx ? this.pos.z - Z * .42 : Z * RING_APO), crw); P.ep[i].lerp(_f2.set(0, -1, 0), crw);
         } else { P.h[i].lerp(_f2.set(s * .2, -.36, .05).applyQuaternion(cq).add(che), crw); P.ep[i].lerp(_f2.set(s, -.1, -.45).applyQuaternion(cq), crw); }
       }
-      if (this.wnK > 0) { // 이긴 뒤 두 팔 들기(game.js winTick): 1.1초에 걸쳐 바깥으로 크게 돌아 올라가고, 든 채로 조금씩 흔든다
-        if (S !== 'idle' || this.g.phase !== 'over') this.wnK = 0;
-        else { const w = sstep(this.wnK), pu = .035 * Math.sin((this.g.phaseT - 1.5) * 7) * w; qYaw(yaw, _wq);
+      if (this.wnK > 0) { // 이긴 뒤 팔 들기(game.js winTick): 1.1초에 걸쳐 바깥으로 크게 돌아 올라가고, 든 채로 조금씩 흔든다
+        if (S !== 'idle' || this.g.phase !== 'over') { this.wnK = this.wnS = 0; this.wnA = this.wnY = this.wnB = null; }
+        else { const w = sstep(this.wnA ? this.wnA[i] : 0), pu = .035 * Math.sin(this.wnS * 7) * w; qYaw(yaw, _wq);
           P.h[i].lerp(_f2.set(s * (.36 + .25 * Math.sin(PI * w)), .6 + pu, .1).applyQuaternion(_wq).add(che), w); P.ep[i].lerp(_f2.set(s, -.3, .1).applyQuaternion(_wq), w); } }
       // 실제 오소독스 스탠스: 무릎은 발끝 방향을 따라간다(앞무릎은 거의 정면, 45° 돌린 뒷발의 무릎은 그 사이쯤). 뒤꿈치는 뒷발만 살짝 든다(앞꿈치로 딛기)
       // 뒤꿈치 높이는 스탠스를 바꿔도 튀지 않게 0.2초에 걸쳐 옮긴다
