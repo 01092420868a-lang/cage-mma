@@ -433,7 +433,8 @@ class Fighter {
       //   몸이 돈 만큼 디딤다리의 기억과 방향도 같이 돌린다. 발끝은 그대로 둔다(같이 돌리면 앞꿈치가 바닥을 더 쓸었다)
       { const i = this.stance > 0 ? 0 : 1; for (const v of [this.pose.kp[i], this.pv.kp[i], this.swm.sw[2 + i], this.swv && this.swv[i]]) if (v) v.applyAxisAngle(UPV, dy);
         // 백 스핀 킥으로 찬 다리도 거두는 동안 같이 돌린다: 몸은 프레임당 14°씩 도는데 무릎은 6°로 묶여, 무릎이 정면에서 100° 옆을 보는 채 딛고 0.15초 동안 휙 돌아왔다
-        if (sp.d.s360 === .5 && sp.ph === 2) { const k = sp.li, w = dy * sstep(clamp(sp.r / .1, 0, 1)); for (const v of [this.pose.kp[k], this.pv.kp[k], this.swm.sw[2 + k], this.swv && this.swv[k]]) if (v) v.applyAxisAngle(UPV, w); } }
+        // 준비·뻗기 동안에는 7할만 돌린다: 안 돌리면 무릎이 뒤처져 디딤 허벅지를 13cm까지 뚫고 뒤로 넘어갔고, 다 돌리면 무릎이 바깥으로 35cm 벌어졌다
+        if (sp.d.s360 === .5) { const k = sp.li, w = dy * (sp.ph === 2 ? lerp(.7, 1, sstep(clamp(sp.r / .1, 0, 1))) : .7); for (const v of [this.pose.kp[k], this.pv.kp[k], this.swm.sw[2 + k], this.swv && this.swv[k]]) if (v) v.applyAxisAngle(UPV, w); } }
       // 백 스핀 킥은 상대가 가까우면 돌면서 디딤발을 반 보 뒤로 옮겨 다리를 뻗을 자리를 만든다. 제자리에서 차면 엉덩이가 상대 0.55m 앞이라 무릎이 80~110° 굽은 채 맞았다
       if (sp.d.s360 === .5) {
         const dc = () => (pc[0] - o.pos.x) * sp.bsX + (pc[1] - o.pos.z) * sp.bsZ; // 회전축에서 상대까지(물러난 만큼 는다)
