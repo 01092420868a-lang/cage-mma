@@ -2106,7 +2106,9 @@ class Fighter {
         const el = clamp(Math.atan2(K.y, hz), -.9, .44), L = DIM.th * .97;
         K.set(K.x / hz * Math.cos(el), Math.sin(el), K.z / hz * Math.cos(el)).multiplyScalar(L).add(H);
         // 무릎이 상대 몸통·머리 속으로 들어가지 않게 무릎 목표를 표면에서 멈추고, 발은 그 무릎에서 다시 잡는다(전에는 몸통 축 1.5cm까지 들어갔다)
-        { const o = this.opp; if (o && o.state !== 'down' && o.state !== 'ko' && st.ph < 2) softContact(K, H, o.J, Math.min(1, st.kc)); }
+        //   미는 양은 프레임당 5cm까지만 바뀐다: 태클로 들어오다 맞은 상대가 무릎 밑으로 꺼지면 미는 방향이 한 프레임에 아래에서 위로 뒤집혀 무릎이 20cm 튀었다
+        { const o = this.opp, K0 = _fc.copy(K); if (o && o.state !== 'down' && o.state !== 'ko' && st.ph < 2) softContact(K, H, o.J, Math.min(1, st.kc));
+          const D = K.sub(K0), c = st.kcD || (st.kcD = new V3()), e = _fc2.subVectors(D, c), l = e.length(), q = .05 * (this.k60 || 1); if (l > q) D.copy(c).addScaledVector(e, q / l); c.copy(D); K.add(K0); }
         const F = _f3.copy(K).addScaledVector(fw, -.16); F.y -= .42; F.sub(K).setLength(DIM.sh * .98).add(K);
         const P1 = fl(px, pz, yaw, s * .12, .25, -.12, _fc), P2 = fl(px, pz, yaw, s * .08, .45, .1, _fc2);
         st.dir.subVectors(K, st.G).normalize();
