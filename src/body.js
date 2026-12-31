@@ -329,7 +329,7 @@ function springPose(P, V, T, w, wl, dt) {
 const _cq = new QT(), _hq = new QT();
 function keepHip(d, H, K, F) { const u = _hfd.subVectors(F, H).normalize(); d.subVectors(K, H); d.addScaledVector(u, -d.dot(u)); if (d.lengthSq() > 1e-6) d.normalize(); }
 function solvePose(P, Jo, M) {
-  const hf = M ? M.hf || (M.hf = [new V3(), new V3()]) : null;
+  const hf = M && !M.gr ? M.hf || (M.hf = [new V3(), new V3()]) : null; // 그라운드(gr)에서는 쓰지 않는다: 몸 안쪽으로 잘못 들어간 무릎이 그대로 굳었다(마운트 허벅지가 상대 몸통에 16cm)
   const sw = M ? M.sw : null, sk = M ? M.sk : null; _swk = M && M.k60 || 1;
   Jo[J.PEL].copy(P.pel);
   _cq.copy(P.pq).multiply(P.sp); _hq.copy(_cq).multiply(P.nk);

@@ -1105,7 +1105,10 @@ class Fighter {
     }
     const R = jb.r, q3 = frame(S, J.HIPL, J.HIPR, _rq[0]), q3c = frame(S, J.SHL, J.SHR, _rq[1]);
     // 회전의 3차 베지어(가운데 두 점은 웅크린 자세)
-    const cub = (a, k, b, o) => { const ak = _rq[2].copy(a).slerp(k, w), kb = _rq[3].copy(k).slerp(b, w); o.copy(ak).slerp(k, w); kb.copy(_rq[4].copy(k).slerp(kb, w)); return o.slerp(kb, w); };
+    const cub = (a, k, b, o) => { const ak = _rq[2].copy(a).slerp(k, w), kb = _rq[3].copy(k).slerp(b, w); o.copy(ak).slerp(k, w); kb.copy(_rq[4].copy(k).slerp(kb, w));
+      // 마지막 섞기는 도는 쪽을 처음 것(a→k)으로 묶는다: 매 프레임 짧은 쪽을 다시 고르면 크게 돌아 일어날 때 중간에 반대로 뒤집혀 골반이 한 프레임에 7cm 옮겨 갔다
+      const sg = a.dot(k) < 0 ? -1 : 1, co = clamp(o.dot(kb) * sg, -1, 1), th = Math.acos(co), sn = Math.sin(th); if (sn < 1e-3) return o.slerp(kb, w);
+      const wa = Math.sin((1 - w) * th) / sn, wb = sg * Math.sin(w * th) / sn; return o.set(o.x * wa + kb.x * wb, o.y * wa + kb.y * wb, o.z * wa + kb.z * wb, o.w * wa + kb.w * wb).normalize(); };
     const Q = cub(R.q0, R.qk, q3, _rq[5]), Qc = cub(R.c0, R.ck, _rq[8].copy(q3).invert().multiply(q3c), _rq[6]).premultiply(Q); // 가슴은 골반 기준으로 섞는다: 따로 섞으면 반 바퀴 가까이 돌 때 둘이 반대로 돌아 어깨선이 등뼈에서 25°까지 꺾였다
     const off = (A, j, o, qa, out) => out.subVectors(A[j], A[o]).applyQuaternion(_rq[7].copy(qa).invert()); // 틀 안에서 본 위치
     const L = (j, o, qa, qb, out) => { off(F, j, o, qa, out); return out.lerp(off(S, j, o, qb, _rs[5]), w); };
@@ -1128,7 +1131,9 @@ class Fighter {
       //   뒤에 있던 발은 바깥쪽으로 돌고, 엉덩이 0.42m 안에서는 바깥으로 부드럽게 민다
       //   그라운드가 풀려 0.5초 만에 설 때는 돌아갈 시간이 모자라(초속 5m 한계에 걸려 발이 160mm 튐) 곧장 옮긴다
       if (jb.kd) {
-        const A = _rs[7].subVectors(F[ft], F[h]), ax = A.dot(fw), ay = A.dot(lf) * sd, B = _rs[8].subVectors(M, O[h]), bx = B.dot(fw), by = B.dot(lf) * sd, a1 = Math.atan2(by, bx); let a0 = Math.atan2(ay, ax); if (a0 < -2.2) a0 += TAU;
+        const A = _rs[7].subVectors(F[ft], F[h]), ax = A.dot(fw), ay = A.dot(lf) * sd, B = _rs[8].subVectors(M, O[h]), bx = B.dot(fw), by = B.dot(lf) * sd; let a0 = Math.atan2(ay, ax), a1 = Math.atan2(by, bx); if (a0 < -2.2) a0 += TAU;
+        // 디딜 자리가 엉덩이 바로 뒤를 가로지르면 목표 각도가 ±180°에서 한 바퀴 넘어가 발이 한 프레임에 10cm 넘게 되돌아왔다: 지난 프레임 각도에서 이어 간다
+        { const A1 = R.a1 || (R.a1 = [null, null]); if (A1[i] == null) { if (a1 < -2.2) a1 += TAU; } else a1 -= TAU * Math.round((a1 - A1[i]) / TAU); A1[i] = a1; }
         const an = lerp(a0, a1, p1), r0 = lerp(Math.hypot(ax, ay), Math.hypot(bx, by), p1), y = lerp(F[ft].y, M.y, p1), rr = r0 + 0.5 * Math.max(0, 1 - Math.hypot(r0, y - O[h].y) / .42) * sstep(u / .12);
         O[ft].copy(O[h]).addScaledVector(fw, rr * Math.cos(an)).addScaledVector(lf, sd * rr * Math.sin(an)).setY(y);
       } else O[ft].lerpVectors(F[ft], M, p1);
@@ -1321,7 +1326,8 @@ class Fighter {
       f.a.copy(f.p);
       // 태클·스터프·스프롤처럼 발을 자세로 직접 놓는 상태에서는 디딤점 기록(p)이 갱신되지 않는다. 그 사이 몸이 멀리 가면
       // 서기로 돌아와 첫 걸음을 2m 넘게 떨어진 옛 자리에서 시작해 발이 한 프레임에 0.5m 튀었다: 실제 발과 15cm 넘게 다르면 실제 발에서 출발한다
-      { const Fj = this.J[FT_IDX[worst]]; if (_f3.set(Fj.x - f.p.x, 0, Fj.z - f.p.z).lengthSq() > .0225) f.a.set(Fj.x, Math.max(.07, Math.min(Fj.y, .3)), Fj.z); } foot(ahead, lx, lz, f.b); // 딛고 있는 동안의 가운데에서 몸이 제자리를 지나게 앞질러 딛는다
+      // 다운에서 일어나는 동안은 빼고: 보이는 발은 아직 누운 다리라, 거기서 출발하면 무릎 꿇는 자세의 기준인 앞발 자리가 한 프레임에 20cm 넘게 옮겨 가 골반이 7cm 튀었다
+      if (!(this.jb && this.jb.kd)) { const Fj = this.J[FT_IDX[worst]]; if (_f3.set(Fj.x - f.p.x, 0, Fj.z - f.p.z).lengthSq() > .0225) f.a.set(Fj.x, Math.max(.07, Math.min(Fj.y, .3)), Fj.z); } foot(ahead, lx, lz, f.b); // 딛고 있는 동안의 가운데에서 몸이 제자리를 지나게 앞질러 딛는다
       // 내딛는 발이 다른 발 옆을 넘어가 엇갈리지 않게 한다: 몸 좌우 방향으로 원래 자리 쪽에 다른 발보다 10cm 넘게 남긴다
       //   (옆으로 빨리 돌 때 앞질러 보는 거리(속도×0.2초)가 스탠스 폭보다 커서 뒤쪽 발이 다른 발 너머에 내려앉았다)
       this.uncross(worst, lx, f.b);
@@ -2454,7 +2460,7 @@ class Fighter {
         if (m.w > 0 && this.state === 'stand') { const td = this.pose.td[m.i], y = Math.atan2(td.x, td.z); if (m.a != null) this.swm.sw[2 + m.i].applyAxisAngle(UPV, Math.atan2(Math.sin(y - m.a), Math.cos(y - m.a)) * m.w); m.a = y; } else m.a = null; }
       // 도는 기술의 뒷다리도 같다: 몸째 도는 동안 무릎이 목표보다 60° 가까이 뒤처져 발이 안으로 35~39° 꺾인 채 끌려왔다. 앞다리는 지금도 발과 맞아 그대로 둔다(같이 돌리면 오히려 앞서 나갔다)
       { const st = this.strike; if (st && st.d.s360 && this.state === 'stand') { const n = this.stance > 0 ? 1 : 0, td = this.pose.td[n], y = Math.atan2(td.x, td.z); if (this.sfr != null) this.swm.sw[2 + n].applyAxisAngle(UPV, Math.atan2(Math.sin(y - this.sfr), Math.cos(y - this.sfr)) * (st.d.limb === 'h' ? 1 : .4)); this.sfr = y; } else this.sfr = null; }
-      solvePose(this.pose, this.J, this.swm);
+      this.swm.gr = this.state === 'grapple'; if (this.swm.gr) this.swm.hf = null; solvePose(this.pose, this.J, this.swm);
       if (fp) for (let i = 0; i < 2; i++) this.pose.f[i].copy(fp[i]);
       if (kpk) this.kneePlantPost(kpk, dt);
       if (this.state === 'grapple') this.grappleHitSnap();
