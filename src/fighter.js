@@ -1073,7 +1073,7 @@ class Fighter {
     const dur = this.g.cfg.kb ? 1.7 : 1.2; // 킥복싱은 카운트 안에서 천천히, MMA는 추격당하기 전에 빨리
     this.jb = { from, t: 0, dur, rise: true, kd: true }; /* kd: 다운에서 천천히 일어서기(그라운드가 풀려 0.5초 만에 서는 것과 구분) */ this.lockT = dur; this.rockT = dur + .8;
     // 킥복싱: 한쪽 무릎을 꿇은 채 8을 셀 때까지 쉬었다가 일어난다(a 무릎 꿇기까지, h 쉬는 시간, c 서기까지)
-    const c = this.g.kbc; if (this.g.cfg.kb && c && c.f === this) { const kr = this.krag && this.rag === this.krag && !this.krag.leg, kn = this.jb.kn = { a: kr ? .9 : 1.2, c: .85, P: kr ? new Pose().copy(this.krag.P) : null }; kn.h = Math.max(.15, 3.85 - c.t - kn.a); this.jb.dur = this.lockT = kn.a + kn.h + kn.c; this.rockT = this.lockT + .8; }
+    const c = this.g.kbc; if (this.g.cfg.kb && c && c.f === this) { const kr = this.krag && this.rag === this.krag && !this.krag.leg, kn = this.jb.kn = { a: kr ? .9 : 1.4, c: .85, P: kr ? new Pose().copy(this.krag.P) : null }; kn.h = Math.max(.15, 3.85 - c.t - kn.a); this.jb.dur = this.lockT = kn.a + kn.h + kn.c; this.rockT = this.lockT + .8; }
   }
   // 한쪽 무릎 꿇은 자세: 앞발은 설 자리에 딛고 뒤 무릎을 매트에 댄다. 앞 팔뚝은 무릎에 얹고 고개를 든다
   oneKnee(K, t) {
@@ -1100,7 +1100,7 @@ class Fighter {
     if (!jb.r) { // 첫 프레임에 누운 쪽 틀과 웅크린 자세의 회전을 정해 둔다. 짚는 손은 누운 몸이 기운 쪽(더 낮은 어깨)
       const q0 = frame(F, J.HIPL, J.HIPR, new QT()), q0c = frame(F, J.SHL, J.SHR, new QT()), side = F[J.SHL].y < F[J.SHR].y ? 0 : 1, sg = side ? -1 : 1;
       const base = new QT().setFromAxisAngle(UPV, this.yaw), qk = base.clone().multiply(new QT().setFromEuler(new THREE.Euler(.45, sg * .35, -sg * .22, 'YXZ'))), qkc = base.clone().multiply(new QT().setFromEuler(new THREE.Euler(.62, sg * .5, -sg * .3, 'YXZ')));
-      jb.r = { q0, q0c, qk, c0: q0.clone().invert().multiply(q0c), ck: qk.clone().invert().multiply(qkc), side, sg, first: this.stance > 0 ? 0 : 1, ep: [0, 1].map(() => ({ p: new V3(), v: 0 })) };
+      jb.r = { q0, q0c, qk, c0: q0.clone().invert().multiply(q0c), ck: qk.clone().invert().multiply(qkc), side, sg, first: this.stance > 0 ? 0 : 1, ep: [0, 1].map(() => ({ p: new V3(), v: 0 })), kp: [0, 1].map(() => ({ p: new V3(), v: 0 })) };
     }
     const R = jb.r, q3 = frame(S, J.HIPL, J.HIPR, _rq[0]), q3c = frame(S, J.SHL, J.SHR, _rq[1]);
     // 회전의 3차 베지어(가운데 두 점은 웅크린 자세)
@@ -1110,7 +1110,7 @@ class Fighter {
     const L = (j, o, qa, qb, out) => { off(F, j, o, qa, out); return out.lerp(off(S, j, o, qb, _rs[5]), w); };
     const O = _RJ, P3 = _rs[6].copy(S[J.PEL]);
     // 골반: 누운 곳 → 발 뒤 0.34m·높이 0.42m → 선 자리
-    O[J.PEL].copy(F[J.PEL]).multiplyScalar(B0).addScaledVector(_rs[7].copy(P3).addScaledVector(fw, -.34).setY(.42), Bk).addScaledVector(P3, B3);
+    O[J.PEL].copy(F[J.PEL]).multiplyScalar(B0).addScaledVector(_rs[7].copy(P3).addScaledVector(fw, -.34).setY(jb.kn ? .35 : .42), Bk).addScaledVector(P3, B3);
     L(J.CHE, J.PEL, R.q0, q3, O[J.CHE]).applyQuaternion(Q).add(O[J.PEL]);
     for (const j of [J.HIPL, J.HIPR]) L(j, J.PEL, R.q0, q3, O[j]).applyQuaternion(Q).add(O[J.PEL]);
     for (const j of [J.SHL, J.SHR, J.HEAD, J.NOSE]) L(j, J.CHE, R.q0c, q3c, O[j]).applyQuaternion(Qc).add(O[J.CHE]);
@@ -1118,9 +1118,10 @@ class Fighter {
     { const n = _rs[7].subVectors(O[J.NOSE], O[J.HEAD]), nl = n.length(); n.addScaledVector(fw, nl * 1.2 * Bk).setLength(nl); O[J.NOSE].addVectors(O[J.HEAD], n); }
     // 발: 한 발씩 들어 선 자리에 딛는다(골반이 아직 낮을 때). 무릎은 엉덩이 기준으로 섞고 웅크린 동안 위·앞·바깥을 향한다
     for (let i = 0; i < 2; i++) {
+      // 킥복싱(kn)은 앉은 채 뒷다리를 옆으로 접어 무릎부터 대고 몸을 세운다. 전에는 두 발로 쪼그려 앉은 채 뒷발이 공중으로 돌아가 꿇었다
       const lead = i === R.first, ft = FT_IDX[i], to = TOE_IDX[i], kn = KN_IDX[i], h = HIP_IDX[i], sd = i ? -1 : 1;
       // 앞발은 바로 선 자리에. 뒷발은 먼저 엉덩이 앞에 당겨 딛고, 엉덩이가 뜬 뒤에 뒤로 빼 딛는다(낮을 때 빼면 발이 엉덩이 바로 밑을 지나 무릎이 뒤집혔다)
-      const p1 = sstep((u - .02) / (jb.kd ? .5 : .4)), p = lead ? p1 : sstep((u - .42) / .42), M = lead ? S[ft] : _rs[2].copy(P3).addScaledVector(fw, .2).addScaledVector(lf, sd * .17).setY(.07);
+      const p1 = sstep((u - .02) / (jb.kd ? .5 : .4)), p = lead ? p1 : sstep((u - .42) / .42), kz = !!jb.kn && !lead, M = lead ? S[ft] : kz ? _rs[2].copy(P3).addScaledVector(fw, -.3).addScaledVector(lf, sd * .42).setY(.09) : _rs[2].copy(P3).addScaledVector(fw, .2).addScaledVector(lf, sd * .17).setY(.07);
       const D = Math.hypot(F[ft].x - M.x, F[ft].z - M.z), D2 = lead ? 0 : Math.hypot(S[ft].x - M.x, S[ft].z - M.z);
       // 발은 엉덩이 둘레의 각도와 거리로 섞는다: 엎드려 쓰러지면 발이 엉덩이 뒤에 있는데, 앞으로 곧장 옮기면 엉덩이 0.24m 옆을 지나며 다리가 다 접혀 무릎이 홱 돌았다(360번 중 44번이 80mm 넘게 튐 → 0번)
       //   뒤에 있던 발은 바깥쪽으로 돌고, 엉덩이 0.42m 안에서는 바깥으로 부드럽게 민다
@@ -1134,7 +1135,14 @@ class Fighter {
       // 엎드리거나 다리를 접고 쓰러졌으면 발이 엉덩이 바로 옆을 지나가 무릎이 반대편으로 뒤집혔다: 엉덩이 0.42m 안에서는 바깥·앞으로 부드럽게 밀어 돌아 나오게 한다
       if (!jb.kd || p > 0 && !lead) { const e = 1 - sstep(clamp((u - .7) / .3, 0, 1)), g = sstep(u / .12), q = Math.max(0, 1 - O[ft].distanceTo(O[h]) / .42) * e * g; if (q > 0) { const kx = sstep(clamp((_rs[7].subVectors(O[ft], O[h]).dot(lf) * sd + .1) / .2, 0, 1)); /* 다리가 꼬여 반대쪽에 있으면 앞으로 */ O[ft].addScaledVector(lf, sd * .42 * q * kx).addScaledVector(fw, (.5 - .3 * kx) * q); } }
       O[to].subVectors(F[to], F[ft]).lerp(_rs[7].subVectors(S[to], S[ft]), p).add(O[ft]);
-      O[kn].subVectors(F[kn], F[h]).lerp(_rs[7].copy(fw).multiplyScalar(.3).addScaledVector(lf, sd * .16).setY(.26), sstep(u / (jb.kd ? .4 : .3))).lerp(_rs[7].subVectors(S[kn], S[h]), sstep((u - .35) / .65)).add(O[h]);
+      O[kn].subVectors(F[kn], F[h]).lerp(kz ? _rs[7].copy(fw).multiplyScalar(.3).addScaledVector(lf, sd * .25).setY(.2 - O[h].y) : _rs[7].copy(fw).multiplyScalar(.3).addScaledVector(lf, sd * .16).setY(.26), sstep(u / (jb.kd ? .4 : .3))).lerp(_rs[7].subVectors(S[kn], S[h]), sstep((u - .35) / .65)).add(O[h]);
+      if (jb.kn) { // 무릎 방향도 팔꿈치처럼 엉덩이-발 축 둘레의 각도를 스프링으로 돌린다: 곧장 섞으면 엎드려 쓰러졌다 일어날 때 무릎이 한 프레임에 70mm 튀었다
+        const mid = (A, o) => o.addVectors(A[h], A[ft]).multiplyScalar(.5).negate().add(A[kn]), W = 12;
+        const ax = _rs[2].subVectors(O[ft], O[h]).normalize(), e = R.kp[i], t = mid(O, _rs[3]), tl = t.length(); if (!R.on) mid(F, e.p);
+        e.p.addScaledVector(ax, -e.p.dot(ax)); t.addScaledVector(ax, -t.dot(ax)); if (e.p.lengthSq() < 1e-6) e.p.copy(t); e.p.normalize();
+        if (t.lengthSq() > 1e-4) { let an = Math.atan2(_rs[7].crossVectors(e.p, t).dot(ax), e.p.dot(t)); if (Math.abs(an) > 2.4 && e.v * an < 0) an -= Math.sign(an) * TAU; const d = Math.min(dt, 1 / 30), k = W * W * sstep(t.length() / .1); e.v = (e.v + k * an * d) / (1 + 2 * W * d); e.p.applyAxisAngle(ax, e.v * d); }
+        O[kn].addVectors(O[h], O[ft]).multiplyScalar(.5).addScaledVector(e.p, Math.max(.1, tl));
+      }
     }
     // 손: 어깨 기준으로 섞되, 짚는 손은 엉덩이 옆 뒤 매트에 붙였다가(u .12~.62) 밀고 일어나며 뗀다. 다른 손은 앞 무릎 위로 가드
     for (let i = 0; i < 2; i++) {
@@ -1142,9 +1150,9 @@ class Fighter {
       // 팔은 가슴 틀 안에서 섞는다(누운 몸통이 돌아 있어, 선 방향을 기준으로 잡으면 팔꿈치가 몸 안쪽으로 뒤집혔다)
       //   손은 어깨에서 본 방향(구면)과 거리로 나눠 섞는다: 위치로 섞으면 등 뒤에 깔린 손이 어깨를 뚫고 지나가며 팔꿈치가 뒤집혔다
       const c = off(F, ha, sh, R.q0c, _rs[2]);
-      sphMix(c, _rs[7].set(sd * .08, -.2, .28), sstep(u / .42)); sphMix(c, off(S, ha, sh, q3c, _rs[7]), sstep((u - .35) / .65)); c.applyQuaternion(Qc);
+      sphMix(c, _rs[7].set(sd * .08, -.2, .28), sstep(u / (jb.kn ? .32 : .42))); sphMix(c, off(S, ha, sh, q3c, _rs[7]), sstep((u - .35) / .65)); c.applyQuaternion(Qc);
       if (m > 0) sphMix(c, _rs[7].copy(P3).addScaledVector(fw, -.3).addScaledVector(lf, sd * .42).setY(.05).sub(O[sh]), m);
-      O[ha].copy(c).add(O[sh]);
+      O[ha].copy(c).add(O[sh]); /* 손과 팔꿈치는 매트 위로 쓸고 지나간다(전에는 매트 밑으로 15cm까지 내려갔다) */ const fy = sstep(u / .12), flr = v => { if (v.y < .1) v.y = lerp(v.y, .05 + .05 * Math.exp((v.y - .1) / .05), fy); }; flr(O[ha]);
       // 팔꿈치: 어깨-손 축 둘레의 각도를 스프링(고유진동수 9)으로 돌려 누운 방향 → 바깥·아래·살짝 뒤 → 가드 방향으로 간다.
       //   방향 벡터를 곧장 섞으면 두 방향이 정반대일 때 0을 지나며 한 프레임에 뒤집혔다(0.38m)
       const mid = (A, o) => o.addVectors(A[sh], A[ha]).multiplyScalar(.5).negate().add(A[el]);
@@ -1153,7 +1161,7 @@ class Fighter {
       e.p.addScaledVector(ax, -e.p.dot(ax)); t.addScaledVector(ax, -t.dot(ax));
       if (e.p.lengthSq() < 1e-6) e.p.copy(t); e.p.normalize();
       if (t.lengthSq() > 1e-4) { let an = Math.atan2(_rs[7].crossVectors(e.p, t).dot(ax), e.p.dot(t)); if (Math.abs(an) > 2.4 && e.v * an < 0) an -= Math.sign(an) * TAU; const d = Math.min(dt, 1 / 30); e.v = (e.v + 81 * an * d) / (1 + 18 * d); e.p.applyAxisAngle(ax, e.v * d); }
-      O[el].addVectors(O[sh], O[ha]).multiplyScalar(.5).addScaledVector(e.p, .25);
+      O[el].addVectors(O[sh], O[ha]).multiplyScalar(.5).addScaledVector(e.p, .25); flr(O[el]);
     }
     R.on = true; for (let i = 0; i < NJ; i++) S[i].copy(O[i]);
   }
