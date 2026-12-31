@@ -1837,7 +1837,7 @@ class Fighter {
     if (st.d.limb === 'h') P.pel.y += wb * (drop + c.y - (st.cy0 ?? (st.cy0 = clipSample(st.clip.k, st.clip.f[0], st.cmir, mkClipPose()).y)));
     else P.pel.y += wb * (Math.min(c.y, st.clip.air ? 9 : 1.02) + (st.clip.air ? 0 : KUC * Math.min(1, st.kr)) - P.pel.y);
     if (this.cg && this.cg.st && this.cg.st !== st) { const o = this.cgO; this.cgO = this.cg; this.cg = o; } // 아직 풀리는 중인 앞 동작의 자세는 따로 두고 끝까지 푼다: 덮어쓰면 남은 비틀림이 한 프레임에 사라졌다(리드 하이킥 연타 때 어깨가 첫 프레임부터 초당 7rad로 돌았다)
-    const g = this.cg || (this.cg = mkClipPose()); g.pq.copy(c.pq); g.cq.copy(c.cq); g.y = P.pel.y - y0; g.w = w; g.p = st.clip.p ?? 1; g.wa = st.cwa * (st.clip.a ?? 1); /* 클립마다 정한 골반·팔 비율은 풀 때도 지킨다: 빠뜨려서 스위치 킥이 끝나는 프레임에 골반이 30% → 100%로 클립을 따라 휙 돌았다 */ g.wb = wb; g.kick = st.d.limb === 'f'; g.li = st.li; g.path = st.d.path; g.kr = st.kq || 0; g.st = st; g.t = 0; g.hq.copy(c.hq);
+    const g = this.cg || (this.cg = mkClipPose()); g.pq.copy(c.pq); g.cq.copy(c.cq); g.y = P.pel.y - y0; g.w = w; g.p = st.clip.p ?? 1; g.wa = st.cwa * (st.clip.a ?? 1); g.gd = st.clip.g; /* 클립마다 정한 골반·팔 비율은 풀 때도 지킨다: 빠뜨려서 스위치 킥이 끝나는 프레임에 골반이 30% → 100%로 클립을 따라 휙 돌았다 */ g.wb = wb; g.kick = st.d.limb === 'f'; g.li = st.li; g.path = st.d.path; g.kr = st.kq || 0; g.st = st; g.t = 0; g.hq.copy(c.hq);
     for (let i = 0; i < 2; i++) for (const k of ['h', 'ep', 'kp', 'td']) g[k][i].copy(c[k][i]);
     // 차고 거두던 중이었으면 이어질 클립 프레임을 기억한다(clipGhost)
     g.cl = g.kick && st.ph === 2 ? st.clip : null; g.x = clipX(st, st.t + .035); g.v = (st.clip.f[3] - st.clip.f[2]) / strRc(st); g.mir = st.cmir;
@@ -1849,7 +1849,7 @@ class Fighter {
     // 돌려차기의 차는 쪽 팔은 클립보다 아래로 내린다: 상체가 디딤발 쪽으로 기울면 클립 팔이 같이 들려 팔꿈치가 어깨 높이에서 날개처럼 벌어졌다.
     //   내릴 때는 몸이 도는 만큼(kr) 내리고 한 번 내린 정도는 거둘 때까지 지킨다(kq): 준비가 짧은 로킥에서 한꺼번에 내리면 팔꿈치가 31 → 48mm 튀었다
     const own = c === this.cgg ? null : st, swg = kick && (own ? own.d.path : c.path) === 'kick', kq = own ? st.kq = Math.max(st.kq || 0, Math.min(1, st.kr || 0)) : c.kr;
-    for (let i = 0; i < 2; i++) { if ((!kick && i === li) || (st && st.d.limb === 'h' && i === st.li)) continue; const w = kick && i !== li ? wk * KGA : wk;
+    for (let i = 0; i < 2; i++) { if ((!kick && i === li) || (st && st.d.limb === 'h' && i === st.li)) continue; const w = kick && i !== li ? wk * ((own ? own.clip.g : c.gd) ?? KGA) : wk;
       _cv1.copy(c.h[i]).applyQuaternion(q); _cv2.set(i ? -DIM.shX : DIM.shX, DIM.shY, -.02).applyQuaternion(cq).add(che);
       if (kick) { // 킥은 방향과 길이를 따로 섞는다: 손 위치만 섞으면 뒤로 뻗는 팔과 가드 사이 지름길에서 짧아져, 팔꿈치가 어깨 높이로 들린 채 접혀 있었다
         const h = P.h[i].sub(_cv2), l = lerp(h.length(), _cv1.length(), Math.min(1, w * 1.1)), rs = swg && i === li ? w * kq : 0; h.lerp(_cv1, w); h.y -= .27 * rs; const m = h.length(); if (m > .1) h.multiplyScalar(rs ? l / m : Math.max(1, l / m)); h.add(_cv2);
