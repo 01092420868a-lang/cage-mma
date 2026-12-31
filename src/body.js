@@ -561,6 +561,19 @@ function hipCone(P, h, k, sd, w) {
   t.copy(X).multiplyScalar(sd * bx).addScaledVector(Y, by).addScaledVector(Z, bz).multiplyScalar(L).add(P[h]);
   P[k].lerp(t, w);
 }
+// 래그돌 팔이 몸통을 뚫지 않게 한다. 팔꿈치는 어깨 안쪽으로 조금만 넘어가고(가슴 앞쪽으로 나온 만큼 더 넘어갈 수 있다), 아래팔은 몸통 축에서 AOR m 밖으로 민다
+const AOR = .17, AOK = .12, _aoX = new V3(), _aoY = new V3(), _aoZ = new V3(), _aoD = new V3(), _aoC = new V3();
+function ragArm(P, sh, el, ha, sd, k) {
+  const X = _aoX.subVectors(P[J.SHL], P[J.SHR]), Y = _aoY.subVectors(P[J.CHE], P[J.PEL]), H = Y.length(); if (H < .1 || X.lengthSq() < .01) return;
+  Y.multiplyScalar(1 / H); X.addScaledVector(Y, -X.dot(Y)).normalize(); const Z = _aoZ.crossVectors(X, Y); X.multiplyScalar(sd);
+  const e = _aoD.subVectors(P[el], P[sh]), x = e.dot(X) + .1 + .8 * Math.max(0, e.dot(Z)); if (x < 0) P[el].addScaledVector(X, -x * k);
+  for (const [t, f] of [[0, 1], [.5, .5], [1, 1]]) {
+    const q = _aoC.lerpVectors(P[el], P[ha], t), d = _aoD.subVectors(q, P[J.PEL]), y = clamp(d.dot(Y), .25 * H, .88 * H); d.addScaledVector(Y, -y);
+    const l = d.length(), m = AOR - l; if (m <= 0) continue;
+    d.addScaledVector(X, .06); if (d.y < 0) d.y *= clamp((q.y - .08) / .15, 0, 1); d.normalize(); // 바닥에 닿은 팔은 옆으로 빠진다
+    if (t < 1) P[el].addScaledVector(d, m * k * f); if (t > 0) P[ha].addScaledVector(d, m * k * f);
+  }
+}
 const RAG_VMAX = 6, RAG_AMAX = 240; // 프레임 사이 이동 변화 한계(m/s²): 60fps에서 한 프레임 0.067m
 const RAG_LEGJ = [J.KNL, J.FTL, J.TOEL, J.KNR, J.FTR, J.TOER];
 class Ragdoll {
@@ -595,6 +608,7 @@ class Ragdoll {
         for (const [a, b, L, k] of this.c) this._link(a, b, L, k, 0);
         for (const [a, b, L] of RAG_MIN) { const lg = a === 10 || a === 14; this._link(a, b, L, lg ? .2 : 1, 1); } // 깔린 다리가 끝까지 접히면 지렛대처럼 엉덩이를 밀어 올려 무릎이 튀었다: 다리는 약하게 밀어 천천히 벌린다
         hipCone(P, J.HIPL, J.KNL, 1, .06); hipCone(P, J.HIPR, J.KNR, -1, .06); // 0.5면 한 프레임에 18번 거듭 당겨 다리를 휘둘렀다(보여 줄 다리는 refitLeg가 범위에 맞춘다)
+        ragArm(P, J.SHL, J.ELL, J.HAL, 1, AOK); ragArm(P, J.SHR, J.ELR, J.HAR, -1, AOK);
         for (let i = 0; i < NJ; i++) {
           if (P[i].y < RAG_R[i]) P[i].y = RAG_R[i];
           arenaClamp(P[i], .15);

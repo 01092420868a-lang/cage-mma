@@ -170,7 +170,7 @@ function sphMix(a, b, t) {
   _smx.crossVectors(a, _smb); if (_smx.lengthSq() < 1e-8) _smx.set(a.y, -a.x, 0); if (_smx.lengthSq() < 1e-8) _smx.set(0, a.z, -a.y);
   return a.applyAxisAngle(_smx.normalize(), an * t).multiplyScalar(lerp(la, lb, t));
 }
-const _RJ = mkJ(), _rs = Array.from({ length: 9 }, () => new V3()), _rq = Array.from({ length: 8 }, () => new QT()), _rm = new THREE.Matrix4(); // 다운에서 일어서기 계산용
+const _RJ = mkJ(), _rs = Array.from({ length: 9 }, () => new V3()), _rq = Array.from({ length: 9 }, () => new QT()), _rm = new THREE.Matrix4(); // 다운에서 일어서기 계산용
 const _FT = mkJ(), _FF = mkJ(), _fc3 = new V3(), _fc4 = new V3(), _fc5 = new V3(), _fc6 = new V3(), _fdr = new V3(), _epg = new V3(), _gk1 = new V3(), _gk2 = new V3(), _gk3 = new V3(); // _gk: 킥 때 가드 손 위치 계산용
 
 // 자세 섞기(jb)에서 팔(팔꿈치·손)은 어깨 기준 상대 위치로 섞는다. 위치로 따로 섞으면 넘어지며 어깨가 손 위를 지나갈 때
@@ -1081,12 +1081,12 @@ class Fighter {
     if (!jb.r) { // 첫 프레임에 누운 쪽 틀과 웅크린 자세의 회전을 정해 둔다. 짚는 손은 누운 몸이 기운 쪽(더 낮은 어깨)
       const q0 = frame(F, J.HIPL, J.HIPR, new QT()), q0c = frame(F, J.SHL, J.SHR, new QT()), side = F[J.SHL].y < F[J.SHR].y ? 0 : 1, sg = side ? -1 : 1;
       const base = new QT().setFromAxisAngle(UPV, this.yaw), qk = base.clone().multiply(new QT().setFromEuler(new THREE.Euler(.45, sg * .35, -sg * .22, 'YXZ'))), qkc = base.clone().multiply(new QT().setFromEuler(new THREE.Euler(.62, sg * .5, -sg * .3, 'YXZ')));
-      jb.r = { q0, q0c, qk, qkc, side, sg, first: this.stance > 0 ? 0 : 1, ep: [0, 1].map(() => ({ p: new V3(), v: 0 })) };
+      jb.r = { q0, q0c, qk, c0: q0.clone().invert().multiply(q0c), ck: qk.clone().invert().multiply(qkc), side, sg, first: this.stance > 0 ? 0 : 1, ep: [0, 1].map(() => ({ p: new V3(), v: 0 })) };
     }
     const R = jb.r, q3 = frame(S, J.HIPL, J.HIPR, _rq[0]), q3c = frame(S, J.SHL, J.SHR, _rq[1]);
     // 회전의 3차 베지어(가운데 두 점은 웅크린 자세)
     const cub = (a, k, b, o) => { const ak = _rq[2].copy(a).slerp(k, w), kb = _rq[3].copy(k).slerp(b, w); o.copy(ak).slerp(k, w); kb.copy(_rq[4].copy(k).slerp(kb, w)); return o.slerp(kb, w); };
-    const Q = cub(R.q0, R.qk, q3, _rq[5]), Qc = cub(R.q0c, R.qkc, q3c, _rq[6]);
+    const Q = cub(R.q0, R.qk, q3, _rq[5]), Qc = cub(R.c0, R.ck, _rq[8].copy(q3).invert().multiply(q3c), _rq[6]).premultiply(Q); // 가슴은 골반 기준으로 섞는다: 따로 섞으면 반 바퀴 가까이 돌 때 둘이 반대로 돌아 어깨선이 등뼈에서 25°까지 꺾였다
     const off = (A, j, o, qa, out) => out.subVectors(A[j], A[o]).applyQuaternion(_rq[7].copy(qa).invert()); // 틀 안에서 본 위치
     const L = (j, o, qa, qb, out) => { off(F, j, o, qa, out); return out.lerp(off(S, j, o, qb, _rs[5]), w); };
     const O = _RJ, P3 = _rs[6].copy(S[J.PEL]);
