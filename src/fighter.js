@@ -1422,7 +1422,7 @@ class Fighter {
     const phS = lerp(gv('ph'), GSTANCE.base.ph, this.gsk), phM = Math.min(phS, lerp(phS, .96, sstep(clamp((Math.hypot(this.vel.x, this.vel.z) - .15) / 1, 0, 1))));
     // 옆으로 빼기: 허리만 옆으로 꺾지 않고(전에는 22°) 무릎을 조금 굽히고 골반을 옮기며 어깨를 빼는 쪽으로 돌린다
     const slp = Math.min(1, Math.abs(lat));
-    let ph = phM - duck * .2 - .06 * slp - drop - (this.stam < 15 ? .03 : 0) - kb - LMP[0] * limp - .03 * bn + hmv * (MVU * (.5 + .5 * hs) - MVD * (.5 - .5 * hs));
+    let ph = phM - duck * .2 - .06 * slp - drop - (this.stam < 15 ? .03 : 0) - kb - LMP[0] * limp + .03 * sstep(this.rstK || 0) - .03 * bn + hmv * (MVU * (.5 + .5 * hs) - MVD * (.5 - .5 * hs));
     // 걸음 오르내림: 걸을 때 골반 높이가 0.3~0.7cm밖에 안 변해 미끄러지듯 움직였다(v0.12.30 비교 녹화). 발을 드는 동안 디딤발 위로 몸이 조금 올라섰다가
     //   딛으며 내려앉게 한다(최고 BOB_H). 발차기 중에는 디딤발 동작이 따로 있어 넣지 않는다
     if ((S === 'stand' || S === 'idle') && !kick) for (const F of this.ft) if (F.t < 1) ph += BOB_H * Math.sin(PI * clamp(F.t, 0, 1)) ** 2; // 제곱: 시작·끝에서 속도 0(그냥 sin이면 발을 떼고 디딜 때마다 몸 전체가 5mm/프레임²로 꺾였다)
@@ -1545,7 +1545,9 @@ class Fighter {
     { const h = this.g.dt || 1 / 60, on = this.gbT > .12 && S === 'stand'; this.gbK = clamp((this.gbK || 0) + (on ? h / .09 : -h / .28), 0, 1); } const gbk = sstep(this.gbK); // 가드 브레이크: 0.09초에 벌어지고 0.28초에 걸쳐 돌아온다
     // 상대가 다운 카운트를 받는 동안: 0.5초에 걸쳐 손을 내리고, 다시 싸우면 0.25초에 올린다
     { const c = this.g.kbc, on = c && c.att === this && c.t > .5 && S === 'stand'; this.cdK = clamp((this.cdK || 0) + (on ? 2 : -4) * (this.g.dt || 1 / 60), 0, 1); }
-    const cdk = sstep(this.cdK);
+    // 라운드·경기가 끝나면 가드를 내리고 선다(rstK). 전에는 공이 울린 뒤에도 코앞에서 가드를 올린 채 굳어 있었다
+    { const g = this.g, on = S === 'idle' && (g.phase === 'roundEnd' ? g.phaseT > .25 : g.phase === 'over' && (g.phaseT > .5 || this.rstK > 0)); this.rstK = clamp((this.rstK || 0) + (on ? 1.4 : -2.5) * (g.dt || 1 / 60), 0, 1); }
+    const cdk = sstep(this.cdK), rst = sstep(this.rstK || 0);
     // 서로 붙어 있으면(발 사이 0.7~0.95m) 두 선수 앞손이 각자 가슴 앞 0.31m에 나와 있어 가운데서 글러브와 팔뚝이 겹쳤다.
     // 가까울수록 앞손을 얼굴 앞으로 당긴다(목표는 거리에 연속)
     const cd = live && o ? Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z) : 9, cl = sstep((.95 - cd) / .25);
@@ -1563,12 +1565,14 @@ class Fighter {
       // 휘청일 때 손을 0.14m 내리기만 하면 뒷손 가드가 어깨 11cm까지 붙어, 크로스를 거두며 숙였던 몸이 돌아올 때 팔꿈치가 한 프레임에 0.27m 뒤집혔다: 앞으로도 0.08m 내민다
       if (this.rockT > 0) { gy -= .14; gz += .08; } else if (this.stam < 20) gy -= .07;
       if (cdk > 0) { gx += s * .02 * cdk; gy -= .15 * cdk * (1 - gw); gz += .05 * cdk * (1 - gw); } // 상대가 카운트를 받는 동안은 손을 조금 내리고 기다린다
+      if (rst > 0) { gx = lerp(gx, s * .28, rst); gy = lerp(gy, -.54, rst); gz = lerp(gz, 0, rst); }
       if (hr) { const q = .6 * (1 - gw), b = i ? 10 : 7; gx += hr[b] * q; gy += hr[b + 1] * q; gz += hr[b + 2] * q; } // 놓친 가드: 손이 벌어지고 처졌다 돌아온다
       if (gbk > 0) { gx = lerp(gx, s * .47, gbk); gy = lerp(gy, -.1 + (lead ? .05 : 0), gbk); gz = lerp(gz, .2, gbk); }
       P.h[i].set(gx, gy, gz).applyQuaternion(cq).add(che);
       if (this.gdk && gw > 0) P.h[i].addScaledVector(this.gdk[i].p, gw);
       P.ep[i].set(lerp(s * .6, s * .4, gw), -1, -.2 * (1 - gw)).applyQuaternion(cq);
-      if (this.wnK > 0) { // 이긴 뒤 두 팔 들기(game.js winTick): 0.55초에 걸쳐 바깥으로 살짝 돌아 올라가고, 든 채로 조금씩 흔든다
+      if (rst > 0) P.ep[i].lerp(_f2.set(s * .5, -.35, -.8).applyQuaternion(cq), rst);
+      if (this.wnK > 0) { // 이긴 뒤 두 팔 들기(game.js winTick): 0.8초에 걸쳐 바깥으로 살짝 돌아 올라가고, 든 채로 조금씩 흔든다
         if (S !== 'idle' || this.g.phase !== 'over') this.wnK = 0;
         else { const w = sstep(this.wnK), pu = .035 * Math.sin((this.g.phaseT - 1.5) * 7) * w; qYaw(yaw, _wq);
           P.h[i].lerp(_f2.set(s * (.36 + .1 * Math.sin(PI * w)), .6 + pu, .1).applyQuaternion(_wq).add(che), w); P.ep[i].lerp(_f2.set(s, -.3, .35).applyQuaternion(_wq), w); } }

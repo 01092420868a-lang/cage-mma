@@ -242,14 +242,20 @@ class Game {
     if (q > 0) { if (!this.bkS) this.bkS = az * -a.pos.x - ax * -a.pos.z >= 0 ? 1 : -1; x += az * this.bkS * q; z -= ax * this.bkS * q; cut(); } // 옆으로 도는 쪽은 한 번 정하면 그대로 간다
     const L = Math.hypot(x, z); if (L > .05) a.bkV = [x / L * v, z / L * v];
   }
+  // 공이 울리거나 판정을 기다릴 때: 두 선수가 2.3m까지 떨어진다
+  apart() {
+    const [a, b] = this.F, d = Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z), v = 1.2 * clamp((2.3 - d) / .5, 0, 1) * clamp((this.phaseT - .3) / .3, 0, 1);
+    for (const f of this.F) if (f.state === 'idle' && !f.jb) this.backOff(f, f.opp.pos.x, f.opp.pos.z, v);
+  }
   winTick() {
     const w = this.result && this.result.w; if (!w || w.state !== 'idle' || w.jb) return;
     const l = w.opp, t = this.phaseT;
+    if (l.state === 'idle') this.apart();
     if (l.state === 'ko' && t > .3) {
       let dm = 9; for (const q of l.J) dm = Math.min(dm, Math.hypot(w.pos.x - q.x, w.pos.z - q.z));
       this.backOff(w, l.J[J.PEL].x, l.J[J.PEL].z, 1.3 * clamp((1.05 - dm) / .35, 0, 1) * clamp((t - .3) / .25, 0, 1));
     }
-    w.wnK = Math.min(1, (w.wnK || 0) + (t > 1.5 ? this.dt / .55 : 0));
+    w.wnK = Math.min(1, (w.wnK || 0) + (t > 1.5 ? this.dt / .8 : 0));
   }
   finish(w, method, detail, ftxt) {
     if (this.phase === 'over') return;
@@ -270,7 +276,7 @@ class Game {
     this.flash(txt, 2.5); SFX.crowd(1, 3); this.oct.cheer(1, 4); this.photo(method === 'DEC' ? 10 : 20, 2); setTimeout(() => SFX.bell(), 250);
   }
   endRound() {
-    this.phase = 'roundEnd'; this.phaseT = 0; SFX.bell();
+    this.phase = 'roundEnd'; this.phaseT = 0; this.bkS = 0; SFX.bell();
     this.flash(`${this.round}라운드 종료`, 2);
     this.endGrapple();
     for (const f of this.F) { if (f.state === 'down') f.getUp(); f.dropStrike(); if (/^(shoot|stuffed|sprawl|reach)$/.test(f.state)) f.sbT = .35; if (f.state !== 'ko' && f.state !== 'tapped') f.state = 'idle'; }
@@ -527,7 +533,7 @@ class Game {
     else if (this.phase === 'fight' && this.kbc) this.kbTick(dt);
     else if (this.phase === 'fight' && this.cfg.train) Train.tick(this, dt);
     else if (this.phase === 'fight') { const t0 = this.timer; this.timer -= dt; if (t0 > 10 && this.timer <= 10 && this.cfg.rtime > 20 && this.cfg.mode !== 'attract') SFX.clap(); if (this.timer <= 0) { this.timer = 0; this.endRound(); } }
-    else if (this.phase === 'roundEnd') Corner.tick(this);
+    else if (this.phase === 'roundEnd') { Corner.tick(this); this.apart(); }
     if (this.phase === 'roundEnd' && this.phaseT > (this.round < this.cfg.rounds && this.cfg.mode !== 'attract' ? 6 : 3)) { if (this.round < this.cfg.rounds) this.nextRound(); else this.decide(); }
     if (this.phase === 'over' && this.phaseT > 4 && !this.menu.open && !Rep.on) {
       if (this.cfg.mode === 'attract') this.newMatch(this.cfg); else this.menu.show('result');
