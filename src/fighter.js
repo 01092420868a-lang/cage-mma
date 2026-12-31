@@ -134,7 +134,7 @@ function softContact(h, sh, oj, kw, tl = .5) {
   return h.copy(H0).addScaledVector(dsum, kw);
 }
 // 가드한 상대의 글러브에 주먹이 막힌다(oj: 상대 관절, st: 직선 펀치면 1). 직선은 글러브 앞면에서 멈추고 훅·어퍼는 글러브 옆면에 걸린다. 닿으면 1을 돌려준다.
-// 붙어 있어도 손을 어깨 앞 0.27m보다 안으로 접지 않는다(접으면 손이 50cm 밀려 팔꿈치가 뒤집혔다)
+// 붙어 있어도 손을 어깨 앞 0.22m보다 안으로 접지 않는다(접으면 손이 50cm 밀려 팔꿈치가 뒤집혔다)
 // 팁킥·앞차기: 엉덩이에서 발 목표(f)로 가는 길이 상대 몸통과 만나면 몸 앞에서 4cm에 걸쳐 눌리며 멈춘다. softContact는 목표점만 봐서,
 //   목표가 상대 등 뒤에 있으면 닿지 않은 것으로 보고 발이 몸을 통과했다(맞은 팁킥의 절반이 몸통 가운데를 넘었다). 스치는 만큼은 덜 막는다
 function pushStop(f, H, oj, kw) {
@@ -142,17 +142,20 @@ function pushStop(f, H, oj, kw) {
   const R = .25, B = .04, d = segDist(H, _fb7.copy(H).addScaledVector(u, 1.6), _fb5.lerpVectors(oj[J.PEL], oj[J.CHE], .1), _fb6.lerpVectors(oj[J.PEL], oj[J.CHE], 1.05)), q = R * R - d * d; if (q <= 0) return;
   const e = Math.max(.3, _sd.c1.distanceTo(H) - Math.sqrt(q)); if (L > e) f.addScaledVector(u, (e + B * Math.tanh((L - e) / B) - L) * sstep(Math.min(1, q / (R * R * .5))) * kw);
 }
-const GRR = .17, GFO = .05, GZA = .06, GZB = .08; // 두 글러브 반지름 합, 손목에서 글러브 가운데까지, 멈추기 시작하는 거리, 멈추는 데 쓰는 거리(m)
-function guardStop(h, sh, oj, kw, st) {
-  if (kw <= 0) return 0;
+const GFO = .05, GZA = .07, GZB = .06, GMN = .22, GWQ = .15, _gcA = new V3(); // 손목에서 글러브 가운데까지, 멈추기 시작하는 거리, 멈추는 데 쓰는 거리, 어깨에서 손까지 최소(m), 비껴 닿을 때 막는 정도
+// 훅·어퍼는 치는 글러브의 가운데(el→ha 방향으로 손목에서 7cm)로 잰다: 손목으로 재면 글러브가 상대 글러브 속으로 5~7cm 들어갔다
+//   직선의 GZA, GZB는 글러브 모양(반지름 6.5cm, 손목 앞 16cm)으로 재서 멈췄을 때 잽은 막 닿고 크로스는 3cm 눌리게 맞췄다
+// kb: 권투 글러브(두 글러브 반지름 합 R 17cm), 아니면 MMA 오픈 핑거 글러브(13.5cm: 앞으로 4.6cm 짧고 2.5cm 얇다)
+function guardStop(h, sh, oj, kw, st, el, ha, kb) {
+  if (kw <= 0) return 0; const R = kb ? .17 : .135;
   const u = _fb4.subVectors(h, sh), L = u.length(); if (L < 1e-4) return 0; u.multiplyScalar(1 / L);
-  let lim = L, hit = 0; const sum = _fb8.set(0, 0, 0);
+  let lim = L, hit = 0; const sum = _fb8.set(0, 0, 0), hg = st ? h : _gcA.subVectors(ha, el).normalize().multiplyScalar(kb ? .07 : .045).add(h);
   for (let i = 0; i < 2; i++) {
     const ax = _fb6.subVectors(oj[HA_IDX[i]], oj[EL_IDX[i]]).normalize(), c = _fb5.copy(oj[HA_IDX[i]]).addScaledVector(ax, GFO);
     // 글러브는 공이 아니라 손목에서 손끝까지 긴 모양이다: 주먹이 지나는 길(직선)이나 주먹(훅)에서 가장 가까운 자리를 가운데로 쓴다
-    { const v = _fb7.subVectors(st ? sh : h, c), k = st ? ax.dot(u) : 0, q = 1 - k * k; c.addScaledVector(ax, clamp(q > .05 ? (v.dot(ax) - (st ? v.dot(u) * k : 0)) / q : 0, 0, .08)); }
-    if (st) { const v = _fb7.subVectors(c, sh), t = v.dot(u), q = GRR ** 2 - v.lengthSq() + t * t; if (q <= 0) continue; const e = Math.max(.27, t - Math.sqrt(q) - GZA); if (L <= e) continue; if (L > e + GZA - .02) hit = 1; const w = sstep(Math.min(1, q / (GRR ** 2 * .5))); lim = Math.min(lim, L + (e + GZB * Math.tanh((L - e) / GZB) - L) * w); }
-    else { const w = _fb7.subVectors(h, c), d = w.length(); if (d >= GRR + .015) continue; hit = 1; if (d >= GRR || d < 1e-4) continue; const din = GRR - d; w.addScaledVector(u, -.5 * din); const n = w.length(); if (n > 1e-5) sum.add(w.multiplyScalar((GRR - .03 * Math.tanh(din / .03)) / n).add(c).sub(h)); }
+    { const v = _fb7.subVectors(st ? sh : hg, c), k = st ? ax.dot(u) : 0, q = 1 - k * k; c.addScaledVector(ax, clamp(q > .05 ? (v.dot(ax) - (st ? v.dot(u) * k : 0)) / q : 0, 0, .08)); }
+    if (st) { const v = _fb7.subVectors(c, sh), t = v.dot(u), q = R * R - v.lengthSq() + t * t; if (q <= 0) continue; const e = Math.max(GMN, t - Math.sqrt(q) - GZA); if (L <= e) continue; if (L > e + GZA - .02) hit = 1; const w = sstep(Math.min(1, q / (R * R * GWQ))); lim = Math.min(lim, L + (e + GZB * Math.tanh((L - e) / GZB) - L) * w); }
+    else { const w = _fb7.subVectors(hg, c), d = w.length(); if (d >= R + .015) continue; hit = 1; if (d >= R || d < 1e-4) continue; const din = R - d; w.addScaledVector(u, -.5 * din); const n = w.length(); if (n > 1e-5) sum.add(w.multiplyScalar((R - .03 * Math.tanh(din / .03)) / n).add(c).sub(hg)); }
   }
   { const l = sum.length(); if (l > .12) sum.multiplyScalar((.12 + .04 * Math.tanh((l - .12) / .04)) / l); }
   h.addScaledVector(u, (lim - L) * kw).addScaledVector(sum, kw); return hit;
@@ -1984,10 +1987,10 @@ class Fighter {
         //   백 피스트는 주먹이 머리를 스치듯 지나 미는 방향이 금방 바뀌어, 맞힌 뒤 5cm로 두면 손이 최대 89mm 튀었다(2.5cm면 64~78mm, 머리에 1cm쯤 더 눌린다)
         { const dd = _fc2.subVectors(D, cD), l = dd.length(); let q = st.ph === 2 ? .03 : st.hit ? d.s360 ? .025 : .05 : PGC; if (l > (q *= k6)) D.copy(cD).addScaledVector(dd, q / l); }
         cD.copy(D); P.h[i].add(h0);
-        // 가드한 상대: 주먹은 글러브에서 멈춘다. 상대가 가드를 내리거나 글러브가 비켜도 한 프레임에 3~8cm보다 크게 바뀌지 않는다(묶지 않으면 손이 12~15cm 튀었다)
-        if (!d.s360) { const gk = !odn && o.state === 'stand' && Math.abs(wrapA(Math.atan2(px - o.pos.x, pz - o.pos.z) - o.yaw)) < 1.1 ? sstep(o.gk || 0) : 0, g0 = _fcH.copy(P.h[i]);
-          st.gt = guardStop(P.h[i], this.J[SH_IDX[i]], o.J, gk * sstep(Math.min(1, st.e / .4)), d.path !== 'hook' && d.path !== 'upp') && gk > .5;
-          const D = P.h[i].sub(g0), gD = st.gD || (st.gD = new V3()), dd = _fc2.subVectors(D, gD), l = dd.length(); { const q = (st.ph === 2 ? .03 : st.hit ? .05 : .08) * k6; if (l > q) D.copy(gD).addScaledVector(dd, q / l); } gD.copy(D); P.h[i].add(g0); }
+        // 가드한 상대: 주먹은 글러브에서 멈춘다. 상대가 가드를 내리거나 글러브가 비켜도 한 프레임에 3~5cm보다 크게 바뀌지 않는다(묶지 않으면 손이 12~15cm 튀었다)
+        if (!d.s360) { const gk = !odn && o.state === 'stand' && Math.abs(wrapA(Math.atan2(px - o.pos.x, pz - o.pos.z) - o.yaw)) < 1.1 ? sstep(o.gk || 0) : 0, g0 = _fcH.copy(P.h[i]), stp = d.path !== 'hook' && d.path !== 'upp';
+          st.gt = guardStop(P.h[i], this.J[SH_IDX[i]], o.J, gk * sstep(Math.min(1, st.e / .4)), stp, this.J[EL_IDX[i]], this.J[HA_IDX[i]], this.g.cfg.kb) && gk > .5;
+          const D = P.h[i].sub(g0), gD = st.gD || (st.gD = new V3()), dd = _fc2.subVectors(D, gD), l = dd.length(); { const q = (st.ph === 2 ? .03 : .05) * k6; if (l > q) D.copy(gD).addScaledVector(dd, q / l); } gD.copy(D); P.h[i].add(g0); }
       }
       _epg.copy(P.ep[i]); // 가드 때 팔꿈치 방향
       if (d.s360) { const w = st.ph < 2 ? sstep(clamp((st.e - .3) / .5, 0, 1)) : sstep(st.e); flDir(yaw, st.s * lerp(.6, .25, w), lerp(-1, -.5, w), lerp(-.2, -1, w), P.ep[i]); } // 팔꿈치가 먼저 돌고 손이 뒤따라 휘둘러진다
