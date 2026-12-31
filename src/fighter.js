@@ -959,7 +959,8 @@ class Fighter {
     // 헤드킥·스피닝 백 피스트를 깨끗이 맞으면 상체가 맞은 쪽으로 휘청이고 몸도 그쪽으로 밀린다. 머리가 밀리는 거리가 24~26cm로 오버핸드(31cm)보다 작아서 큰 기술에 맞은 티가 안 났다(값은 추정)
     if (!blocked && zone === 'head' && this.state === 'stand' && (d.path === 'kick' || d.s360)) { const q = pw * .8, x = dir.dot(mlf0); fk.vbr -= x * q * .3; fk.vby -= x * q * .12; fk.vpx += dir.x * .06 * q; fk.vpz += dir.z * .06 * q; this.vel.x += dir.x * .8; this.vel.z += dir.z * .8; }
     if (blocked) { this.guardHit(dir, d, zone, mlf0); this.guardLoad(att, d, dir); }
-    const push = (d.push || .7) * (blocked ? .6 : 1);
+    // 센 킥은 가드로 막아도 몸째로 밀려 한두 걸음 옮긴다(전에는 헤드킥을 막고도 발이 제자리였다). 밀리는 크기는 추정
+    const push = (d.push || .7) * (blocked ? .6 : 1) + (blocked && d.limb === 'f' && zone !== 'legs' ? Math.max(0, d.dmg - 5) * .15 : 0);
     this.vel.x += dir.x * push; this.vel.z += dir.z * push;
     // 링: 로프 가까이에서 맞아 로프 쪽으로 밀리면 바로 로프에 튕긴다(다음 프레임엔 걷기 입력이 밀린 속도를 금방 지워 로프까지 못 갔다)
     if (ARENA_N === RING_N) { const r = ropeBounce(this.pos, this.vel, .5); if (r) g.oct.rope(r.i, r.v, this.pos.x, this.pos.z); }
@@ -2526,7 +2527,7 @@ class Fighter {
           // 넘어지며 상대 어깨를 밀던 손이 그라운드 자세로 섞일 때 어깨 기준 초속 8m로 어깨 0.23m 옆을 지나가, 어깨-손 축이 한 프레임에 50° 돌며 팔꿈치가 0.23m 튀었다(가드 하위).
           // 발처럼 어깨 기준 손 위치의 변화를 초속 5m로 묶는다
           // 넉다운에서 일어설 때(rise)도 누운 팔에서 가드로 손이 어깨 앞을 휙 지나가 팔꿈치가 튀었다(Jolt 래그돌 가속 0.22~0.27): 같이 묶는다
-          if ((jb.fall || jb.rise || jb.pol) && this.Jp[HA_IDX[i]].lengthSq() > 0) { /* 덮치기(pol)도 래그돌의 펼친 팔에서 섞는다(아래 선수 팔꿈치 0.32) */ const mx = (5 + (jb.v0 ? Math.max(0, jb.v0[HA_IDX[i]].length() - 5) * Math.exp(-jb.t / JVT) : 0)) * Math.min(dt || 1 / 60, 1 / 30), dv = _fc3.subVectors(_fc2, Jn[SH_IDX[i]]).sub(_fc4.subVectors(this.Jp[HA_IDX[i]], this.Jp[SH_IDX[i]])), dl = dv.length();
+          if ((jb.fall || jb.rise || jb.pol) && this.Jp[HA_IDX[i]].lengthSq() > 0) { /* 덮치기(pol)도 래그돌의 펼친 팔에서 섞는다(아래 선수 팔꿈치 0.32) */ const mx = (5 + (jb.ext || 0) * 30 /* 섞기가 끝난 뒤에도 손이 못 따라오면(넘어뜨리자마자 엘보) 점점 빨리 따라간다: 0.4초 뒤에 남은 0.45m를 한 프레임에 건너뛰었다 */ + (jb.v0 ? Math.max(0, jb.v0[HA_IDX[i]].length() - 5) * Math.exp(-jb.t / JVT) : 0)) * Math.min(dt || 1 / 60, 1 / 30), dv = _fc3.subVectors(_fc2, Jn[SH_IDX[i]]).sub(_fc4.subVectors(this.Jp[HA_IDX[i]], this.Jp[SH_IDX[i]])), dl = dv.length();
             if (dl > mx) { jb.lag = Math.max(jb.lag, dl - mx); _fc2.sub(dv.multiplyScalar(1 - mx / dl)); } }
           // 섞는 동안 손이 자기 어깨 바로 앞을 지나가면(백에서 일어설 때 3cm) 다 접힌 팔의 팔꿈치가 한 프레임에 뒤집혔다(가속 0.36).
           // 어깨 0.3m 안에서는 손을 아래팔 방향(섞인 팔꿈치→손, 매끄럽게 움직인다)으로 부드럽게 밀어낸다
