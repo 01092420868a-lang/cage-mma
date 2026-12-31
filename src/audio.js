@@ -75,6 +75,10 @@ const SFX = {
   rope(v = 1) { if (!this.gate('rope', .3)) return; const g = clamp(v / 2.5, .25, 1); this.tone(98, 72, .4, .24 * g, 'triangle'); this.tone(196, 145, .28, .16 * g, 'triangle', .015); this.noise(.16, 480, 3, .6 * g, 'bandpass', 900); },
   // 다운 카운트: 셀수록 높아지고 8부터는 두 번 울린다
   count(n) { const f = 380 * Math.pow(2, Math.min(n, 10) / 12); this.tone(f, f * .97, .16, .16, 'triangle'); if (n >= 8) this.tone(f * 1.5, f * 1.46, .16, .12, 'triangle', .09); },
+  // 라운드 10초 전: 나무 막대를 맞부딪치는 '딱' 세 번(같은 간격)
+  clap() { for (let i = 0; i < 3; i++) { const t = i * .2; this.noise(.02, 2300, 3, 1.3, 'bandpass', 0, t); this.tone(1250, 1050, .05, .32, 'triangle', t); this.tone(640, 560, .06, .22, 'triangle', t); } },
+  // 휘청이거나 머리가 많이 상했을 때 내 화면에서만 나는 심장 박동(쿵-쿵). 휴대폰 스피커는 60Hz를 거의 못 내므로 두 배 높은 음을 섞는다
+  heart(v) { for (let i = 0; i < 2; i++) { const g = v * (i ? .7 : 1), t = i * .17; this.tone(66, 44, .13, .5 * g, 'sine', t, .012); this.tone(140, 92, .09, .22 * g, 'sine', t, .012); } },
   bell() { [880, 1320, 1760].forEach((f, i) => this.tone(f, f * .99, 1.4 - i * .3, .18 / (i + 1), 'sine')); },
   crowd(v, dur = 2) { this.noise(dur, 520, .5, .26 * v, 'bandpass', 640, 0, .22); this.noise(dur * .8, 1150, .8, .12 * v, 'bandpass', 900, .06, .3); },
   // 큰 타격에 관중이 '오!' 하고 짧게 터진다(hitFx에서 부른다: 온라인 참가자도 자기 화면에서 낸다)

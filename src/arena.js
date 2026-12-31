@@ -216,6 +216,12 @@ class Octagon {
       }
     }
     im.count = k; s.add(im);
+    // 카메라 플래시: 객석에서 아주 짧게 번쩍이는 흰 점. 점 24개를 돌려 쓰고 그리기 호출은 1번, 켜진 점이 없으면 그리지 않는다
+    const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr.addColorStop(0, '#fff'); gr.addColorStop(.22, '#fff'); gr.addColorStop(.4, 'rgba(210,225,255,.35)'); gr.addColorStop(1, 'rgba(180,200,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+    const PG = new THREE.BufferGeometry(); PG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(72), 3)); PG.setAttribute('color', new THREE.BufferAttribute(new Float32Array(72), 3));
+    const pt = this.ph = new THREE.Points(PG, new THREE.PointsMaterial({ size: .8, map: new THREE.CanvasTexture(c), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    pt.frustumCulled = false; pt.visible = false; s.add(pt); this.phT = new Float32Array(24).fill(9); this.phI = 0;
     // 객석 계단
     if (true) return;
     for (let row = 0; row < 6; row++) {
@@ -237,14 +243,27 @@ class Octagon {
     }
     // 기둥은 카메라 가까이 오면 화면에 굵은 기둥이 남으므로 면보다 더 빨리(제곱) 사라지게 하고 거의 투명하면 아예 그리지 않는다
     // 링은 한 면만 흐려져도 기둥이 사라져, 남은 옆면 로프 네 줄이 허공에서 뚝 끊겼다: 두 면이 다 흐려졌거나, 기둥이 카메라에 가깝거나(1~2m), 카메라 앞 가운데(8~16°)를 가릴 때만 숨긴다
-    const vd = cam.getWorldDirection(_pv), vl = Math.hypot(vd.x, vd.z) || 1;
+    const vd = cam.getWorldDirection(_pv), vl = Math.hypot(vd.x, vd.z) || 1; this.vwA = Math.atan2(vd.z, vd.x);
     for (const q of this.posts) { const p0 = this.panels[q.a[0]], p1 = this.panels[q.a[1]]; let o = Math.min(p0.o, p1.o); o *= o;
       if (p0.apo) { const dx = q.p.position.x - cx, dz = q.p.position.z - cz, D = Math.hypot(dx, dz) || 1, an = Math.acos(clamp((dx * vd.x + dz * vd.z) / (D * vl), -1, 1)) * 57.3, w = Math.max(p0.o, p1.o) * sstep(clamp(D - 1, 0, 1)) * lerp(sstep(clamp((an - 8) / 8, 0, 1)), 1, sstep(clamp(D - 4, 0, 1))); q.po = (q.po ?? w) + (w - (q.po ?? w)) * k; o = Math.max(o, q.po); }
       q.o = o; q.m.opacity = q.o; q.m.depthWrite = q.o > .98; if (q.extra) { q.extra.opacity = q.o; q.extra.depthWrite = q.o > .98; } q.p.visible = q.o > .04; }
   }
   // 관중 환호: v(0~1)만큼 dur초 동안 크게 들썩이고, 그 뒤 1.5초에 걸쳐 가라앉는다
   cheer(v, dur) { if (v >= this.ex) { this.ex = v; this.exT = dur || 2; } else this.exT = Math.max(this.exT, (dur || 2) * .5); }
+  // 카메라 플래시 n개를 dur초에 흩어 터뜨린다. 넷 중 셋은 지금 카메라가 보는 쪽 객석에서 고른다(나머지는 화면 밖일 수 있다)
+  photo(n, dur) {
+    if (this.noPh == null) this.noPh = !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
+    if (this.noPh) return; const p = this.ph.geometry.attributes.position;
+    for (let i = 0; i < n; i++) {
+      const row = Math.floor(rnd(0, 6)), r = this.R + 2.68 + row * 1.1, a = this.vwA != null && i % 4 ? this.vwA + rnd(-.7, .7) : rnd(0, TAU), k = this.phI = (this.phI + 1) % 24;
+      p.setXYZ(k, Math.cos(a) * r, 1.08 + row * .45 + rnd(-.05, .12), Math.sin(a) * r); this.phT[k] = -rnd(0, dur);
+    }
+    p.needsUpdate = true;
+  }
   tick(dt) {
+    { const C = this.ph.geometry.attributes.color; let on = false;
+      for (let i = 0; i < 24; i++) { const t = this.phT[i] += dt, v = t < 0 || t > .16 ? 0 : t < .03 ? 1 : 1 - (t - .03) / .13; if (t < .2) on = true; C.setXYZ(i, v, v, v); }
+      if (on) C.needsUpdate = true; this.ph.visible = on; }
     this.cu.t.value += dt; if (this.exT > 0) this.exT -= dt; else this.ex = Math.max(0, this.ex - dt / 1.5);
     this.cu.a.value += (.15 + this.ex - this.cu.a.value) * (1 - Math.exp(-dt * 6));
   }

@@ -210,7 +210,7 @@ class Game {
     }
   }
   onKnockdown(f, att, why) {
-    this.flash('넉다운!', 1.2); this.shake = 1; this.hitstop = .12; SFX.crowd(.8, 2); this.oct.cheer(.8, 2);
+    this.flash('넉다운!', 1.2); this.shake = 1; this.hitstop = .12; SFX.crowd(.8, 2); this.oct.cheer(.8, 2); this.photo(12, 1.2);
   }
   // 경기가 끝난 뒤 이긴 선수: 쓰러진 상대 몸에서 물러나고(발이 몸을 밟은 채 가드 자세로 굳어 있었다), 1.5초 뒤 두 팔을 들어 올린다(wnK, fighter.js 가드 자리).
   //   물러나는 방향은 상대 골반의 반대쪽, 링 가장자리에서는 가운데 쪽을 섞는다. 쓰러진 관절 중 가장 가까운 것까지 1m쯤 떨어지면 멈춘다
@@ -246,7 +246,7 @@ class Game {
     if (method === 'SUB') l.state = 'tapped';
     if (method === 'KO') this.slowmo = 1.4;
     const txt = ftxt || { KO: 'KO!', TKO: 'TKO!', SUB: '탭아웃!', DEC: '판정' }[method] || method;
-    this.flash(txt, 2.5); SFX.crowd(1, 3); this.oct.cheer(1, 4); setTimeout(() => SFX.bell(), 250);
+    this.flash(txt, 2.5); SFX.crowd(1, 3); this.oct.cheer(1, 4); this.photo(method === 'DEC' ? 10 : 20, 2); setTimeout(() => SFX.bell(), 250);
   }
   endRound() {
     this.phase = 'roundEnd'; this.phaseT = 0; SFX.bell();
@@ -302,10 +302,36 @@ class Game {
     s.start(f.J[ji], f.opp ? f.opp.J[J.CHE] : null, pw, blocked);
     // 맞는 순간 화면이 더 세게 멈추고 흔들린다(박진감). 막힌 타격도 짧게 멈춰 손맛을 준다
     if (blocked) { this.hitstop = Math.max(this.hitstop, .03); this.shake = Math.max(this.shake, .08); }
-    if (!blocked) { this.hitstop = Math.max(this.hitstop, clamp(pw / 150, .035, .1)); this.shake = Math.max(this.shake, clamp(pw / 13, .15, 1)); if (pw > 9) { const v = clamp((pw - 9) / 12, .15, .5); this.oct.cheer(v, .8); SFX.ooh(v * 2); } } // 큰 타격엔 관중이 들썩인다
+    if (!blocked) { this.hitstop = Math.max(this.hitstop, clamp(pw / 150, .035, .1)); this.shake = Math.max(this.shake, clamp(pw / 13, .15, 1)); if (pw > 9) { const v = clamp((pw - 9) / 12, .15, .5); this.oct.cheer(v, .8); this.oct.photo(Math.round(2 + v * 8), .5); SFX.ooh(v * 2); } } // 큰 타격엔 관중이 들썩인다
   }
   // 카운터·휘청임에서 카메라가 살짝 당겨 들어갔다 돌아온다(camera.js zin). v: 세기 0~1
   punchIn(v) { Net.rec('pz', v); this.zmp = Math.max(this.zmp || 0, v); }
+  // 관중석 카메라 플래시(다운·KO). 온라인 참가자 화면에서도 터지게 보낸다
+  photo(n, dur) { Net.rec('ph', n, dur); this.oct.photo(n, dur); }
+  // 연속 유효타·카운터 배지: 친 선수 쪽 이벤트 글자 아래. big: 금색으로 크게
+  badge(f, text, big) {
+    Net.rec('cb', f.idx, text, big ? 1 : 0);
+    const el = $('cb' + f.idx); el.textContent = text; el.classList.toggle('l2', !!big); el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  }
+  // 깨끗이 맞힌 타격이 1.3초 안에 이어지면 센다. 맞은 쪽이 세던 것은 끊긴다
+  combo(att, vic, ctr) {
+    const c = att.cmb || (att.cmb = { n: 0, t: -9 }); c.n = this.time - c.t < 1.3 ? c.n + 1 : 1; c.t = this.time; if (vic.cmb) vic.cmb.n = 0;
+    if (ctr || c.n > 1) this.badge(att, (ctr ? '카운터!' : '') + (c.n > 1 ? (ctr ? ' · ' : '') + c.n + ' HIT' + (c.n > 2 && !ctr ? ' · 콤보!' : '') : ''), ctr || c.n > 2);
+  }
+  // 위기 화면: 내 선수가 휘청이거나 머리 체력이 25% 아래면 화면 가장자리가 붉게 어두워지고 심장 소리가 난다. 이 기기에서 조작하는 선수에게만 보인다
+  danger(dt) {
+    const sp = this.camMode === 'split' || this.camMode === 'splitfp', me = this.F.filter(f => !f.ai && !f.remote), one = me.length === 1;
+    if (this.noPl == null) this.noPl = !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
+    const on = this.phase === 'fight' && !this.paused && this.cfg.mode !== 'attract'; let top = 0;
+    for (const f of this.F) {
+      const el = $('vg' + f.idx), h = f.hp.head, w = on && me.includes(f) && (one || sp) ? Math.max(f.rockT > 0 ? .85 : 0, h < 25 ? lerp(.55, .3, clamp(h / 25, 0, 1)) : 0) : 0;
+      f.vgA = (f.vgA || 0) + (w - (f.vgA || 0)) * kexp(w > (f.vgA || 0) ? 9 : 3, dt); top = Math.max(top, w);
+      const b = ((this.hbT || 0) % .9) / .9, o = f.vgA < .01 ? 0 : f.vgA * (this.noPl ? .9 : .82 + .18 * Math.exp(-b * 5)), s = o.toFixed(3);
+      if (el._o !== s) { el._o = s; el.style.opacity = s; }
+      const cl = sp && !one ? f.idx ? '0 0 0 50%' : '0 50% 0 0' : '0'; if (el._c !== cl) { el._c = cl; el.style.inset = cl; }
+    }
+    if (top > 0) { const p = this.hbT || 0; this.hbT = p + dt; if (p === 0 || Math.floor(this.hbT / .9) > Math.floor(p / .9)) SFX.heart(.35 + .5 * top); } else this.hbT = 0;
+  }
   event(f, text, small) {
     Net.rec('ev', f.idx, text, small ? 1 : 0);
     const el = $('ev' + f.idx); el.textContent = text; el.style.color = f.css; el.classList.toggle('sm', !!small);
@@ -342,7 +368,7 @@ class Game {
     if (!this.paused) this.step(dt);
     if (this.netMode === 'host') Net.sendSnap(this, rdt);
     this.render(rdt);
-    this.hud();
+    this.hud(); this.danger(rdt);
   }
   // 프레임이 밀려 길어지면(21ms 넘게) 1/60초쯤으로 나눠 여러 번 계산한다. 한 번에 33ms를 건너뛰면 어깨가 빨라지는 중에 손이 뒤처졌다가 튀었고, 30fps 기기에서는 모든 동작이 거칠었다
   step(dt) {
@@ -394,7 +420,7 @@ class Game {
     if (!this.menu.open) Net.press(me);
     Net.sendInput(me.pad);
     this.applySnap(rdt);
-    this.render(rdt); this.hud();
+    this.render(rdt); this.hud(); this.danger(rdt);
   }
   applySnap(dt) {
     const s = Net.snap, F = this.F; this.dt = dt; this.time += dt;
@@ -444,6 +470,8 @@ class Game {
       else if (t === 'ts') this.toast(String(a));
       else if (t === 'pz') this.punchIn(num(a, 0, 1));
       else if (t === 'kh') this.kbHud(String(a || '').slice(0, 80));
+      else if (t === 'ph') this.photo(num(a, 0, 24) | 0, num(b, 0, 5));
+      else if (t === 'cb') this.badge(F[a ? 1 : 0], String(b).slice(0, 40), !!c);
       else if (t === 'ev') this.event(F[a ? 1 : 0], String(b), !!c);
       else if (t === 'fx') this.hitFx(F[a ? 1 : 0], num(b, 0, NJ - 1) | 0, num(c, 0, 60), !!d);
       else if (t === 'sfx' && SFX_NET.includes(a) && SFX[a]) SFX[a](...e.slice(3).map(v => num(v, -10, 10)));
@@ -464,7 +492,7 @@ class Game {
     if (this.phase === 'intro' && this.introRd && this.phaseT > 1.3) { this.introRd = false; this.flash(`${this.round}라운드`, 1.4); SFX.bell(); }
     if (this.phase === 'intro' && this.phaseT > (this.introLen || 1.5)) { this.phase = 'fight'; this.flash('파이트!', 1); }
     else if (this.phase === 'fight' && this.kbc) this.kbTick(dt);
-    else if (this.phase === 'fight') { this.timer -= dt; if (this.timer <= 0) { this.timer = 0; this.endRound(); } }
+    else if (this.phase === 'fight') { const t0 = this.timer; this.timer -= dt; if (t0 > 10 && this.timer <= 10 && this.cfg.rtime > 20 && this.cfg.mode !== 'attract') SFX.clap(); if (this.timer <= 0) { this.timer = 0; this.endRound(); } }
     else if (this.phase === 'roundEnd' && this.phaseT > 3) { if (this.round < this.cfg.rounds) this.nextRound(); else this.decide(); }
     else if (this.phase === 'over' && this.phaseT > 4 && !this.menu.open) {
       if (this.cfg.mode === 'attract') this.newMatch(this.cfg); else this.menu.show('result');
@@ -786,7 +814,7 @@ class Game {
 class Menu {
   constructor(g) { this.g = g; this.open = false; this.scr = null; this.sel = 0; this.join = [null, null]; this.el = $('menu'); }
   // 결과표가 뜨면 끝날 때 띄운 큰 글자('판정' 등)와 양옆 사건 글자('패리!' 등)를 지운다(남아 있으면 결과표 위·옆에 겹쳤다)
-  show(scr) { if (scr === 'result') { this.g.streakResult(); for (const id of ['flash', 'ev0', 'ev1']) $(id).classList.remove('show'); } this.scr = scr; this.sel = 0; this.open = true; this.join = [null, null]; this.el.classList.add('on'); this.render(); }
+  show(scr) { if (scr === 'result') { this.g.streakResult(); for (const id of ['flash', 'ev0', 'ev1', 'cb0', 'cb1']) $(id).classList.remove('show'); } this.scr = scr; this.sel = 0; this.open = true; this.join = [null, null]; this.el.classList.add('on'); this.render(); }
   hide() { this.open = false; this.el.classList.remove('on'); }
   items() {
     const o = this.g.opts;

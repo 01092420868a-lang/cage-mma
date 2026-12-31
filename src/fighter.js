@@ -951,7 +951,7 @@ class Fighter {
     if (!blocked) { att.stats.land++; att.stats['l' + zone[0]]++; att.g.rs(att).land++; } else this.stats.blk++;
     att.stats.dmg += dmg; g.rs(att).score += dmg * (blocked ? .25 : 1);
     g.hitFx(this, zone === 'head' ? J.HEAD : J.CHE, pw, blocked);
-    { const k = sndK(d, zone), p = clamp(dmg / 15, 0, 1); if (blocked) SFX.block(clamp(d.dmg / 15, 0, 1), k); else { const big = counter && d.dmg >= 5 || rock0 && zone === 'head'; SFX.hit(p, k, (big ? 1 : 0) | (g.cfg.kb ? 0 : 2)); if (big) g.punchIn(clamp(.35 + pw / 25, 0, 1)); } }
+    { const k = sndK(d, zone), p = clamp(dmg / 15, 0, 1); if (blocked) SFX.block(clamp(d.dmg / 15, 0, 1), k); else { const big = counter && d.dmg >= 5 || rock0 && zone === 'head'; SFX.hit(p, k, (big ? 1 : 0) | (g.cfg.kb ? 0 : 2)); if (big) g.punchIn(clamp(.35 + pw / 25, 0, 1)); g.combo(att, this, counter && d.dmg >= 5); } }
     this.pad.rumble(clamp(pw / 15, .1, 1), .5, 90 + pw * 6); att.pad.rumble(.05, clamp(pw / 20, .1, .6), 50);
     // 휘청이는 채 가드만 올리고 맞고만 있는 것도 심판은 '방어 의사 없음'으로 본다
     if (blocked) { if (zone === 'head' && this.rockT > 0 && this.hurtHit(att, dir, .3, d)) return 'ko'; return 'block'; }

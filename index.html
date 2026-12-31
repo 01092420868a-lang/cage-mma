@@ -47,6 +47,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#16181d;color:var(--in
 .ev.sm{font-size:18px}
 #ev0{left:22px}#ev1{right:22px}
 .ev.show{animation:ev 1.1s ease-out forwards}
+.ev.cb{margin-top:34px;font-size:24px;color:#fff}.ev.cb.l2{color:var(--gold);font-size:29px}
+#cb0{left:22px}#cb1{right:22px}
+.vg{position:fixed;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 52%,rgba(120,8,6,.42) 84%,rgba(60,0,0,.8) 100%)}
 @keyframes ev{0%{opacity:0;transform:translateY(8px)}15%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0}}
 #tele{position:absolute;top:150px;left:50%;transform:translateX(-50%);font-size:18px;background:var(--panel);padding:4px 14px;border-radius:6px;white-space:nowrap}
 #tele:empty{display:none}
@@ -178,18 +181,21 @@ body.touch .ev{top:calc(152px + env(safe-area-inset-top))}
 @media(orientation:portrait){#touch.kb{--u:clamp(50px,12.3vmin,86px)}#touch.kb .tz.L{bottom:calc(var(--u)*3.6 + 24px)}}
 @media(max-height:390px) and (orientation:landscape){#touch.kb{--u:48px}}
 @media(max-height:420px){.pbar{top:6px}.pbar .nm{font-size:15px}#touch .ttop{top:88px}}
-@media(prefers-reduced-motion:reduce){#flash.show,.ev.show,#toast.show{animation-duration:.01s!important}}
+@media(max-width:700px){.ev.cb{font-size:16px}.ev.cb.l2{font-size:19px}}
+@media(max-height:500px) and (orientation:landscape){body.touch #ev1,body.touch #cb1{top:calc(90px + env(safe-area-inset-top))}.ev.cb.l2{font-size:24px}}
+@keyframes rm{0%,90%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#flash.show,.ev.show,#toast.show{animation-name:rm!important}}
 </style>
 </head>
 <body>
 <div id="view"></div>
-<div id="split"></div>
+<div id="split"></div><div id="vg0" class="vg"></div><div id="vg1" class="vg"></div>
 <div id="hud">
   <div class="pbar" id="pb0"><div class="nm"></div><div class="dm"><span><s></s><b></b></span><span><s></s><b></b></span><span><s></s><b></b></span></div><div class="dm"><label>머리</label><label>몸통</label><label>다리</label></div><div class="st"><b></b><i></i></div></div>
   <div id="clock"><span id="tm">2:00</span><span id="rnd"></span></div>
   <div class="pbar r" id="pb1"><div class="nm"></div><div class="dm"><span><s></s><b></b></span><span><s></s><b></b></span><span><s></s><b></b></span></div><div class="dm"><label>머리</label><label>몸통</label><label>다리</label></div><div class="st"><b></b><i></i></div></div>
   <div id="posl"></div>
-  <div id="ev0" class="ev"></div><div id="ev1" class="ev"></div>
+  <div id="ev0" class="ev"></div><div id="ev1" class="ev"></div><div id="cb0" class="ev cb"></div><div id="cb1" class="ev cb"></div>
   <div id="tele"></div>
   <canvas id="subui" width="480" height="220"></canvas>
   <div id="ctx0" class="ctx"></div><div id="ctx1" class="ctx"></div>

@@ -80,7 +80,7 @@ const P2P = {
   },
 };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const SFX_NET = ['hit', 'block', 'whoosh', 'thud', 'bell', 'crowd', 'check', 'rope', 'count']; // 온라인 참가자에게 보내는 소리
+const SFX_NET = ['hit', 'block', 'whoosh', 'thud', 'bell', 'crowd', 'check', 'rope', 'count', 'clap']; // 온라인 참가자에게 보내는 소리
 const Net = {
   room: null, ready: false, r: null, role: null, code: '', status: '', other: null,
   pad: null, inp: null, inC: null, flC: 0, flQ: [], sendT: 0, evq: [], evId: 0, lastEv: 0, snap: null, myC: new Array(16).fill(0), myFl: 0,
@@ -317,7 +317,7 @@ const Net = {
       const t = N.clone().addScaledVector(_n4.subVectors(f.opp.J[J.HEAD], N).normalize(), PWH * w); twoBone(S, t, DIM.up, DIM.fo, k.lengthSq() > 1e-8 ? k : _n4.set(0, -1, 0), E, N); }
   },
   // --- 호스트: 경기 상태를 presence로 ---
-  rec(type, ...a) { if (this.role !== 'host' || !game.netMode) return; this.evq.push([++this.evId, type, ...a]); if (this.evq.length > 14) this.evq.shift(); },
+  rec(type, ...a) { if (this.role !== 'host' || !game.netMode) return; this.evq.push([++this.evId, type, ...a]); if (this.evq.length > 20) this.evq.shift(); },
   sendSnap(g, dt) {
     if (!this.r || !this.other) return;
     this.sendT -= dt; if (this.sendT > .004) return; this.sendT = Math.max(0, this.sendT + 1 / 30); // 남은 몫을 이어 센다: 반올림 때문에 3프레임마다(초당 20번) 나가곤 했다
