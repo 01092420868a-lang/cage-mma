@@ -1739,7 +1739,7 @@ class Fighter {
     if (st && st.d.jump) this.jkLegs(P, st, yaw);
     else if (this.jfl && live) { const f = this.jfl, w = clamp(f.y / f.h, 0, 1); P.f[f.i].addScaledVector(f.o, w * w * (3 - 2 * w)); P.kp[f.i].normalize().lerp(f.kp, w); P.td[f.i].normalize().lerp(f.td, w); }
     // 철망 앞에서 차거나 스프롤로 다리를 뻗으면 발이 철망을 29cm까지 뚫고 나갔다: 손발 목표를 철망 안쪽에 묶는다(링 로프는 다리가 지나갈 수 있어 그대로 둔다)
-    if (ARENA_N === OCT) for (let i = 0; i < 2; i++) { arenaClamp(P.f[i], .14); arenaClamp(P.h[i], .07); }
+    if (ARENA_N === OCT) for (let i = 0; i < 2; i++) { arenaClamp(P.f[i], .14); arenaSoft(P.h[i], .05, .2); }
   }
   // 걷던 발로 바로 찰 때, 떠 있던 발의 속도(vs)를 KVT초에 걸쳐 줄이며 킥 궤적에 얹는다.
   //   발을 끄는 스프링은 움직이는 목표보다 2/w초만큼 뒤처지므로 그 60%(앞발 하이킥은 30%)를 미리 더한다(백 스핀 킥은 130%): 안 더하면 첫 프레임에 발 속도가 반으로 뚝 떨어졌다
@@ -1961,6 +1961,9 @@ class Fighter {
       // 연타에서 다음 펀치가 시작될 때 손은 앞 펀치를 거두는 중이라 가드 자리에 없다. 펀치 중엔 손에 스프링이 없어(wl=∞)
       // 가드 자리에서 궤적을 시작하면 첫 프레임에 손이 순간이동한다(초속 15m). 시작 순간의 실제 손 위치와 가드의 차이를 기억해
       // 출발점에 더하고, 진행도 e가 0.6이 될 때까지 0으로 줄인다
+      // 몸째 도는 기술에서는 이 차이도 몸과 같이 돌린다: 월드 방향으로 두면 몸이 90° 도는 사이 앞쪽 차이가 옆쪽 차이가 되어 손이 몸 안쪽으로 밀리고,
+      //   뒷손 훅·오버핸드 뒤에 바로 돌면 팔꿈치가 0.14m 튀었다
+      if (st.h0 && d.s360) { const q = yaw - st.hy; for (const v of [st.h0, st.hv, st.pg]) if (v) v.applyAxisAngle(UPV, q); } st.hy = yaw;
       if (!st.h0) { st.h0 = this.J[HA_IDX[i]].clone().sub(G); // 실제 손 위치에서 출발(잡으러 뻗은 팔은 포즈 목표가 팔 길이 밖이라 손이 0.37m 튀었다)
         // 이번 프레임에 몸이 옮겨 간 만큼(가슴이 지난 프레임에 움직인 거리, 6cm까지) 출발점도 옮긴다: 지난 프레임의 손 자리에서 출발하면
         //   걸어가며 칠 때 손만 한 프레임 멈췄다가 다음 프레임에 따라잡아 튀었다(잽 둘째 프레임 65 → 45mm)
@@ -2057,7 +2060,8 @@ class Fighter {
       else if (d.ovh) flDir(yaw, st.s, .45, -.15, P.ep[i]); // 오버핸드는 팔꿈치가 바깥·위로 들린다
       else flDir(yaw, st.s * .5, -1, -.1, P.ep[i]);
       // 팔꿈치 방향(폴)도 펀치 중엔 스프링이 없어 한 프레임에 바뀐다(훅 시작 때 팔꿈치가 초속 11m로 튐). 시작 때 방향에서 e 0.4까지 넘어간다
-      if (!st.ep0) st.ep0 = this.pose.ep[i].clone();
+      // 몸째 도는 기술은 출발 방향도 몸과 같이 돌린다: 월드에 고정해 두면 몸이 100° 도는 사이 섞는 중간에 팔꿈치 방향이 뒤집혔다
+      if (!st.ep0) { st.ep0 = this.pose.ep[i].clone(); st.epy = yaw; } else if (d.s360) { st.ep0.applyAxisAngle(UPV, yaw - st.epy); st.epy = yaw; }
       if (st.ph < 2) P.ep[i].lerpVectors(st.ep0, _fc2.copy(P.ep[i]), sstep(Math.min(1, st.e / (d.path === 'hook' ? .8 : .4)))); // 훅은 더 천천히: .4면 치기 시작할 때 팔꿈치가 튀었다
       // 훅·오버핸드를 거둘 때 팔꿈치도 손과 같이 내린다: 끝까지 바깥·위를 보게 두면 손은 가드에 왔는데 팔꿈치만 어깨 위 13~18cm에 떠 있었다
       else if (d.path === 'hook' || d.ovh) P.ep[i].normalize().lerp(_epg.normalize(), sstep(clamp((st.r - .1) / .9, 0, 1)));

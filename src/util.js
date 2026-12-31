@@ -77,6 +77,13 @@ function ropeBounce(p, v, m) {
 }
 // 링은 로프가 몸에 닿도록 중심점 한계를 0.15m 더 바깥에 둔다(로프는 얇아, 그대로면 몸이 로프 20cm 앞에서 보이지 않는 벽에 멈췄다)
 function setArena(ring) { ARENA_N = ring ? RING_N : OCT; ARENA_A = ring ? RING_APO + .15 : ARENA_APO; }
+// 부드러운 한계: 한계보다 k(m) 안쪽부터 서서히 눌러 한계에 닿는다. 휘두르던 손이 철망에 걸리는 순간 한 프레임에 8cm씩 밀려났다(스피닝 백 피스트)
+function arenaSoft(p, m, k) {
+  for (const e of ARENA_N) {
+    const d = p.x * e.nx + p.z * e.nz - (ARENA_A - m - k);
+    if (d > 0) { const q = d - k * Math.tanh(d / k); p.x -= e.nx * q; p.z -= e.nz * q; }
+  }
+}
 function arenaClamp(p, m) {
   for (const e of ARENA_N) {
     const d = p.x * e.nx + p.z * e.nz - (ARENA_A - m);
