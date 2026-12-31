@@ -20,7 +20,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#16181d;color:var(--in
 .pbar .nm{font:22px "Black Han Sans",sans-serif;letter-spacing:.02em;text-shadow:0 2px 6px #000}
 .pbar .nm::before,.pbar .nm::after{font-size:.62em;opacity:.8;letter-spacing:0}#pb0 .nm::after{content:attr(data-sty);margin-left:.6em}#pb1 .nm::before{content:attr(data-sty);margin-right:.6em}
 .gd{height:4px;margin-top:3px;opacity:0;transition:opacity .2s;background:rgba(255,255,255,.14)}.gd.on{opacity:1}.gd b{display:block;height:100%;width:0;background:#7fb4ff}.gd.hi b{background:#ff7a3c}.pbar.r .gd b{margin-left:auto}
-#pb0 .nm{color:var(--red)}#pb1 .nm{color:var(--c1,var(--blue));white-space:nowrap;display:flex;justify-content:flex-end;align-items:baseline}
+#pb0 .nm{color:var(--c0,var(--red))}#pb1 .nm{color:var(--c1,var(--blue));white-space:nowrap;display:flex;justify-content:flex-end;align-items:baseline}
 .dm{display:grid;grid-template-columns:2fr 1fr 1fr;gap:4px;margin:4px 0}
 .dm span{display:block;height:12px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.18);position:relative}
 .r .dm{direction:rtl}
@@ -31,6 +31,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#16181d;color:var(--in
 .st{height:7px;background:rgba(0,0,0,.55);position:relative;border:1px solid rgba(255,255,255,.12)}
 .st b{position:absolute;left:0;top:0;bottom:0;background:var(--gold)}
 .st i{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff8}
+.pbar.leg .dm span:nth-child(3){animation:blink .7s steps(2) infinite}
 .pbar.rock .dm span:first-child{animation:blink .3s steps(2) infinite}
 @keyframes blink{50%{border-color:#ff5a4a}}
 #clock{position:absolute;top:10px;left:50%;transform:translateX(-50%);text-align:center;background:var(--panel);padding:4px 16px 6px;border-radius:0 0 8px 8px}
@@ -74,8 +75,8 @@ body.train #trn{display:block}body.mopen #trn,body.rep #trn{display:none}
 #trn p{margin:5px 0 0;font-size:15px;min-height:1.4em;color:var(--ink)}
 body.train #touch .tinfo b{display:none}
 @media(orientation:portrait){body.touch #trn{top:calc(144px + env(safe-area-inset-top))}body.touch.train .ev{top:calc(246px + env(safe-area-inset-top))}}
-@media(max-height:760px) and (min-height:501px){.panel.title li{min-height:34px;padding-top:2px;padding-bottom:2px}}
-.panel li span{white-space:nowrap}.panel li em.nt{text-align:right}
+@media(max-height:760px) and (min-height:501px){.panel.title li{min-height:31px;padding-top:1px;padding-bottom:1px}}
+.panel li span{white-space:nowrap;margin-right:12px}.panel li em.nt{text-align:right}
 #rep{position:fixed;inset:0;z-index:6;display:none;cursor:pointer;border:solid #000;border-width:7vh 0}
 body.rep #rep{display:block}body.rep #hud,body.rep #touch,body.rep #flash{visibility:hidden}
 #rep b{position:absolute;left:24px;top:14px;font:26px "Black Han Sans",sans-serif;color:#fff;text-shadow:0 2px 10px #000;font-weight:400}

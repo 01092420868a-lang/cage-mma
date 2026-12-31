@@ -5,6 +5,7 @@
 const OCT_H = 1.78, OCT_POST_R = .085;
 const _ropeGeo = new THREE.CylinderGeometry(.022, .022, 1, 8), _rp0 = new V3(), _rp1 = new V3(), _rp2 = new V3(), _rp3 = new V3();
 const _pv = new V3();
+const SWT_N = 160, _dr1 = new V3(), _dr2 = new V3(), _dr3 = new V3(), _dry = new V3(0, 1, 0), _drq = new THREE.Quaternion(), _drm = new THREE.Matrix4();
 class Octagon {
   constructor(scene) {
     this.R = ARENA_APO / Math.cos(PI / 8); // 꼭짓점(기둥) 반지름
@@ -55,7 +56,8 @@ class Octagon {
     // 객석: 단 바깥 어둠 속에 낮은 계단식 줄(조명을 받지 않는 실루엣)
     this.crowd(s);
     this.oS = { panels: this.panels, posts: this.posts };
-    this.ring(s);
+    this.ring(s); this.beams(s);
+    { const g = new THREE.CircleGeometry(1, 12); g.rotateX(-PI / 2); const M = this.sw = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(0x39414e).convertSRGBToLinear(), transparent: true, opacity: .17, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), SWT_N); M.frustumCulled = false; s.add(M); this.mop(); }
   }
   // ---------- 킥복싱 링: 네모 캔버스, 로프 4줄, 코너 기둥과 턴버클 패드(레드·블루·흰 코너) ----------
   // 로프 안쪽 면이 RING_APO(util.js). 링 바닥은 선수 발 높이(y=0)이고, 바깥으로 0.6m 앞치마와 검은 옆면이 바닥까지 내려간다
@@ -248,6 +250,23 @@ class Octagon {
       if (p0.apo) { const dx = q.p.position.x - cx, dz = q.p.position.z - cz, D = Math.hypot(dx, dz) || 1, an = Math.acos(clamp((dx * vd.x + dz * vd.z) / (D * vl), -1, 1)) * 57.3, w = Math.max(p0.o, p1.o) * sstep(clamp(D - 1, 0, 1)) * lerp(sstep(clamp((an - 8) / 8, 0, 1)), 1, sstep(clamp(D - 4, 0, 1))); q.po = (q.po ?? w) + (w - (q.po ?? w)) * k; o = Math.max(o, q.po); }
       q.o = o; q.m.opacity = q.o; q.m.depthWrite = q.o > .98; if (q.extra) { q.extra.opacity = q.o; q.extra.depthWrite = q.o > .98; } q.p.visible = q.o > .04; }
   }
+  // 링 위 빛기둥 넷: 위로 갈수록 밝고 가슴 높이쯤에서 사라지는 옅은 원뿔. 빛을 실제로 비추지는 않는다
+  beams(s) {
+    const g = new THREE.CylinderGeometry(.22, 1.5, 6, 32, 1, true); g.translate(0, -3, 0);
+    // 원뿔 옆면이 시선과 나란해지는 가장자리로 갈수록 옅게 해 윤곽선이 보이지 않게 한다
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying float vH;varying vec3 vN,vV;void main(){vH=-position.y/6.;vec4 p=modelViewMatrix*vec4(position,1.);vN=normalMatrix*normal;vV=-p.xyz;gl_Position=projectionMatrix*p;}',
+      fragmentShader: 'varying float vH;varying vec3 vN,vV;void main(){float e=abs(dot(normalize(vN),normalize(vV)));float h=1.-smoothstep(.0,.95,vH);gl_FragColor=vec4(vec3(1.,.95,.86)*(.3*h*e*e),1.);}' });
+    for (let i = 0; i < 4; i++) { const a = PI / 4 + i * PI / 2, b = new THREE.Mesh(g, m); b.position.set(Math.cos(a) * 3.1, 6.1, Math.sin(a) * 3.1); b.quaternion.setFromUnitVectors(new V3(0, -1, 0), new V3(-b.position.x * .75, -6.1, -b.position.z * .75).normalize()); s.add(b); }
+  }
+  // 매트의 땀 얼룩: 세게 맞을수록 많이, 맞은 선수 뒤쪽에 떨어진다. 오래된 것부터 새것으로 바뀐다
+  drip(p, from, pw) {
+    const M = this.sw, w = from ? _dr1.subVectors(p, from).setY(0).normalize() : _dr1.set(0, 0, 1);
+    for (let i = Math.min(5, 1 + (pw / 5 | 0)); i--;) { const d = rnd(.1, .8), e = rnd(-.45, .45), r = rnd(.012, .032) * (Math.random() < .15 ? 3 : 1);
+      _drq.setFromAxisAngle(_dry, rnd(0, TAU)); M.setMatrixAt(this.swI = (this.swI + 1) % SWT_N, _drm.compose(_dr2.set(p.x + w.x * d - w.z * e, .006, p.z + w.z * d + w.x * e), _drq, _dr3.set(r, 1, r * rnd(1, 1.7)))); M.count = Math.min(SWT_N, Math.max(M.count, this.swI + 1)); }
+    M.instanceMatrix.needsUpdate = true;
+  }
+  mop() { this.swI = -1; this.sw.count = 0; }
   // 관중 환호: v(0~1)만큼 dur초 동안 크게 들썩이고, 그 뒤 1.5초에 걸쳐 가라앉는다
   cheer(v, dur) { if (v >= this.ex) { this.ex = v; this.exT = dur || 2; } else this.exT = Math.max(this.exT, (dur || 2) * .5); }
   // 카메라 플래시 n개를 dur초에 흩어 터뜨린다. 넷 중 셋은 지금 카메라가 보는 쪽 객석에서 고른다(나머지는 화면 밖일 수 있다)

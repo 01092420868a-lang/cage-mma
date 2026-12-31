@@ -165,7 +165,7 @@ const Net = {
     const now = performance.now(), chg = k !== this.lastK; if (chg) { this.lastK = k; this.inCh = now; }
     if (!chg && now - (this.inAt || 0) < (h || a[0] || a[1] || a[2] || a[3] || now - this.inCh < 400 ? 32 : 200)) return; this.inAt = now;
     this.inTs = this.inTs || new Float64Array(64); this.inTs[((this.inN || 0) + 1) & 63] = now;
-    this.r.presence({ in: { n: (this.inN = (this.inN || 0) + 1), h, c: this.myC.slice(), a, f: this.myFl, fd: this.myFd || null, kind: dev.kind } }).catch(() => { });
+    this.r.presence({ in: { n: (this.inN = (this.inN || 0) + 1), h, c: this.myC.slice(), a, f: this.myFl, fd: this.myFd || null, kind: dev.kind, kt: Roster.kit } }).catch(() => { });
   },
   // --- 게스트: 받은 관절을 호스트 시각 기준으로 보간 ---
   // 스냅샷은 초당 30번 오고 도착 간격이 들쭉날쭉하다. 가장 최근 것 쪽으로 지수 평활하면 새 것이 올 때마다 속도가 꺾여
@@ -332,7 +332,7 @@ const Net = {
         pa: +sg.pa.toFixed(3), pd: +sg.pd.toFixed(3), wa: +sg.wa.toFixed(3), wd: +sg.wd.toFixed(3), ov: sg.ov ? 1 : 0, t: +sg.t.toFixed(2) } : null)(gr.struggle()) } : null;
     const kind = this.inp && this.inp.kind;
     const s = { q: (this.q = (this.q || 0) + 1), ht: Math.round(performance.now()) % 1e9, ia: this.inp && this.inp.n | 0, ph: g.phase, pt: Math.round(g.phaseT * 10) / 10, tm: Math.round(g.timer * 10) / 10, rd: g.round, n: g.cfg.rounds, ex: g.ext ? 1 : 0, F: g.F.map(fs), g: gi, e: this.evq,
-      L: kind === 'touch' ? g.touchLayout(gf) : null, cx: kind !== 'touch' ? g.ctxFor(gf) : null, tele: g.cfg.tele ? 1 : 0, kb: g.cfg.kb ? 1 : 0 };
+      L: kind === 'touch' ? g.touchLayout(gf) : null, cx: kind !== 'touch' ? g.ctxFor(gf) : null, tele: g.cfg.tele ? 1 : 0, kt: g.kt, kb: g.cfg.kb ? 1 : 0 };
     if (g.phase === 'over' && g.result) {
       const r = g.result; s.res = { w: r.w ? r.w.idx : -1, m: r.method, d: r.detail || '', r: r.round, t: Math.round(r.time) };
       s.stt = g.F.map(f => f.stats);

@@ -294,6 +294,8 @@ const _wq = new QT();
 const GB = { kick: .035, punch: .031, wait: 1.6, dec: .22, dur: .5, lock: .38, safe: 2.5 };
 // 퍼펙트: 가드를 누른 지 이 시간(초) 안에 쳐 낸 패리, 피하기 시작한 지 이 시간 안에 머리로 온 공격이 이 거리(m) 안을 스쳐 지나간 슬립
 const PF = { parry: .075, slip: .34, near: .42 };
+// 절뚝임: 골반이 꺼지는 양(m), 상체가 기우는 양(rad). 값은 추정
+const LMP = [.1, .3];
 class Fighter {
   constructor(g, idx, o) {
     this.g = g; this.idx = idx; this.name = o.name; this.col = o.col; this.css = o.css;
@@ -325,7 +327,7 @@ class Fighter {
     this.pos.set(x, 0, z); this.vel.set(0, 0, 0); this.yaw = yaw; this.gsb = null;
     this.state = 'stand'; this.strike = null; this.buf = null; this.sh = null; this.gr = null; this.gs = null;
     this.stun = 0; this.rockT = 0; this.rockS = 9; this.stumT = 0; this.stumX = 0; this.stumZ = 0; this.block = false; this.cover = false;
-    this.rtT = 9; this.ltT = 9; this.chkT = 0; this.chkD = .45; this.chkLi = 0; this.slipT = 9; this.gbG = 0; this.gbW = 9; this.gbT = 0; this.gbK = 0; this.gbI = 0; this.pfT = 0; this.prevLm = 0; this.dashCd = 0; this.lockT = 0; this.sprawlLock = 0; this.sprw = false;
+    this.rtT = 9; this.ltT = 9; this.chkT = 0; this.chkD = .45; this.chkLi = 0; this.slipT = 9; this.gbG = 0; this.gbW = 9; this.gbT = 0; this.hrL = null; this.lgE = 0; this.gbK = 0; this.gbI = 0; this.pfT = 0; this.prevLm = 0; this.dashCd = 0; this.lockT = 0; this.sprawlLock = 0; this.sprw = false;
     this.downT = 0; this.kdRound = 0; this.counterT = 0; this.rsT = 0; this.rsF = [false, false]; this.unans = 0; this.unansT = 0; this.subDefLock = 0; this.riseT = 0; this.pnT = 0; this.jb = null; this.tapAx = null; this.tapT = 0; this.tapLim = null;
     this.lndT = 9; this.lndW = this.lowS = 0; // 비워 두면 첫 킥을 디딜 때까지 lkw가 NaN이라 골반을 디딘 발에 맞춰 낮추지 못했다
     this.lean.x = this.lean.y = 0; for (const k in this.flk) this.flk[k] = 0; this.hrc = this.hr0 = this.hrV = null; this.hrw = 1;
@@ -984,6 +986,7 @@ class Fighter {
     // 실제 UFC 넉다운은 경기당 0.5회 안팎이라 문턱을 높게 둔다
     if (zone === 'head' && this.stun >= 59) return this.knockdown(att, imp, 'head');
     if (zone === 'body' && this.hp.body <= 0) { this.hp.body = 14; return this.knockdown(att, imp, 'body'); }
+    if (zone === 'legs' && !this.lgE && this.hp.legs < 45) { this.lgE = 1; g.event(this, '다리가 풀렸다!'); } // 이때부터 절뚝임이 눈에 띈다
     if (zone === 'legs' && this.hp.legs <= 0) { this.hp.legs = 14; return this.knockdown(att, imp, 'legs'); }
     if (zone === 'head' && this.stun >= 26 && this.rockT <= 0) { this.rockT = ROCK_T; this.rockS = 0; g.event(this, '휘청!'); g.punchIn(.8); }
     this.hitReact(d, zone, dir.dot(mlf0), pp);
@@ -1375,6 +1378,13 @@ class Fighter {
     else { const nx = this.buf && STR[this.buf.n], on = st && st.d.limb === 'h' && (st.ph < 2 || nx && nx.limb === 'h'); this.lgh = Math.max(lunge, (this.lgh || 0) * Math.exp(-dtg / (on ? .45 : .05))); }
     // 주먹이 가드에 막히면 몸도 덜 나간다(최대 15cm): 전에는 주먹이 글러브에서 멈춰도 골반은 얼굴을 치는 만큼 다 들어가 팔이 120° 접히고 머리끼리 가까웠다
     { const w = st && st.gD && st.d.limb === 'h' && !st.d.s360 ? sstep(clamp(st.gD.length() / .15, 0, 1)) : 0; this.gbk = (this.gbk || 0) + (w - (this.gbk || 0)) * (1 - Math.exp(-dtg / (w > (this.gbk || 0) ? .04 : .1))); }
+    // 절뚝임: 다친 무릎에 체중이 실릴 때마다 골반이 툭 떨어진다(걸을수록 크게)
+    // 로우킥이 쌓여 다리 체력이 55 밑으로 내려가도 절뚝인다(관절 과부하는 로우킥 28번쯤 맞아야 차서, 다리가 다 꺾일 때까지 멀쩡히 걸었다)
+    //   멀쩡한 발을 옮기느라 다친 다리로만 서 있는 동안 골반이 꺼지고 상체가 다친 쪽으로 기운다. 전에는 걸음과 상관없이 정해진 박자로 까딱여 절뚝이는 것처럼 보이지 않았다
+    const hB = this.inj.br, hw0 = this.legW(0) * 100 + hB[1], hw1 = this.legW(1) * 100 + hB[2]; if (this.hrL == null || Math.abs(hw0 - hw1) > 8) this.hrL = hw0 === hw1 ? (this.stance > 0 ? 0 : 1) : hw0 > hw1 ? 0 : 1;
+    const hfT = this.ft[1 - this.hrL], ldw = hfT.t < 1 ? Math.sin(PI * clamp(hfT.t, 0, 1)) ** 2 : 0;
+    const lw = Math.max(this.legW(0), this.legW(1), .7 * this.legHurt()), limp = lw > 0 && (S === 'stand' || S === 'idle') ? lw * clamp(Math.hypot(this.vel.x, this.vel.z) / 1.2, .25, 1) * ldw : 0;
+    if (limp > 0) roll -= (this.hrL ? -1 : 1) * LMP[1] * limp;
     if (!kick) lunge = Math.max(lunge, this.lgh); lunge -= .15 * this.gbk; roll += fk.br; twist += fk.by;
     // 칠 때 스탠스를 기본 쪽으로 푸는 정도(gsk). 높이·숙임·튼 각도에 같이 쓴다(이유는 아래 골반 방향 계산에)
     { const w = !st ? 0 : kick ? Math.min(1, st.kr) : chn ? st.kp : Math.min(1, st.e / .8); this.gsk = (this.gsk || 0) + (clamp(w, 0, 1) - (this.gsk || 0)) * (1 - Math.exp(-dtg / .03)); }
@@ -1384,16 +1394,13 @@ class Fighter {
     //   그 타격에 고개·상체가 뒤로 젖혀지는 반동을 첫 프레임부터 덮어 맞은 반대쪽으로 꺾였다가 바로 앞으로 고꾸라졌다
     const ra = this.rockT > 0 ? Math.min(1, this.rockT, .1 + (this.rockS ?? 9) / .4) : 0, tm = this.g.time;
     const rk = ra * (Math.sin(tm * 3.1) * .11 + Math.sin(tm * 5.3 + 1) * .06), kb = ra * (.05 + .05 * Math.max(0, Math.sin(tm * 2.3)));
-    // 절뚝임: 다친 무릎에 체중이 실릴 때마다 골반이 툭 떨어진다(걸을수록 크게)
-    // 로우킥이 쌓여 다리 체력이 55 밑으로 내려가도 절뚝인다(관절 과부하는 로우킥 28번쯤 맞아야 차서, 다리가 다 꺾일 때까지 멀쩡히 걸었다)
-    const lw = Math.max(this.legW(0), this.legW(1), .7 * this.legHurt()), limp = lw > 0 && (S === 'stand' || S === 'idle') ? lw * clamp(Math.hypot(this.vel.x, this.vel.z) / 1.2, .25, 1) * Math.max(0, Math.sin(this.g.time * 8.5)) : 0;
     // 바운스(hopTick): 무릎으로 눌렀다가 앞꿈치로 떠오른다. 골반이 3cm쯤 오르내리고, 떠오를 때 뒤꿈치가 2cm 들리며(발끝은 바닥), 어깨·손은 조금 늦게 따라온다
     const hb = this.bnc || 0, hop = this.hopP || 0 /* 경기 시작 첫 자세는 hopTick보다 먼저 만든다: 비어 있으면 NaN이 몸 메시 뼈에 남아 몸이 사라졌다 */, hs = Math.sin(hop * 2 * PI), hup = hb * sstep(clamp((hs + .1) / 1.1, 0, 1)), hlag = hb * Math.sin(hop * 2 * PI - 1.1), bn = hb * (.5 - .5 * hs), hmv = hb * (this.bncM || 0);
     // 높이 서는 스탠스(MMA 1.01m)는 움직일 때 무릎을 굽혀 0.96m까지 낮춘다: 다리가 다 펴진 높이라 옆으로 걸을 때 발이 벌어질 때마다 골반이 6cm씩 꺼졌다 올라왔다
     const phS = lerp(gv('ph'), GSTANCE.base.ph, this.gsk), phM = Math.min(phS, lerp(phS, .96, sstep(clamp((Math.hypot(this.vel.x, this.vel.z) - .15) / 1, 0, 1))));
     // 옆으로 빼기: 허리만 옆으로 꺾지 않고(전에는 22°) 무릎을 조금 굽히고 골반을 옮기며 어깨를 빼는 쪽으로 돌린다
     const slp = Math.min(1, Math.abs(lat));
-    let ph = phM - duck * .2 - .06 * slp - drop - (this.stam < 15 ? .03 : 0) - kb - .045 * limp - .03 * bn + hmv * (MVU * (.5 + .5 * hs) - MVD * (.5 - .5 * hs));
+    let ph = phM - duck * .2 - .06 * slp - drop - (this.stam < 15 ? .03 : 0) - kb - LMP[0] * limp - .03 * bn + hmv * (MVU * (.5 + .5 * hs) - MVD * (.5 - .5 * hs));
     // 걸음 오르내림: 걸을 때 골반 높이가 0.3~0.7cm밖에 안 변해 미끄러지듯 움직였다(v0.12.30 비교 녹화). 발을 드는 동안 디딤발 위로 몸이 조금 올라섰다가
     //   딛으며 내려앉게 한다(최고 BOB_H). 발차기 중에는 디딤발 동작이 따로 있어 넣지 않는다
     if ((S === 'stand' || S === 'idle') && !kick) for (const F of this.ft) if (F.t < 1) ph += BOB_H * Math.sin(PI * clamp(F.t, 0, 1)) ** 2; // 제곱: 시작·끝에서 속도 0(그냥 sin이면 발을 떼고 디딜 때마다 몸 전체가 5mm/프레임²로 꺾였다)

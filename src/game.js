@@ -96,7 +96,7 @@ class Game {
       f.gst = cfg.mode === 'online' ? null : cfg.gst != null ? (cfg.ctrl[i] !== 'ai' ? cfg.gst : cfg.kb ? f.ai.sty.gst : pick(GST_KEYS)) : null; if (f.gst === 'base') f.gst = null;
     });
     F[0].name = cfg.mode === 'attract' ? 'CPU 레드' : 'P1'; F[1].name = cfg.mode === 'cpu' ? 'CPU' : cfg.mode === '2p' ? 'P2' : 'CPU 블루';
-    Roster.apply(this);
+    Roster.apply(this); this.oct.mop();
     this.camModes = cfg.mode === '2p' ? ['broadcast', 'split', 'splitfp'] : cfg.mode === 'cpu' || cfg.mode === 'online' ? ['shoulder', 'fp', 'broadcast'] : ['broadcast']; // 온라인 방장이 빠져 있어 옆에서 보는 중계 시점에 묶였고, 스틱(상대 쪽이 앞)이 화면과 90° 어긋났다
     if (this.camOf !== cfg.mode || !this.camModes.includes(this.camMode)) this.camMode = this.camModes[0]; this.camOf = cfg.mode; // 재대결에서는 고른 시점을 그대로 둔다
     this.round = 1; this.rounds = []; this.result = null; this.ext = 0;
@@ -318,7 +318,7 @@ class Game {
   }
   // ---- 이펙트 ----
   hitFx(f, ji, pw, blocked) {
-    Net.rec('fx', f.idx, ji, pw, blocked ? 1 : 0); Rep.hit(this, f, ji, pw, blocked);
+    Net.rec('fx', f.idx, ji, pw, blocked ? 1 : 0); Rep.hit(this, f, ji, pw, blocked); if (!blocked && pw > 4) this.oct.drip(f.J[J.PEL], f.opp && f.opp.J[J.PEL], pw);
     const s = this.fx.find(x => x.t >= 1) || this.fx[0];
     s.start(f.J[ji], f.opp ? f.opp.J[J.CHE] : null, pw, blocked);
     // 맞는 순간 화면이 더 세게 멈추고 흔들린다(박진감). 막힌 타격도 짧게 멈춰 손맛을 준다
@@ -395,7 +395,7 @@ class Game {
     this.hts = Math.max(ts, this.hts - rdt * 18); dt *= this.hts;
     this.dt = dt;
     if (!this.paused) this.step(dt);
-    if (this.netMode === 'host') Net.sendSnap(this, rdt);
+    if (this.netMode === 'host') { const k = Net.inp && Net.inp.kt; if (k !== this.kin) { this.kin = k; Roster.dress(this, Roster.kit, k); } Net.sendSnap(this, rdt); }
     Rep.tick(this, rdt); this.render(rdt);
     this.hud(); this.danger(rdt);
   }
@@ -458,6 +458,7 @@ class Game {
     if (s.ph !== this.phase) { if (this.phase === 'over') Rep.reset(); Corner.hide(); this.phase = String(s.ph); this.phaseT = num(s.pt, 0, 99); if (this.phase !== 'over' && this.menu.open && this.menu.scr === 'result') this.menu.hide(); }
     else this.phaseT += dt;
     this.timer = num(s.tm, 0, 600); this.round = num(s.rd, 1, 9) | 0; this.cfg.rounds = num(s.n, 1, 9) | 0; this.ext = s.ex ? 1 : 0; this.cfg.tele = !!s.tele;
+    if (Array.isArray(s.kt) && this.kt && (s.kt[0] !== this.kt[0] || s.kt[1] !== this.kt[1]) && KIT[s.kt[0]] && KIT[s.kt[1]]) Roster.dress(this, s.kt[0], s.kt[1]);
     if (!!s.kb !== !!this.cfg.kb) { this.cfg.kb = !!s.kb; this.arenaKind(this.cfg.kb); for (const f of this.F) f.mq.setMode(this.cfg.kb); } // 방장이 고른 종목(경기장·규칙)을 따른다
     const k = 1 - Math.exp(-dt * 22);
     (s.F || []).slice(0, 2).forEach((d, i) => {
@@ -646,7 +647,7 @@ class Game {
       const z = el.querySelectorAll('.dm b');
       const cz = el.querySelectorAll('.dm s'); ['head', 'body', 'legs'].forEach((k, i) => cz[i].style.width = clamp(f.cap[k], 0, 100) + '%');
       z[0].style.width = clamp(f.hp.head, 0, 100) + '%'; z[1].style.width = clamp(f.hp.body, 0, 100) + '%'; z[2].style.width = clamp(f.hp.legs, 0, 100) + '%';
-      el.querySelector('.st b').style.width = clamp(f.stam / STAM_MAX * 100, 0, 100) + '%';
+      el.classList.toggle('leg', f.hp.legs < 35); el.querySelector('.st b').style.width = clamp(f.stam / STAM_MAX * 100, 0, 100) + '%';
       el.querySelector('.st i').style[f.idx ? 'right' : 'left'] = f.stamMax + '%';
       { const e = el.querySelector('.gd'), v = f.gbG || 0; e.classList.toggle('on', v > .08); e.classList.toggle('hi', v > .66); e.firstChild.style.width = Math.round(v * 100) + '%'; }
       el.classList.toggle('rock', f.rockT > 0);
@@ -863,6 +864,7 @@ class Menu {
         // 종목: MMA(타격·레슬링·서브미션) / 킥복싱(서서 치는 타격만, 다운되면 카운트). 바꾸면 그 종목의 기본 라운드로 맞춘다(MMA 5×5분, 킥복싱 3×3분)
         { t: '종목', v: o.sport === 'kb' ? '킥복싱' : 'MMA', l: () => { o.sport = o.sport === 'kb' ? 'mma' : 'kb'; if (o.sport === 'kb') { o.rounds = 3; o.rtime = 180; } else { o.rounds = 5; o.rtime = 300; } this.g.cfg.kb = o.sport === 'kb'; this.g.arenaKind(this.g.cfg.kb); } }, // 뒤 화면도 그 종목 경기장으로
         { t: '스탠스', v: GST_N[o.gst || 'base'], l: d => o.gst = GST_KEYS[(GST_KEYS.indexOf(o.gst || 'base') + d + GST_KEYS.length) % GST_KEYS.length] },
+        { t: '내 색', v: Roster.kit ? KIT[Roster.kit][0] : '코너 색', l: d => { Roster.setKit(KIT_K[(KIT_K.indexOf(Roster.kit) + d + KIT_K.length) % KIT_K.length]); Roster.dress(this.g, Roster.kit, ''); } }, // 뒤 화면 레드 코너 선수에게 바로 입혀 보여 준다
         { t: '상대', v: o.foe ? Roster.get(o.foe).n : '무작위', l: d => { const K = ['', ...ROSTER.map(r => r.id)]; o.foe = K[(K.indexOf(o.foe || '') + d + K.length) % K.length]; } },
         { t: '난이도', v: DIFF_N[o.diff], l: d => o.diff = ['easy', 'normal', 'hard'][(['easy', 'normal', 'hard'].indexOf(o.diff) + d + 3) % 3] },
         ...(o.sport === 'kb' ? [] : [{ t: '서브미션 걸기', v: DIFF_N[o.subDiff], l: d => o.subDiff = ['easy', 'normal', 'hard'][(['easy', 'normal', 'hard'].indexOf(o.subDiff) + d + 3) % 3] }]), // 킥복싱엔 서브미션이 없다
