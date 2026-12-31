@@ -227,7 +227,7 @@ const KUP = .03, KUC = .06;
 const TPF = .5; // 앞발 팁킥 디딤발이 클립 발끝 방향을 따르는 비율: 다 따르면 바깥으로 82°까지 돌아갔다
 // 백 스핀 킥(태권도 뒤차기 순서: 돌며 무릎 접기 → 어깨 너머로 보기 → 뒤꿈치를 곧게 밀기 → 같은 선으로 다시 접기 → 마저 돌아 딛기)
 //   자세: 숙이기 시작(준비 비율), 풀기 시작·끝(회수 비율), 골반 숙임, 가슴을 도로 세우는 양, 가슴 비틀기, 고개 돌림(rad), 팔꿈치 내림
-const BSK0 = .35, BSK2 = .2, BSK3 = .8, BSKP = 1.05, BSKS = .3, BSKT = .65, BSKH = 2.2, BSKE = 1.5;
+const BSK0 = .35, BSK2 = .2, BSK3 = .8, BSKP = 1.05, BSKS = .3, BSKT = .65, BSKH = 2.2, BSKE = 1.5, BSKO = 1;
 //   회전: 반 바퀴를 마치는 때(준비 비율), 나머지 반 바퀴를 시작하는 때(회수 비율). 거리: BSKD m보다 가까우면 모자란 만큼(최대 BSKM) 디딤발을 물린다(준비의 BSKQ 동안)
 const BSKR = .75, BSKU = .25, BSKD = 1.6, BSKM = .6, BSKQ = .75;
 //   발: 다 접는 때·밀기 시작(준비 비율), 맞은 뒤 더 뻗는 양, 노리는 높이(골반 0~가슴 1), 다시 다 접는 때·딛기 시작(회수 비율), 엉덩이~발 최소 거리
@@ -1990,7 +1990,7 @@ class Fighter {
         // 가드한 상대: 주먹은 글러브에서 멈춘다. 상대가 가드를 내리거나 글러브가 비켜도 한 프레임에 3~5cm보다 크게 바뀌지 않는다(묶지 않으면 손이 12~15cm 튀었다)
         if (!d.s360) { const gk = !odn && o.state === 'stand' && Math.abs(wrapA(Math.atan2(px - o.pos.x, pz - o.pos.z) - o.yaw)) < 1.1 ? sstep(o.gk || 0) : 0, g0 = _fcH.copy(P.h[i]), stp = d.path !== 'hook' && d.path !== 'upp';
           st.gt = guardStop(P.h[i], this.J[SH_IDX[i]], o.J, gk * sstep(Math.min(1, st.e / .4)), stp, this.J[EL_IDX[i]], this.J[HA_IDX[i]], this.g.cfg.kb) && gk > .5;
-          const D = P.h[i].sub(g0), gD = st.gD || (st.gD = new V3()), dd = _fc2.subVectors(D, gD), l = dd.length(); { const q = (st.ph === 2 ? .03 : .05) * k6; if (l > q) D.copy(gD).addScaledVector(dd, q / l); } gD.copy(D); P.h[i].add(g0); }
+          const D = P.h[i].sub(g0), gD = st.gD || (st.gD = new V3()), dd = _fc2.subVectors(D, gD), l = dd.length(); { const q = (!this.g.cfg.kb ? .028 : st.ph === 2 ? .03 : stp ? .05 : .04) * k6; if (l > q) D.copy(gD).addScaledVector(dd, q / l); } gD.copy(D); P.h[i].add(g0); }
       }
       _epg.copy(P.ep[i]); // 가드 때 팔꿈치 방향
       if (d.s360) { const w = st.ph < 2 ? sstep(clamp((st.e - .3) / .5, 0, 1)) : sstep(st.e); flDir(yaw, st.s * lerp(.6, .25, w), lerp(-1, -.5, w), lerp(-.2, -1, w), P.ep[i]); } // 팔꿈치가 먼저 돌고 손이 뒤따라 휘둘러진다
@@ -2334,6 +2334,12 @@ class Fighter {
           if (ht[i] > 0 && !this.strike && wl[i] !== Infinity) wl[i] *= .35 + .65 * (1 - ht[i] / .12); } }
       if (this.wasRag) { this.pv.zero(); this.wasRag = false; }
       springPose(this.pose, this.pv, this.tp, w, wl, dt);
+      // 밀린 글러브가 자기 얼굴 속으로 들어가지 않게 한다(글러브는 손목에서 앞으로 10cm까지의 선, 머리 중심에서 11cm). 헤드킥을 막으면 5cm까지 볼에 묻혔다
+      if (this.gdk && this.state === 'stand' && this.gk > 0) for (let i = 0; i < 2; i++) {
+        if (this.strike && this.strike.d.limb === 'h' && this.strike.li === i || this.gdk[i].p.lengthSq() < 1e-6) continue;
+        const B = this.J, h = this.pose.h[i], hd = _gk3.copy(B[J.HEAD]).multiplyScalar(2).sub(this.Jp[J.HEAD]), ax = _gk1.subVectors(B[HA_IDX[i]], B[EL_IDX[i]]).normalize(), v = _gk2.subVectors(h, hd); v.addScaledVector(ax, clamp(-v.dot(ax), -.01, .097));
+        const l = v.length(), m = .11, k = .02, q = m - l, kw = Math.min(1, this.gdk[i].p.length() / .02) * sstep(Math.min(1, this.gk)); if (q > 0 && l > .02) h.addScaledVector(v, (q - k * (1 - Math.exp(-q / k))) / l * kw);
+      }
       // 태클이 막혀 꿇는 동안 발 목표는 엉덩이가 내려오는 만큼 앞으로 당겨지는데(무릎이 앞 바닥에 꿇을 자리), 느린 스프링으로 따라가는 발이
       // 0.25m 뒤처져 무릎이 앞으로 못 꿇고 옆으로 0.47m 벌어졌다가 0.5초 동안 바닥을 미끄러져 모였다. 스프링을 거친 발에도 같은 한계를 건다.
       // 엉덩이가 이미 낮을 때 막히면 한계가 처음부터 걸려 발이 한 프레임에 당겨지므로 막힌 뒤 0.16초에 걸쳐 건다
@@ -2377,7 +2383,7 @@ class Fighter {
             const sx = i ? -DIM.shX : DIM.shX, S = _f2.set(sx, DIM.spine + DIM.shY, -.02).applyQuaternion(q).add(this.pose.pel), T = _f3.set(sx, DIM.spine + DIM.shY, -.02).applyQuaternion(t).add(this.tp.pel);
             if (!this.bhOn) { M[i].subVectors(this.pose.h[i], S).applyQuaternion(qi); M[2 + i].copy(this.pose.ep[i]).applyQuaternion(qi); }
             else { M[i].lerp(_f4.subVectors(this.tp.h[i], T).applyQuaternion(ti), k); M[2 + i].lerp(_f4.copy(this.tp.ep[i]).applyQuaternion(ti), k); }
-            this.pose.h[i].lerp(_f4.copy(M[i]).applyQuaternion(q).add(S), w); this.pose.ep[i].lerp(_f4.copy(M[2 + i]).applyQuaternion(q).addScaledVector(UPV, -BSKE), w); }
+            this.pose.h[i].lerp(_f4.copy(M[i]).applyQuaternion(q).add(S), w); _f4.copy(M[2 + i]); if ((i ? -1 : 1) !== this.stance) _f4.x += (i ? -1 : 1) * BSKO; /* 뒷팔 팔꿈치는 바깥으로: 도는 동안 위팔이 몸통에 5cm 묻혔다 */ this.pose.ep[i].lerp(_f4.applyQuaternion(q).addScaledVector(UPV, -BSKE), w); }
           this.bhOn = true;
         } else this.bhOn = false; }
       // 팔이 닿지 않는 곳(잡기를 헛치면 어깨 앞 0.9m)에 남은 손은 팔 길이 근처로 당겨 둔다: 화면에서는 팔이 다 펴진 채 굳어 있다가 다음 동작에서 한 프레임에 접혔다(팔꿈치 0.19m)
