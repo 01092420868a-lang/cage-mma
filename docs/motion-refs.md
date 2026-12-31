@@ -523,3 +523,10 @@
 - 무릎(검색 "elbow flexion angle during normal walking … knee flexion stance phase"): 발을 디딘 직후 굽힘은 자료마다 5~10°, 10~15°, 20°까지로 다르다. 드는 다리는 최대 60~65°.
 - 게임 값: 초속 1.35~1.75m에서 분당 133걸음, 보폭 약 0.65m, 발끝 7°.
 - 팔꿈치 굽힘(약 41°)과 뒤꿈치를 드는 높이(7cm)는 자료를 못 찾아 추정으로 정했다.
+
+## 서서 멀리 치는 잽·크로스, 뒷발 팁킥 디딤발 (v0.12.455)
+
+- 자료(검색 발췌, 원문은 열어 보지 못했다): 머리와 가슴이 발 밖으로 나가게 뻗는 것이 흔한 실수이고, 거리를 줄이거나 짧게 내딛으라고 한다. ([CUNY](https://pressbooks.cuny.edu/homefitness/chapter/basic-boxing-punches-for-beginners/)) 머리가 앞발 끝을 많이 지나가면 잽을 "미는" 것이 된다. ([FightCamp](https://blog.joinfightcamp.com/training/the-jab-5-common-mistakes-how-to-fix-them)) 앞발을 2인치쯤 내딛고, 발이 닿을 때 잽이 맞는 연습이 있다. ([FightCamp](https://blog.joinfightcamp.com/training/beginner-drills-for-enhancing-your-boxing-footwork/))
+- 두 발을 붙이고 치는 잽이 더 세고, 내딛는 것은 상대가 한 걸음쯤 떨어져 있을 때라는 의견도 있다. ([BoxingScene 포럼](https://www.boxingscene.com/forums/boxing-forums/training-nutrition/548870-question-about-jab?p=16969132)) 그래서 가까우면 내딛지 않는다.
+- 추정: 내딛는 거리 12cm(자료의 2인치보다 길다. 머리가 발끝을 넘지 않는 값으로 골랐다), 크로스에도 똑같이 적용한 것.
+- 뒷발 팁킥의 디딤 발끝 바깥 20°도 추정이다. "디딤발은 조금만 돌린다"는 앞의 자료에 맞췄다.
