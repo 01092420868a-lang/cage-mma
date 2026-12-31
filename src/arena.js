@@ -121,7 +121,7 @@ class Octagon {
     }
   }
   // 로프에 부딪힘: 면 번호 i, 바깥으로 들어온 속도 v(m/s), 닿은 점 세계 좌표 x,z
-  rope(i, v, x, z) { const P = this.rS && this.rS.panels[i]; if (!P) return; P.mx = x * P.nz - z * P.nx; for (const r of P.ropes) r.sv = (r.sv || 0) + Math.min(2.5, .6 + v * 1.5) * clamp(1.2 - Math.abs(r.h - 1.05) / .7, .15, 1); } // 등이 닿는 가운데·위 로프가 크게 출렁인다
+  rope(i, v, x, z) { const P = this.rS && this.rS.panels[i]; if (!P) return; SFX.rope(v); P.mx = x * P.nz - z * P.nx; for (const r of P.ropes) r.sv = (r.sv || 0) + Math.min(2.5, .6 + v * 1.5) * clamp(1.2 - Math.abs(r.h - 1.05) / .7, .15, 1); } // 등이 닿는 가운데·위 로프가 크게 출렁인다
   // 링 캔버스 무늬: 밝은 회청색 캔버스, 가운데 게임 로고, 가장자리 짙은 띠
   ringTex(H) {
     const N = 1024, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), px = N / (2 * H);

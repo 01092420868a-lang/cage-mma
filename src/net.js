@@ -80,13 +80,14 @@ const P2P = {
   },
 };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SFX_NET = ['hit', 'block', 'whoosh', 'thud', 'bell', 'crowd', 'check', 'rope', 'count']; // 온라인 참가자에게 보내는 소리
 const Net = {
   room: null, ready: false, r: null, role: null, code: '', status: '', other: null,
   pad: null, inp: null, inC: null, flC: 0, flQ: [], sendT: 0, evq: [], evId: 0, lastEv: 0, snap: null, myC: new Array(16).fill(0), myFl: 0,
   init() {
     this.pad = new Pad('net', -1); this.pad.id = '온라인';
     // 호스트에서 난 소리를 참가자에게도 들려주려고 기록한다
-    for (const n of ['hit', 'block', 'whoosh', 'thud', 'bell', 'crowd']) if (typeof SFX[n] === 'function') { const o = SFX[n].bind(SFX); SFX[n] = (...a) => { const r = o(...a); this.rec('sfx', n, ...a.filter(v => typeof v === 'number')); return r; }; }
+    for (const n of SFX_NET) if (typeof SFX[n] === 'function') { const o = SFX[n].bind(SFX); SFX[n] = (...a) => { const r = o(...a); this.rec('sfx', n, ...a.filter(v => typeof v === 'number')); return r; }; }
     const c = window.claude;
     // claude.ai 아티팩트 안에서는 room, 그 밖(직접 연 페이지)에서는 P2P
     if (!c || typeof c.use !== 'function') { this.mode = P2P.ok() ? 'p2p' : null; this.status = this.mode ? 'ok' : 'none'; return; }

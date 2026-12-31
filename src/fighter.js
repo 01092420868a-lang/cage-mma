@@ -287,6 +287,8 @@ class KneelRag {
   }
 }
 
+// 타격음 종류(audio.js hit): 0 글러브-머리, 1 글러브-몸, 2 다리 킥, 3 미들킥, 4 밀어 차기·뒤차기, 5 무릎, 6 머리 킥
+const sndK = (d, z) => d.limb === 'h' ? (z === 'head' ? 0 : 1) : d.path === 'knee' ? 5 : d.path === 'kick' ? (z === 'legs' ? 2 : z === 'body' ? 3 : 6) : z === 'head' ? 6 : 4;
 const _wq = new QT();
 class Fighter {
   constructor(g, idx, o) {
@@ -875,7 +877,7 @@ class Fighter {
   // ---- 피격 ----
   startCheck(d = .45) { this.chkLi = this.stance > 0 ? 0 : 1; this.chkT = this.chkD = d; }
   takeHit(att, st, zone) {
-    const d = st.d, g = this.g;
+    const d = st.d, g = this.g, rock0 = this.rockT > 0;
     let dmg = d.dmg * (.6 + .4 * att.stamF) * st.bonus * (1 - .35 * (d.limb === 'f' ? att.legW(st.li) : att.armW(st.li))); // 다친 팔다리로 치면 약하다
     const counter = (this.strike && this.strike.ph < 2) || this.state === 'shoot';
     if (counter) dmg *= 1.35;
@@ -885,7 +887,7 @@ class Fighter {
     const ready = this.state === 'stand' && !this.strike;
     if (zone === 'legs' && this.rtT < .3 && ready) {
       att.applyDmg('legs', d.dmg * .6); att.stam -= 4; st.rc += .15;
-      if (!(this.chkT > 0)) this.startCheck(.35); this.stats.chk++; g.event(this, '체크!'); SFX.block(); this.pad.rumble(.2, .4, 80); return 'check';
+      if (!(this.chkT > 0)) this.startCheck(.35); this.stats.chk++; g.event(this, '체크!'); SFX.check(); this.pad.rumble(.2, .4, 80); return 'check';
     }
     if (zone !== 'legs' && d.limb === 'h' && this.rtT < .13 && ready) {
       st.rc += .3; this.counterT = .6; g.event(this, '패리!'); SFX.block(); this.pad.rumble(.1, .5, 60); return 'parry';
@@ -948,7 +950,7 @@ class Fighter {
     if (!blocked) { att.stats.land++; att.stats['l' + zone[0]]++; att.g.rs(att).land++; } else this.stats.blk++;
     att.stats.dmg += dmg; g.rs(att).score += dmg * (blocked ? .25 : 1);
     g.hitFx(this, zone === 'head' ? J.HEAD : J.CHE, pw, blocked);
-    if (blocked) SFX.block(); else SFX.hit(clamp(dmg / 15, 0, 1));
+    { const k = sndK(d, zone), p = clamp(dmg / 15, 0, 1); if (blocked) SFX.block(clamp(d.dmg / 15, 0, 1), k); else { const big = counter && d.dmg >= 5 || rock0 && zone === 'head'; SFX.hit(p, k, (big ? 1 : 0) | (g.cfg.kb ? 0 : 2)); if (big) g.punchIn(clamp(.35 + pw / 25, 0, 1)); } }
     this.pad.rumble(clamp(pw / 15, .1, 1), .5, 90 + pw * 6); att.pad.rumble(.05, clamp(pw / 20, .1, .6), 50);
     // 휘청이는 채 가드만 올리고 맞고만 있는 것도 심판은 '방어 의사 없음'으로 본다
     if (blocked) { if (zone === 'head' && this.rockT > 0 && this.hurtHit(att, dir, .3, d)) return 'ko'; return 'block'; }
@@ -975,7 +977,7 @@ class Fighter {
     if (zone === 'head' && this.stun >= 59) return this.knockdown(att, imp, 'head');
     if (zone === 'body' && this.hp.body <= 0) { this.hp.body = 14; return this.knockdown(att, imp, 'body'); }
     if (zone === 'legs' && this.hp.legs <= 0) { this.hp.legs = 14; return this.knockdown(att, imp, 'legs'); }
-    if (zone === 'head' && this.stun >= 26 && this.rockT <= 0) { this.rockT = ROCK_T; this.rockS = 0; g.event(this, '휘청!'); }
+    if (zone === 'head' && this.stun >= 26 && this.rockT <= 0) { this.rockT = ROCK_T; this.rockS = 0; g.event(this, '휘청!'); g.punchIn(.8); }
     this.hitReact(d, zone, dir.dot(mlf0), pp);
     return 'hit';
   }

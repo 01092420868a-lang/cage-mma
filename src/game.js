@@ -93,7 +93,7 @@ class Game {
     if (this.cfg.kb) { const c = 1.5 / Math.SQRT2; this.F[0].place(-c, -c, PI / 4); this.F[1].place(c, c, -3 * PI / 4); }
     else { this.F[0].place(0, -1.5, 0); this.F[1].place(0, 1.5, PI); }
     this.F.forEach(f => f.kdRound = 0);
-    this.hitstop = 0; this.shake = 0; this.slowmo = 0; // 지난 라운드 마지막 타격의 멈춤·흔들림이 새 라운드 첫 프레임까지 이어지지 않게
+    this.hitstop = 0; this.shake = 0; this.slowmo = 0; this.zmp = 0; // 지난 라운드 마지막 타격의 멈춤·흔들림이 새 라운드 첫 프레임까지 이어지지 않게
     this.timer = this.cfg.rtime; this.phase = 'intro'; this.phaseT = 0;
     this.rounds[this.round - 1] = { s: [0, 1].map(() => ({ score: 0, thr: 0, land: 0, ctrl: 0, kd: 0 })) };
     // 킥복싱 첫 라운드: 두 선수를 먼저 부르고(레드 코너 vs 블루 코너) 1.3초 뒤 라운드 글자. 그만큼 시작이 1.2초 늦다
@@ -192,7 +192,7 @@ class Game {
     const c = this.kbc; c.t += dt;
     const n = Math.floor(c.t / .55) + 1;
     if (n !== c.n && n <= 10) {
-      c.n = n; this.flash(String(n), .45); SFX.click();
+      c.n = n; this.flash(String(n), .45); SFX.count(n);
       this.kbLine();
     }
     // 못 일어나는 다운이라도 사람이 조종하면 버튼(A·B·X·Y) 연타로 10 전에 일어날 수 있다. 다운이 쌓일수록 더 많이 쳐야 하고, 손을 놓으면 조금씩 줄어든다
@@ -293,8 +293,10 @@ class Game {
     s.start(f.J[ji], f.opp ? f.opp.J[J.CHE] : null, pw, blocked);
     // 맞는 순간 화면이 더 세게 멈추고 흔들린다(박진감). 막힌 타격도 짧게 멈춰 손맛을 준다
     if (blocked) { this.hitstop = Math.max(this.hitstop, .03); this.shake = Math.max(this.shake, .08); }
-    if (!blocked) { this.hitstop = Math.max(this.hitstop, clamp(pw / 150, .035, .1)); this.shake = Math.max(this.shake, clamp(pw / 13, .15, 1)); if (pw > 9) this.oct.cheer(clamp((pw - 9) / 12, .15, .5), .8); } // 큰 타격엔 관중이 들썩인다
+    if (!blocked) { this.hitstop = Math.max(this.hitstop, clamp(pw / 150, .035, .1)); this.shake = Math.max(this.shake, clamp(pw / 13, .15, 1)); if (pw > 9) { const v = clamp((pw - 9) / 12, .15, .5); this.oct.cheer(v, .8); SFX.ooh(v * 2); } } // 큰 타격엔 관중이 들썩인다
   }
+  // 카운터·휘청임에서 카메라가 살짝 당겨 들어갔다 돌아온다(camera.js zin). v: 세기 0~1
+  punchIn(v) { Net.rec('pz', v); this.zmp = Math.max(this.zmp || 0, v); }
   event(f, text, small) {
     Net.rec('ev', f.idx, text, small ? 1 : 0);
     const el = $('ev' + f.idx); el.textContent = text; el.style.color = f.css; el.classList.toggle('sm', !!small);
@@ -431,13 +433,14 @@ class Game {
       const [, t, a, b, c, d] = e;
       if (t === 'fl') this.flash(String(a), num(b, .3, 5));
       else if (t === 'ts') this.toast(String(a));
+      else if (t === 'pz') this.punchIn(num(a, 0, 1));
       else if (t === 'kh') this.kbHud(String(a || '').slice(0, 80));
       else if (t === 'ev') this.event(F[a ? 1 : 0], String(b), !!c);
       else if (t === 'fx') this.hitFx(F[a ? 1 : 0], num(b, 0, NJ - 1) | 0, num(c, 0, 60), !!d);
-      else if (t === 'sfx' && ['hit', 'block', 'whoosh', 'thud', 'bell', 'crowd'].includes(a) && SFX[a]) SFX[a](...e.slice(3).map(v => num(v, -10, 10)));
+      else if (t === 'sfx' && SFX_NET.includes(a) && SFX[a]) SFX[a](...e.slice(3).map(v => num(v, -10, 10)));
     }
     this.hitstop = 0;
-    this.shake = Math.max(0, this.shake - dt * 3);
+    this.shake = Math.max(0, this.shake - dt * 3); this.zmp = Math.max(0, (this.zmp || 0) - dt * 4);
     for (const x of this.fx) if (x.t < 1) x.step(dt);
     if (this.phase === 'over' && s.res && this.phaseT > 4 && !this.menu.open && !this.resShown) {
       const r = s.res; this.result = { w: r.w === 0 || r.w === 1 ? F[r.w] : null, method: String(r.m), detail: String(r.d || ''), round: num(r.r, 1, 9) | 0, time: num(r.t, 0, 600) };
@@ -466,7 +469,7 @@ class Game {
     else a.ctW = b.ctW = 0;
     for (const f of F) f.finalize(dt);
     this.checkHits();
-    this.shake = Math.max(0, this.shake - dt * 3);
+    this.shake = Math.max(0, this.shake - dt * 3); this.zmp = Math.max(0, (this.zmp || 0) - dt * 4);
     for (const s of this.fx) if (s.t < 1) s.step(dt);
   }
   // 서서 붙었을 때: 발 사이 최소 거리만 보면 앞으로 숙인 가슴·머리가 서로 파고든다.

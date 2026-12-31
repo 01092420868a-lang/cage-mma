@@ -441,7 +441,7 @@ class Grapple {
     f.stats.dmg += dmg; g.rs(f).score += dmg * (o.cover ? .3 : 1);
     if (this.tr && this.tr.who === o) { if (this.tr.st) this.tr.st.x = Math.max(-1, this.tr.st.x - .12); else this.tr.t -= .12; }
     g.hitFx(o, zone === 'head' ? J.HEAD : J.CHE, dmg, o.cover);
-    if (o.cover) SFX.block(); else SFX.hit(clamp(dmg / 12, 0, 1));
+    if (o.cover) SFX.block(); else SFX.hit(clamp(dmg / 12, 0, 1), 0, 2);
     o.pad.rumble(clamp(dmg / 12, .1, .8), .4, 80);
     if (zone === 'head' && (o.hp.head < 30 || o.rockT > 0)) { o.unans += o.cover ? .6 : 1; o.unansT = 4; }
     const imp = { pos: o.J[J.HEAD].clone(), vec: new V3(0, -1, 0) };

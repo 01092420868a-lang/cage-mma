@@ -103,6 +103,9 @@ class CamRig {
     if (sh > 0) { const t = this.sclk * 2 * PI, ph = this.shp || (this.shp = [rnd(0, 6.3), rnd(0, 6.3), rnd(0, 6.3)]);
       this.cam.position.add(_c3.set(Math.sin(t * 7.5 + ph[0]), Math.sin(t * 9 + ph[1]), Math.sin(t * 6 + ph[2])).multiplyScalar(sh * .04));
       this.cam.position.lerp(this.look, Math.min(.06, sh * .05)); } // 맞는 순간 카메라가 살짝 당겨 들어갔다 돌아온다
+    // 카운터·휘청임: 0.12초쯤에 걸쳐 보는 점 쪽으로 최대 7% 들어갔다가 0.4초 안에 돌아온다. 흔들림처럼 스프링으로 따라가 툭 끊기지 않는다. 1인칭은 뺀다
+    { const Z = this.zin || (this.zin = [0, 0]), w = 13, e = Math.exp(-w * dt), y = Z[0] - (g.zmp || 0), q = Z[1] + w * y; Z[0] = (g.zmp || 0) + (y + q * dt) * e; Z[1] = (Z[1] - w * q * dt) * e;
+      if (mode !== 'fp' && Z[0] > .002) this.cam.position.lerp(this.look, Math.min(.07, Z[0] * .12)); }
     this.cam.lookAt(this.look);
     this.cam.layers.enableAll();
     if (mode === 'fp' && f) this.cam.layers.disable(1 + f.idx);
