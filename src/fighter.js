@@ -240,7 +240,7 @@ const SBFH = 1.6, SBFU = .9, SBFG = .33, SBFW = .09, SBFR = 5;
 const _bk1 = new V3(), _bk2 = new V3();
 function kickLoad(st) { return st.ph === 0 ? Math.sin(PI * clamp(st.t / st.st / .7, 0, 1)) ** 2 : 0; }
 // ---------- 킥복싱 다운: 바디를 맞으면 웅크리며 무릎부터 주저앉고, 일어날 때는 한쪽 무릎을 꿇고 8까지 쉰다 ----------
-const _kq = new QT(), _ke = new THREE.Euler(0, 0, 0, 'YXZ'), _kv = new V3(), _kf = new V3(), _kl = new V3(), _KP = new Pose(), _KK = new Pose(), _KJ = mkJ();
+const _kq = new QT(), _ke = new THREE.Euler(0, 0, 0, 'YXZ'), _kv = new V3(), _kf = new V3(), _kl = new V3(), _KP = new Pose(), _KK = new Pose(), _KH = new Pose(), _KJ = mkJ();
 // 골반 기울기 a, 허리 b, 목 c(모두 앞으로 +)로 몸통 자세를 정한다
 function kTorso(P, yaw, a, b, c, tw = 0) { P.pq.setFromEuler(_ke.set(a, yaw, 0, 'YXZ')); P.sp.setFromEuler(_ke.set(b, tw, 0, 'YXZ')); P.nk.setFromEuler(_ke.set(c, -tw * .6, 0, 'YXZ')); }
 // 가슴에서 본 위치(왼쪽, 위, 앞)를 세계 좌표로
@@ -1096,7 +1096,44 @@ class Fighter {
     const dur = this.g.cfg.kb ? 1.7 : 1.2; // 킥복싱은 카운트 안에서 천천히, MMA는 추격당하기 전에 빨리
     this.jb = { from, t: 0, dur, rise: true, kd: true }; /* kd: 다운에서 천천히 일어서기(그라운드가 풀려 0.5초 만에 서는 것과 구분) */ this.lockT = dur; this.rockT = dur + .8;
     // 킥복싱: 한쪽 무릎을 꿇은 채 8을 셀 때까지 쉬었다가 일어난다(a 무릎 꿇기까지, h 쉬는 시간, c 서기까지). a가 1.4초일 때는 누운 상체를 0.6초 만에 세워 벌떡 일어나 보였다
-    const c = this.g.kbc; if (this.g.cfg.kb && c && c.f === this) { const kr = this.krag && this.rag === this.krag && !this.krag.leg, kn = this.jb.kn = { a: kr ? .9 : 1.8, c: .85, P: kr ? new Pose().copy(this.krag.P) : null }; kn.h = Math.max(.15, 8 * KCNT + .3 - kn.c - c.t - kn.a); this.jb.dur = this.lockT = kn.a + kn.h + kn.c; this.rockT = this.lockT + .8; }
+    const c = this.g.kbc; if (this.g.cfg.kb && c && c.f === this) { const kr = this.krag && this.rag === this.krag && !this.krag.leg, kn = this.jb.kn = { a: kr ? .9 : 1.8, c: .85, P: kr ? new Pose().copy(this.krag.P) : null }; kn.h = Math.max(.15, 8 * KCNT + .3 - kn.c - c.t - kn.a); this.jb.dur = this.lockT = kn.a + kn.h + kn.c; this.rockT = this.lockT + .8; if (!kr) this.proneRise(kn, from); }
+  }
+  // 엎드려 쓰러졌고 머리가 상대 쪽(106° 안)이면 팔로 밀어 네발로 엎드렸다가 한 발을 앞에 딛는다. 전에는 엉덩이로 돌아앉느라 한쪽 다리가 옆으로 높이 들려 돌아갔다
+  //   누운 관절을 자세 값(D)으로 바꾸고, 남는 차이(e)는 0.3초쯤에 걸쳐 푼다
+  proneRise(kn, F) {
+    const X = _f1.subVectors(F[J.SHL], F[J.SHR]).normalize(), Y = _f2.subVectors(F[J.CHE], F[J.PEL]).normalize(), z = _f3.crossVectors(X, Y); if (z.y > -.6 || Math.abs(Y.y) > .5) return;
+    const y0 = Math.atan2(Y.x, Y.z), tw = wrapA(this.yaw - y0); if (Math.abs(tw) > 1.85) return;
+    const D = new Pose().copy(this.pose), fr = (l, r, q) => { const x = _f1.subVectors(F[l], F[r]).normalize(), y = _f2.subVectors(F[J.CHE], F[J.PEL]); y.addScaledVector(x, -y.dot(x)).normalize(); return q.setFromRotationMatrix(_rm.makeBasis(x, y, _f3.crossVectors(x, y))); };
+    fr(J.HIPL, J.HIPR, D.pq); fr(J.SHL, J.SHR, D.sp).premultiply(_kq.copy(D.pq).invert()); D.nk.identity(); D.pel.copy(F[J.PEL]);
+    for (let i = 0; i < 2; i++) { D.h[i].copy(F[HA_IDX[i]]); D.f[i].copy(F[FT_IDX[i]]); D.ep[i].addVectors(F[SH_IDX[i]], F[HA_IDX[i]]).multiplyScalar(-.5).add(F[EL_IDX[i]]); D.kp[i].addVectors(F[HIP_IDX[i]], F[FT_IDX[i]]).multiplyScalar(-.5).add(F[KN_IDX[i]]); D.td[i].subVectors(F[TOE_IDX[i]], F[FT_IDX[i]]); for (const v of [D.ep[i], D.kp[i]]) if (v.lengthSq() > 1e-4) v.normalize(); }
+    solvePose(D, _KJ); kn.F = { D, y0, tw, sp: [D.ep[0], D.ep[1], D.kp[0], D.kp[1]].map(v => ({ p: v.clone(), v: 0, s: 0 })), e: F.map((v, j) => v.clone().sub(_KJ[j])) };
+  }
+  // 네발로 엎드려 가는 자세(머리 방향 yaw, 골반 자리 x·z). q는 매트에 댄 무릎에서 허벅지가 선 각도(0 엎드림, π/2 네발)
+  //   엉덩이 높이와 발 자리를 허벅지 각도에서 정한다: 엉덩이와 발을 따로 옮기면 무릎이 매트 밑으로 들어가야 해서 위로 뒤집혔다
+  fourPose(K, yaw, x, z, q) {
+    const fw = fwdV(yaw, _kf), lf = leftV(yaw, _kl), hy = .07 + DIM.th * Math.sin(q), c = Math.cos(q), m = sstep(q / PI * 2); K.copy(this.pose); K.pel.set(x, hy + .035 * m + .03, z); kTorso(K, yaw, lerp(1.5, 1.28, m), lerp(-.1, .12, m), -.55);
+    for (let i = 0; i < 2; i++) { const sd = i ? -1 : 1;
+      K.f[i].copy(K.pel).addScaledVector(fw, -.07 - DIM.th * c - DIM.sh * .97).addScaledVector(lf, sd * .15).setY(.09); K.kp[i].copy(fw).multiplyScalar(DIM.th * (1 - c)).setY(-hy).addScaledVector(lf, sd * .05).normalize(); K.td[i].copy(fw).multiplyScalar(.4).setY(-.7);
+      kChest(K, sd * .2, 0, 0, K.h[i]).addScaledVector(fw, .08).setY(.06); K.ep[i].copy(lf).multiplyScalar(sd * .6).addScaledVector(fw, -.6).setY(.2); }
+    return K;
+  }
+  proneStep(n, u, K, dt) {
+    const q = n.F, D = q.D, S = this.J, a = v => sstep(clamp(v, 0, 1)), r = a((u - .4) / .5), h0 = fwdV(q.y0, _f1), wa = a((u - .04) / .5), wh = a(u / .26), l = this.stance > 0 ? 0 : 1, sl = l ? -1 : 1;
+    const H = this.fourPose(_KH, q.y0 + q.tw * r, D.pel.x - h0.x * .14 * wa, D.pel.z - h0.z * .14 * wa, wa * PI / 2), P = _KP.copy(D).toward(H, wh);
+    for (let i = 0; i < 2; i++) { P.h[i].y += Math.sin(PI * wh) * .04; P.kp[i].copy(H.kp[i]); P.ep[i].copy(H.ep[i]); }
+    const wt = a((u - .52) / .46), wl = a((u - .5) / .42), wr = a((u - .5) / .5), wg = a((u - .5) / .4); P.toward(K, wt, l ? [wg, wt, wr, wl] : [wt, wg, wl, wr]);
+    // 앞발은 엉덩이 옆 바깥으로 돌아 앞에 딛는다
+    const b = Math.sin(PI * wl), o = leftV(this.yaw, _f2).multiplyScalar(sl * b); P.f[l].y += .1 * b; P.f[l].addScaledVector(o, .1); P.kp[l].addScaledVector(o, .5);
+    solvePose(P, _KJ);
+    // 무릎과 팔꿈치는 누워 있던 방향에서 팔다리 축 둘레로 돌아간다(스프링). 방향을 곧장 섞으면 0을 지나며 한 프레임에 뒤집혔다. 매트 밑으로 돌게 되면 반대쪽으로 돈다
+    const wz = a((u - .8) / .2);
+    for (let c = 0; c < 4; c++) { const i = c & 1, leg = c > 1, e = q.sp[c], T = (leg ? P.kp : P.ep)[i], A = _KJ[(leg ? HIP_IDX : SH_IDX)[i]], ax = _f1.subVectors(leg ? P.f[i] : P.h[i], A).normalize(), t = _f2.copy(T);
+      e.p.addScaledVector(ax, -e.p.dot(ax)); t.addScaledVector(ax, -t.dot(ax)); if (e.p.lengthSq() < 1e-6) e.p.copy(t); e.p.normalize(); if (t.lengthSq() < 1e-4) continue;
+      let an = Math.atan2(_f3.crossVectors(e.p, t).dot(ax), e.p.dot(t)); if (e.s) { if (e.s * an < -.6) an += e.s * TAU; } else if (Math.abs(an) > .5) { const g = Math.sign(an), y = _f3.copy(e.p).applyAxisAngle(ax, an / 2).y; if (y < -.2) { an -= g * TAU; } e.s = Math.sign(an); } if (Math.abs(an) < .5) e.s = 0;
+      const d = Math.min(dt, 1 / 30), W = 14; e.v = (e.v + W * W * clamp(an, -1.2, 1.2) * d) / (1 + 2 * W * d); e.p.applyAxisAngle(ax, e.v * d); T.copy(t.normalize()).multiplyScalar(wz).addScaledVector(e.p, 1 - wz); }
+    solvePose(P, _KJ); const x = 1 - a(u / .22); for (let j = 0; j < NJ; j++) { S[j].copy(_KJ[j]); if (x > 0) S[j].addScaledVector(q.e[j], x); }
+    // 무릎·팔꿈치 자리는 위에서 정한 방향으로만 둔다(뼈 길이는 뒤에서 맞춘다): 남는 차이를 더하면 팔다리 축을 가로질러 뒤집혔다
+    if (wz < 1) for (let c = 0; c < 4; c++) { const i = c & 1, leg = c > 1, m = (leg ? KN_IDX : EL_IDX)[i], A = S[(leg ? HIP_IDX : SH_IDX)[i]], B = S[(leg ? FT_IDX : HA_IDX)[i]], L = leg ? DIM.th : DIM.up, h = Math.sqrt(Math.max(1e-4, L * L - A.distanceToSquared(B) / 4)); S[m].lerp(_f1.addVectors(A, B).multiplyScalar(.5).addScaledVector(q.sp[c].p, h), 1 - wz); }
   }
   // 한쪽 무릎 꿇은 자세: 앞발은 설 자리에 딛고 뒤 무릎을 매트에 댄다. 앞 팔뚝은 무릎에 얹고 고개를 든다
   oneKnee(K, t) {
@@ -1111,6 +1148,7 @@ class Fighter {
     const n = jb.kn, t = jb.t, K = this.oneKnee(_KK, t), S = this.J;
     if (t < n.a + n.h) { const u = clamp(t / n.a, 0, 1);
       if (n.P) { const w = sstep(u), l = this.stance > 0 ? 0 : 1; _KP.copy(n.P).toward(K, w); _KP.f[l].y += .08 * Math.sin(PI * w); solvePose(_KP, _KJ); for (let j = 0; j < NJ; j++) S[j].copy(_KJ[j]); }
+      else if (n.F) this.proneStep(n, u, K, dt);
       else { solvePose(K, _KJ); for (let j = 0; j < NJ; j++) S[j].copy(_KJ[j]); if (u < 1) this.risePose(jb, u, dt); }
       return; }
     const w = sstep((t - n.a - n.h) / n.c), z = sstep((w - .7) / .3), r = this.stance > 0 ? 1 : 0; _KP.copy(K).toward(this.pose, w); _KP.f[r].y += .04 * Math.sin(PI * w); solvePose(_KP, _KJ); for (let j = 0; j < NJ; j++) S[j].lerpVectors(_KJ[j], S[j], z);
