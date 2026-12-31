@@ -1,5 +1,5 @@
 const _hkA = new QT(), _hkB = new QT(), _hkC = new QT(), _hkD = new QT();
-const MVF = .2, MVL = .15, MVH = .04, MVB = .9, MVP = .93, MVU = .005, MVD = .022, TDA = 300, KFF = [1.8, .75, .5], GRW = .8, XKD = .3, KFK = [1.5, .82, .3], KFR = [1.8, .78, .2], KFH = [1.8, .78, 0], KFL = [1.8, .88, .5], KTA = .35, LKF = 30, HFE = .85, KTW = 2.5, PGC = .04, PVL = .035, PVB = .12, _pvb = new V3(); // 이동 중 통통 튀기: 걸음 늘림, 두 발 겹침, 함께 딛는 시간(s), 세기, 앞발이 떠날 때의 위상, 올라가는·눌리는 높이(m)
+const MVF = .2, MVO = .3, MVA = .045, MVH = .04, MVB = .9, MVP = .93, MVU = .005, MVD = .022, TDA = 300, KFF = [1.8, .75, .5], GRW = .8, XKD = .3, KFK = [1.5, .82, .3], KFR = [1.8, .78, .2], KFH = [1.8, .78, 0], KFL = [1.8, .88, .5], KTA = .35, LKF = 18, DKH = .085, DKQ = .15, HFE = .85, KTW = 2.5, PGC = .04, PVL = .035, PVB = .12, _pvb = new V3(); // 이동 중 통통 튀기: 걸음 늘림, 두 발이 함께 뜨는 비율 상한, 앞질러 딛기 줄임(s), 함께 딛는 시간(s), 세기, 앞발이 떠날 때의 위상, 올라가는·눌리는 높이(m)
 'use strict';
 // 3차 베지어를 길이 비율 f만큼 간 곳의 매개변수. 매개변수를 그대로 쓰면 조절점 간격에 따라 발이 빨라졌다 느려졌다 한다
 const _baL = new Float64Array(17), _baP = new V3(), _baQ = new V3();
@@ -448,6 +448,8 @@ class Fighter {
     let rx = live && S === 'stand' ? p.rx : 0, ry = live && S === 'stand' ? p.ry : 0;
     if (this.rockT > 0) { rx *= .5; ry *= .5; }
     if (this.strike && (this.strike.d.limb === 'f' || this.strike.d.s360)) ry = Math.max(0, ry); // 오른스틱 아래 + 버튼으로 내는 발 기술(니킥·오블리크·백 스핀 등)은 숙이기로 읽지 않는다: 차면서 몸이 웅크러졌다
+    // 숙이기는 누른 뒤 0.085초까지 천천히 시작한다: 키보드는 한 프레임에 끝까지 눌려, 아래 방향키 + 발(니킥·오블리크)을 이어 누르는 0.1초 사이에 몸이 확 숙여졌다가 차면서 솟았다
+    this.dnT = ry < -.6 ? (this.dnT || 0) + dt : 0; if (!this.ai && this.dnT > 0 && this.dnT < DKH) ry *= DKQ;
     const lk = this.strike && (this.strike.d.limb === 'f' || this.strike.d.s360) && this.lean.y < 0 ? kexp(LKF, dt) : kexp(15 * (.55 + .45 * this.stamF), dt);
     this.lean.x += (rx - this.lean.x) * lk; this.lean.y += (ry - this.lean.y) * lk;
     const lm = Math.hypot(rx, ry);
@@ -1260,8 +1262,9 @@ class Fighter {
     const pu = clamp((spd - .8) / .6, 0, 1), hbs = pu * (this.bnc || 0) * (this.bncM || 0), fdur = clamp(.2 - spd * .02, .13, .2) * (1 + MVF * hbs); let ld = false;
     if (worst >= 0 && spd > .3) { const [ax, az] = this.footLocal(worst), [bx, bz] = this.footLocal(1 - worst), fw = fwdV(yaw, _f4), dx = ax - bx, dz = az - bz; ld = (dx * fw.z + dz * fw.x) * vx + (dz * fw.z - dx * fw.x) * vz > 0; }
     if (this.ft[0].t >= 1 && this.ft[1].t >= 1) this.ftH = (this.ftH || 0) + dt; else this.ftH = 0; // 두 발이 함께 딛고 있은 시간
-    const lap = ld ? 0 : .65 * pu + MVL * hbs, hold = ld ? .045 * pu + MVH * hbs : 0, T = fdur * (1 + .35 * pu - MVL * hbs) + .06 * pu + MVH * hbs; // T: 한 발이 다시 나갈 때까지의 시간(짝 스텝)
-    const ahead = this.rsP() >= 0 ? fdur : lerp(fdur * 1.5, (T + fdur) / 2, pu);
+    // 두 발 겹침(MVO): 앞 발이 70% 갔을 때 뒤따르는 발이 뜬다. 전에는 20%(튀는 스텝)에서 떠 이동 시간의 46%를 두 발이 다 떠 있었고, 뒷발로 바닥을 미는 모습이 없었다
+    const lq = Math.min(MVO, .65 * pu), lap = ld ? 0 : lq, hold = ld ? MVH * hbs : 0, T = fdur * (1 + pu - lq) + .015 * pu + MVH * hbs; // T: 한 발이 다시 나갈 때까지의 시간(짝 스텝)
+    const ahead = this.rsP() >= 0 ? fdur : lerp(fdur * 1.5, (T + fdur) / 2 - MVA, pu); // MVA: 다 앞질러 디디면 앞다리가 끝까지 펴진 채 바닥에 못 닿고 떠서 끌려갔다
     // 끊긴 킥의 발이 아직 공중이어도, 몸이 밀려 디딤다리가 다 펴지면 디딤발이 낮게 반 걸음 따라간다: 전에는 기다리다가 다리에 끌려 바닥에서 7~10cm 떠올랐다
     const ovr = worst >= 0 && this.ft[1 - worst].air && this.J[HIP_IDX[worst]].distanceTo(this.ft[worst].p) > LSR;
     if (worst >= 0 && (ovr || this.ft[1 - worst].t >= 1 - lap) && (!hold || this.ftH >= hold) && !(this.strike && this.strike.d.limb === 'f') && !(this.state !== 'stand' && this.state !== 'idle' && this.state !== 'grapple')) {
