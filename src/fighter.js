@@ -661,7 +661,7 @@ class Fighter {
     const cz = clamp((Math.hypot(this.opp.pos.x - this.pos.x, this.opp.pos.z - this.pos.z) - .85) / .3, 0, 1); // 바짝 붙어 찬 킥(0.85m 안)은 다리가 접힌 채라 서둘러 거두면 무릎이 튄다: 예전 속도 그대로
     const st = this.strike = { d, n, id: ++SID, t: 0, st: d.st / sm * STRIKE_TEMPO, ac: d.ac * (.5 + .5 * STRIKE_TEMPO) * (d.path === 'kick' && d.tgt !== 'calf' ? lerp(1, KAC[n] || KAC.d, cz) : 1), cz, rc: d.rc / sm * STRIKE_TEMPO, s, li: s > 0 ? 0 : 1, tgt, e: 0, ph: 0, r: 0, hit: false, aim: new V3(), dir: new V3(0, 0, 1), G: new V3(), bonus: 1, kc: 0, kr: 0, kx: 0, fp: 0, pv: 0, cv: 0, kf: 0, kp: 0, ks: 0 };
     { const o = this.opp, dd = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); st.lm = clamp((dd - .62) / (d.path === 'str' ? .62 : .4), .15, 1); /* 곧은 펀치는 팔이 펴질 자리가 있어야 한다: 1.02m부터 몸을 다 실으면 1m에서 크로스가 85° 접힌 채 맞았다 */ if (tgt === 'leg') st.lm *= clamp((dd - .9) / .5, .2, 1); else if (d.path === 'kick' && d.stepz) st.lm *= clamp((dd - 1.1) / .4, .2, 1); if (d.lunge > .3 && d.limb === 'h') st.lm = Math.min(st.lm, bigLungeLm(dd, d.lunge)); } // 바짝 붙어 있으면 상체를 내밀 공간이 없다: 체중 이동을 줄인다
-    if (re > 0 && d.chain) st.st *= 1 + .4 * re; // 같은 뒷손을 이어 치면 뒤로 빠지던 어깨가 바로 앞으로 튀었다(크로스 → 크로스 손 0.135): 덜 거둔 만큼 다시 장전할 시간을 준다
+    if (re > 0 && (d.chain || d.path === 'hook' || d.path === 'upp')) st.st *= 1 + .4 * re; // 같은 뒷손을 이어 치면 뒤로 빠지던 어깨가 바로 앞으로 튀었다(크로스 → 크로스 손 0.135): 덜 거둔 만큼 다시 장전할 시간을 준다. 훅·어퍼도 같다(앞손 훅 → 앞손 훅 팔꿈치 0.079 → 0.056)
     // 카운터 크로스·어퍼컷은 손을 뒤로 뺐다 치는 준비(모캡 클립)를 20%만 쓴다: 빨라진 준비 시간 안에 손이 9cm 내려갔다 튀어나가 팔꿈치가 0.1m 튀었다. 실제로도 가드 자리에서 바로 나간다.
     //   준비 시간 단축도 이 둘은 .8 대신 .9배로 한다(.8이면 손이 3프레임째 0.1m 튀었다)
     if (this.counterT > 0) { st.ctr = d.path === 'upp' || d.path === 'str' && !d.lead; st.st *= st.ctr ? .9 : .8; st.bonus = 1.3; this.counterT = 0; }
