@@ -65,6 +65,7 @@ class AI {
     this.hist.push(this.snap(o, g.gr)); while (this.hist.length > 2 && this.t - this.hist[1].t > this.p.react) this.hist.shift();
     const s = this.hist[0];
     if (!g.canAct()) return;
+    const act = g.cfg.train; if (act && act !== 'free' && (f.state !== 'grapple' || act === 'stand' || act === 'guard')) return this.drill(dt, act);
     if (f.state === 'grapple' && g.gr) return this.grapple(dt, s, g.gr);
     if (f.state === 'stand' || f.state === 'reach' || f.state === 'shoot' || f.state === 'stuffed' || f.state === 'sprawl') this.stand(dt, s, o);
   }

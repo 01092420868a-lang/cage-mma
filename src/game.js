@@ -84,7 +84,7 @@ class Game {
     this.camModes = cfg.mode === '2p' ? ['broadcast', 'split', 'splitfp'] : cfg.mode === 'cpu' || cfg.mode === 'online' ? ['shoulder', 'fp', 'broadcast'] : ['broadcast']; // 온라인 방장이 빠져 있어 옆에서 보는 중계 시점에 묶였고, 스틱(상대 쪽이 앞)이 화면과 90° 어긋났다
     if (this.camOf !== cfg.mode || !this.camModes.includes(this.camMode)) this.camMode = this.camModes[0]; this.camOf = cfg.mode; // 재대결에서는 고른 시점을 그대로 둔다
     this.round = 1; this.rounds = []; this.result = null; this.ext = 0;
-    $('hud').classList.toggle('on', cfg.mode !== 'attract');
+    $('hud').classList.toggle('on', cfg.mode !== 'attract'); document.body.classList.toggle('train', !!cfg.train); if (cfg.train) Train.start(this);
     this.startRound();
   }
   startRound() {
@@ -98,6 +98,7 @@ class Game {
     this.rounds[this.round - 1] = { s: [0, 1].map(() => ({ score: 0, thr: 0, land: 0, ctrl: 0, kd: 0 })) };
     // 킥복싱 첫 라운드: 두 선수를 먼저 부르고(레드 코너 vs 블루 코너) 1.3초 뒤 라운드 글자. 그만큼 시작이 1.2초 늦다
     this.introLen = 1.5; this.introRd = false;
+    if (this.cfg.train) { this.introLen = .5; this.flash('연습', .9); return; }
     if (this.cfg.kb && this.round === 1 && this.cfg.mode !== 'attract') { this.flash(`${this.F[0].name}  VS  ${this.F[1].name}`, 1.3); this.introLen = 2.7; this.introRd = true; SFX.crowd(.6, 1.5); }
     else { this.flash(`${this.round}라운드`, 1.4); SFX.bell(); }
   }
@@ -235,6 +236,7 @@ class Game {
   }
   finish(w, method, detail, ftxt) {
     if (this.phase === 'over') return;
+    if (this.cfg.train) { if (!(Train.rs > 0)) { Train.rs = 1.5; this.flash(ftxt || '탭아웃!', 1.2); } return; }
     const l = w.opp;
     if (/KO/.test(method) && detail !== '10 카운트') Rep.mark(this, l);
     if (this.kbc || ($('kbcnt') && $('kbcnt').classList.contains('on'))) { this.kbc = null; this.kbHud(''); }
@@ -354,6 +356,7 @@ class Game {
     if (!this.menu.open && !Rep.on) {
       for (const f of humans) {
         if (f.pad.pressed(BTN.START)) { this.menu.show('pause'); break; }
+        if (this.cfg.train && f.pad.pressed(BTN.DD)) Train.next(this);
         if (f.pad.pressed(BTN.BACK)) { const i = this.camModes.indexOf(this.camMode); this.camMode = this.camModes[(i + 1) % this.camModes.length]; this.toast('시점: ' + CAM_N[this.camMode]); }
       }
     }
@@ -493,8 +496,9 @@ class Game {
     this.dt = dt; this.time += dt; this.phaseT += dt;
     const F = this.F; if (this.phase === 'over') this.winTick();
     if (this.phase === 'intro' && this.introRd && this.phaseT > 1.3) { this.introRd = false; this.flash(`${this.round}라운드`, 1.4); SFX.bell(); }
-    if (this.phase === 'intro' && this.phaseT > (this.introLen || 1.5)) { this.phase = 'fight'; this.flash('파이트!', 1); }
+    if (this.phase === 'intro' && this.phaseT > (this.introLen || 1.5)) { this.phase = 'fight'; if (!this.cfg.train) this.flash('파이트!', 1); }
     else if (this.phase === 'fight' && this.kbc) this.kbTick(dt);
+    else if (this.phase === 'fight' && this.cfg.train) Train.tick(this, dt);
     else if (this.phase === 'fight') { const t0 = this.timer; this.timer -= dt; if (t0 > 10 && this.timer <= 10 && this.cfg.rtime > 20 && this.cfg.mode !== 'attract') SFX.clap(); if (this.timer <= 0) { this.timer = 0; this.endRound(); } }
     else if (this.phase === 'roundEnd' && this.phaseT > 3) { if (this.round < this.cfg.rounds) this.nextRound(); else this.decide(); }
     else if (this.phase === 'over' && this.phaseT > 4 && !this.menu.open && !Rep.on) {
@@ -572,7 +576,7 @@ class Game {
       // 손발을 짚고 엎드린(스프롤에 막힌) 상대 머리에 니킥은 반칙이다: 몸통만 맞힌다
       if (best && kn && best.zn === 'head' && o.state === 'stuffed') { best = null; for (const [zn, za, zb, zr] of o.zones()) if (zn === 'body' && segDist(p0, q, za, zb) < r + zr) best = { zn, pri: 0 }; }
       if (best && kn && best.zn === 'body' && o.state === 'shoot') { const [za, zb, zr] = o.zones()[0].slice(1); if (segDist(p0, q, za, zb) < r + zr + .16) best.zn = 'head'; }
-      if (best) { st.hit = true; o.takeHit(a, st, best.zn); }
+      if (best) { st.hit = true; const h0 = o.hp[best.zn], r = o.takeHit(a, st, best.zn); if (this.cfg.train) Train.log(this, a, st, r, best.zn, h0 - o.hp[best.zn]); }
     }
   }
   render(rdt) {
@@ -617,8 +621,8 @@ class Game {
       el.classList.toggle('rock', f.rockT > 0);
     }
     const t = Math.max(0, Math.ceil(this.timer));
-    $('tm').textContent = `${(t / 60) | 0}:${String(t % 60).padStart(2, '0')}`;
-    $('rnd').textContent = this.ext && this.round === this.cfg.rounds ? '연장 라운드' : `${this.round}R / ${this.cfg.rounds}`;
+    $('tm').textContent = this.cfg.train ? '연습' : `${(t / 60) | 0}:${String(t % 60).padStart(2, '0')}`;
+    $('rnd').textContent = this.cfg.train ? '' : this.ext && this.round === this.cfg.rounds ? '연장 라운드' : `${this.round}R / ${this.cfg.rounds}`;
     const gr = this.gr;
     $('posl').textContent = gr ? `${POS_NAME[gr.pos]} · ${gr.top.name} ${gr.pos === 'CLINCH' ? '주도' : gr.pos === 'BACK' ? '백' : '탑'}` : '';
     let tele = '';
@@ -818,13 +822,13 @@ class Game {
 class Menu {
   constructor(g) { this.g = g; this.open = false; this.scr = null; this.sel = 0; this.join = [null, null]; this.el = $('menu'); }
   // 결과표가 뜨면 끝날 때 띄운 큰 글자('판정' 등)와 양옆 사건 글자('패리!' 등)를 지운다(남아 있으면 결과표 위·옆에 겹쳤다)
-  show(scr) { if (scr === 'result') { this.g.streakResult(); for (const id of ['flash', 'ev0', 'ev1', 'cb0', 'cb1']) $(id).classList.remove('show'); } this.scr = scr; this.sel = 0; this.open = true; this.join = [null, null]; this.el.classList.add('on'); this.render(); }
-  hide() { this.open = false; this.el.classList.remove('on'); }
+  show(scr) { if (scr === 'result') { this.g.streakResult(); for (const id of ['flash', 'ev0', 'ev1', 'cb0', 'cb1']) $(id).classList.remove('show'); } this.scr = scr; this.sel = 0; this.open = true; this.join = [null, null]; this.el.classList.add('on'); document.body.classList.add('mopen'); this.render(); }
+  hide() { this.open = false; this.el.classList.remove('on'); document.body.classList.remove('mopen'); }
   items() {
     const o = this.g.opts;
     switch (this.scr) {
       case 'title': return [
-        { t: 'CPU와 대전', a: () => this.startCPU() }, { t: '연승 도전', note: (b => `${o.sport === 'kb' ? '킥복싱 ' : ''}${b ? '최고 ' + b + '연승' : '아직 기록 없음'} · 질 때까지 점점 강해지는 CPU`)(this.g.streakBest(o.sport === 'kb')), a: () => this.startStreak(1) }, this.onItem('온라인 대전'), { t: '2P 같은 기기', a: () => this.show('join') },
+        { t: 'CPU와 대전', a: () => this.startCPU() }, { t: '연습', note: '지지 않고 기술·체크·패리 연습', a: () => this.startTrain() }, { t: '연승 도전', note: (b => `${o.sport === 'kb' ? '킥복싱 ' : ''}${b ? '최고 ' + b + '연승' : '아직 기록 없음'} · 질 때까지 점점 강해지는 CPU`)(this.g.streakBest(o.sport === 'kb')), a: () => this.startStreak(1) }, this.onItem('온라인 대전'), { t: '2P 같은 기기', a: () => this.show('join') },
         // 종목: MMA(타격·레슬링·서브미션) / 킥복싱(서서 치는 타격만, 다운되면 카운트). 바꾸면 그 종목의 기본 라운드로 맞춘다(MMA 5×5분, 킥복싱 3×3분)
         { t: '종목', v: o.sport === 'kb' ? '킥복싱' : 'MMA', l: () => { o.sport = o.sport === 'kb' ? 'mma' : 'kb'; if (o.sport === 'kb') { o.rounds = 3; o.rtime = 180; } else { o.rounds = 5; o.rtime = 300; } this.g.cfg.kb = o.sport === 'kb'; this.g.arenaKind(this.g.cfg.kb); } }, // 뒤 화면도 그 종목 경기장으로
         { t: '스탠스', v: GST_N[o.gst || 'base'], l: d => o.gst = GST_KEYS[(GST_KEYS.indexOf(o.gst || 'base') + d + GST_KEYS.length) % GST_KEYS.length] },
@@ -840,6 +844,7 @@ class Menu {
       case 'onhost': case 'onwait': return [{ t: '취소', a: () => { Net.leave(); this.show('online'); } }];
       case 'onjoin': return [{ t: '입장', a: () => this.joinRoom() }, { t: '취소', a: () => this.show('online') }];
       case 'pause': if (this.g.netMode) return [{ t: '계속', a: () => this.hide() }, this.volItem(), { t: '조작법', a: () => { this.back = 'pause'; this.show('help'); } }, { t: '나가기', a: () => this.g.netEnd() }];
+        if (this.g.cfg.train) return [{ t: '계속', a: () => this.hide() }, { t: '상대', v: TRAIN_ACT[this.g.cfg.train], l: d => Train.next(this.g, d) }, { t: '처음 자리로', a: () => { this.hide(); Train.place(this.g); } }, this.volItem(), { t: '조작법', a: () => { this.back = 'pause'; this.show('help'); } }, { t: '메인 메뉴', a: () => this.g.startAttract() }];
         if (this.g.cfg.streak) return [{ t: '계속', a: () => this.hide() }, this.volItem(), { t: '포기 (기록 끝)', a: () => { this.g.streakEnd(); this.g.startAttract(); } }, { t: '조작법', a: () => { this.back = 'pause'; this.show('help'); } }];
         return [{ t: '계속', a: () => this.hide() }, { t: '다시 시작', a: () => { this.hide(); this.g.newMatch(this.g.cfg); } }, this.volItem(), { t: '조작법', a: () => { this.back = 'pause'; this.show('help'); } }, { t: '메인 메뉴', a: () => this.g.startAttract() }];
       case 'result': { const rp = Rep.can(this.g) ? [{ t: 'KO 다시보기', a: () => Rep.play(this.g, true) }] : [];
@@ -883,6 +888,10 @@ class Menu {
     const o = this.g.opts, dev = this.lastDev || (Touch.on ? Touch.pad : Input.kb);
     this.hide(); this.g.newMatch({ mode: 'cpu', kb: o.sport === 'kb', streak: n, gst: o.gst, ctrl: [dev, 'ai'], diff: n < 4 ? 'easy' : n < 7 ? 'normal' : 'hard', rounds: 1, rtime: 180, tele: o.tele });
     this.g.toast(`연승 도전 ${n}단계` + (n > 1 ? ` · 지금 ${n - 1}연승` : ''));
+  }
+  startTrain() {
+    const o = this.g.opts, dev = this.lastDev || (Touch.on ? Touch.pad : Input.kb);
+    this.hide(); this.g.newMatch({ mode: 'cpu', train: 'stand', kb: o.sport === 'kb', gst: o.gst, ctrl: [dev, 'ai'], diff: o.diff, rounds: 1, rtime: 600, tele: o.tele });
   }
   startCPU() {
     const o = this.g.opts, dev = this.lastDev || (Touch.on ? Touch.pad : Input.kb);
@@ -1018,7 +1027,7 @@ const HELP_HTML = `<h2>조작법</h2><div class="help">
 <h3>클린치·그라운드</h3><p><kbd>RS</kbd> 튕기기 = 포지션 전환. 상대가 전환할 때 같은 방향으로 튕기면 막는다 (틀리면 잠깐 묶임)</p>
 <p><kbd>X</kbd>/<kbd>Y</kbd> 펀치 · <kbd>LB</kbd>+X/Y 엘보 · <kbd>A</kbd>/<kbd>B</kbd> 니킥(클린치) · <kbd>RT</kbd> 커버</p>
 <p><kbd>LT</kbd>+버튼 = 서브미션. 상대가 걸어올 때 <kbd>LT</kbd>를 눌러 차단.</p><p>서브미션 힘겨루기는 게이지 겹치기다. 왼쪽 스틱(터치는 화면 아무 데나 대고 좌우로 끌기)으로 자기 막대를 움직인다. 거는 쪽은 넓은 막대로 상대의 좁은 막대를 덮고 있으면 잠기고, 막는 쪽은 막대를 빼내 있으면 풀린다. 진행 막대가 끝까지 가면 탭 또는 탈출이다. 거는 쪽 막대 폭은 기술 난이도, 상대의 대미지와 스태미나에 따라 넓어진다. 막는 쪽 막대는 지칠수록 느리고, 덮인 동안에는 더 둔해진다. 구석에 몰리면 상대 막대를 뚫고 반대쪽으로 빠져나가야 한다. 서브미션은 진입 동작이 끝나도 그립·각도가 안 나오면 그대로 실패한다(쉬운 기술일수록, 상대가 지치거나 흔들렸을수록 잘 잠긴다). 메뉴의 '서브미션 걸기'로 거는 난이도를 바꾼다.</p><p>패스·가드 회복·스윕·탈출·테이크다운 힘겨루기도 같은 게이지다. 거는 쪽이 상대 막대를 감싸고 있으면 전환이 진행되고, 막는 쪽이 빠져나와 있으면 막힌다. 거는 쪽이 조금 앞선 채로 시작한다.</p>
-<h3>기타</h3><p><kbd>BACK</kbd> 시점 전환 · <kbd>START</kbd> 일시정지</p>
+<h3>기타</h3><p><kbd>BACK</kbd> 시점 전환 · <kbd>START</kbd> 일시정지 · 연습 모드에서 <kbd>D패드 ↓</kbd>(키보드 <kbd>T</kbd>, 터치는 화면 위 '상대' 버튼) 상대 행동 바꾸기</p>
 <h3>터치 (태블릿)</h3><p>왼손 엄지: 왼쪽 아무 데나 대고 끌면 이동, 두 번 톡 치면 대시.</p><p>스탠딩, 오른손 엄지: 왼손·오른손·왼발·오른발 네 버튼. 톡 치면 기본기(잽, 크로스, 카프킥, 로킥), 옆으로 밀면 훅·팁킥·미들킥, 위로 밀면 어퍼·하이킥·헤드킥, 손 버튼을 아래로 밀면 바디 펀치, 왼발을 아래로 밀면 오블리크 킥(상대 앞무릎을 밟아 전진을 끊는다), 오른발을 아래로 밀면 니킥(태클로 들어오는 상대에게 카운터로 크게 들어간다). 가드는 누르고 있는 동안 막고, 누른 채 밀면 머리를 빼서 피한다. 잡기는 톡 = 클린치, 아래로 = 더블렉, 옆으로 = 싱글렉. 기술이 나가면 버튼 위에 이름이 잠깐 뜬다.</p><p>그라운드·클린치: 포지션, 서브미션, 타격, 커버 네 버튼. 포지션과 서브미션은 누르면 지금 쓸 수 있는 것만 펼쳐지고(서브미션에는 난이도가 적힌다), 고르거나 3초가 지나면 닫힌다. 타격은 톡 = 펀치(좌우 번갈아), 위로 = 엘보, 아래로 = 니킥. 스프롤·서브미션 차단처럼 노란 버튼이 뜨면 바로 누른다. 서브미션 힘겨루기(서브미션·전환) 중에는 화면을 좌우로 끌어 막대를 움직인다. 위의 "시점"·"일시정지"는 길게 누른다.</p>
 <h3>부상</h3><p>맞은 부위에 멍이 들고, 킥과 관절기를 받으면 무릎·팔꿈치·어깨에 부담이 쌓인다(관절이 붉게 붓는다). 많이 쌓이면 절뚝이거나 그 팔다리가 느리고 약해진다. 체중이 실린 앞다리에 오블리크 킥이 제대로 들어가면 드물게 무릎이 꺾여 TKO(무릎 부상)로 끝나고, 관절기에 탭이 늦으면 드물게 관절이 꺾인다(테크니컬 서브미션).</p>
 <h3>규칙 (UFC)</h3><p>5분 5라운드, 라운드 사이 1분 휴식. 부심 3명이 10점 필수제로 채점(만장일치·스플릿·다수결). 3넉다운 룰 없음, 대신 심판이 위험하다고 보면 멈춘다. 쓰러진 상대 머리에 니킥 금지. 공방 없이 버티면 심판이 클린치를 떼거나 스탠드업시킨다.</p>

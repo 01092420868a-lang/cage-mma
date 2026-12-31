@@ -960,6 +960,7 @@ class Fighter {
     if (d.lock) { this.lockT = Math.max(this.lockT, d.lock); if (this.state === 'stand') { const fw = fwdV(this.yaw, _f1), v = this.vel.dot(fw); if (v > 0) this.vel.addScaledVector(fw, -v); } } // 전진을 끊고 잠깐 굳는다
     if (this.state === 'shoot') { this.state = 'stuffed'; this.stuffT = .6; this.sprw = false; this.sh.done = true; }
     const imp = { pos: this.J[zone === 'head' ? J.HEAD : J.CHE].clone(), vec: dir.clone().multiplyScalar(2 + dmg * .18) };
+    if (g.cfg.train) { this.stun = Math.min(this.stun, 30); if (zone === 'head' && this.stun >= 26 && this.rockT <= 0) { this.rockT = 1.5; this.rockS = 0; this.stun = 0; g.event(this, '휘청!'); g.punchIn(.8); } this.hitReact(d, zone, dir.dot(mlf0), pp); return 'hit'; } // 연습에서는 쓰러지지 않는다
     if (kneeBreak) { this.inj.jt[this.brk = (this.J[J.KNL].distanceTo(att.J[FT_IDX[st.li]]) < this.J[J.KNR].distanceTo(att.J[FT_IDX[st.li]]) ? 0 : 1)] = 100; g.event(this, '무릎 꺾임!'); imp.pos.copy(this.J[KN_IDX[this.brk]]); imp.vec.copy(dir).multiplyScalar(1.4).setY(-.6); return this.ko(att, imp, 'TKO', '무릎 부상'); }
     if (this.hp.head <= 0) return this.ko(att, imp, 'KO', d.n);
     if (zone === 'head' && this.hp.head < 35 && (dmg >= 10 || counter) && chance((35 - this.hp.head) / 35 * (counter ? .32 : .14) * Math.min(1.4, dmg / 12))) return this.ko(att, imp, 'KO', d.n);
@@ -1004,6 +1005,7 @@ class Fighter {
   }
   // 휘청이는 중에 받은 타격을 '받아치지 못한 타격'으로 센다. 1.8이 차면 심판이 멈춘다. 직접 타격을 내면 0.5씩 깎인다
   hurtHit(att, dir, w, d) {
+    if (this.g.cfg.train) return false;
     this.unans += w; this.unansT = 3.5; if (this.rockT > 0) this.rockT = Math.max(this.rockT, 1.2);
     if (this.unans < 1.8) return false;
     this.ko(att, { pos: this.J[J.HEAD].clone(), vec: dir.clone().multiplyScalar(2.5) }, 'TKO', d.limb === 'f' ? '킥 연타' : '펀치 연타'); return true;
@@ -1022,7 +1024,7 @@ class Fighter {
   armW(i) { return clamp((Math.max(this.inj.jt[2 + i], this.inj.jt[4 + i]) - 45) / 55, 0, 1); }
   kneeFlex(i) { const J0 = this.J, a = _f1.subVectors(J0[KN_IDX[i]], J0[HIP_IDX[i]]), b = _f2.subVectors(J0[FT_IDX[i]], J0[KN_IDX[i]]); return Math.acos(clamp(a.dot(b) / (a.length() * b.length() || 1), -1, 1)) * 57.3; }
   applyDmg(z, d) {
-    this.hp[z] -= d; this.lastHit[z] = 0;
+    this.hp[z] -= d; this.lastHit[z] = 0; if (this.g.cfg.train) this.hp[z] = Math.max(TRAIN_FLOOR, this.hp[z]);
     this.cap[z] = Math.max(25, this.cap[z] - d * PERM[z]);
   }
   knockdown(att, imp, why) {
