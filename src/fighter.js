@@ -677,7 +677,7 @@ class Fighter {
       // 뒷발 팁킥: 앞발로 체중이 옮겨 가며 골반이 0.25m 나가, 0.8m에서 차면 무릎이 95°까지밖에 안 펴졌다. 가까울수록 앞발을 뒤로 끌어 딛으며 찬다
       if (st.n === 'rteep' && st.bk > .02 && sp.t >= 1) { const fw = fwdV(this.yaw, _f1); sp.a.copy(sp.p); sp.b.set(sp.p.x - fw.x * st.bk, .07, sp.p.z - fw.z * st.bk); sp.t = 0; sp.air = false; sp.d = st.st * .45; }
       if (d.stepz && sp.t >= 1) {
-        sp.a.copy(sp.p); fl(sp.p.x, sp.p.z, this.yaw, -s * d.stepx, .07, d.stepz - st.bk - (st.tgt === 'head' ? .08 : 0), sp.b); sp.t = 0; sp.air = false; sp.d = st.st * .42; st.kd = .36;
+        sp.a.copy(sp.p); fl(sp.p.x, sp.p.z, this.yaw, -s * d.stepx, .07, d.stepz - st.bk - (st.tgt === 'head' ? .08 : d === STR.rbody ? .06 : 0), sp.b); sp.t = 0; sp.air = false; sp.d = st.st * .42; st.kd = .36;
       }
       // 스위치 킥: 앞발을 그냥 들어 찼다. 실제처럼 먼저 발을 바꿔 딛는다(작게 뛰며 앞발은 뒷발 쪽으로 60% 빠지고, 뒷발은 앞발 쪽으로 45% 나온다).
       //   차는 발은 바뀐 자리에서 출발한다(kickPhase에서 st.G를 G0 → Gs로 옮긴다)
@@ -1821,9 +1821,13 @@ class Fighter {
     //   이 기술만 상체를 더 크게 치고(0.8) 더 일찍 더 많이(80%) 옮긴다. 더 옮기는 몫(bxs)은 따로 두고 0.13초에 걸쳐 넣고 뺀다: 바로 넣고 빼면 킥이 끝나거나 다음 기술로 넘어갈 때 튀었다.
     //   0.8~1.1m로 붙어 있으면 그만큼 줄인다(골반이 상대에게 붙어 발이 몸통을 지나갔다)
     const X = this.bxs || (this.bxs = { x: 0, z: 0 }); { let wx = 0, wz = 0;
-      if (st && st.d.tgt === 'head' && st.d.path === 'kick' && !st.d.lead) { const S = this.ft[1 - st.li], o = this.opp.pos, k = clamp((Math.hypot(o.x - this.pos.x, o.z - this.pos.z) - .8) / .3, 0, 1), g = k * (S.t < 1 ? sstep(S.t) : 1);
+      // 미들킥도 70%만 같은 식으로 옮기고(맞는 순간 디딤발 뒤 13~18cm → 7~10cm), 붙었을 때 줄이기를 0.95m부터 시작한다
+      const mid = st && st.d === STR.rbody, bw = mid ? .7 : st && st.d.tgt === 'head' && st.d.path === 'kick' && !st.d.lead ? 1 : 0;
+      if (bw) { const S = this.ft[1 - st.li], o = this.opp.pos, k = clamp((Math.hypot(o.x - this.pos.x, o.z - this.pos.z) - (mid ? .95 : .8)) / .3, 0, 1), g = bw * k * (S.t < 1 ? sstep(S.t) : 1);
         const b0 = .75 * clamp(st.e * 1.5, 0, 1) * g, b1 = .8 * clamp(st.e * 3, 0, 1) * g, u = .8 / .45; wx = (S.p.x - P.pel.x - up.x * u) * b1 - (S.p.x - cx) * b0; wz = (S.p.z - P.pel.z - up.z * u) * b1 - (S.p.z - cz) * b0; }
       const q = 1 - Math.exp(-(this.dt || 1 / 60) / .13); X.x += (wx - X.x) * q; X.z += (wz - X.z) * q; P.pel.x += X.x; P.pel.z += X.z; }
+    // 앞발 팁킥: 뻗은 다리 무게만큼 무게중심이 디딤발 앞 16cm까지 나가 있었다. 골반을 5cm 뒤에 남긴다(더 남기면 1.3m에서 닿지 않는다)
+    if (st && st.d === STR.teep) { const q = .05 * sstep(clamp(st.e * 1.4, 0, 1)); P.pel.x -= Math.sin(this.yaw) * q; P.pel.z -= Math.cos(this.yaw) * q; }
     const kick = st && st.d.limb === 'f' ? st.li : -1, A = this.ft[0], B = this.ft[1];
     let tx, tz, beta;
     // 킥 중 디딤발이 아직 걸음 중이면(걸어가다 바로 찰 때, 카프킥 미끄러져 들어가기·뒷발 킥 스텝) 내려앉는 순간에야 체중 이동(0.75)이 한꺼번에 들어가
