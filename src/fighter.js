@@ -1,5 +1,5 @@
 const _hkA = new QT(), _hkB = new QT(), _hkC = new QT(), _hkD = new QT();
-const MVF = .2, MVO = .3, MVA = .045, MVH = .04, MVB = .9, MVP = .93, MVU = .005, MVD = .022, TDA = 300, KFF = [1.8, .75, .5], GRW = .8, XKD = .3, KFK = [1.5, .82, .3], KFR = [1.8, .78, .2], KFH = [1.8, .78, 0], KFL = [1.8, .88, .5], KTA = .35, LKF = 18, BWS = .75, DKH = .085, DKQ = .15, HFE = .95, FSM = .6, KTW = 2.5, PGC = .04, PVL = .035, PVB = .12, _pvb = new V3(); // 이동 중 통통 튀기: 걸음 늘림, 두 발이 함께 뜨는 비율 상한, 앞질러 딛기 줄임(s), 함께 딛는 시간(s), 세기, 앞발이 떠날 때의 위상, 올라가는·눌리는 높이(m)
+const MVF = .2, MVO = .3, MVA = .045, MVH = .04, MVB = .9, MVP = .93, MVU = .005, MVD = .022, TDA = 300, KFF = [1.8, .75, .5], GRW = .8, XKD = .3, KFK = [1.5, .82, .3], KFR = [1.8, .78, .2], KFH = [1.8, .78, 0], KFL = [1.8, .88, .5], KTA = .35, LKF = 18, BWS = .75, DKH = .085, DKQ = .15, HFE = .95, FSM = .6, HST = .14, HSG = .35, HSV = .7, HSN = .02, KTW = 2.5, PGC = .04, PVL = .035, PVB = .12, _pvb = new V3(); // 이동 중 통통 튀기: 걸음 늘림, 두 발이 함께 뜨는 비율 상한, 앞질러 딛기 줄임(s), 함께 딛는 시간(s), 세기, 앞발이 떠날 때의 위상, 올라가는·눌리는 높이(m)
 'use strict';
 // 3차 베지어를 길이 비율 f만큼 간 곳의 매개변수. 매개변수를 그대로 쓰면 조절점 간격에 따라 발이 빨라졌다 느려졌다 한다
 const _baL = new Float64Array(17), _baP = new V3(), _baQ = new V3();
@@ -1484,6 +1484,7 @@ class Fighter {
     // 백 스핀 킥: 고개가 몸보다 먼저 돌아 차는 쪽 어깨 너머로 상대를 찾고, 몸이 나머지 반 바퀴를 도는 동안 정면으로 돌아온다
     const bkh = this.bskHd(st);
     const hq = qYaw(yaw + bkh + fk.hy + (hr ? hr[14] * .7 : 0), _fq3).multiply(qEul((S === 'stuffed' && this.sprw ? .75 : S === 'sprawl' ? .55 : 0) + .08 + .38 * sstep(this.gkb) * (1 - .6 * Math.min(1, duck)) + duck * .15 + fk.hp + (hr ? hr[13] * .7 : 0) + ra * .22 + .16 * chin, 0, lat * .2 + fk.hr - (hr ? hr[4] * .5 : 0) + rk * 1.6 + (chn ? chn.s : 0) * .12 * chin, _fq4));
+    this.headSoft(P, st, cq, hq, dtg);
     this.kickHead(P, st, cq, hq);
     P.nk.copy(cq).invert().multiply(hq);
     const che = _f1.set(0, DIM.spine, 0).applyQuaternion(cq).add(P.pel);
@@ -1843,6 +1844,18 @@ class Fighter {
     const vx = this.vel.x, vz = this.vel.z, v2 = vx * vx + vz * vz;
     if (v2 > 1e-4) { const a = (mx * vx + mz * vz) / v2 * clamp(Math.sqrt(v2) / .6, 0, 1); mx -= vx * a; mz -= vz * a; const q = 1 - BWS * clamp((Math.sqrt(v2) - .6) / .8, 0, 1); mx *= q; mz *= q; }
     P.pel.x += mx; P.pel.z += mz;
+  }
+  // 서 있을 때의 고개: 턱을 당기고(HST), 몸이 흔들리는 몫의 35%를 따라가고(HSG), 머리가 오르내리는 만큼 반대로 끄덕여 시선을 맞추고(HSV), 아주 조금 천천히 흔든다(HSN).
+  //   전에는 고개가 상대 쪽으로 완전히 고정돼, 몸통이 4~12° 흔들려도 머리는 0.3°도 움직이지 않아 마네킹 같았다. 몸 기준(p·r·y)은 0.5초 평균이다
+  headSoft(P, st, cq, hq, dt) {
+    const h = this.hsm || (this.hsm = { p: null, r: 0, y: 0, a: 0, b: 0, w: 0 }), on = this.state === 'stand' && !(st && (st.d.limb === 'f' || st.d.s360)) && this.rockT <= 0;
+    const u = _fb.set(0, 1, 0).applyQuaternion(cq), c = Math.cos(this.yaw), s = Math.sin(this.yaw), pt = Math.atan2(u.x * s + u.z * c, u.y), rl = Math.atan2(u.x * c - u.z * s, u.y), y = P.pel.y;
+    if (h.p == null || dt > .1) { h.p = pt; h.r = rl; h.y = y; }
+    const k = 1 - Math.exp(-dt / .5); h.p += (pt - h.p) * k; h.r += (rl - h.r) * k; h.y += (y - h.y) * k;
+    h.w += ((on ? 1 : 0) - h.w) * (1 - Math.exp(-dt / .12));
+    const t = this.g.time + this.idx * 2.3, a = HST * (1 - sstep(this.gkb)) + HSV * (y - h.y) + HSG * clamp(pt - h.p, -.3, .3) + HSN * (Math.sin(t * 2.1) + .6 * Math.sin(t * 3.7 + 1)), b = -HSG * clamp(rl - h.r, -.3, .3) + HSN * (Math.sin(t * 1.7 + 2) + .6 * Math.sin(t * 2.9));
+    const q = 1 - Math.exp(-dt / .05); h.a += (a * h.w - h.a) * q; h.b += (b * h.w - h.b) * q;
+    hq.multiply(qEul(h.a, 0, h.b, _fq4));
   }
   strikePose(P, duck) {
     const st = this.strike, d = st.d, i = st.li, yaw = this.yaw, px = this.pos.x, pz = this.pos.z;

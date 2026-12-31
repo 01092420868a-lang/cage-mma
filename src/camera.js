@@ -44,7 +44,7 @@ class CamRig {
       tl.set(m.x, low ? .45 : 1.05, m.z); k = 3.5;
     } else if (mode === 'fp') {
       const h = f.J[J.HEAD], n = f.J[J.NOSE];
-      const fwd = _c3.subVectors(n, h).normalize();
+      const fwd = _c3.subVectors(n, h).normalize(); if (f.hsm) fwd.y += f.hsm.a; // 턱을 당기고 끄덕이는 몫(headSoft)은 화면에 넣지 않는다
       tp.copy(h).addScaledVector(fwd, .09); tp.y += .03;
       tl.copy(h).addScaledVector(fwd, 2);
       // 서 있을 때: 상대를 보는 방향에 내 얼굴 방향을 최대 45%까지 섞는다. 얼굴이 상대에게서 돌아갈수록 덜 섞는다.
