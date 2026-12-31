@@ -157,9 +157,15 @@ class JoltRagdoll {
   step(dt, key) {
     if (!this.bodies) return; this.t += dt; if (key !== undefined) this.key = key;
     if (this.out) this.slump();
+    this.limp();
     Phys.step(dt, this.key); this.read();
   }
   // 정신을 잃은 몸(out)은 균형을 잡지 못한다: 골반이 내려앉았는데 상체가 서 있으면 기운 쪽으로 서서히 무너뜨린다. 허리 저항만으로 꼿꼿이 앉은 채 멈추곤 했다(백 스핀 킥·앞차기 KO 180번 중 13~16번 → 4~7번)
+  // 가슴 위로 뜬 팔을 내린다(body.js limpArm). 팔꿈치 아래는 손 7: 팔꿈치 3 높이로 본다
+  limp() {
+    const c = this.bodies[1].GetLinearVelocity().GetY(), C = this.p[J.CHE].y;
+    for (const [i, a, b, m] of [[3, J.SHL, J.ELL, 2.3], [4, J.SHR, J.ELR, 2.3], [5, J.ELL, J.HAL, 1.8], [6, J.ELR, J.HAR, 1.8]]) { const f = m * limpArm(i > 4 ? this.p[b].y * .7 + this.p[a].y * .3 : this.p[b].y, this.bodies[i].GetLinearVelocity().GetY(), C, c); if (f > .05) Phys.bi.AddForce(this.bodies[i].GetID(), Phys.vec(0, -f, 0), Phys.J.EActivation_Activate); }
+  }
   slump() {
     const C = this.p[J.CHE], P = this.p[J.PEL], T = 60 * sstep(clamp((this.t - .3) / .5, 0, 1)) * (1 - sstep(clamp((P.y - .35) / .2, 0, 1))) * sstep(clamp((C.y - P.y - .08) / .15, 0, 1)) * (1 - sstep(clamp((this.t - 4) / .5, 0, 1))); if (T < .6) return;
     const x = C.x - P.x, z = C.z - P.z, l = Math.max(.05, Math.hypot(x, z));

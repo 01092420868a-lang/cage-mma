@@ -585,6 +585,10 @@ function ragArm(P, sh, el, ha, sd, k) {
 }
 const RAG_VMAX = 6, RAG_AMAX = 240; // 프레임 사이 이동 변화 한계(m/s²): 60fps에서 한 프레임 0.067m
 const RAG_LEGJ = [J.KNL, J.FTL, J.TOEL, J.KNR, J.FTR, J.TOER];
+// 쓰러지는 몸은 빨리 내려가는데 힘 빠진 팔은 뒤처져, 가드하던 손이 머리 위로 떠올랐다(실제 물리에서 10번 중 9번 8cm 넘게).
+//   가슴보다 5cm 넘게 높이 있는 손·팔꿈치는 아래로 더 당기고, 가슴보다 빨리 올라가는 속도를 줄인다. 값은 가속도(m/s²)
+const LIMPA = [[J.ELL, .5], [J.ELR, .5], [J.HAL, 1], [J.HAR, 1]];
+function limpArm(y, vy, cy, cvy) { const w = sstep(clamp((y - cy - .05) / .2, 0, 1)); return w * (50 + 15 * Math.max(0, vy - cvy)); }
 class Ragdoll {
   constructor() {
     this.p = []; this.o = []; this.v = []; this.c = [];
@@ -612,6 +616,7 @@ class Ragdoll {
     const n = 3, h = dt / n, kq = clamp(h * 180, .02, 3), d1 = .996 ** kq, d2 = .82 ** kq, d3 = .7 ** kq, P = this.p, O = this.o, Vv = this.v, S0 = this.s0 || (this.s0 = P.map(v => v.clone()));
     for (let i = 0; i < NJ; i++) S0[i].copy(P[i]);
     for (let s = 0; s < n; s++) {
+      for (const [i, q] of LIMPA) Vv[i].y -= q * limpArm(P[i].y, Vv[i].y, P[J.CHE].y, Vv[J.CHE].y) * h;
       for (let i = 0; i < NJ; i++) { Vv[i].y -= 9.8 * h; Vv[i].multiplyScalar(d1); O[i].copy(P[i]); P[i].addScaledVector(Vv[i], h); }
       for (let it = 0; it < 6; it++) {
         for (const [a, b, L, k] of this.c) this._link(a, b, L, k, 0);
