@@ -1,5 +1,5 @@
 const _hkA = new QT(), _hkB = new QT(), _hkC = new QT(), _hkD = new QT();
-const MVF = .2, MVO = .3, MVA = .045, MVH = .04, MVB = .9, MVP = .93, MVU = .005, MVD = .022, TDA = 300, KFF = [1.8, .75, .5], GRW = .8, XKD = .3, KFK = [1.5, .82, .3], KFR = [1.8, .78, .2], KFH = [1.8, .78, 0], KFL = [1.8, .88, .5], KTA = .35, LKF = 18, BWS = .75, DKH = .085, DKQ = .15, HFE = .85, KTW = 2.5, PGC = .04, PVL = .035, PVB = .12, _pvb = new V3(); // 이동 중 통통 튀기: 걸음 늘림, 두 발이 함께 뜨는 비율 상한, 앞질러 딛기 줄임(s), 함께 딛는 시간(s), 세기, 앞발이 떠날 때의 위상, 올라가는·눌리는 높이(m)
+const MVF = .2, MVO = .3, MVA = .045, MVH = .04, MVB = .9, MVP = .93, MVU = .005, MVD = .022, TDA = 300, KFF = [1.8, .75, .5], GRW = .8, XKD = .3, KFK = [1.5, .82, .3], KFR = [1.8, .78, .2], KFH = [1.8, .78, 0], KFL = [1.8, .88, .5], KTA = .35, LKF = 18, BWS = .75, DKH = .085, DKQ = .15, HFE = .95, FSM = .6, KTW = 2.5, PGC = .04, PVL = .035, PVB = .12, _pvb = new V3(); // 이동 중 통통 튀기: 걸음 늘림, 두 발이 함께 뜨는 비율 상한, 앞질러 딛기 줄임(s), 함께 딛는 시간(s), 세기, 앞발이 떠날 때의 위상, 올라가는·눌리는 높이(m)
 'use strict';
 // 3차 베지어를 길이 비율 f만큼 간 곳의 매개변수. 매개변수를 그대로 쓰면 조절점 간격에 따라 발이 빨라졌다 느려졌다 한다
 const _baL = new Float64Array(17), _baP = new V3(), _baQ = new V3();
@@ -1232,7 +1232,7 @@ class Fighter {
           const [lx, lz] = this.footLocal(i), tl = (1 - f.t) * f.d + (spd > .3 ? (f.hd || 0) : 0); fl(this.pos.x + vx * tl, this.pos.z + vz * tl, yaw, lx, .07, lz, _f3); this.uncross(i, lx, _f3);
           const dx = _f3.x - f.b.x, dz = _f3.z - f.b.z, L = Math.hypot(dx, dz), m = 5 * dt * (1 - f.t); if (L > .02) { const k = Math.min(1, m / L); f.b.x += dx * k; f.b.z += dz * k; }
         }
-        f.t = Math.min(1, f.t + dt / f.d); if (f.t > .9) this.rsF[i] = false; /* 옆으로 가는 것은 HFE에서 끝내고 남은 동안은 곧게 내려 딛는다: 내려앉는 프레임에도 1~2cm씩 미끄러졌다 */ f.p.lerpVectors(f.a, f.b, sstep(f.air ? f.t : Math.min(1, f.t / HFE))); f.p.y = lerp(f.a.y, .07, sstep(f.t)) + Math.sin(PI * f.t) * .07 * clamp(Math.hypot(f.b.x - f.a.x, f.b.z - f.a.z) / .2, .4, 1) * (!f.air && this.ft[1 - i].air ? AHL : 1); // 짧은 걸음은 낮게 든다. 공중에서 시작한 스텝(끊긴 킥)은 그 높이에서 내려온다
+        f.t = Math.min(1, f.t + dt / f.d); if (f.t > .9) this.rsF[i] = false; /* 옆으로 가는 것은 HFE에서 끝내고 남은 동안은 곧게 내려 딛는다: 내려앉는 프레임에도 1~2cm씩 미끄러졌다 */ { const u = f.air ? f.t : Math.min(1, f.t / HFE); f.p.lerpVectors(f.a, f.b, lerp(sstep(u), u * u * u * (10 + u * (6 * u - 15)), f.air ? 0 : FSM)); } /* 떠날 때와 닿을 때 더 천천히(FSM): 거의 편 뒷다리에서 발이 첫 프레임부터 최대로 가속해 무릎이 튀듯 꺾였다 */ f.p.y = lerp(f.a.y, .07, sstep(f.t)) + Math.sin(PI * f.t) * .07 * clamp(Math.hypot(f.b.x - f.a.x, f.b.z - f.a.z) / .2, .4, 1) * (!f.air && this.ft[1 - i].air ? AHL : 1); // 짧은 걸음은 낮게 든다. 공중에서 시작한 스텝(끊긴 킥)은 그 높이에서 내려온다
         // 끊긴 킥의 발은 몸 앞에서 무릎을 접어 아래로 내린 뒤 디딜 자리로 간다(골반 앞 45cm, 바닥 쪽 조절점을 지나는 곡선).
         //   전에는 머리 높이에서 뒤쪽 디딜 자리까지 곧장 내려와 골반 24cm 옆을 스치며 무릎이 몸 뒤로 뒤집혔다(헤드킥이 끊긴 뒤 크로스를 치면 0.32 튐)
         if (f.air && f.a.y > .35) { const w = 2 * sstep(f.t) * (1 - sstep(f.t)) * clamp((f.a.y - .35) / .4, 0, 1), H = this.J[HIP_IDX[i]]; f.p.x += (H.x + f.u.x * .45 - (f.a.x + f.b.x) / 2) * w; f.p.z += (H.z + f.u.z * .45 - (f.a.z + f.b.z) / 2) * w; f.p.y += (-.15 - (f.a.y + f.b.y) / 2) * w; }
@@ -1522,7 +1522,7 @@ class Fighter {
       //   (전에는 디딘 뒤에도 3프레임 동안 8cm쯤 미끄러지며 도착했다). 차는 동안에는 0.1초에 걸쳐 뺀다
       { const F = this.ft[i], fv = this.ffv || (this.ffv = [0, 0]); fv[i] += clamp((kick ? 0 : .8) - fv[i], -.13, .13);
         const cr = st && st.fc && st.fc[i]; if (cr) P.f[i].addScaledVector(cr.v, fv[i] * .0388 * Math.exp(-cr.t / SCT)); // 도는 기술로 이어 간 발(spinCarry)
-        else if (F.t < 1 && !F.air && F.a.y < .1) { const ht = Math.min(1, F.t / HFE), q = fv[i] * .0388 * 6 * ht * (1 - ht) / (F.d * HFE); P.f[i].x += (F.b.x - F.a.x) * q; P.f[i].z += (F.b.z - F.a.z) * q; } }
+        else if (F.t < 1 && !F.air && F.a.y < .1) { const ht = Math.min(1, F.t / HFE), hu = ht * (1 - ht), q = fv[i] * .0388 * lerp(6 * hu, 30 * hu * hu, FSM) / (F.d * HFE); P.f[i].x += (F.b.x - F.a.x) * q; P.f[i].z += (F.b.z - F.a.z) * q; } }
       P.f[i].y += .02 * hl[i] + (this.ft[i].t >= 1 ? .018 * hup : .018 * hup * (1 - Math.sin(PI * this.ft[i].t)));
       // 슈퍼맨 펀치: 뒷발로 차는 시늉을 하며 앞발로 뛰어오른다. 뒷발은 뒤·위로 차 올리고 앞발은 몸과 함께 뜬다
       //   손 기술만: 플라잉 니는 아래 킥 쪽에서 디딤발을 따로 띄우는데 여기까지 걸려 디딤발이 0.78m로 두 번 떴다
