@@ -210,6 +210,19 @@ class Game {
   onKnockdown(f, att, why) {
     this.flash('넉다운!', 1.2); this.shake = 1; this.hitstop = .12; SFX.crowd(.8, 2); this.oct.cheer(.8, 2);
   }
+  // 경기가 끝난 뒤 이긴 선수: 쓰러진 상대 몸에서 물러나고(발이 몸을 밟은 채 가드 자세로 굳어 있었다), 1.5초 뒤 두 팔을 들어 올린다(wnK, fighter.js 가드 자리).
+  //   물러나는 방향은 상대 골반의 반대쪽, 링 가장자리에서는 가운데 쪽을 섞는다. 쓰러진 관절 중 가장 가까운 것까지 1m쯤 떨어지면 멈춘다
+  winTick() {
+    const w = this.result && this.result.w; if (!w || w.state !== 'idle' || w.jb) return;
+    const l = w.opp, t = this.phaseT;
+    if (l.state === 'ko' && t > .3) {
+      let dm = 9; for (const q of l.J) dm = Math.min(dm, Math.hypot(w.pos.x - q.x, w.pos.z - q.z));
+      let x = w.pos.x - l.J[J.PEL].x, z = w.pos.z - l.J[J.PEL].z; const d = Math.hypot(x, z) || 1, r = Math.hypot(w.pos.x, w.pos.z) || 1, k = clamp((r - 1.6) / .8, 0, 1) * 1.2;
+      x = x / d - w.pos.x / r * k; z = z / d - w.pos.z / r * k;
+      const L = Math.hypot(x, z) || 1, v = 1.3 * clamp((1.05 - dm) / .35, 0, 1) * clamp((t - .3) / .25, 0, 1); if (v > .02) w.bkV = [x / L * v, z / L * v];
+    }
+    w.wnK = Math.min(1, (w.wnK || 0) + (t > 1.5 ? this.dt / .55 : 0));
+  }
   finish(w, method, detail, ftxt) {
     if (this.phase === 'over') return;
     const l = w.opp;
@@ -435,7 +448,7 @@ class Game {
   }
   update(dt) {
     this.dt = dt; this.time += dt; this.phaseT += dt;
-    const F = this.F;
+    const F = this.F; if (this.phase === 'over') this.winTick();
     if (this.phase === 'intro' && this.introRd && this.phaseT > 1.3) { this.introRd = false; this.flash(`${this.round}라운드`, 1.4); SFX.bell(); }
     if (this.phase === 'intro' && this.phaseT > (this.introLen || 1.5)) { this.phase = 'fight'; this.flash('파이트!', 1); }
     else if (this.phase === 'fight' && this.kbc) this.kbTick(dt);

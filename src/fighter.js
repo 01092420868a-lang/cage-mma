@@ -287,6 +287,7 @@ class KneelRag {
   }
 }
 
+const _wq = new QT();
 class Fighter {
   constructor(g, idx, o) {
     this.g = g; this.idx = idx; this.name = o.name; this.col = o.col; this.css = o.css;
@@ -1504,6 +1505,10 @@ class Fighter {
       P.h[i].set(gx, gy, gz).applyQuaternion(cq).add(che);
       if (this.gdk && gw > 0) P.h[i].addScaledVector(this.gdk[i].p, gw);
       P.ep[i].set(lerp(s * .6, s * .4, gw), -1, -.2 * (1 - gw)).applyQuaternion(cq);
+      if (this.wnK > 0) { // 이긴 뒤 두 팔 들기(game.js winTick): 0.55초에 걸쳐 바깥으로 살짝 돌아 올라가고, 든 채로 조금씩 흔든다
+        if (S !== 'idle' || this.g.phase !== 'over') this.wnK = 0;
+        else { const w = sstep(this.wnK), pu = .035 * Math.sin((this.g.phaseT - 1.5) * 7) * w; qYaw(yaw, _wq);
+          P.h[i].lerp(_f2.set(s * (.36 + .1 * Math.sin(PI * w)), .6 + pu, .1).applyQuaternion(_wq).add(che), w); P.ep[i].lerp(_f2.set(s, -.3, .35).applyQuaternion(_wq), w); } }
       // 실제 오소독스 스탠스: 무릎은 발끝 방향을 따라간다(앞무릎은 거의 정면, 45° 돌린 뒷발의 무릎은 그 사이쯤). 뒤꿈치는 뒷발만 살짝 든다(앞꿈치로 딛기)
       // 뒤꿈치 높이는 스탠스를 바꿔도 튀지 않게 0.2초에 걸쳐 옮긴다
       const hl = this.hl || (this.hl = [0, 0]); hl[i] += clamp((!lead && live ? 1 : 0) + (lead && live ? .8 * this.legHurt() : 0) - hl[i], -5 * (this.g.dt || 1 / 60), 5 * (this.g.dt || 1 / 60));
