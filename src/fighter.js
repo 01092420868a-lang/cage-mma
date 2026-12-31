@@ -41,8 +41,8 @@ const bmp = x => 16 * x * x * (1 - x) * (1 - x);
 //   CLB 몸통, CLA 나머지 팔·디딤발, CLL 차는 다리가 클립을 따르는 정도, CLQ 준비의 이 비율부터 손발을 상대에게 겨눈다. CN0 팁킥은 이 거리(m)보다 붙으면 클립을 쓰지 않는다(다리가 접힐 자리가 없어 무릎이 뒤집혔다). CHS 같은 손을 바로 이어 칠 때 치는 손의 클립 비율
 // 킥 마무리: KHD 맞은 돌려차기를 거두기 시작할 때까지(초), KRW·KRE 회수 초반을 당기는 정도와 발이 닿는 시점(회수 비율), KGT 거둔 뒤 클립을 이어 재생하는 시간(초),
 //   CWE·CWA 회수 끝에 남기는 클립 비율(몸통·팔), CLK 킥에서 팔이 클립을 따르는 정도, KGA 그중 가드 손의 비율, HTL 고개가 상체와 같이 기우는 정도, HDW 클립 고개를 따르는 정도
-// 연타: 디딤발이 이만큼(m, 찼던 발은 RSL) 벗어나면 고쳐 딛는다, 기다리는 한계(초), 도는·뛰는 기술 뒤 최소로 쉬는 시간(초), 기다리는 동안의 이동 속도 비율
-const RSE = .08, RSL = .2, RST = .4, RSM = .15, RPV = .25;
+// 연타: 디딤발이 이만큼(m, 찼던 발은 RSL, 다음 킥을 눌러 둔 상태에서 그 킥을 찰 발은 RSN) 벗어나면 고쳐 딛는다, 기다리는 한계(초), 도는·뛰는 기술 뒤 최소로 쉬는 시간(초), 기다리는 동안의 이동 속도 비율
+const RSN = .35, RSE = .08, RSL = .2, RST = .4, RSM = .15, RPV = .25;
 const _evj = new V3(), _jk1 = new V3(), _jk2 = new V3(), _jk3 = new V3(), SCT = .05, KHD = .02, KRW = .5, KRE = .95, KGT = .45, CWE = .55, CWA = .2, CLK = .9, KGA = .5, HTL = .45, HDW = .6;
 // 킥 착지: KLL 디딜 때 엉덩이-발 거리(m, 다리 길이 0.91), KLC 골반을 낮추는 한도(m), KLH·KLO 디딘 뒤 버티고 푸는 시간(초), KSA·KSB 디딤발에서 이만큼 벗어나면 몸을 멈춘다(m)
 const KLL = .78, KLC = .14, KLH = .1, KLO = .4, KSA = .1, KSB = .15;
@@ -600,7 +600,12 @@ class Fighter {
   //   전에는 맞아서 끊긴 바로 다음 프레임에 펀치가 나가, 한쪽 무릎을 든 채 크로스를 뻗었고 손·무릎이 한 프레임에 13cm씩 꺾였다
   cutK() { return !this.strike && this.ft.some(f => f.t < .6 && f.air && f.a.y > .25); }
   // 새 킥의 디딤발이 아직 바닥에 안 닿았나(보이는 발 높이). 앞 킥을 거두거나 체크·카프킥 뒤에 내려오는 발을 디딤발 삼아 바로 차면 두 발이 다 떠 있었다
-  supUp(n) { const d = STR[n]; return !!d && d.limb === 'f' && this.state === 'stand' && this.J[FT_IDX[(d.lead ? this.stance : -this.stance) > 0 ? 1 : 0]].y > .16; }
+  //   카프킥에 맞거나 체크하느라 이제 막 뜨기 시작한 발도 마찬가지다(높이로는 아직 바닥이라, 차기 시작한 뒤에 33cm까지 떴다)
+  supUp(n) {
+    const d = STR[n]; if (!d || d.limb !== 'f' || this.state !== 'stand') return false;
+    const k = (d.lead ? this.stance : -this.stance) > 0 ? 1 : 0, f = this.ft[k];
+    return this.J[FT_IDX[k]].y > .16 || f.air && f.t < .6 || this.chkT > .12 && this.chkLi === k;
+  }
   // 새 킥을 찰 발이 앞 킥에서 아직 내려오는 중인가. 그동안은 버튼 입력(0.22초)이 사라지지 않게 버퍼 시간을 멈춘다
   kickBusy(n) { const d = STR[n]; if (!d || d.limb !== 'f' || this.state !== 'stand') return false; const li = (d.lead ? this.stance : -this.stance) > 0 ? 0 : 1, s = this.strike, f = this.ft[li]; return s ? s.d.limb === 'f' && s.li === li && s.ph === 2 : f.t < 1 && f.a.y > .12; }
   canChain(n) {
@@ -768,7 +773,7 @@ class Fighter {
       const lnd = st.d.limb === 'f' && !st.d.s360;
       if (lnd) { const [lx, lz] = this.footLocal(st.li), tl = Math.min(.3, Math.max(0, 1 - st.r) * strRc(st)); fl(this.pos.x + this.vel.x * tl, this.pos.z + this.vel.z * tl, this.yaw, lx, .07, lz, st.G); this.uncross(st.li, lx, st.G); }
       if (st.r >= 1) { this.strike = null; if (st.d.limb === 'f') { this.ft[st.li].p.copy(lnd ? st.G : this.J[FT_IDX[st.li]]); this.ft[st.li].p.y = .07; }
-        if (st.d.limb === 'f' || st.d.s360) { this.rsT = RST; this.rsM = st.d.fly || st.d.s360 ? RST - RSM : 9; for (let i = 0; i < 2; i++) { const [lx, lz] = this.footLocal(i), f = this.ft[i]; fl(this.pos.x, this.pos.z, this.yaw, lx, .07, lz, _f3); this.rsF[i] = f.t < 1 || Math.hypot(_f3.x - f.p.x, _f3.z - f.p.z) > (i === st.li && !st.d.s360 ? RSL : RSE); } } }
+        if (st.d.limb === 'f' || st.d.s360) { this.rsT = RST; this.rsM = st.d.fly || st.d.s360 ? RST - RSM : 9; const bd = this.buf && STR[this.buf.n], nx = bd && bd.limb === 'f' && !bd.s360 ? (bd.lead ? this.stance : -this.stance) > 0 ? 0 : 1 : -1; /* 바로 이어 찰 발 */ for (let i = 0; i < 2; i++) { const [lx, lz] = this.footLocal(i), f = this.ft[i]; fl(this.pos.x, this.pos.z, this.yaw, lx, .07, lz, _f3); this.rsF[i] = f.t < 1 || Math.hypot(_f3.x - f.p.x, _f3.z - f.p.z) > (i === nx ? RSN : i === st.li && !st.d.s360 ? RSL : RSE); } } }
     }
     if (st.d.limb === 'f') this.kickPhase(st, T);
     else if (st.d.chain) this.chainPhase(st, T);
