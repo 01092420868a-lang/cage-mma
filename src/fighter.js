@@ -2070,7 +2070,8 @@ class Fighter {
           const D = P.h[i].sub(g0), gD = st.gD || (st.gD = new V3()), dd = _fc2.subVectors(D, gD), l = dd.length(); { const q = (!this.g.cfg.kb ? .028 : st.ph === 2 ? .03 : stp ? .05 : .04) * k6; if (l > q) D.copy(gD).addScaledVector(dd, q / l); } gD.copy(D); P.h[i].add(g0); }
       }
       // 거두는 동안에는 팔이 다시 펴지지 않는다: 막힌 잽은 글러브에 눌려 어깨-손이 27cm까지 접혔는데, 몸은 뒤로 빠지고 주먹만 상대 글러브에 남아 43cm까지 다시 펴졌다가 돌아왔다
-      if (!d.s360) { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(P.h[i], sh), L = v.length(); if (st.ph === 2 && st.Lp != null) { const m = st.Lp + .01 * (this.k60 || 1) * (1 - sstep(clamp(st.r / .1, 0, 1))); if (L > m) P.h[i].copy(sh).addScaledVector(v, m / L); st.Lp = Math.min(L, m); } else st.Lp = L; }
+      //   팔은 거두는 진행률(r)만큼은 접힌다: 몸이 먼저 빠지고 주먹은 상대 쪽에 남아, 서너 프레임 다 편 채 멈췄다가 한 번에 초속 7m로 당겨져 손이 최대 156mm 튀었다
+      if (!d.s360) { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(P.h[i], sh), L = v.length(); if (st.ph === 2 && st.Lp != null) { if (st.Lrc == null) st.Lrc = Math.min(st.Lp, .6); const m = Math.min(st.Lp + .01 * (this.k60 || 1) * (1 - sstep(clamp(st.r / .1, 0, 1))), .25 + (st.Lrc - .24) * (1 - sstep(clamp(st.r, 0, 1)))); if (L > m) P.h[i].copy(sh).addScaledVector(v, m / L); st.Lp = Math.min(L, m); } else st.Lp = L; }
       _epg.copy(P.ep[i]); // 가드 때 팔꿈치 방향
       if (d.s360) { const w = st.ph < 2 ? sstep(clamp((st.e - .3) / .5, 0, 1)) : sstep(st.e); flDir(yaw, st.s * lerp(.6, .25, w), lerp(-1, -.5, w), lerp(-.2, -1, w), P.ep[i]); } // 팔꿈치가 먼저 돌고 손이 뒤따라 휘둘러진다
       else if (d.path === 'hook') flDir(yaw, st.s, .35, -.2, P.ep[i]);
