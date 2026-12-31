@@ -81,6 +81,10 @@ const SFX = {
   heart(v) { for (let i = 0; i < 2; i++) { const g = v * (i ? .7 : 1), t = i * .17; this.tone(66, 44, .13, .5 * g, 'sine', t, .012); this.tone(140, 92, .09, .22 * g, 'sine', t, .012); } },
   // 다시보기에서 맞는 순간의 낮고 긴 '둥'. 그 기기에서만 난다
   slam() { this.tone(105, 30, .9, .8, 'sine'); this.tone(190, 48, .35, .35, 'triangle'); this.noise(.3, 900, .8, .8, 'lowpass', 200); },
+  // 가드 브레이크: 묵직한 '쾅'에 팔이 벌어지는 파열음. 퍼펙트 슬립·패리: 짧고 맑은 '칭'. 그 뒤에 맞힌 카운터: 두 음이 올라가는 보너스음
+  gbrk() { this.tone(88, 28, .5, .85, 'sine'); this.tone(210, 70, .16, .4, 'triangle'); this.noise(.2, 520, .8, .9, 'lowpass', 160); this.noise(.05, 1700, 1.2, .7); },
+  perf(k = 0) { this.tone(k ? 1480 : 1180, k ? 1460 : 1240, .3, .2, 'sine'); this.tone(k ? 2220 : 1770, k ? 2200 : 1860, .22, .1, 'sine', .02); this.noise(k ? .03 : .16, k ? 3200 : 1500, 1.4, k ? .5 : .22, 'bandpass', k ? 0 : 3200); },
+  pctr() { this.tone(660, 660, .1, .24, 'triangle'); this.tone(990, 990, .22, .24, 'triangle', .08); this.tone(110, 45, .3, .5, 'sine'); },
   bell() { [880, 1320, 1760].forEach((f, i) => this.tone(f, f * .99, 1.4 - i * .3, .18 / (i + 1), 'sine')); },
   crowd(v, dur = 2) { this.noise(dur, 520, .5, .26 * v, 'bandpass', 640, 0, .22); this.noise(dur * .8, 1150, .8, .12 * v, 'bandpass', 900, .06, .3); },
   // 큰 타격에 관중이 '오!' 하고 짧게 터진다(hitFx에서 부른다: 온라인 참가자도 자기 화면에서 낸다)

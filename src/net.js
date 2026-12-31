@@ -80,7 +80,7 @@ const P2P = {
   },
 };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const SFX_NET = ['hit', 'block', 'whoosh', 'thud', 'bell', 'crowd', 'check', 'rope', 'count', 'clap']; // 온라인 참가자에게 보내는 소리
+const SFX_NET = ['hit', 'block', 'whoosh', 'thud', 'bell', 'crowd', 'check', 'rope', 'count', 'clap', 'gbrk', 'perf', 'pctr']; // 온라인 참가자에게 보내는 소리
 const Net = {
   room: null, ready: false, r: null, role: null, code: '', status: '', other: null,
   pad: null, inp: null, inC: null, flC: 0, flQ: [], sendT: 0, evq: [], evId: 0, lastEv: 0, snap: null, myC: new Array(16).fill(0), myFl: 0,
@@ -323,7 +323,7 @@ const Net = {
     this.sendT -= dt; if (this.sendT > .004) return; this.sendT = Math.max(0, this.sendT + 1 / 30); // 남은 몫을 이어 센다: 반올림 때문에 3프레임마다(초당 20번) 나가곤 했다
     if (this.r.busy && this.r.busy()) return; // 보낼 것이 밀려 있으면 옛 자세를 더 쌓지 않는다
     const R = v => Math.round(v * 1000);
-    const fs = f => ({ J: f.J.flatMap(v => [R(v.x), R(v.y), R(v.z)]), hp: ['head', 'body', 'legs'].map(k => Math.round(f.hp[k])), cap: ['head', 'body', 'legs'].map(k => Math.round(f.cap[k])), st: Math.round(f.stam), k: f.strike ? 1 : 0, sm: Math.round(f.stamMax), ij: [...f.inj.br, ...f.inj.jt].map(Math.round), u: f.hup ? [f.hup.x, f.hup.y, f.hup.z].map(v => Math.round(v * 100)) : 0, s: f.state, rk: f.rockT > 0 ? 1 : 0, y: Math.round(f.yaw * 100) / 100, p: [R(f.pos.x), R(f.pos.z)] });
+    const fs = f => ({ J: f.J.flatMap(v => [R(v.x), R(v.y), R(v.z)]), hp: ['head', 'body', 'legs'].map(k => Math.round(f.hp[k])), cap: ['head', 'body', 'legs'].map(k => Math.round(f.cap[k])), st: Math.round(f.stam), k: f.strike ? 1 : 0, sm: Math.round(f.stamMax), ij: [...f.inj.br, ...f.inj.jt].map(Math.round), u: f.hup ? [f.hup.x, f.hup.y, f.hup.z].map(v => Math.round(v * 100)) : 0, s: f.state, rk: f.rockT > 0 ? 1 : 0, gb: Math.round(100 * (f.gbG || 0)), y: Math.round(f.yaw * 100) / 100, p: [R(f.pos.x), R(f.pos.z)] });
     const gr = g.gr, gf = g.F[1];
     const gi = gr ? { p: gr.pos, t: gr.top.idx, A: [R(gr.A.x), R(gr.A.z)],
       tr: gr.tr ? { w: gr.tr.who.idx, d: gr.tr.dir, n: gr.tr.def.n, t: Math.round(gr.tr.t * 100) / 100 } : null,

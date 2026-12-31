@@ -290,6 +290,10 @@ class KneelRag {
 // 타격음 종류(audio.js hit): 0 글러브-머리, 1 글러브-몸, 2 다리 킥, 3 미들킥, 4 밀어 차기·뒤차기, 5 무릎, 6 머리 킥
 const sndK = (d, z) => d.limb === 'h' ? (z === 'head' ? 0 : 1) : d.path === 'knee' ? 5 : d.path === 'kick' ? (z === 'legs' ? 2 : z === 'body' ? 3 : 6) : z === 'head' ? 6 : 4;
 const _wq = new QT();
+// 가드 브레이크: 막은 공격의 데미지 1마다 차는 양(발·손), 줄기 시작하는 시간(초), 초당 주는 양, 벌어진 시간, 못 움직이는 시간, 다음 게이지가 차기까지 쉬는 시간
+const GB = { kick: .035, punch: .031, wait: 1.6, dec: .22, dur: .5, lock: .38, safe: 2.5 };
+// 퍼펙트: 가드를 누른 지 이 시간(초) 안에 쳐 낸 패리, 피하기 시작한 지 이 시간 안에 머리로 온 공격이 이 거리(m) 안을 스쳐 지나간 슬립
+const PF = { parry: .075, slip: .34, near: .42 };
 class Fighter {
   constructor(g, idx, o) {
     this.g = g; this.idx = idx; this.name = o.name; this.col = o.col; this.css = o.css;
@@ -321,7 +325,7 @@ class Fighter {
     this.pos.set(x, 0, z); this.vel.set(0, 0, 0); this.yaw = yaw; this.gsb = null;
     this.state = 'stand'; this.strike = null; this.buf = null; this.sh = null; this.gr = null; this.gs = null;
     this.stun = 0; this.rockT = 0; this.rockS = 9; this.stumT = 0; this.stumX = 0; this.stumZ = 0; this.block = false; this.cover = false;
-    this.rtT = 9; this.ltT = 9; this.chkT = 0; this.chkD = .45; this.chkLi = 0; this.slipT = 9; this.prevLm = 0; this.dashCd = 0; this.lockT = 0; this.sprawlLock = 0; this.sprw = false;
+    this.rtT = 9; this.ltT = 9; this.chkT = 0; this.chkD = .45; this.chkLi = 0; this.slipT = 9; this.gbG = 0; this.gbW = 9; this.gbT = 0; this.gbK = 0; this.gbI = 0; this.pfT = 0; this.prevLm = 0; this.dashCd = 0; this.lockT = 0; this.sprawlLock = 0; this.sprw = false;
     this.downT = 0; this.kdRound = 0; this.counterT = 0; this.rsT = 0; this.rsF = [false, false]; this.unans = 0; this.unansT = 0; this.subDefLock = 0; this.riseT = 0; this.pnT = 0; this.jb = null; this.tapAx = null; this.tapT = 0; this.tapLim = null;
     this.lndT = 9; this.lndW = this.lowS = 0; // 비워 두면 첫 킥을 디딜 때까지 lkw가 NaN이라 골반을 디딘 발에 맞춰 낮추지 못했다
     this.lean.x = this.lean.y = 0; for (const k in this.flk) this.flk[k] = 0; this.hrc = this.hr0 = this.hrV = null; this.hrw = 1;
@@ -344,7 +348,8 @@ class Fighter {
     for (let i = 0; i < 2; i++) { const [x, z] = this.footLocal(i); fl(this.pos.x, this.pos.z, this.yaw, x, .07, z, this.ft[i].p); this.ft[i].a.copy(this.ft[i].p); this.ft[i].b.copy(this.ft[i].p); this.ft[i].t = 1; this.ft[i].d = .16; this.ft[i].air = false; }
   }
   tick(dt) {
-    this.rtT += dt; this.ltT += dt; this.slipT += dt; this.dashCd -= dt; this.lockT -= dt; this.sprawlLock -= dt; this.counterT -= dt;
+    this.rtT += dt; this.ltT += dt; this.slipT += dt; this.dashCd -= dt; this.lockT -= dt; this.sprawlLock -= dt; this.counterT -= dt; this.pfT -= dt;
+    this.gbT -= dt; this.gbI -= dt; this.gbW += dt; if (this.gbW > GB.wait) this.gbG = Math.max(0, this.gbG - GB.dec * dt); // 가드 게이지: 잠깐 안 막으면 줄어든다
     this.rockT -= dt; this.rockS += dt; this.riseT -= dt; this.unansT -= dt; this.subDefLock -= dt;
     if (this.unansT <= 0) this.unans = 0;
     const p = this.pad;
@@ -458,7 +463,7 @@ class Fighter {
     const lm = Math.hypot(rx, ry);
     if (lm > .6 && this.prevLm <= .6) { this.slipT = 0; this.stam -= 1.2; }
     this.prevLm = lm;
-    this.block = live && S === 'stand' && !this.strike && (p.held(BTN.RT) || this.hkGuard());
+    this.block = live && S === 'stand' && !this.strike && !(this.gbT > 0) && (p.held(BTN.RT) || this.hkGuard());
     // 이동 (스틱 위 = 상대 쪽)
     let mx = live && S === 'stand' ? p.lx : 0, my = live && S === 'stand' ? p.ly : 0;
     if (this.lockT > 0) { mx *= .3; my *= .3; }
@@ -656,6 +661,7 @@ class Fighter {
     if (this.counterT > 0) { st.ctr = d.path === 'upp' || d.path === 'str' && !d.lead; st.st *= st.ctr ? .9 : .8; st.bonus = 1.3; this.counterT = 0; }
     { const w = d.limb === 'f' ? this.legW(st.li) : this.armW(st.li); if (w > 0) { st.st *= 1 + .25 * w; st.rc *= 1 + .2 * w; } } // 다친 팔다리는 느리다
     if (this.slipT < .5) st.bonus = Math.max(st.bonus, 1.25);
+    if (this.pfT > 0) { st.pf = 1; this.pfT = 0; }
     // 걷던 중에 도는 기술을 시작하면 떠 있던 발의 속도와 높이를 적어 두었다가 spinCarry에서 이어 준다
     if (d.s360) { const k = 1 / clamp(this.fdt || 1 / 60, 1 / 480, 1 / 20); st.fc = this.ft.map((f, i) => f.t < 1 && !(d.limb === 'f' && i === st.li) ? { v: this.J[FT_IDX[i]].clone().sub(this.Jp[FT_IDX[i]]).multiplyScalar(k).clampLength(0, 6), y: f.p.y - .07, t: 0 } : null); }
     if (d.limb === 'f') {
@@ -891,7 +897,7 @@ class Fighter {
       if (!(this.chkT > 0)) this.startCheck(.35); this.stats.chk++; g.event(this, '체크!'); SFX.check(); this.pad.rumble(.2, .4, 80); return 'check';
     }
     if (zone !== 'legs' && d.limb === 'h' && this.rtT < .13 && ready) {
-      st.rc += .3; this.counterT = .6; g.event(this, '패리!'); SFX.block(); this.pad.rumble(.1, .5, 60); return 'parry';
+      st.rc += .3; this.counterT = .6; SFX.block(); this.pad.rumble(.1, .5, 60); if (this.rtT < PF.parry && this.pfOk()) g.perfect(this, att, 1); else g.event(this, '패리!'); return 'parry';
     }
     let blocked = false;
     if (zone !== 'legs' && this.block && ang < 1.1) { blocked = true; dmg *= zone === 'head' ? .15 : .3; this.stam -= d.dmg * .9; this.bruise(3, d.dmg * .25); this.bruise(4, d.dmg * .25); } // 막은 팔뚝에 멍
@@ -943,7 +949,7 @@ class Fighter {
     if (blocked && zone !== 'legs' && d.dmg >= 7) { const q = d.dmg * (d.limb === 'f' ? 1 : .6); fk.vpx += dir.x * .05 * q; fk.vpz += dir.z * .05 * q; fk.vhr -= dir.dot(mlf0) * q * .4; fk.vhp += dir.dot(fwdV(this.yaw, _f3)) * q * .7; fk.vbr -= dir.dot(mlf0) * q * .22; fk.vby -= dir.dot(mlf0) * q * .1; }
     // 헤드킥·스피닝 백 피스트를 깨끗이 맞으면 상체가 맞은 쪽으로 휘청이고 몸도 그쪽으로 밀린다. 머리가 밀리는 거리가 24~26cm로 오버핸드(31cm)보다 작아서 큰 기술에 맞은 티가 안 났다(값은 추정)
     if (!blocked && zone === 'head' && this.state === 'stand' && (d.path === 'kick' || d.s360)) { const q = pw * .8, x = dir.dot(mlf0); fk.vbr -= x * q * .3; fk.vby -= x * q * .12; fk.vpx += dir.x * .06 * q; fk.vpz += dir.z * .06 * q; this.vel.x += dir.x * .8; this.vel.z += dir.z * .8; }
-    if (blocked) this.guardHit(dir, d, zone, mlf0);
+    if (blocked) { this.guardHit(dir, d, zone, mlf0); this.guardLoad(att, d, dir); }
     const push = (d.push || .7) * (blocked ? .6 : 1);
     this.vel.x += dir.x * push; this.vel.z += dir.z * push;
     // 링: 로프 가까이에서 맞아 로프 쪽으로 밀리면 바로 로프에 튕긴다(다음 프레임엔 걷기 입력이 밀린 속도를 금방 지워 로프까지 못 갔다)
@@ -951,7 +957,7 @@ class Fighter {
     if (!blocked) { att.stats.land++; att.stats['l' + zone[0]]++; att.g.rs(att).land++; } else { this.stats.blk++; const q = g.rs(this); q.blk = (q.blk || 0) + 1; }
     att.stats.dmg += dmg; g.rs(att).score += dmg * (blocked ? .25 : 1);
     g.hitFx(this, zone === 'head' ? J.HEAD : J.CHE, pw, blocked);
-    { const k = sndK(d, zone), p = clamp(dmg / 15, 0, 1); if (blocked) SFX.block(clamp(d.dmg / 15, 0, 1), k); else { const big = counter && d.dmg >= 5 || rock0 && zone === 'head'; SFX.hit(p, k, (big ? 1 : 0) | (g.cfg.kb ? 0 : 2)); if (big) g.punchIn(clamp(.35 + pw / 25, 0, 1)); g.combo(att, this, counter && d.dmg >= 5); } }
+    { const k = sndK(d, zone), p = clamp(dmg / 15, 0, 1); if (blocked) SFX.block(clamp(d.dmg / 15, 0, 1), k); else { const big = counter && d.dmg >= 5 || rock0 && zone === 'head'; SFX.hit(p, k, (big ? 1 : 0) | (g.cfg.kb ? 0 : 2)); if (big) g.punchIn(clamp(.35 + pw / 25, 0, 1)); if (st.pf) { SFX.pctr(); g.punchIn(.6); g.badge(att, '퍼펙트 카운터!', true); } else g.combo(att, this, counter && d.dmg >= 5); } }
     this.pad.rumble(clamp(pw / 15, .1, 1), .5, 90 + pw * 6); att.pad.rumble(.05, clamp(pw / 20, .1, .6), 50);
     // 휘청이는 채 가드만 올리고 맞고만 있는 것도 심판은 '방어 의사 없음'으로 본다
     if (blocked) { if (zone === 'head' && this.rockT > 0 && this.hurtHit(att, dir, .3, d)) return 'ko'; return 'block'; }
@@ -1184,8 +1190,16 @@ class Fighter {
   //   치거나 막거나 맞으면 0.1초쯤에 발을 붙이고, 끝나면 0.4초쯤에 걸쳐 다시 튄다. 지칠수록 작고 뜸하다
   // 막은 팔: 맞은 방향으로 밀렸다가 돌아온다(펀치 최대 12cm, 킥 16cm로 민 스프링. 실제로는 2~14cm). 옆에서 온 타격은 그쪽 팔이 더 많이 밀린다
   guardHit(dir, d, zone, lv) {
-    const B = this.gdk || (this.gdk = [0, 1].map(() => ({ p: new V3(), v: new V3() }))), sd = dir.dot(lv), f = d.limb === 'f', m = Math.min(1, d.dmg / (f ? 16 : 11)) * (f ? .16 : .12), w0 = 30;
+    const B = this.gdk || (this.gdk = [0, 1].map(() => ({ p: new V3(), v: new V3() }))), sd = dir.dot(lv), f = d.limb === 'f', m = Math.min(1, d.dmg / (f ? 16 : 11)) * (f ? .16 : .12) * (1 + .5 * (this.gbG || 0)), w0 = 30;
     for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, w = Math.abs(sd) > .4 ? (sd * s < 0 ? 1 : .35) : .8; B[i].v.addScaledVector(dir, m * w * w0); if (zone === 'body') B[i].v.y -= .6 * m * w * w0; }
+  }
+  // CPU는 보고 누르는 시점이 늘 비슷해 퍼펙트가 한 경기에 열 번 가까이 나왔다: 난이도(상대를 읽는 정도)에 따라 가끔만 인정한다
+  pfOk() { return !this.ai || chance(this.ai.p.read * .35); }
+  // 가드 게이지: 막을 때마다 막은 공격의 세기만큼 찬다. 다 차면 두 팔이 벌어지며 0.5초 동안 가드를 못 올린다
+  guardLoad(att, d, dir) {
+    if (this.gbI > 0) return; this.gbW = 0; this.gbG += d.dmg * (d.limb === 'f' ? GB.kick : GB.punch); if (this.gbG < 1) return;
+    const g = this.g; this.gbG = 0; this.gbT = GB.dur; this.gbI = GB.dur + GB.safe; this.block = false; this.lockT = Math.max(this.lockT, GB.lock); this.stam -= 6; this.vel.x += dir.x * .5; this.vel.z += dir.z * .5; if (d.limb === 'h' && att.strike) att.strike.rc *= .8; // 연타가 이어지게 친 손을 조금 빨리 거둔다
+    g.event(this, '가드 브레이크!'); SFX.gbrk(); g.punchIn(.7); this.pad.rumble(.6, .9, 260); att.pad.rumble(.2, .6, 120);
   }
   hopTick(dt) {
     const spd = Math.hypot(this.vel.x, this.vel.z), free = this.state === 'stand' && !this.strike && this.rockT <= 0 && this.chkT <= 0 && this.flk.sp * this.flk.sp + this.flk.hp * this.flk.hp < .01 && !(this.hrc && this.hrc.t < .5);
@@ -1497,6 +1511,7 @@ class Fighter {
     // 가드: 올리고 내리는 목표를 0.08초에 걸쳐 부드럽게 옮긴다. 목표가 한 프레임에 뛰면 스프링을 거쳐도 손이 튄다. 막기 판정(this.block)은 그대로 즉시다
     this.gk = clamp((this.gk || 0) + (this.block ? 1 : -1) * (this.g.dt || 1 / 60) / .08, 0, 1);
     const gw = sstep(this.gk);
+    { const h = this.g.dt || 1 / 60, on = this.gbT > .12 && S === 'stand'; this.gbK = clamp((this.gbK || 0) + (on ? h / .09 : -h / .28), 0, 1); } const gbk = sstep(this.gbK); // 가드 브레이크: 0.09초에 벌어지고 0.28초에 걸쳐 돌아온다
     // 상대가 다운 카운트를 받는 동안: 0.5초에 걸쳐 손을 내리고, 다시 싸우면 0.25초에 올린다
     { const c = this.g.kbc, on = c && c.att === this && c.t > .5 && S === 'stand'; this.cdK = clamp((this.cdK || 0) + (on ? 2 : -4) * (this.g.dt || 1 / 60), 0, 1); }
     const cdk = sstep(this.cdK);
@@ -1518,6 +1533,7 @@ class Fighter {
       if (this.rockT > 0) { gy -= .14; gz += .08; } else if (this.stam < 20) gy -= .07;
       if (cdk > 0) { gx += s * .02 * cdk; gy -= .15 * cdk * (1 - gw); gz += .05 * cdk * (1 - gw); } // 상대가 카운트를 받는 동안은 손을 조금 내리고 기다린다
       if (hr) { const q = .6 * (1 - gw), b = i ? 10 : 7; gx += hr[b] * q; gy += hr[b + 1] * q; gz += hr[b + 2] * q; } // 놓친 가드: 손이 벌어지고 처졌다 돌아온다
+      if (gbk > 0) { gx = lerp(gx, s * .47, gbk); gy = lerp(gy, -.1 + (lead ? .05 : 0), gbk); gz = lerp(gz, .2, gbk); }
       P.h[i].set(gx, gy, gz).applyQuaternion(cq).add(che);
       if (this.gdk && gw > 0) P.h[i].addScaledVector(this.gdk[i].p, gw);
       P.ep[i].set(lerp(s * .6, s * .4, gw), -1, -.2 * (1 - gw)).applyQuaternion(cq);

@@ -147,6 +147,9 @@ class AI {
     if (dist < 1.4 && !(this.holdRT > 0) && chance(dt * pb * 2.4)) this.holdRT = rnd(.5, 1.1);
     // 앞다리가 로우킥으로 많이 상하면 스탠스를 바꿔 다친 다리를 뒤로 뺀다(실제 경기에서 흔한 대응). 한 번 바꾸면 다시 돌아가지 않는다
     if (!this.swSt && f.legHurt() > .45 && !f.strike && chance(dt * .5)) { this.swSt = 1; this.press('RS'); }
+    // 상대 가드가 벌어지면 바로 큰 것을 넣는다. 내 가드가 곧 깨질 것 같으면 가드를 풀고 물러난다
+    if (o.gbT > .15 && dist < 1.35 && this.seen1('g' + (o.gbI > 0 ? o.g.time | 0 : 0)) && chance(.4 + .5 * p.combo)) { this.plan = pick([['cross', 'lhook'], ['cross', 'lhook'], ['lhook', 'cross'], ['jab', 'cross'], ['rbody']]).slice(); this.planT = .5; return; }
+    if (f.gbG > .7 && this.holdRT > 0 && chance(dt * 6 * p.read)) { this.holdRT = 0; this.backT = .35; }
     // 상대가 휘청이면 몰아쳐 끝내러 간다
     if (o.rockT > 0 && o.state === 'stand' && f.rockT <= 0 && dist < 1.8 && f.stam > 10 && this.decT > .6) this.decT = rnd(.15, .6) / p.aggr;
     if (this.decT <= 0 && dist < 1.7 && f.stam > 18) {

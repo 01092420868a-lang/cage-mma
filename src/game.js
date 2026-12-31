@@ -32,6 +32,21 @@ class HitSpark {
     if (this.t >= 1) this.s.visible = this.d.visible = false;
   }
 }
+// 퍼펙트 슬립·패리 효과. 슬립: 주먹이 지나간 방향으로 흐르는 옅은 바람 줄기, 패리: 손에서 사방으로 튀는 금빛 불꽃. 어느 시점에서든 보이게 가는 막대로 그린다
+const PFX_N = 14, PFX_T = .34, _px = new THREE.Matrix4(), _pq = new THREE.Quaternion(), _pz = new V3(0, 0, 1), _pp = new V3(), _ps = new V3();
+class PerfectFx {
+  constructor(sc) { this.t = 1; this.L = [...Array(PFX_N)].map(() => ({ p: new V3(), v: new V3(), l: 0 })); this.m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), PFX_N); this.m.frustumCulled = false; this.m.visible = false; sc.add(this.m); }
+  start(p, dir, k) {
+    this.t = 0; this.k = k; this.m.visible = true; this.m.material.color.set(k ? 0xffc860 : 0x9fc6ff);
+    for (const q of this.L) { const a = Math.random() * 2 * PI, r = k ? .04 : .12 + .16 * Math.random(); q.p.set(p.x + r * Math.cos(a) * dir.z, p.y + r * Math.sin(a), p.z - r * Math.cos(a) * dir.x);
+      if (k) { q.v.set(Math.random() * 2 - 1, Math.random() * 1.6 - .5, Math.random() * 2 - 1).normalize().multiplyScalar(1.2 + 1.8 * Math.random()); q.l = .1 + .1 * Math.random(); } else { q.v.copy(dir).multiplyScalar(1.6 + 1.6 * Math.random()); q.l = .22 + .26 * Math.random(); q.p.addScaledVector(dir, -.35 * Math.random()); } }
+    this.step(0);
+  }
+  step(dt) {
+    this.t += dt / PFX_T; if (this.t >= 1) { this.m.visible = false; return; } const f = 1 - this.t, w = (this.k ? .011 : .008) * f; this.m.material.opacity = (this.k ? .95 : .6) * f;
+    this.L.forEach((q, i) => { q.p.addScaledVector(q.v, dt); if (this.k) q.v.y -= 5 * dt; _pq.setFromUnitVectors(_pz, _pp.copy(q.v).normalize()); this.m.setMatrixAt(i, _px.compose(q.p, _pq, _ps.set(w, w, q.l * (this.k ? f : 1)))); }); this.m.instanceMatrix.needsUpdate = true;
+  }
+}
 class Game {
   constructor() {
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -51,7 +66,7 @@ class Game {
     this.oct = new Octagon(s); // 옥타곤(매트·철망·기둥·조명·객석)
     this.F = [new Fighter(this, 0, { name: '레드', col: 0xd23a2e, css: '#e5483b' }), new Fighter(this, 1, { name: '블루', col: 0x2e6bd2, css: '#4a86ea' })];
     this.rigs = [new CamRig(62), new CamRig(62)];
-    this.fx = []; for (let i = 0; i < 14; i++) this.fx.push(new HitSpark(s));
+    this.fx = []; for (let i = 0; i < 14; i++) this.fx.push(new HitSpark(s)); this.pfx = new PerfectFx(s);
     this.time = 0; this.dt = 1 / 60; this.shake = 0; this.hitstop = 0; this.slowmo = 0; this.hts = 1;
     this.gr = null; this.phase = 'none'; this.paused = false; this.rounds = []; this.round = 1;
     this.opts = { sport: 'mma', gst: 'base', diff: 'normal', subDiff: 'normal', rounds: 5, rtime: 300, tele: true, vibe: true };
@@ -310,6 +325,12 @@ class Game {
     if (blocked) { this.hitstop = Math.max(this.hitstop, .03); this.shake = Math.max(this.shake, .08); }
     if (!blocked) { this.hitstop = Math.max(this.hitstop, clamp(pw / 150, .035, .1)); this.shake = Math.max(this.shake, clamp(pw / 13, .15, 1)); if (pw > 9) { const v = clamp((pw - 9) / 12, .15, .5); this.oct.cheer(v, .8); this.oct.photo(Math.round(2 + v * 8), .5); SFX.ooh(v * 2); } } // 큰 타격엔 관중이 들썩인다
   }
+  // 퍼펙트 슬립(k 0)·패리(k 1). 한 기기에서 할 때만 0.08초 느려진다. 온라인에서 시간을 늦추면 두 화면이 어긋나므로 효과와 소리만 보낸다
+  perfect(f, att, k) {
+    f.pfT = 1; f.counterT = Math.max(f.counterT, .6); this.event(f, k ? '퍼펙트 패리!' : '퍼펙트 슬립!'); SFX.perf(k); this.pfFx(f.idx, k);
+    if (!this.netMode && this.F.some(x => !x.ai)) this.pslow = .08; f.pad.rumble(.1, .7, 80);
+  }
+  pfFx(i, k) { Net.rec('pf', i, k); const f = this.F[i], o = this.F[1 - i], d = _hs1.subVectors(f.pos, o.pos).setY(0).normalize().clone(); this.pfx.start(k ? f.J[J.HAL].clone().lerp(f.J[J.HAR], .5).addScaledVector(d, -.1) : f.J[J.HEAD], d, k); }
   // 카운터·휘청임에서 카메라가 살짝 당겨 들어갔다 돌아온다(camera.js zin). v: 세기 0~1
   punchIn(v) { Net.rec('pz', v); this.zmp = Math.max(this.zmp || 0, v); }
   // 관중석 카메라 플래시(다운·KO). 온라인 참가자 화면에서도 터지게 보낸다
@@ -370,6 +391,7 @@ class Game {
     let ts = 1;
     if (this.hitstop > 0) { ts = lerp(.15, 1, sstep(clamp(1 - this.hitstop / .08, 0, 1))); this.hitstop -= rdt; }
     if (this.slowmo > 0) { ts *= lerp(.3, 1, sstep(clamp(1 - this.slowmo / .4, 0, 1))); this.slowmo -= rdt; }
+    if (this.pslow > 0) { ts = Math.min(ts, .3); this.pslow -= rdt; }
     this.hts = Math.max(ts, this.hts - rdt * 18); dt *= this.hts;
     this.dt = dt;
     if (!this.paused) this.step(dt);
@@ -448,7 +470,7 @@ class Game {
         if (first) f.J[j].set(x, y, z); else f.J[j].lerp(_g1.set(x, y, z), k);
       }
       ['head', 'body', 'legs'].forEach((z, n) => { f.hp[z] = num(d.hp && d.hp[n], -50, 100); f.cap[z] = num(d.cap && d.cap[n], 0, 100); });
-      f.stam = num(d.st, 0, STAM_MAX); f.stamMax = num(d.sm, 0, STAM_MAX); f.state = String(d.s || 'stand'); f.rockT = d.rk ? 1 : 0;
+      f.stam = num(d.st, 0, STAM_MAX); f.stamMax = num(d.sm, 0, STAM_MAX); f.state = String(d.s || 'stand'); f.rockT = d.rk ? 1 : 0; f.gbG = num(d.gb, 0, 100) / 100;
       f.yaw = num(d.y, -10, 10); if (!first && _netO.p && _netO.ok === i) f.pos.set(_netO.p[0], 0, _netO.p[1]); else if (Array.isArray(d.p)) f.pos.set(num(d.p[0], -2e4, 2e4) / 1000, 0, num(d.p[1], -2e4, 2e4) / 1000);
       if (Array.isArray(d.ij) && d.ij.length === 11) d.ij.forEach((v, n) => { if (n < 5) f.inj.br[n] = num(v, 0, 100); else f.inj.jt[n - 5] = num(v, 0, 100); });
       { const u = Array.isArray(d.u) && d.u.length === 3 ? _g1.set(num(d.u[0], -100, 100), num(d.u[1], -100, 100), num(d.u[2], -100, 100)) : null; f.headUp(dt, u && u.lengthSq() > 100 ? u.normalize() : null); }
@@ -480,6 +502,7 @@ class Game {
       else if (t === 'rc') { const d = String(a).split(',').map(v => num(v, 0, 999) | 0); if (d.length === 9) Corner.show(this, d); }
       else if (t === 'rm') Rep.mark(this, F[a ? 1 : 0]);
       else if (t === 'ph') this.photo(num(a, 0, 24) | 0, num(b, 0, 5));
+      else if (t === 'pf') this.pfFx(a ? 1 : 0, b ? 1 : 0);
       else if (t === 'cb') this.badge(F[a ? 1 : 0], String(b).slice(0, 40), !!c);
       else if (t === 'ev') this.event(F[a ? 1 : 0], String(b), !!c);
       else if (t === 'fx') this.hitFx(F[a ? 1 : 0], num(b, 0, NJ - 1) | 0, num(c, 0, 60), !!d);
@@ -487,7 +510,7 @@ class Game {
     }
     this.hitstop = 0;
     this.shake = Math.max(0, this.shake - dt * 3); this.zmp = Math.max(0, (this.zmp || 0) - dt * 4);
-    if (!Rep.on) for (const x of this.fx) if (x.t < 1) x.step(dt);
+    if (!Rep.on) for (const x of this.fx) if (x.t < 1) x.step(dt); if (this.pfx.t < 1) this.pfx.step(dt);
     if (this.phase === 'over' && s.res && this.phaseT > 4 && !this.menu.open && !this.resShown && !Rep.on) {
       const r = s.res; this.result = { w: r.w === 0 || r.w === 1 ? F[r.w] : null, method: String(r.m), detail: String(r.d || ''), round: num(r.r, 1, 9) | 0, time: num(r.t, 0, 600) };
       if (Array.isArray(s.stt)) s.stt.slice(0, 2).forEach((st, i) => { for (const key in F[i].stats) F[i].stats[key] = num(st && st[key], 0, 9999) | 0; });
@@ -518,7 +541,7 @@ class Game {
     for (const f of F) f.finalize(dt);
     this.checkHits();
     this.shake = Math.max(0, this.shake - dt * 3); this.zmp = Math.max(0, (this.zmp || 0) - dt * 4);
-    if (!Rep.on) for (const s of this.fx) if (s.t < 1) s.step(dt);
+    if (!Rep.on) for (const s of this.fx) if (s.t < 1) s.step(dt); if (this.pfx.t < 1) this.pfx.step(dt);
   }
   // 서서 붙었을 때: 발 사이 최소 거리만 보면 앞으로 숙인 가슴·머리가 서로 파고든다.
   // 지난 프레임 상체 관절(가슴·머리·어깨)의 수평 겹침만큼 몇 프레임에 걸쳐 부드럽게 떼어 놓고, 파고드는 속도는 깎는다.
@@ -560,9 +583,12 @@ class Game {
       const st = a.strike; if (!st || st.hit || a.state !== 'stand') continue;
       // 이미 상대 글러브에 닿아 멈춘 주먹은 판정 구간을 기다리지 않는다: 소리와 반응이 닿은 뒤 2~3프레임 늦게 나왔다
       const o = a.opp, gt = st.gt && o.block && st.tgt === 'head' && st.t >= st.st * .5;
-      if (!(st.t >= st.st * (st.d.hwin || .75) || gt) || st.t > st.st + st.ac) continue;
+      // 퍼펙트 슬립: 머리를 노린 공격이 막 피한 머리 옆을 스치고 판정 구간이 끝났다
+      if (st.t > st.st + st.ac) { if (!st.pfc) { st.pfc = 1; if ((st.md || 9) < PF.near && st.tgt === 'head' && o.state === 'stand' && !o.strike && o.slipT < PF.slip + st.ac && Math.hypot(o.lean.x, o.lean.y) > .3 && o.pfOk()) this.perfect(o, a, 0); } continue; }
+      if (!(st.t >= st.st * (st.d.hwin || .75) || gt)) continue;
       if (!['stand', 'shoot', 'stuffed', 'reach', 'sprawl'].includes(o.state)) continue;
       const [p, q, r] = a.strikeSeg(); const p0 = p.clone();
+      if (st.tgt === 'head') st.md = Math.min(st.md || 9, segDist(p0, q, o.J[J.HEAD], o.J[J.HEAD]));
       let best = null; const want = st.tgt === 'leg' || st.tgt === 'calf' || st.tgt === 'knee' ? 'legs' : st.tgt;
       const kn = st.d.path === 'knee', push = st.d.path === 'front' || st.d.path === 'back';
       for (const [zn, za, zb, zr] of o.zones()) {
@@ -622,6 +648,7 @@ class Game {
       z[0].style.width = clamp(f.hp.head, 0, 100) + '%'; z[1].style.width = clamp(f.hp.body, 0, 100) + '%'; z[2].style.width = clamp(f.hp.legs, 0, 100) + '%';
       el.querySelector('.st b').style.width = clamp(f.stam / STAM_MAX * 100, 0, 100) + '%';
       el.querySelector('.st i').style[f.idx ? 'right' : 'left'] = f.stamMax + '%';
+      { const e = el.querySelector('.gd'), v = f.gbG || 0; e.classList.toggle('on', v > .08); e.classList.toggle('hi', v > .66); e.firstChild.style.width = Math.round(v * 100) + '%'; }
       el.classList.toggle('rock', f.rockT > 0);
     }
     const t = Math.max(0, Math.ceil(this.timer));
@@ -1028,6 +1055,8 @@ const HELP_HTML = `<h2>조작법</h2><div class="help">
 <p>특수기(<kbd>LB</kbd>+<kbd>RB</kbd>를 함께 누른 채, 킥복싱은 <kbd>LT</kbd>로도 된다. 터치 '특수 손'·'특수 발'): X 슈퍼맨 펀치 · Y 오버핸드 · RS 아래로 + Y 스피닝 백 피스트 · A 스위치 킥 · RS 아래로 + A 백 스핀 킥 · B 뒷발 팁킥 · RS 아래로 + B 플라잉 니 · RS 위로 + B 점프 앞차기. 킥복싱엔 잡기·그라운드가 없고, 다운되면 카운트(8에 재개, 10이면 KO, 한 라운드 3번 다운이면 TKO).</p>
 <p><kbd>A</kbd>/<kbd>B</kbd> 로킥 · <kbd>LB</kbd>+A/B 하이킥 · <kbd>RB</kbd>+A 팁킥 · <kbd>RB</kbd>+B 미들킥 · 오른스틱 ↓+A 오블리크 킥 · 오른스틱 ↓+B 니킥(숙이거나 태클로 들어오는 상대에겐 머리)</p>
 <p><kbd>RT</kbd> 가드 (맞기 직전에 누르면 패리, 로킥 직전이면 체크)</p>
+<p>센 킥과 연타를 계속 막으면 파란 가드 막대가 차고, 다 차면 0.5초 동안 가드가 열린다</p>
+<p>아슬아슬하게 패리하거나 피하면 퍼펙트: 바로 받아치면 더 빠르고 세다</p>
 <p><kbd>LT</kbd>+<kbd>A</kbd> 더블렉 · <kbd>LT</kbd>+<kbd>X</kbd> 싱글렉 · <kbd>LT</kbd>+<kbd>Y</kbd> 클린치 · 상대 태클 순간 <kbd>LT</kbd> = 스프롤 · 다운된 상대에게 <kbd>LT</kbd> = 추격</p>
 <h3>클린치·그라운드</h3><p><kbd>RS</kbd> 튕기기 = 포지션 전환. 상대가 전환할 때 같은 방향으로 튕기면 막는다 (틀리면 잠깐 묶임)</p>
 <p><kbd>X</kbd>/<kbd>Y</kbd> 펀치 · <kbd>LB</kbd>+X/Y 엘보 · <kbd>A</kbd>/<kbd>B</kbd> 니킥(클린치) · <kbd>RT</kbd> 커버</p>
