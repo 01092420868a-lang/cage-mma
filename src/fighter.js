@@ -517,6 +517,8 @@ class Fighter {
     // 스프롤을 풀 때 막은 사람은 뒤로 물러나며 일어선다. 제자리에서 일어서면 아직 엎드린 상대의 몸통을 허벅지가 18~23cm 뚫었다(0.4초 동안, 1.25m까지)
     if (this.dsgT > 0) { this.dsgT -= dt; if (this.state === 'stand' && o.state === 'stuffed' && dist < 1.25) { const sp = Math.min(3.2, (1.25 - dist) * 9), k2 = kexp(18, dt); this.vel.x += (-fw.x * sp - this.vel.x) * k2; this.vel.z += (-fw.z * sp - this.vel.z) * k2; } }
     if (this.strike) this.updateStrike(dt, o);
+    // 차는 중에 디딤다리를 맞고 주저앉은 정도(m, 골반이 내려가는 깊이): 0.16초에 내려가고 0.22초부터 0.4초에 걸쳐 일어선다
+    if (this.swp && ((this.swp.t += dt) > .62 || this.state !== 'stand')) this.swp = null;
     if (this.jfl) { const f = this.jfl; if (f.s == null) { f.v -= 9.8 * dt; f.y += f.v * dt; if (f.y <= 0) f.s = 0; } else { f.s += dt; f.y = f.v * f.s * Math.exp(-f.s / .1); } if (f.s > .6 || this.strike && this.strike.hj || this.state === 'ko' || this.state === 'down') this.jfl = null; }
     if (this.shB) { this.shB.t -= dt; if (this.shB.t <= 0 || this.state !== 'stand') this.shB = null; else if (!this.kickUp()) this.startShoot(this.shB.kind); }
     if (this.buf) { if (!(this.jfl && this.jfl.s == null) && !this.cutK() && !this.away() && !this.rsW(this.buf.n) && !(STR[this.buf.n].limb === 'h' && !this.strike && this.armOut(STR[this.buf.n]))) this.buf.t -= dt; /* 돌아서거나 공중에서 떨어지는 동안 누른 버튼은 그 뒤에 나간다 */ if (this.buf.t <= 0) this.buf = null; else if (this.state === 'stand' && this.canChain(this.buf.n)) { this.startStrike(this.buf.n); this.buf = null; } }
@@ -946,9 +948,12 @@ class Fighter {
           const f = this.ft[li];
           if (f.t >= 1 && this.state === 'stand' && !(this.strike && this.strike.d.limb === 'f' && this.strike.li === li)) {
             const calf = st.tgt === 'calf', m = calf ? clamp(.1 + pw * .008, .1, .2) : clamp(.07 + pw * .006, .07, .17);
+            // 차는 중(다른 발이 떠 있음)에 디딤다리를 맞으면 발이 뜨지 않고 바닥에서 쓸려 밀리며 몸이 주저앉고, 차던 발을 급히 내려 딛는다. 전에는 차던 발이 88cm 높이에 있는데 디딤발도 35cm 떠서 허공에 매달린 것 같았다
+            const o = this.ft[1 - li], sp = this.strike && this.strike.d.limb === 'f' && this.strike.li !== li || o.t < .6 && o.air;
+            if (sp) this.swp = { t: 0, m: calf ? .14 : .1 };
             f.a.copy(f.p); f.b.set(f.p.x + dir.x * m, .07, f.p.z + dir.z * m); f.t = 0; f.air = false; f.d = calf ? .24 : .17;
             // 카프킥은 종아리 아래를 쓸어 앞발이 땅에서 뜬다(실제 경기에서 맞은 발이 들리며 중심이 무너진다). 공중 스텝의 초속도로 발을 띄웠다가 내려 딛는다
-            if (calf) { f.v0 = f.v0 || new V3(); f.v0.set(dir.x * 2.2, 3.6, dir.z * 2.2); f.air = true; f.te = 0; f.lo = false; f.k0 = null; f.kw = 40; }
+            if (calf && !sp) { f.v0 = f.v0 || new V3(); f.v0.set(dir.x * 2.2, 3.6, dir.z * 2.2); f.air = true; f.te = 0; f.lo = false; f.k0 = null; f.kw = 40; }
           }
           fk.vsp += pw * .5;
         }
@@ -1208,7 +1213,7 @@ class Fighter {
     const H = this.J[HIP_IDX[i]]; f.u = f.u || new V3(); f.u.set(f.a.x - H.x, 0, f.a.z - H.z);
     if (f.u.lengthSq() < .0025) fwdV(this.yaw, f.u); f.u.normalize();
     fl(this.pos.x, this.pos.z, this.yaw, lx, .07, lz, f.b);
-    f.t = 0; f.d = clamp(.14 + (f.a.y - .07) * .25, .14, .33) * (st.ph === 2 && st.r > .5 ? 1 : 1.3);
+    f.t = 0; f.d = clamp(.14 + (f.a.y - .07) * .25, .14, .33) * (st.ph === 2 && st.r > .5 ? 1 : 1.3) * (this.swp && this.swp.t < .05 ? .7 : 1);
     // 끊긴 순간 발이 움직이던 속도를 이어받는다: 공중 스텝이 정지 상태에서 출발하면 회수하던 하이킥 발이 한 프레임에 멈춰 무릎이 0.16m 튀었다
     const ddt = Math.max(this.fdt || 1 / 60, 1 / 480); f.v0 = f.v0 || new V3(); f.v0.subVectors(this.J[FT_IDX[i]], this.Jp[FT_IDX[i]]).multiplyScalar(1 / ddt);
     if (f.v0.lengthSq() > 196) f.v0.setLength(14); f.air = true; f.te = 0; f.lo = st.ph === 2 && st.r > .5;
@@ -1443,6 +1448,7 @@ class Fighter {
     if (st && st.d.jump) { drop = 0; leanF = this.jkLean(st); }
     // 뛰어서 치는 기술(플라잉 니·슈퍼맨 펀치): 몸 전체가 뜬다
     // (전에는 drop에서 뺐는데 drop은 바로 위 ph 계산에 이미 쓰인 뒤라 몸이 전혀 뜨지 않고 발만 엉덩이 높이까지 올라왔다: 디딤발 무릎이 한 프레임에 0.5m 튐)
+    if (this.swp) { const t = this.swp.t; ph -= this.swp.m * sstep(t / .16) * (1 - sstep((t - .22) / .4)); }
     if (st && st.hj) ph += st.hj; else if (this.jfl) ph += this.jfl.y;
     // 머리를 맞으면 고개만 젖히지 않고 상체도 같이 뒤로 젖힌다(fk.hp의 45%). 전에는 머리·가슴·골반이 거의 한 덩어리로 같은 거리(잽 6cm)를 밀려나
     //   맞은 게 아니라 통째로 떠밀린 것처럼 보였다
