@@ -1793,7 +1793,10 @@ class Fighter {
       if (kick) { // 킥은 방향과 길이를 따로 섞는다: 손 위치만 섞으면 뒤로 뻗는 팔과 가드 사이 지름길에서 짧아져, 팔꿈치가 어깨 높이로 들린 채 접혀 있었다
         const h = P.h[i].sub(_cv2), l = lerp(h.length(), _cv1.length(), Math.min(1, w * 1.1)), rs = swg && i === li ? w * kq : 0; h.lerp(_cv1, w); h.y -= .27 * rs; const m = h.length(); if (m > .1) h.multiplyScalar(rs ? l / m : Math.max(1, l / m)); h.add(_cv2);
       } else P.h[i].lerp(_cv1.add(_cv2), w);
-      P.ep[i].lerp(_cv1.copy(c.ep[i]).applyQuaternion(q), w); if (swg && i === li) P.ep[i].y -= w * kq; }
+      P.ep[i].lerp(_cv1.copy(c.ep[i]).applyQuaternion(q), w); if (swg && i === li) P.ep[i].y -= w * kq;
+      // 팁킥류를 거둘 때 차는 쪽 팔꿈치: 클립의 팔꿈치 방향(안쪽 위)과 가드(바깥 아래)가 거의 반대라 섞는 도중 팔꿈치가 배를 가로질렀다. 먼저 뒤·아래로 돌려 옆구리를 스쳐 올라오게 한다
+      const fr = kick && i === li && (own ? own.d.path : c.path) === 'front' && !(own && own.d.jump) ? own ? own.ph === 2 ? sstep(own.r / .45) : 0 : Math.min(1, w / CWA) : 0;
+      if (fr > 0) P.ep[i].normalize().lerp(_cv1.set((i ? -1 : 1) * .5, -.7, -.6).applyQuaternion(cq), fr); }
     if (kick && !(st && c === this.cgg)) { const i = 1 - li, w = wk, yq = qYaw(this.yaw, _cl3);
       if (st && st.clip.air) { _cv1.copy(c.f[i]).applyQuaternion(yq).add(this.J[HIP_IDX[i]]); if (_cv1.y < .07) _cv1.y = .07; P.f[i].lerp(_cv1, w); } // 뛰어 차는 기술은 디딤발도 뜬다
       // 돌려차기의 디딤발은 클립을 따르지 않는다: 클립 배우는 디딤발을 거의 돌리지 않아, 뒤꿈치가 상대 쪽으로 돌아야 할 때 발끝이 상대를 보고 있었다
