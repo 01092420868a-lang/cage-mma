@@ -1095,8 +1095,8 @@ class Fighter {
     this.state = 'stand'; this.vel.set(0, 0, 0); this.initFeet(); this.buildStand(); this.pose.copy(this.tp); this.pv.zero();
     const dur = this.g.cfg.kb ? 1.7 : 1.2; // 킥복싱은 카운트 안에서 천천히, MMA는 추격당하기 전에 빨리
     this.jb = { from, t: 0, dur, rise: true, kd: true }; /* kd: 다운에서 천천히 일어서기(그라운드가 풀려 0.5초 만에 서는 것과 구분) */ this.lockT = dur; this.rockT = dur + .8;
-    // 킥복싱: 한쪽 무릎을 꿇은 채 8을 셀 때까지 쉬었다가 일어난다(a 무릎 꿇기까지, h 쉬는 시간, c 서기까지)
-    const c = this.g.kbc; if (this.g.cfg.kb && c && c.f === this) { const kr = this.krag && this.rag === this.krag && !this.krag.leg, kn = this.jb.kn = { a: kr ? .9 : 1.4, c: .85, P: kr ? new Pose().copy(this.krag.P) : null }; kn.h = Math.max(.15, 3.85 - c.t - kn.a); this.jb.dur = this.lockT = kn.a + kn.h + kn.c; this.rockT = this.lockT + .8; }
+    // 킥복싱: 한쪽 무릎을 꿇은 채 8을 셀 때까지 쉬었다가 일어난다(a 무릎 꿇기까지, h 쉬는 시간, c 서기까지). a가 1.4초일 때는 누운 상체를 0.6초 만에 세워 벌떡 일어나 보였다
+    const c = this.g.kbc; if (this.g.cfg.kb && c && c.f === this) { const kr = this.krag && this.rag === this.krag && !this.krag.leg, kn = this.jb.kn = { a: kr ? .9 : 1.8, c: .85, P: kr ? new Pose().copy(this.krag.P) : null }; kn.h = Math.max(.15, 8 * KCNT + .3 - kn.c - c.t - kn.a); this.jb.dur = this.lockT = kn.a + kn.h + kn.c; this.rockT = this.lockT + .8; }
   }
   // 한쪽 무릎 꿇은 자세: 앞발은 설 자리에 딛고 뒤 무릎을 매트에 댄다. 앞 팔뚝은 무릎에 얹고 고개를 든다
   oneKnee(K, t) {
@@ -1123,7 +1123,7 @@ class Fighter {
     if (!jb.r) { // 첫 프레임에 누운 쪽 틀과 웅크린 자세의 회전을 정해 둔다. 짚는 손은 누운 몸이 기운 쪽(더 낮은 어깨)
       const q0 = frame(F, J.HIPL, J.HIPR, new QT()), q0c = frame(F, J.SHL, J.SHR, new QT()), side = F[J.SHL].y < F[J.SHR].y ? 0 : 1, sg = side ? -1 : 1;
       const base = new QT().setFromAxisAngle(UPV, this.yaw), qk = base.clone().multiply(new QT().setFromEuler(new THREE.Euler(.45, sg * .35, -sg * .22, 'YXZ'))), qkc = base.clone().multiply(new QT().setFromEuler(new THREE.Euler(.62, sg * .5, -sg * .3, 'YXZ')));
-      jb.r = { q0, q0c, qk, c0: q0.clone().invert().multiply(q0c), ck: qk.clone().invert().multiply(qkc), side, sg, first: this.stance > 0 ? 0 : 1, ep: [0, 1].map(() => ({ p: new V3(), v: 0 })), kp: [0, 1].map(() => ({ p: new V3(), v: 0 })) };
+      jb.r = { bk: sstep(clamp((_rs[7].set(0, 0, 1).applyQuaternion(q0c).y + .1) / .5, 0, 1)), q0, q0c, qk, c0: q0.clone().invert().multiply(q0c), ck: qk.clone().invert().multiply(qkc), side, sg, first: this.stance > 0 ? 0 : 1, ep: [0, 1].map(() => ({ p: new V3(), v: 0 })), kp: [0, 1].map(() => ({ p: new V3(), v: 0 })) };
     }
     const R = jb.r, q3 = frame(S, J.HIPL, J.HIPR, _rq[0]), q3c = frame(S, J.SHL, J.SHR, _rq[1]);
     // 회전의 3차 베지어(가운데 두 점은 웅크린 자세)
@@ -1183,7 +1183,7 @@ class Fighter {
       // 팔은 가슴 틀 안에서 섞는다(누운 몸통이 돌아 있어, 선 방향을 기준으로 잡으면 팔꿈치가 몸 안쪽으로 뒤집혔다)
       //   손은 어깨에서 본 방향(구면)과 거리로 나눠 섞는다: 위치로 섞으면 등 뒤에 깔린 손이 어깨를 뚫고 지나가며 팔꿈치가 뒤집혔다
       const c = off(F, ha, sh, R.q0c, _rs[2]);
-      sphMix(c, _rs[7].set(sd * .08, -.2, .28), sstep(u / .42)); sphMix(c, off(S, ha, sh, q3c, _rs[7]), sstep((u - .35) / .65)); c.applyQuaternion(Qc);
+      { const b = !me && jb.kn ? R.bk : 0; /* 뒤로 누웠다 일어날 때 남는 손은 배·허벅지 쪽에 둔다: 가슴 앞에 두면 상체가 뒤로 기운 동안 글러브가 머리 높이까지 들렸다 */ sphMix(c, _rs[7].set(sd * lerp(.08, .02, b), lerp(-.2, -.4, b), lerp(.28, .16, b)), sstep(u / .42)); } sphMix(c, off(S, ha, sh, q3c, _rs[7]), sstep((u - .35) / .65)); c.applyQuaternion(Qc);
       if (m > 0) sphMix(c, _rs[7].copy(P3).addScaledVector(fw, -.3).addScaledVector(lf, sd * .42).setY(.05).sub(O[sh]), m);
       O[ha].copy(c).add(O[sh]); /* 손과 팔꿈치는 매트 위로 쓸고 지나간다(전에는 매트 밑으로 15cm까지 내려갔다) */ const fy = sstep(u / .12), flr = v => { if (v.y < .1) v.y = lerp(v.y, .05 + .05 * Math.exp((v.y - .1) / .05), fy); }; flr(O[ha]);
       // 팔꿈치: 어깨-손 축 둘레의 각도를 스프링(고유진동수 9)으로 돌려 누운 방향 → 바깥·아래·살짝 뒤 → 가드 방향으로 간다.

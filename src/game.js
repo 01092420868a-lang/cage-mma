@@ -187,7 +187,7 @@ class Game {
     for (const f of [T, B]) { f.yaw = Math.atan2(f.opp.pos.x - f.pos.x, f.opp.pos.z - f.pos.z); f.initFeet(); f.buildStand(); f.pose.copy(f.tp); f.pv.zero(); }
     this.event(gr.top, name);
   }
-  // 킥복싱 다운 카운트: 시계를 멈추고 심판이 센다(게임 속도로 0.55초에 하나). 일어날 수 있으면 8까지 세고(스탠딩 에이트 카운트) 다시 싸운다.
+  // 킥복싱 다운 카운트: 시계를 멈추고 심판이 센다(게임 속도로 KCNT초에 하나). 일어날 수 있으면 8까지 세고(스탠딩 에이트 카운트) 다시 싸운다.
   // 머리 체력이 바닥이면 일어나지 못하고 10에서 KO. 세는 동안 둘 다 움직이지 못하고, 때린 쪽은 떨어져 기다린다
   kbCount(f, att) {
     f.kbStay = f.hp.head <= 12 || f.stun > 60;
@@ -208,7 +208,7 @@ class Game {
   }
   kbTick(dt) {
     const c = this.kbc; c.t += dt;
-    const n = Math.floor(c.t / .55) + 1;
+    const n = Math.floor(c.t / KCNT) + 1;
     if (n !== c.n && n <= 10) {
       c.n = n; this.flash(String(n), .45); SFX.count(n);
       this.kbLine();
@@ -222,8 +222,8 @@ class Game {
     }
     const a = c.att, f = c.f; // 때린 쪽은 쓰러진 선수에게서 2m쯤 떨어진다
     { const d = Math.hypot(a.pos.x - f.pos.x, a.pos.z - f.pos.z); if (a.state === 'stand') this.backOff(a, f.pos.x, f.pos.z, 1.4 * clamp((2.1 - d) / .4, 0, 1)); }
-    if (f.kbStay) { if (c.t >= 10 * .55 + .3) { this.kbc = null; f.kbStay = false; this.kbHud(''); this.finish(a, 'KO', '10 카운트'); } return; }
-    if (c.t >= 8 * .55 + .3 && f.state === 'stand') { this.kbc = null; this.kbHud(''); this.flash('파이트!', .8); f.lockT = Math.max(f.lockT, .3);
+    if (f.kbStay) { if (c.t >= 10 * KCNT + .3) { this.kbc = null; f.kbStay = false; this.kbHud(''); this.finish(a, 'KO', '10 카운트'); } return; }
+    if (c.t >= 8 * KCNT + .3 && f.state === 'stand') { this.kbc = null; this.kbHud(''); this.flash('파이트!', .8); f.lockT = Math.max(f.lockT, .3);
       f.stun *= .3; f.rockT = Math.min(f.rockT, .5); f.hp.head = Math.min(100, f.hp.head + 5); // 8카운트를 받는 동안 정신을 조금 차린다: 인파이터가 붙어 싸우게 되자 일어나자마자 또 쓰러지는 3넉다운이 늘었다
     }
   }
