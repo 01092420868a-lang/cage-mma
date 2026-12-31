@@ -62,7 +62,7 @@ const GT = {
   },
   GUARD: {
     top: { right: { to: 'HALF', n: '가드 패스', dur: .85, c: 8 }, left: { to: 'SIDE', n: '토레안도 패스', dur: 1.1, c: 11 }, up: { to: 'STAND', n: '스탠드업', dur: .7, c: 6 } },
-    bot: { right: { to: 'MOUNT', swap: 1, n: '시저 스윕', dur: .95, c: 10, sweep: 1, sw: { x: -.5 } }, left: { to: 'BACK', swap: 1, n: '백 테이크', dur: 1.2, c: 12, sweep: 1, hw: -.04 }, up: { to: 'STAND', n: '일어나기', dur: 1.0, c: 9 } }
+    bot: { right: { to: 'MOUNT', swap: 1, n: '시저 스윕', dur: .95, c: 10, sweep: 1, sw: { x: -.5, y: .2, ln: .9 } }, left: { to: 'BACK', swap: 1, n: '백 테이크', dur: 1.2, c: 12, sweep: 1, hw: -.04 }, up: { to: 'STAND', n: '일어나기', dur: 1.0, c: 9 } }
   },
   HALF: {
     top: { right: { to: 'SIDE', n: '하프 패스', dur: .8, c: 8 }, left: { to: 'MOUNT', n: '마운트 진입', dur: 1.0, c: 10 }, up: { to: 'STAND', n: '스탠드업', dur: .6, c: 5 } },

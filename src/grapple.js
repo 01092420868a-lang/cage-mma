@@ -216,7 +216,7 @@ function arcApply(gr, a, e, nh) {
 }
 const SWD = .6; // 스윕 직후 자세 보정 시간(초). 기술마다 moves.js의 sw로 바꾼다:
 // y·x = 새로 위가 된 선수가 들리는 높이·옆 이동(m), by·bx = 새로 아래가 된 선수의 들림·옆 이동(m), e = 최대치까지 오르는 데 걸리는 비율(0~1)
-const SW0 = { y: .3, x: 0, by: 0, bx: 0, e: .25 };
+const SW0 = { y: .3, x: 0, by: 0, bx: 0, e: .25, ln: 0 }; // ln: 올라타는 동안 상체를 앞으로 숙이는 각(rad)
 const SBK = [1.1, 0.81, 0.52, -0.46, 0.23, -0.32, -0.44, 0.96, 1, -0.34, 0.16, 0.11, 0, 0.17, 0.09, 1.09, 0.16]; // 사이드→백 테이크: [구르는 기울기, 왼다리 기다리는 끝·풀리는 시간, 왼발 x,y,z, 왼무릎 방향 x,y,z, 골반 비키기 x,y,z]. ARC와 함께 자동 탐색
 const BKD = .6, BKR = .9, MKX = .6, MKY = .2, MKB = 1.3; // 누운 자세→백 테이크: 아래 선수가 옆으로 굴러 일어나는 시간(초)·최대 기울기(rad), 마운트에서는 위 선수가 옆·위로 비켜 앉는 거리(m)와 아래 선수가 늦게 일어나는 뒤로 젖힘(rad)
 // 포지션별 골반 자리(기준점 기준 [옆, 앞]): [위 선수, 아래 선수]. buildPos의 P(...) 값과 같게 유지한다
@@ -648,7 +648,7 @@ class Grapple {
     if (this.arc) { const u = (this.t - this.arc.t) / ARC_D, a = this.arc.a; if (u >= 1) this.arc = null;
       else arcApply(this, a, sstep(u / .3) * (1 - sstep((u - .4) / .6))); }
     if (this.swT != null) { const u = (this.t - this.swT) / SWD; if (u >= 1) this.swT = null;
-      else { const c = this.swC, e = sstep(u / c.e) * (1 - sstep((u - .4) / .6)), Q = T.tp, P = B.tp, o = flDir(this.A.yaw, c.x * e, c.y * e, 0, _g4); for (const v of [Q.pel, Q.h[0], Q.h[1]]) v.add(o);
+      else { const c = this.swC, e = sstep(u / c.e) * (1 - sstep((u - .4) / .6)), Q = T.tp, P = B.tp, o = flDir(this.A.yaw, c.x * e, c.y * e, 0, _g4); for (const v of [Q.pel, Q.h[0], Q.h[1]]) v.add(o); if (c.ln) Q.sp.multiply(QX(c.ln * e));
         if (c.bx || c.by) { const ob = flDir(this.A.yaw, c.bx * e, c.by * e, 0, _g4); for (const v of [P.pel, P.h[0], P.h[1], P.f[0], P.f[1]]) v.add(ob); } } }
     const tr = this.tr;
     if (tr && tr.def.to !== 'STAND' && this.pos !== 'CLINCH') {
