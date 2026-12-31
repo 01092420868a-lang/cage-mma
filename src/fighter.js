@@ -2643,7 +2643,7 @@ class Fighter {
       }
       this.kdOk = this.J[J.PEL].distanceTo(this.Jp[J.PEL]) < .3;
     }
-    this.headUp(dt || 1 / 60); this.mq.update(this.J, this.hup); this.mq.setDamage(this.hp.head); this.mq.setInjury(this.inj);
+    this.headUp(dt || 1 / 60); if (!Rep.on) this.mq.update(this.J, this.hup); this.mq.setDamage(this.hp.head); this.mq.setInjury(this.inj);
   }
   // 머리 위쪽 방향(월드). 관절 두 점(머리·코)에는 고개의 옆 기울기가 남지 않아 훅에 꺾이는 고개·슬립·킥할 때 고개 세우기가 새 몸에서 전부 사라졌다.
   //   자세에서 구한 방향을 따라가되, 쓰러진 동안은 가슴 기준으로 되돌리고, 상태가 바뀔 때 튀지 않게 코 방향 둘레로 초당 HUW까지만 돌린다

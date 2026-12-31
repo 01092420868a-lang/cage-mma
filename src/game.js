@@ -71,7 +71,7 @@ class Game {
   arenaKind(ring) { setArena(ring); this.oct.setKind(ring); Phys.setWalls(ring); }
   startAttract() { this.newMatch({ mode: 'attract', kb: this.opts.sport === 'kb', gst: 'base', ctrl: ['ai', 'ai'], diff: 'hard', rounds: 1, rtime: 90, tele: true }); this.menu.show('title'); }
   newMatch(cfg) {
-    this.cfg = cfg; this.paused = false; this.arenaKind(cfg.kb); for (const f of this.F) f.mq.setMode(cfg.kb);
+    this.cfg = cfg; this.paused = false; Rep.reset(); this.arenaKind(cfg.kb); for (const f of this.F) f.mq.setMode(cfg.kb);
     const F = this.F;
     this.kbc = null; if ($('kbcnt')) $('kbcnt').classList.remove('on');
     F.forEach((f, i) => {
@@ -210,6 +210,7 @@ class Game {
     }
   }
   onKnockdown(f, att, why) {
+    Rep.mark(this, f);
     this.flash('넉다운!', 1.2); this.shake = 1; this.hitstop = .12; SFX.crowd(.8, 2); this.oct.cheer(.8, 2); this.photo(12, 1.2);
   }
   // 경기가 끝난 뒤 이긴 선수: 쓰러진 상대 몸에서 물러나고(발이 몸을 밟은 채 가드 자세로 굳어 있었다), 1.5초 뒤 두 팔을 들어 올린다(wnK, fighter.js 가드 자리).
@@ -235,6 +236,7 @@ class Game {
   finish(w, method, detail, ftxt) {
     if (this.phase === 'over') return;
     const l = w.opp;
+    if (/KO/.test(method) && detail !== '10 카운트') Rep.mark(this, l);
     if (this.kbc || ($('kbcnt') && $('kbcnt').classList.contains('on'))) { this.kbc = null; this.kbHud(''); }
     this.phase = 'over'; this.phaseT = 0; this.bkS = 0;
     this.result = { w, method, detail, round: this.round, time: this.cfg.rtime - this.timer };
@@ -297,7 +299,7 @@ class Game {
   }
   // ---- 이펙트 ----
   hitFx(f, ji, pw, blocked) {
-    Net.rec('fx', f.idx, ji, pw, blocked ? 1 : 0);
+    Net.rec('fx', f.idx, ji, pw, blocked ? 1 : 0); Rep.hit(this, f, ji, pw, blocked);
     const s = this.fx.find(x => x.t >= 1) || this.fx[0];
     s.start(f.J[ji], f.opp ? f.opp.J[J.CHE] : null, pw, blocked);
     // 맞는 순간 화면이 더 세게 멈추고 흔들린다(박진감). 막힌 타격도 짧게 멈춰 손맛을 준다
@@ -349,7 +351,7 @@ class Game {
     if (this.netMode && !this.menu.open) this.netDev();
     if (this.netMode === 'guest') return this.guestFrame(rdt);
     const humans = this.F.filter(f => !f.ai);
-    if (!this.menu.open) {
+    if (!this.menu.open && !Rep.on) {
       for (const f of humans) {
         if (f.pad.pressed(BTN.START)) { this.menu.show('pause'); break; }
         if (f.pad.pressed(BTN.BACK)) { const i = this.camModes.indexOf(this.camMode); this.camMode = this.camModes[(i + 1) % this.camModes.length]; this.toast('시점: ' + CAM_N[this.camMode]); }
@@ -367,7 +369,7 @@ class Game {
     this.dt = dt;
     if (!this.paused) this.step(dt);
     if (this.netMode === 'host') Net.sendSnap(this, rdt);
-    this.render(rdt);
+    Rep.tick(this, rdt); this.render(rdt);
     this.hud(); this.danger(rdt);
   }
   // 프레임이 밀려 길어지면(21ms 넘게) 1/60초쯤으로 나눠 여러 번 계산한다. 한 번에 33ms를 건너뛰면 어깨가 빨라지는 중에 손이 뒤처졌다가 튀었고, 30fps 기기에서는 모든 동작이 거칠었다
@@ -413,20 +415,20 @@ class Game {
   // 참가자: 시뮬레이션은 하지 않고 호스트가 보낸 상태를 그린다
   guestFrame(rdt) {
     const me = this.F[1];
-    if (!this.menu.open) {
+    if (!this.menu.open && !Rep.on) {
       if (me.pad.pressed(BTN.START)) this.menu.show('pause');
       if (me.pad.pressed(BTN.BACK)) { const i = this.camModes.indexOf(this.camMode); this.camMode = this.camModes[(i + 1) % this.camModes.length]; this.toast('시점: ' + CAM_N[this.camMode]); }
     }
     if (!this.menu.open) Net.press(me);
     Net.sendInput(me.pad);
     this.applySnap(rdt);
-    this.render(rdt); this.hud(); this.danger(rdt);
+    Rep.tick(this, rdt); this.render(rdt); this.hud(); this.danger(rdt);
   }
   applySnap(dt) {
     const s = Net.snap, F = this.F; this.dt = dt; this.time += dt;
     if (!s) return;
     const num = (v, a, b) => clamp(+v || 0, a, b);
-    if (s.ph !== this.phase) { this.phase = String(s.ph); this.phaseT = num(s.pt, 0, 99); if (this.phase !== 'over' && this.menu.open && this.menu.scr === 'result') this.menu.hide(); }
+    if (s.ph !== this.phase) { if (this.phase === 'over') Rep.reset(); this.phase = String(s.ph); this.phaseT = num(s.pt, 0, 99); if (this.phase !== 'over' && this.menu.open && this.menu.scr === 'result') this.menu.hide(); }
     else this.phaseT += dt;
     this.timer = num(s.tm, 0, 600); this.round = num(s.rd, 1, 9) | 0; this.cfg.rounds = num(s.n, 1, 9) | 0; this.ext = s.ex ? 1 : 0; this.cfg.tele = !!s.tele;
     if (!!s.kb !== !!this.cfg.kb) { this.cfg.kb = !!s.kb; this.arenaKind(this.cfg.kb); for (const f of this.F) f.mq.setMode(this.cfg.kb); } // 방장이 고른 종목(경기장·규칙)을 따른다
@@ -446,7 +448,7 @@ class Game {
       if (Array.isArray(d.ij) && d.ij.length === 11) d.ij.forEach((v, n) => { if (n < 5) f.inj.br[n] = num(v, 0, 100); else f.inj.jt[n - 5] = num(v, 0, 100); });
       { const u = Array.isArray(d.u) && d.u.length === 3 ? _g1.set(num(d.u[0], -100, 100), num(d.u[1], -100, 100), num(d.u[2], -100, 100)) : null; f.headUp(dt, u && u.lengthSq() > 100 ? u.normalize() : null); }
       if (i === 1 && _netO.ok === 1) { Net.lead(f, d, dt); Net.dodge(f, d, dt); Net.windup(f, d, dt); }
-      f.mq.update(f.J, f.hup); f.mq.setDamage(f.hp.head); f.mq.setInjury(f.inj);
+      if (!Rep.on) f.mq.update(f.J, f.hup); f.mq.setDamage(f.hp.head); f.mq.setInjury(f.inj);
     });
     const g = s.g;
     if (g && POS_NAME[g.p]) {
@@ -470,6 +472,7 @@ class Game {
       else if (t === 'ts') this.toast(String(a));
       else if (t === 'pz') this.punchIn(num(a, 0, 1));
       else if (t === 'kh') this.kbHud(String(a || '').slice(0, 80));
+      else if (t === 'rm') Rep.mark(this, F[a ? 1 : 0]);
       else if (t === 'ph') this.photo(num(a, 0, 24) | 0, num(b, 0, 5));
       else if (t === 'cb') this.badge(F[a ? 1 : 0], String(b).slice(0, 40), !!c);
       else if (t === 'ev') this.event(F[a ? 1 : 0], String(b), !!c);
@@ -478,8 +481,8 @@ class Game {
     }
     this.hitstop = 0;
     this.shake = Math.max(0, this.shake - dt * 3); this.zmp = Math.max(0, (this.zmp || 0) - dt * 4);
-    for (const x of this.fx) if (x.t < 1) x.step(dt);
-    if (this.phase === 'over' && s.res && this.phaseT > 4 && !this.menu.open && !this.resShown) {
+    if (!Rep.on) for (const x of this.fx) if (x.t < 1) x.step(dt);
+    if (this.phase === 'over' && s.res && this.phaseT > 4 && !this.menu.open && !this.resShown && !Rep.on) {
       const r = s.res; this.result = { w: r.w === 0 || r.w === 1 ? F[r.w] : null, method: String(r.m), detail: String(r.d || ''), round: num(r.r, 1, 9) | 0, time: num(r.t, 0, 600) };
       if (Array.isArray(s.stt)) s.stt.slice(0, 2).forEach((st, i) => { for (const key in F[i].stats) F[i].stats[key] = num(st && st[key], 0, 9999) | 0; });
       this.resShown = true; this.menu.show('result');
@@ -494,7 +497,7 @@ class Game {
     else if (this.phase === 'fight' && this.kbc) this.kbTick(dt);
     else if (this.phase === 'fight') { const t0 = this.timer; this.timer -= dt; if (t0 > 10 && this.timer <= 10 && this.cfg.rtime > 20 && this.cfg.mode !== 'attract') SFX.clap(); if (this.timer <= 0) { this.timer = 0; this.endRound(); } }
     else if (this.phase === 'roundEnd' && this.phaseT > 3) { if (this.round < this.cfg.rounds) this.nextRound(); else this.decide(); }
-    else if (this.phase === 'over' && this.phaseT > 4 && !this.menu.open) {
+    else if (this.phase === 'over' && this.phaseT > 4 && !this.menu.open && !Rep.on) {
       if (this.cfg.mode === 'attract') this.newMatch(this.cfg); else this.menu.show('result');
     }
     for (const f of F) if (f.ai) f.ai.update(dt);
@@ -507,7 +510,7 @@ class Game {
     for (const f of F) f.finalize(dt);
     this.checkHits();
     this.shake = Math.max(0, this.shake - dt * 3); this.zmp = Math.max(0, (this.zmp || 0) - dt * 4);
-    for (const s of this.fx) if (s.t < 1) s.step(dt);
+    if (!Rep.on) for (const s of this.fx) if (s.t < 1) s.step(dt);
   }
   // 서서 붙었을 때: 발 사이 최소 거리만 보면 앞으로 숙인 가슴·머리가 서로 파고든다.
   // 지난 프레임 상체 관절(가슴·머리·어깨)의 수평 겹침만큼 몇 프레임에 걸쳐 부드럽게 떼어 놓고, 파고드는 속도는 깎는다.
@@ -573,7 +576,8 @@ class Game {
     }
   }
   render(rdt) {
-    const W = innerWidth, H = innerHeight, r = this.renderer, F = this.F, m = this.camMode; this.oct.tick(rdt); this.oct.ropeTick(Math.min(rdt, .05), F);
+    const W = innerWidth, H = innerHeight, r = this.renderer, F = this.F, m = this.camMode; this.oct.tick(rdt); this.oct.ropeTick(Math.min(rdt, .05), F); this.rdt = rdt;
+    if (Rep.on) { $('split').style.display = 'none'; return Rep.render(this, W, H); }
     if (this._sm !== m) { this._sm = m; document.body.classList.toggle('splitsh', m === 'split'); } // 나눈 화면(어깨 시점)에서는 P1 안내판을 왼쪽 화면 오른쪽 끝으로 옮긴다(왼쪽 아래 자기 선수를 가렸다)
     if (m === 'split' || m === 'splitfp') {
       r.setScissorTest(true);
@@ -838,11 +842,12 @@ class Menu {
       case 'pause': if (this.g.netMode) return [{ t: '계속', a: () => this.hide() }, this.volItem(), { t: '조작법', a: () => { this.back = 'pause'; this.show('help'); } }, { t: '나가기', a: () => this.g.netEnd() }];
         if (this.g.cfg.streak) return [{ t: '계속', a: () => this.hide() }, this.volItem(), { t: '포기 (기록 끝)', a: () => { this.g.streakEnd(); this.g.startAttract(); } }, { t: '조작법', a: () => { this.back = 'pause'; this.show('help'); } }];
         return [{ t: '계속', a: () => this.hide() }, { t: '다시 시작', a: () => { this.hide(); this.g.newMatch(this.g.cfg); } }, this.volItem(), { t: '조작법', a: () => { this.back = 'pause'; this.show('help'); } }, { t: '메인 메뉴', a: () => this.g.startAttract() }];
-      case 'result': if (this.g.netMode === 'guest') return [{ t: '나가기', a: () => this.g.netEnd() }];
-        if (this.g.netMode === 'host') return [{ t: '재대결', a: () => { this.hide(); this.g.newMatch(this.g.cfg); this.g.F[1].remote = true; this.g.F[0].name = 'P1 (나)'; this.g.F[1].name = 'P2'; } }, { t: '나가기', a: () => this.g.netEnd() }];
+      case 'result': { const rp = Rep.can(this.g) ? [{ t: 'KO 다시보기', a: () => Rep.play(this.g, true) }] : [];
+        if (this.g.netMode === 'guest') return [...rp, { t: '나가기', a: () => this.g.netEnd() }];
+        if (this.g.netMode === 'host') return [{ t: '재대결', a: () => { this.hide(); this.g.newMatch(this.g.cfg); this.g.F[1].remote = true; this.g.F[0].name = 'P1 (나)'; this.g.F[1].name = 'P2'; } }, ...rp, { t: '나가기', a: () => this.g.netEnd() }];
         if (this.g.cfg.streak) { const r = this.g.result, n = this.g.cfg.streak, won = r && r.w === this.g.F[0];
-          return [won ? { t: `다음 단계 (${n + 1}단계)`, a: () => this.startStreak(n + 1) } : r && !r.w ? { t: `다시 도전 (${n}단계)`, a: () => this.startStreak(n) } : { t: '처음부터 다시 (1단계)', a: () => this.startStreak(1) }, { t: '메인 메뉴', a: () => this.g.startAttract() }]; }
-        return [{ t: '재대결', a: () => { this.hide(); this.g.newMatch(this.g.cfg); } }, { t: '메인 메뉴', a: () => this.g.startAttract() }];
+          return [won ? { t: `다음 단계 (${n + 1}단계)`, a: () => this.startStreak(n + 1) } : r && !r.w ? { t: `다시 도전 (${n}단계)`, a: () => this.startStreak(n) } : { t: '처음부터 다시 (1단계)', a: () => this.startStreak(1) }, ...rp, { t: '메인 메뉴', a: () => this.g.startAttract() }]; }
+        return [{ t: '재대결', a: () => { this.hide(); this.g.newMatch(this.g.cfg); } }, ...rp, { t: '메인 메뉴', a: () => this.g.startAttract() }]; }
       case 'help': return [{ t: '돌아가기', a: () => this.show(this.back || 'title') }];
       case 'join': return Touch.on ? [this.onItem('온라인 대전으로'), { t: '취소', a: () => this.show('title') }] : [{ t: '취소', a: () => this.show('title') }];
     }

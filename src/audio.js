@@ -79,6 +79,8 @@ const SFX = {
   clap() { for (let i = 0; i < 3; i++) { const t = i * .2; this.noise(.02, 2300, 3, 1.3, 'bandpass', 0, t); this.tone(1250, 1050, .05, .32, 'triangle', t); this.tone(640, 560, .06, .22, 'triangle', t); } },
   // 휘청이거나 머리가 많이 상했을 때 내 화면에서만 나는 심장 박동(쿵-쿵). 휴대폰 스피커는 60Hz를 거의 못 내므로 두 배 높은 음을 섞는다
   heart(v) { for (let i = 0; i < 2; i++) { const g = v * (i ? .7 : 1), t = i * .17; this.tone(66, 44, .13, .5 * g, 'sine', t, .012); this.tone(140, 92, .09, .22 * g, 'sine', t, .012); } },
+  // 다시보기에서 맞는 순간의 낮고 긴 '둥'. 그 기기에서만 난다
+  slam() { this.tone(105, 30, .9, .8, 'sine'); this.tone(190, 48, .35, .35, 'triangle'); this.noise(.3, 900, .8, .8, 'lowpass', 200); },
   bell() { [880, 1320, 1760].forEach((f, i) => this.tone(f, f * .99, 1.4 - i * .3, .18 / (i + 1), 'sine')); },
   crowd(v, dur = 2) { this.noise(dur, 520, .5, .26 * v, 'bandpass', 640, 0, .22); this.noise(dur * .8, 1150, .8, .12 * v, 'bandpass', 900, .06, .3); },
   // 큰 타격에 관중이 '오!' 하고 짧게 터진다(hitFx에서 부른다: 온라인 참가자도 자기 화면에서 낸다)
