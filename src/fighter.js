@@ -597,7 +597,7 @@ class Fighter {
   //   전에는 맞아서 끊긴 바로 다음 프레임에 펀치가 나가, 한쪽 무릎을 든 채 크로스를 뻗었고 손·무릎이 한 프레임에 13cm씩 꺾였다
   cutK() { return !this.strike && this.ft.some(f => f.t < .6 && f.air && f.a.y > .25); }
   canChain(n) {
-    const s = this.strike; if (s && !(s.ph === 2 && s.r > (s.d.limb === 'f' ? .6 : .35))) return false;
+    const s = this.strike; if (s && !(s.ph === 2 && s.r > (s.d.limb === 'f' ? .6 : n === s.n && n === 'lhook' ? .5 : .35))) return false; // 앞손 훅을 이어 치면 팔을 거의 뻗은 채 12cm만 거뒀다 다시 쳤다: 절반은 거둔 뒤 나간다
     // 빗나간 킥의 스핀 스루 중에는 잇지 않는다. 몸통이 크게 비틀린 채 다음 타격이 끼어들면 그 비틀림이 한꺼번에 풀려 어깨가 프레임당 0.28m씩 움직였다(팔꿈치 0.33).
     // 원래도 '빗나가면 회수가 길어 반격에 노출'되는 설계다. 입력은 버퍼에 남아 스핀이 끝나면 나간다
     if (s && s.spin) return false;
@@ -1140,7 +1140,10 @@ class Fighter {
         const mid = (A, o) => o.addVectors(A[h], A[ft]).multiplyScalar(.5).negate().add(A[kn]), W = 12;
         const ax = _rs[2].subVectors(O[ft], O[h]).normalize(), e = R.kp[i], t = mid(O, _rs[3]), tl = t.length(); if (!R.on) mid(F, e.p);
         e.p.addScaledVector(ax, -e.p.dot(ax)); t.addScaledVector(ax, -t.dot(ax)); if (e.p.lengthSq() < 1e-6) e.p.copy(t); e.p.normalize();
-        if (t.lengthSq() > 1e-4) { let an = Math.atan2(_rs[7].crossVectors(e.p, t).dot(ax), e.p.dot(t)); if (Math.abs(an) > 2.4 && e.v * an < 0) an -= Math.sign(an) * TAU; const d = Math.min(dt, 1 / 30), k = W * W * sstep(t.length() / .1); e.v = (e.v + k * an * d) / (1 + 2 * W * d); e.p.applyAxisAngle(ax, e.v * d); }
+        if (t.lengthSq() > 1e-4) { let an = Math.atan2(_rs[7].crossVectors(e.p, t).dot(ax), e.p.dot(t)); if (Math.abs(an) > 2.4 && e.v * an < 0) an -= Math.sign(an) * TAU;
+          // 짧은 쪽으로 돌면 무릎이 매트 밑을 지나갈 때는 위로 넘긴다: 그대로 두면 뒤의 돌림 제한이 무릎을 반대편에 붙잡았다가 놓으면서 한 프레임에 15cm씩 돌았다
+          if (Math.abs(an) > .5) { const cy = (O[h].y + O[ft].y) / 2, L2 = O[h].distanceTo(O[ft]) / 2, r = Math.sqrt(Math.max(.01, .2 - L2 * L2)), side = _rs[7].crossVectors(ax, e.p).y, low = q => { let m = 9; for (let z = 1; z < 4; z++) { const c = q * z / 4; m = Math.min(m, cy + r * (e.p.y * Math.cos(c) + side * Math.sin(c))); } return m; }, a2 = an - Math.sign(an) * TAU, y1 = low(an); if (y1 < .05 && low(a2) > y1 + .03) an = a2; }
+          const d = Math.min(dt, 1 / 30), k = W * W * sstep(t.length() / .1); e.v = (e.v + k * clamp(an, -1.6, 1.6) * d) / (1 + 2 * W * d); e.p.applyAxisAngle(ax, e.v * d); }
         O[kn].addVectors(O[h], O[ft]).multiplyScalar(.5).addScaledVector(e.p, Math.max(.1, tl));
       }
     }
@@ -1150,7 +1153,7 @@ class Fighter {
       // 팔은 가슴 틀 안에서 섞는다(누운 몸통이 돌아 있어, 선 방향을 기준으로 잡으면 팔꿈치가 몸 안쪽으로 뒤집혔다)
       //   손은 어깨에서 본 방향(구면)과 거리로 나눠 섞는다: 위치로 섞으면 등 뒤에 깔린 손이 어깨를 뚫고 지나가며 팔꿈치가 뒤집혔다
       const c = off(F, ha, sh, R.q0c, _rs[2]);
-      sphMix(c, _rs[7].set(sd * .08, -.2, .28), sstep(u / (jb.kn ? .32 : .42))); sphMix(c, off(S, ha, sh, q3c, _rs[7]), sstep((u - .35) / .65)); c.applyQuaternion(Qc);
+      sphMix(c, _rs[7].set(sd * .08, -.2, .28), sstep(u / .42)); sphMix(c, off(S, ha, sh, q3c, _rs[7]), sstep((u - .35) / .65)); c.applyQuaternion(Qc);
       if (m > 0) sphMix(c, _rs[7].copy(P3).addScaledVector(fw, -.3).addScaledVector(lf, sd * .42).setY(.05).sub(O[sh]), m);
       O[ha].copy(c).add(O[sh]); /* 손과 팔꿈치는 매트 위로 쓸고 지나간다(전에는 매트 밑으로 15cm까지 내려갔다) */ const fy = sstep(u / .12), flr = v => { if (v.y < .1) v.y = lerp(v.y, .05 + .05 * Math.exp((v.y - .1) / .05), fy); }; flr(O[ha]);
       // 팔꿈치: 어깨-손 축 둘레의 각도를 스프링(고유진동수 9)으로 돌려 누운 방향 → 바깥·아래·살짝 뒤 → 가드 방향으로 간다.
@@ -1160,7 +1163,7 @@ class Fighter {
       if (!R.on) mid(F, e.p);
       e.p.addScaledVector(ax, -e.p.dot(ax)); t.addScaledVector(ax, -t.dot(ax));
       if (e.p.lengthSq() < 1e-6) e.p.copy(t); e.p.normalize();
-      if (t.lengthSq() > 1e-4) { let an = Math.atan2(_rs[7].crossVectors(e.p, t).dot(ax), e.p.dot(t)); if (Math.abs(an) > 2.4 && e.v * an < 0) an -= Math.sign(an) * TAU; const d = Math.min(dt, 1 / 30); e.v = (e.v + 81 * an * d) / (1 + 18 * d); e.p.applyAxisAngle(ax, e.v * d); }
+      if (t.lengthSq() > 1e-4) { let an = Math.atan2(_rs[7].crossVectors(e.p, t).dot(ax), e.p.dot(t)); if (Math.abs(an) > 2.4 && e.v * an < 0) an -= Math.sign(an) * TAU; const d = Math.min(dt, 1 / 30); e.v = (e.v + 81 * clamp(an, -1, 1) * d) / (1 + 18 * d); e.p.applyAxisAngle(ax, e.v * d); }
       O[el].addVectors(O[sh], O[ha]).multiplyScalar(.5).addScaledVector(e.p, .25); flr(O[el]);
     }
     R.on = true; for (let i = 0; i < NJ; i++) S[i].copy(O[i]);
