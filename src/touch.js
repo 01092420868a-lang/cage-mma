@@ -46,6 +46,7 @@ const Touch = {
       const r = z.getBoundingClientRect();
       if (side === 'L') { const now = performance.now(); if (now - (s.lastT || 0) < 320) this.press('LS'); s.lastT = now; s.ox = e.clientX; s.oy = e.clientY; base.style.left = (e.clientX - r.left) + 'px'; base.style.top = (e.clientY - r.top) + 'px'; }
       else { const br = base.getBoundingClientRect(); s.ox = br.left + br.width / 2; s.oy = br.top + br.height / 2; }
+      if (side === 'L') s.r = innerHeight <= 500 && innerWidth > innerHeight ? 50 : 70; // 휴대폰 가로 화면은 스틱 그림이 작다
       z.classList.add('act'); this.move(s, e, knob); e.preventDefault();
     });
     z.addEventListener('pointermove', e => { if (e.pointerId === s.id) this.move(s, e, knob); });
@@ -163,7 +164,7 @@ const Touch = {
       const mash = !!L && !!L.mash;
       if (mash !== E.classList.contains('mash')) this.dragX = 0;
       if (mash && !E.classList.contains('mash')) { this.tapQ.length = 0; for (const s of Object.values(this.st)) { s.id = null; s.x = s.y = 0; } }
-      E.classList.toggle('mash', mash); E.classList.toggle('kb', !!L && /^stand.*kb$/.test(L.id));
+      E.classList.toggle('mash', mash); E.classList.toggle('stn', !!L && /^stand/.test(L.id)); E.classList.toggle('kb', !!L && /^stand.*kb$/.test(L.id));
       E.classList.toggle('rs-head', !!L && L.rs === 'head'); E.classList.toggle('rs-sub', !!L && L.rs === 'sub');
       E.classList.add('pop'); clearTimeout(this._pop); this._pop = setTimeout(() => E.classList.remove('pop'), 200);
     }

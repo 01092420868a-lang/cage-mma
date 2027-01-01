@@ -215,6 +215,65 @@ body.touch .ev{top:calc(166px + env(safe-area-inset-top))}
 @media(max-height:420px){.pbar{top:6px}.pbar .nm{font-size:15px}#touch .ttop{top:88px}}
 @media(max-width:700px){.ev.cb{font-size:16px}.ev.cb.l2{font-size:19px}}
 @media(max-height:500px) and (orientation:landscape){body.touch #ev1,body.touch #cb1{top:calc(101px + env(safe-area-inset-top))}.ev.cb.l2{font-size:24px}}
+/* 휴대폰 가로 화면(세로 500px 이하. Claude 앱 안에서는 280~300px밖에 안 된다)은 패드와 배치를 따로 쓴다.
+   체력바는 위쪽 얇은 한 줄, 시점·일시정지는 시계 양옆, 버튼은 이름만 남겨 작게, 설명은 누르고 있을 때만 뜬다 */
+@media(max-height:500px) and (orientation:landscape){
+.pbar{top:calc(4px + env(safe-area-inset-top));width:31vw;left:calc(8px + env(safe-area-inset-left));padding:2px 8px 5px}.pbar.r{left:auto;right:calc(8px + env(safe-area-inset-right))}
+.pbar .nm{font-size:14px;line-height:1.25;white-space:nowrap}.dm{margin:1px 0 3px;gap:3px}.dm span,.dm span:first-child{height:9px}.dm:has(label){display:none}.st{height:5px}.gd{height:3px;margin-top:2px}
+#clock{top:env(safe-area-inset-top);padding:3px 10px 4px}#tm{font-size:20px}#rnd{display:block;font-size:11px;line-height:1.2;white-space:nowrap}
+#flash{top:26%;font-size:clamp(38px,15vh,64px)}
+#kbcnt{top:calc(48px + env(safe-area-inset-top));font-size:13px;line-height:1.35}#kbcnt b{font-size:18px}
+#tele{top:74px;font-size:14px;padding:2px 10px}#tele b{font-size:18px}
+#toast{bottom:10px;font-size:14px;padding:4px 12px}
+#trn{top:calc(46px + env(safe-area-inset-top));padding:4px 8px}#trn button{padding:5px 10px;font-size:13px}#trn i{font-size:13px}#trn p{margin-top:2px;font-size:13px}
+body.touch #subui{top:46px;width:min(50vw,118vh,420px)}
+body.touch .ev,body.touch #ev1,body.touch #cb1{top:calc(46px + env(safe-area-inset-top));font-size:18px}body.touch .ev.sm{font-size:15px}body.touch .ev.cb{margin-top:24px;font-size:16px}body.touch .ev.cb.l2{font-size:19px}
+#touch,#touch.kb{--u:clamp(35px,12.4vh,46px)}
+#touch .ttop{top:calc(5px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);gap:88px}
+#touch .ttop button{width:54px;height:36px;padding:0;border-radius:10px;justify-content:center;font-size:12px;white-space:nowrap}
+#touch .tinfo{top:calc(46px + env(safe-area-inset-top))}#touch .tinfo b{font-size:13px}#touch .tinfo i{margin-top:2px;font-size:14px;padding:2px 10px}#touch.stn .tinfo b{display:none}
+#touch .tz.L{width:42vw;height:calc(100vh - 48px)}
+#touch .base{width:108px;height:108px;margin:-54px 0 0 -54px}#touch .knob{width:48px;height:48px;margin:-24px 0 0 -24px}
+#touch .tz.L .base{left:calc(82px + env(safe-area-inset-left));top:calc(100% - 74px)}
+#touch .tpanel{right:calc(10px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));gap:7px}
+#touch .tcol,#touch .tside,#touch .tgrid,#touch .trow{gap:7px}
+#touch .tb,#touch .tb.big,#touch .tb.g.big,#touch.kb .tside .tb{min-width:calc(var(--u)*1.75);height:calc(var(--u)*1.28);padding:0 5px;border-radius:12px;font-size:clamp(13px,calc(var(--u)*.36),16px);white-space:nowrap}
+#touch .tb small{font-size:10px;margin-top:1px}
+#touch .tb.g small{display:none}
+#touch .tb.g.dn:not(.d) small{display:block;position:absolute;right:0;bottom:calc(100% + 6px);width:max-content;max-width:none;margin:0;padding:3px 8px;border-radius:6px;background:rgba(14,15,19,.92);color:#fff;opacity:1;font-size:12px;white-space:nowrap;z-index:3}
+#touch .tb.a{min-width:calc(var(--u)*2.1);height:calc(var(--u)*2.1);border-radius:50%;white-space:normal;font-size:14px}
+#touch .tmenu{max-width:54vw}#touch .tmenu .tb.big{min-width:calc(var(--u)*2.2);height:calc(var(--u)*1.28)}#touch .tmhd{font-size:12px}
+#menu{padding:6px calc(14px + env(safe-area-inset-right)) 6px calc(14px + env(safe-area-inset-left))}
+.panel{max-height:calc(100vh - 12px)}
+.panel h1{font-size:28px;display:inline-block;margin-right:12px}.panel h2{font-size:22px;margin:0 0 2px}.panel .sub{font-size:12px;margin:0 0 4px}
+.panel li{min-height:clamp(34px,12.4vh,46px);margin:0 0 4px;padding:2px 10px;font-size:15px;gap:8px}
+.panel.title{width:100%}.panel.title .sub{display:inline-block}.panel.title ul{columns:3;column-gap:8px}.panel.title li{break-inside:avoid;background:rgba(255,255,255,.07)}.panel.title li.sel{background:rgba(229,72,59,.3)}
+.panel.title li em{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.panel.title li:not(.off) em.nt{display:none}.panel.title .pads{margin:0;font-size:11px}
+#menu{background:linear-gradient(90deg,rgba(10,11,14,.9),rgba(10,11,14,.62))}
+.panel.onjoin{width:min(620px,100%);display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto 1fr;column-gap:28px}.panel.onjoin .kp{grid-column:2;grid-row:1/4;grid-template-columns:repeat(3,72px);gap:6px;margin:0}.kp button{height:clamp(44px,17vh,58px);font-size:20px}.codein{font-size:40px;margin:2px 0 8px}
+.panel.result ul{display:grid;grid-template-columns:1fr 1fr;gap:6px}.panel.result li{margin:0}
+.panel.help{width:100%}.panel.help ul{position:sticky;bottom:0;background:#121318}.panel.help li{margin:0}.help p{line-height:1.45}.panel h3{margin:6px 0 0;font-size:14px}
+.panel .copy{font-size:15px;padding:6px 16px;min-height:40px}.slot{padding:6px 12px}.slot b{font-size:20px}.slots{margin-bottom:8px}.stats{font-size:13px;margin-bottom:6px}.stats td{padding:1px 4px}.stats th{font-size:12px}
+}
+/* 휴대폰 세로 화면(폭 500px 이하): 체력바와 시계가 겹치지 않게 줄이고, 버튼은 두 종목 모두 같은 크기로 맞춘다 */
+@media(max-width:500px) and (orientation:portrait){
+.pbar{width:37.5vw;left:6px;padding:4px 7px 6px}.pbar.r{left:auto;right:6px}.pbar .nm{font-size:16px}
+#clock{padding:3px 7px 5px}#tm{font-size:24px}#rnd{white-space:nowrap}
+body.touch .ev{top:calc(246px + env(safe-area-inset-top));font-size:22px}body.touch .ev.cb{margin-top:30px}
+#kbcnt{top:calc(172px + env(safe-area-inset-top));font-size:14px}
+#touch,#touch.kb{--u:clamp(42px,12.3vmin,60px)}
+#touch .tb,#touch .tb.big,#touch .tb.g.big,#touch .tside .tb,#touch.kb .tside .tb{min-width:calc(var(--u)*2.15);height:calc(var(--u)*1.3);padding:0 6px;font-size:clamp(14px,calc(var(--u)*.3),17px)}
+#touch .tb.g small{font-size:10px;max-width:calc(var(--u)*1.95);margin-top:2px;line-height:1.15}
+#touch .tb.a{min-width:calc(var(--u)*2);height:calc(var(--u)*2)}
+#touch .tpanel{right:8px;gap:8px;max-width:calc(100vw - 16px)}#touch .tcol,#touch .tside,#touch .tgrid,#touch .trow{gap:8px}
+#touch .tz.L,#touch.kb .tz.L{bottom:calc(var(--u)*3.9 + 40px)}
+#touch .tmenu{max-width:calc(100vw - 16px)}#touch .tmenu .tb,#touch .tmenu .tb.big{min-width:calc(var(--u)*1.5)}
+body.touch #subui{top:calc(146px + env(safe-area-inset-top));width:min(84vw,420px)}body.touch.strug .ev{top:calc(340px + env(safe-area-inset-top))}
+#menu{background:rgba(10,11,14,.78)}
+}
+@media(max-width:380px) and (orientation:portrait){.pbar .nm::before,.pbar .nm::after{display:none}#touch .tb.g small{display:none}#touch .tb.g.dn:not(.d) small{display:block;position:absolute;right:0;bottom:calc(100% + 6px);width:max-content;max-width:none;padding:3px 8px;border-radius:6px;background:rgba(14,15,19,.92);color:#fff;opacity:1;font-size:12px;white-space:nowrap;z-index:3}}
+@media(max-height:320px) and (orientation:landscape){.panel.title .pads{display:none}
+}
 @keyframes rm{0%,90%{opacity:1}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){#flash.show,.ev.show,#toast.show{animation-name:rm!important}}
 </style>
