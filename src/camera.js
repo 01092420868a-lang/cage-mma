@@ -31,7 +31,9 @@ class CamRig {
       g.F.forEach((F, i) => { const c = F.J[J.CHE]; if (this.init && lp[i].distanceToSquared(c) > .64) jump = true; lp[i].copy(c); });
       if (jump) this.init = false; }
     const gr = g.gr;
-    const win = f && !gr && g.phase === 'over' && g.phaseT > 1 && g.result && g.result.w === f && f.state === 'idle'; if (!win) this.wn = null; else if (mode === 'fp' && !this.wn) this.init = false; // 1인칭은 머리에서 빠져나오며 화면이 휙 돌지 않게 장면을 바로 바꾼다
+    // 온라인 참가자의 g.result는 결과 표가 뜰 때(4초) 채워지므로 방장이 보낸 결과를 바로 본다
+    const rs = Net.snap && Net.snap.res, wr = g.netMode === 'guest' ? rs && g.F[rs.w] : g.result && g.result.w;
+    const win = f && !gr && g.phase === 'over' && g.phaseT > 1 && wr === f && f.state === 'idle'; if (!win) this.wn = null; else if (mode === 'fp' && !this.wn) this.init = false; // 1인칭은 머리에서 빠져나오며 화면이 휙 돌지 않게 장면을 바로 바꾼다
     if (mode === 'fp' && f && (win || f.state === 'ko' || f.state === 'down' || f.state === 'tapped')) mode = 'shoulder';
     if (mode === 'broadcast' || !f) {
       const a = g.F[0].J[J.CHE], b = g.F[1].J[J.CHE];
@@ -84,9 +86,9 @@ class CamRig {
         tl.set(lerp(fc.x, oc.x, lq), .9, lerp(fc.z, oc.z, lq)); k = gr || f.state !== 'stand' || o.state !== 'stand' ? 5 : 7;
         // 이긴 내 선수가 세리머니를 할 때: 3.6초에 걸쳐 선수 둘레를 돌아 비스듬한 앞쪽으로 간다(가까운 쪽으로 돈다). 전에는 결과 화면 내내 등만 보였다
         if (win) {
-          const W = this.wn || (this.wn = { a: Math.atan2(tp.x - fc.x, tp.z - fc.z), d: 0 });
+          const W = this.wn || (this.wn = { a: Math.atan2(tp.x - fc.x, tp.z - fc.z), d: 0, t: 0 }); W.t += dt; // KO 다시 보기가 도는 동안에는 여기로 오지 않아 시계도 멈춘다
           if (!W.d) { const u = wrapA(f.yaw + .5 - W.a), v = wrapA(f.yaw - .5 - W.a); W.d = Math.abs(u) < Math.abs(v) ? u : v; }
-          const e = sstep(clamp((g.phaseT - 1) / 3.6, 0, 1)), A = W.a + W.d * e, R = lerp(2.42, 2.9, e);
+          const e = sstep(clamp(W.t / 3.6, 0, 1)), A = W.a + W.d * e, R = lerp(2.42, 2.9, e);
           tp.set(fc.x + Math.sin(A) * R, lerp(2.2, 1.55, e), fc.z + Math.cos(A) * R);
           tl.x = lerp(tl.x, fc.x, e); tl.z = lerp(tl.z, fc.z, e); tl.y = lerp(.9, 1.1, e);
         }

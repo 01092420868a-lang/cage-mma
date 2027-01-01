@@ -273,7 +273,7 @@ class Game {
       this.backOff(w, l.J[J.PEL].x, l.J[J.PEL].z, 1.3 * clamp((1.05 - dm) / .35, 0, 1) * clamp((t - .3) / .25, 0, 1));
     }
     if (l.state === 'idle' && t > 1) l.lsK = Math.min(1, (l.lsK || 0) + this.dt / 1.4); // 판정에서 진 선수는 고개를 떨군다
-    if (t <= 1.5) return;
+    if (t <= 1.5 || Rep.on) return; // KO 다시 보기가 도는 동안에는 세리머니를 멈춰 둔다. 전에는 두 팔을 드는 장면이 다시 보기에 가려 지나갔다
     // 이긴 선수: 두 팔을 들었다가(3.4초) 내리고, 좌우로 천천히 돌아서며 한 팔씩 들어 관중에게 답한다. 전에는 두 팔을 든 채 결과 화면 내내 굳어 있었다
     w.wnK = Math.min(1, (w.wnK || 0) + this.dt / 1.1); const q = w.wnS = (w.wnS || 0) + this.dt, A = w.wnA || (w.wnA = [0, 0]), c = q - 5.6, n = Math.floor(c / 7), up = c > 0 && c - n * 7 < 3.2 ? n & 1 : -1;
     for (let i = 0; i < 2; i++) A[i] = clamp(A[i] + (q < 3.4 || up === i ? 1 : -1) * this.dt / 1.1, 0, 1);
@@ -668,7 +668,7 @@ class Game {
       rig.cam.aspect = asp;
       // 타이틀 메뉴 뒤 데모 경기와 결과 화면: 가로 화면에서는 왼쪽 메뉴 판(45%)이 선수를 가렸다. 화면을 오른쪽으로 18% 밀어 선수를 판 옆에 둔다(0.4초에 걸쳐)
       //   어깨 시점은 내 선수가 가운데보다 왼쪽에 서서 30%를 민다. 세로 화면의 결과 표는 아래에 있어서 그림을 위로 올린다
-      { const res = this.menu.open && this.menu.scr === 'result', want = (res || this.menu.open && this.cfg.mode === 'attract') && asp > 1.2 ? (res ? (m === 'shoulder' && !rig.wn ? .3 : .24) : .18) : 0;
+      { const res = this.menu.open && this.menu.scr === 'result', want = (res || this.menu.open && this.cfg.mode === 'attract') && asp > 1.2 ? (res ? (m === 'shoulder' ? .3 - .06 * clamp(rig.wn ? rig.wn.t / 3.6 : 0, 0, 1) : .24) : .18) : 0;
         this.vu = (this.vu || 0) + ((res && asp < 1 ? (H < 700 ? .2 : .18) : 0) - (this.vu || 0)) * kexp(8, rdt);
         this.vo = (this.vo || 0) + (want - (this.vo || 0)) * kexp(8, rdt);
         const vy = .05 * rig.pw * clamp((1 - asp) / .3, 0, 1) + this.vu; /* 세로 화면에서는 발이 버튼에 닿지 않게 그림을 조금 올린다 */ if (this.vo > .002 || vy > .002) rig.cam.setViewOffset(W, H, -W * this.vo, H * vy, W, H); else { this.vo = 0; if (rig.cam.view && rig.cam.view.enabled) rig.cam.clearViewOffset(); } }
