@@ -1836,6 +1836,8 @@ class Fighter {
         { const u = clamp((.55 - this.sprT) / .2, 0, 1); P.f[i].y += .14 * Math.sin(PI * u); }
       } else if (S === 'reach') {
         _f2.copy(o.J[J.HEAD]); _f2.y -= .12; _f2.addScaledVector(leftV(o.yaw, _f3), -s * .07);
+        // 팔이 닿는 데(0.62m)보다 먼 목표를 그대로 쓰면 팔꿈치가 다 펴져 잠겼다가 돌아오는 첫 프레임에 9cm 꺾였다: 어깨에서 0.56m까지만 부드럽게 뻗는다(팔꿈치 약 130°)
+        { const w = _f3.subVectors(_f2, this.J[SH_IDX[i]]), L = w.length(); if (L > .48) _f2.addScaledVector(w, (.48 + .08 * (1 - Math.exp((.48 - L) / .08))) / L - 1); }
         P.h[i].lerp(_f2, sstep(this.rcT / .2));
       }
       // 태클로 숙이면 어깨가 손 목표 쪽으로 내려와 어깨-손이 7cm까지 붙었다. 그러면 팔꿈치 방향을 정할 축이 사라져 팔꿈치가 한 프레임에 반대편으로 튄다.
