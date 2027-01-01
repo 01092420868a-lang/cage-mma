@@ -150,10 +150,11 @@ function softContact(h, sh, oj, kw, tl = .5) {
 // 붙어 있어도 손을 어깨 앞 0.22m보다 안으로 접지 않는다(접으면 손이 50cm 밀려 팔꿈치가 뒤집혔다)
 // 팁킥·앞차기: 엉덩이에서 발 목표(f)로 가는 길이 상대 몸통과 만나면 몸 앞에서 4cm에 걸쳐 눌리며 멈춘다. softContact는 목표점만 봐서,
 //   목표가 상대 등 뒤에 있으면 닿지 않은 것으로 보고 발이 몸을 통과했다(맞은 팁킥의 절반이 몸통 가운데를 넘었다). 스치는 만큼은 덜 막는다
+//   실제 발은 목표보다 5cm쯤 더 나가서, 몸 반지름(0.25)에 맞추면 발목이 몸통 축 8~15cm 앞까지 들어가 발이 배에 묻혔다: 4cm 더 앞(0.29)에서 멈추고, 붙어 있을 때는 엉덩이 앞 0.2m까지 접는다
 function pushStop(f, H, oj, kw) {
   const u = _fb4.subVectors(f, H), L = u.length(); if (L < .1 || kw <= 0) return; u.multiplyScalar(1 / L);
-  const R = .25, B = .04, d = segDist(H, _fb7.copy(H).addScaledVector(u, 1.6), _fb5.lerpVectors(oj[J.PEL], oj[J.CHE], .1), _fb6.lerpVectors(oj[J.PEL], oj[J.CHE], 1.05)), q = R * R - d * d; if (q <= 0) return;
-  const e = Math.max(.3, _sd.c1.distanceTo(H) - Math.sqrt(q)); if (L > e) f.addScaledVector(u, (e + B * Math.tanh((L - e) / B) - L) * sstep(Math.min(1, q / (R * R * .5))) * kw);
+  const R = .29, B = .04, d = segDist(H, _fb7.copy(H).addScaledVector(u, 1.6), _fb5.lerpVectors(oj[J.PEL], oj[J.CHE], .1), _fb6.lerpVectors(oj[J.PEL], oj[J.CHE], 1.05)), q = R * R - d * d; if (q <= 0) return;
+  const e = Math.max(.2, _sd.c1.distanceTo(H) - Math.sqrt(q)); if (L > e) f.addScaledVector(u, (e + B * Math.tanh((L - e) / B) - L) * sstep(Math.min(1, q / (R * R * .5))) * kw);
 }
 const GFO = .05, GZA = .07, GZB = .06, GMN = .22, GWQ = .15, _gcA = new V3(); // 손목에서 글러브 가운데까지, 멈추기 시작하는 거리, 멈추는 데 쓰는 거리, 어깨에서 손까지 최소(m), 비껴 닿을 때 막는 정도
 // 훅·어퍼는 치는 글러브의 가운데(el→ha 방향으로 손목에서 7cm)로 잰다: 손목으로 재면 글러브가 상대 글러브 속으로 5~7cm 들어갔다
@@ -2384,7 +2385,7 @@ class Fighter {
         // 미들킥은 발끝보다 정강이로 막는다(헤드킥은 둘 다 약하게: 발끝을 세게 밀면 무릎이, 정강이를 세게 밀면 발끝이 튀었다): 발끝을 엉덩이 쪽으로 밀어내면 편 다리가 두 프레임 만에 접혀 무릎이 튀어 나갔다(평균 60 → 49mm). 발은 몸을 감고 돈다
         // 백 스핀 킥은 회수 중에도 발을 막는다(맞은 상대가 접혔다 펴지며 상체가 발 쪽으로 0.23m 돌아와 발이 배 속 0.15m에 묻혔다)
         if (dn) { /* 막을 몸이 없다 */ } else if (st.ph < 2) softContact(P.f[i], this.J[HIP_IDX[i]], o.J, Math.min(1, st.kx) * (d.path === 'kick' ? st.tgt === 'body' ? .3 : .5 : 1), 1); else if (d.path === 'back') softContact(P.f[i], this.J[HIP_IDX[i]], o.J, st.kc, 1);
-        if (!dn && d.path === 'front') pushStop(P.f[i], this.J[HIP_IDX[i]], o.J, st.ph < 2 ? Math.min(1, st.kx) : 1);
+        if (!dn && d.path === 'front') pushStop(P.f[i], this.J[HIP_IDX[i]], o.J, 1);
         if (!dn) shinContact(P.f[i], this.J[KN_IDX[i]], this.J[FT_IDX[i]], o.J, (st.ph < 2 ? 1 : st.kc) * (d.path === 'kick' ? st.tgt === 'body' ? 1.7 : .8 : 1));
         // 펀치처럼, 맞은 상대 머리·몸통이 빠져도 눌려 있던 발이 한 프레임에 튀어 나가지 않게 밀어낸 양을 프레임마다 25%씩만 줄인다
         const D = P.f[i].sub(f0), cD = st.cD || (st.cD = new V3());
