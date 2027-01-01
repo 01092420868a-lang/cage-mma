@@ -1019,6 +1019,8 @@ class Fighter {
     // 휘청이는 채 가드만 올리고 맞고만 있는 것도 심판은 '방어 의사 없음'으로 본다
     if (blocked) { if (zone === 'head' && this.rockT > 0 && this.hurtHit(att, dir, .3, d)) return 'ko'; return 'block'; }
     this.dropStrike();
+    // 몸통·다리에는 이런 틈이 없어서, 팁킥이나 미들킥을 배에 맞고 다음 프레임에 크로스를 치기 시작했다(다섯에 하나쯤). 몸통 킥 0.2초, 몸통 펀치 0.08초, 다리 킥 0.1초 동안 새 공격을 막는다(값은 추정)
+    if (zone !== 'head') this.hsT = Math.max(this.hsT || 0, zone === 'body' ? (d.limb === 'f' ? .2 : .08) : d.limb === 'f' ? .1 : 0);
     if (zone === 'head') this.hsT = .08; // 머리를 깨끗이 맞으면 5프레임 동안 새 공격을 시작하지 못한다(고개가 젖혀지는 바로 그 순간 훅이 나가 손이 0.2 튀었다). 누른 버튼은 남아 있다 나간다
     if (d.lock) { this.lockT = Math.max(this.lockT, d.lock); if (this.state === 'stand') { const fw = fwdV(this.yaw, _f1), v = this.vel.dot(fw); if (v > 0) this.vel.addScaledVector(fw, -v); } } // 전진을 끊고 잠깐 굳는다
     if (this.state === 'shoot') { this.state = 'stuffed'; this.stuffT = .6; this.sprw = false; this.sh.done = true; }
