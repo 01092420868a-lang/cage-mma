@@ -11,6 +11,7 @@ function bezArc(A, B, C, D, f) {
 // 페인트(feint): 치는 척 앞어깨와 앞손을 짧게 내밀었다 거둔다. t 걸리는 시간(초), z·y 앞손이 나가는·내려가는 거리(m), tw 앞어깨를 미는 각(rad), dip 무릎을 낮추는 깊이(m), ln 앞으로 숙이는 각, fw 몸이 나가는 거리(m)
 //   0: 잽 시늉, 1: 몸통을 노리는 척 낮추기
 const FNT = [{ t: .3, z: .15, y: -.02, tw: .2, dip: .015, ln: .05, fw: .05 }, { t: .36, z: .06, y: -.03, tw: .12, dip: .075, ln: .14, fw: .05 }];
+const CSK = .12; // 몸 전체 펀치: 어깨-손 거리 한계가 늘어나기 시작하는 모서리를 둥글리는 폭(m)
 const STK = [.9, .8]; // 뒤처진 발을 일찍 떼는 다리 길이(m), 앞 발과 겹치는 비율
 const FMIN = .28; // 걸음을 디딜 때 두 발 사이 최소 거리(m)
 // 뒷발 헤드킥을 막는 팔(v0.12.493): at 준비 시간의 이만큼 지나면 올리고, off 회수의 이만큼 지나면 내린다. x·y·z 가슴 기준 손 자리(m), ex·ey·ez 팔꿈치 방향
@@ -789,7 +790,7 @@ class Fighter {
     if (st.hit && st.te == null && st.ph < 2 && st.d.path === 'kick' && st.tH != null && st.tH + KHD < st.st + st.ac) { st.te = st.tH + KHD; }
     const Te = strTe(st);
     if (T < st.st && T < Te) { st.ph = 0; st.e = st.d.limb === 'h' ? punchE(st, T, 0) : .88 * easeIn(T / st.st); }
-    else if (T < Te) { st.ph = 1; st.e = st.d.limb === 'h' ? punchE(st, T, st.d.off ?? (st.d.chain ? .15 : 0)) : .88 + .12 * ((T - st.st) / st.ac); }
+    else if (T < Te) { st.ph = 1; st.e = st.d.limb === 'h' ? punchE(st, T, st.d.off || 0) : .88 + .12 * ((T - st.st) / st.ac); }
     else {
       if (st.ph < 2) { st.eE = st.te != null ? st.e : 1; st.krE = st.te != null ? st.kr : 1; st.ph = 2; if (!st.hit) { st.whiff = true; st.rc += .07; this.stam -= 1;
         // 빗나간 라운드킥은 받쳐 줄 몸이 없어 골반이 조금 더 돌아갔다 온다. 회수가 더 길어 반격에 노출된다
@@ -818,7 +819,7 @@ class Fighter {
     if (st.ph === 0) {
       const u = T / st.st;
       st.kf = sstep(u / .5); st.kp = sstep((u - .05) / .6); st.ks = sstep((u - .2) / .65);
-      st.e = punchE(st, T, st.d.off ?? .15);
+      st.e = punchE(st, T, st.d.off || 0);
     } else if (st.ph === 1) { st.kf = st.kp = st.ks = 1; }
     else { const r = st.r; st.ks = 1 - sstep((r - .05) / .8); st.kp = 1 - sstep((r - .12) / .85); st.kf = 1 - sstep((r - .2) / .8); }
   }
@@ -2138,10 +2139,11 @@ class Fighter {
       // 몸 전체 펀치: 목표가 팔 길이보다 멀어도 팔이 처음부터 다 펴지지 않게, 어깨-손 거리를 진행도(e)만큼만 허용한다.
       // 그래야 골반·어깨가 먼저 돌고 팔은 마지막에 뻗는다
       // 시작할 때 팔이 이미 뻗어 있었으면(잡으러 뻗은 팔 등) 그 길이에서 서서히 줄인다: 0.24m로 바로 묶으면 손이 한 프레임에 0.37m 끌려왔다
-      // 그 길이를 끝까지(0.24m 쪽으로) 줄이면 커지는 허용 길이와 0.33m에서 만나 손이 0.12m 뒤로 끌려왔다가 다시 나갔다: 처음 길이의 20%까지만 줄인다
+      // 그 길이를 끝까지(0.24m 쪽으로) 줄이면 커지는 허용 길이와 0.33m에서 만나 손이 0.12m 뒤로 끌려왔다가 다시 나갔다: 처음 길이를 지킨다
       if (d.chain) { const sh = this.J[SH_IDX[i]], v = _fc2.subVectors(P.h[i], sh), L = v.length();
         if (st.L0 == null) st.L0 = this.J[HA_IDX[i]].distanceTo(sh);
-        const Lm = Math.max(.24 + .38 * st.e, st.L0 * (1 - .2 * sstep(Math.min(1, st.e / .5)))); if (L > Lm) P.h[i].copy(sh).addScaledVector(v, Lm / L); }
+        // 처음 길이를 20% 줄였다가 갑자기 늘리면, 크로스를 내기 직전 손이 어깨 쪽(아래)으로 끌려갔다가 한 프레임에 초속 2 → 6m로 튀어 나갔다: 줄이지 않고, 늘어나기 시작하는 모서리를 CSK만큼 둥글린다
+        const La = .24 + .38 * st.e, Lm = Math.max(La, st.L0) + (st.ph < 2 ? CSK * Math.log(1 + Math.exp(-Math.abs(La - st.L0) / CSK)) * (1 - st.e) * Math.min(1, st.e / .1) : 0); if (L > Lm) P.h[i].copy(sh).addScaledVector(v, Lm / L); }
       // 동작이 끊긴 직후에 치면 어깨는 프레임당 8cm씩 앞으로 도는데 손은 턱 옆에 남아, 손이 어깨 위·뒤로 넘어가며 팔꿈치가 한 프레임에 45cm 뒤집혔다(슈퍼맨 펀치):
       //   치기 시작하는 손을 어깨보다 0.12m 앞에 둔다(그보다 앞에 있으면 거의 그대로다)
       if (st.ph === 0) { const sh = this.J[SH_IDX[i]], fx = Math.sin(yaw), fz = Math.cos(yaw), q = (.12 - (P.h[i].x - sh.x) * fx - (P.h[i].z - sh.z) * fz) / .025, w = q > 20 ? .025 * q : .025 * Math.log(1 + Math.exp(q)); P.h[i].x += fx * w; P.h[i].z += fz * w; }

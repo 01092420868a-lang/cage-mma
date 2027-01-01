@@ -586,3 +586,8 @@
 
 - 자료(검색 요약만 봤고 원문은 못 읽었다): 팔은 두고 어깨만 잽을 치듯 내미는 어깨 페인트, 앞손을 살짝 뻗기, 짧은 스텝, 엉덩이와 어깨를 낮추기를 쓴다. 상대가 일찍 반응하게 만든 뒤 열린 곳을 친다. 같은 페인트를 두 번 넘게 이어 쓰지 않는다. 얼마나 자주 하는지 수치는 못 찾았다. (검색에 나온 글: [Evolve MMA](https://evolve-mma.com/blog/10-essential-boxing-feints-and-how-to-use-them/), [ExpertBoxing](https://expertboxing.com/5-feints-for-boxing-tricks), [Warrior Punch](https://warriorpunch.com/how-to-feint-in-boxing/), [The Arena Gym](https://thearenagym.com/using-feints-and-level-changes-to-land-punches-in-kickboxing/). 어느 문장이 어느 글인지는 확인하지 못했다.)
 - 앞손 15cm·어깨 11°·0.3초, 낮추기 7.5cm·0.36초, 한 선수가 분당 12~13번은 모두 **추정**이다.
+
+## 크로스 출발 (v0.12.497)
+
+- 자료(검색 요약만 봤고 원문은 못 읽었다): 뒷손 스트레이트의 주먹 최고 속도는 연구에 따라 초속 6.97m, 9.81m로 나온다. 힘은 다리 → 골반 → 몸통 → 주먹 순서로 전해지고 골반이 몸통보다 먼저 돈다. (검색에 나온 글: [core.ac.uk 아마추어 복서 펀치 분석](https://core.ac.uk/download/189160975.pdf), [Sport TK](https://revistas.um.es/sportk/article/download/517831/356541/2253341), [Frontiers 2025](https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2025.1607933/epub). 어느 수치가 어느 글인지는 확인하지 못했다.)
+- 게임의 크로스는 최고 초속 8.6m로 이 범위 안이라 속도는 그대로 두고 출발만 고쳤다. 둥글리는 폭 0.12m는 시험으로 고른 값이다(**추정**).
