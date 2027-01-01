@@ -15,12 +15,12 @@ class CamRig {
   }
   // 두 가슴 사이 방향. 가슴이 겹치거나 엇갈리면 방향이 순간 뒤집혀 화면이 휙 돌아가므로,
   // 가까울수록 천천히 따라가는 평활 방향을 쓴다
-  sdir(x, z, dt) {
+  sdir(x, z, dt, r = 8) {
     const l = Math.hypot(x, z), d = this.sd || (this.sd = { x: 0, z: 1, ok: false });
     if (l > 1e-4) {
       x /= l; z /= l;
       if (!d.ok || (l > .5 && d.x * x + d.z * z < -.3)) { d.x = x; d.z = z; d.ok = true; } // 처음이거나 시점 전환으로 기준이 뒤바뀐 경우
-      else { const k = kexp(8 * clamp((l - .1) / .4, 0, 1), dt); d.x += (x - d.x) * k; d.z += (z - d.z) * k; const m = Math.hypot(d.x, d.z) || 1; d.x /= m; d.z /= m; }
+      else { const k = kexp(r * clamp((l - .1) / .4, 0, 1), dt); d.x += (x - d.x) * k; d.z += (z - d.z) * k; const m = Math.hypot(d.x, d.z) || 1; d.x /= m; d.z /= m; }
     }
     return [d.x, d.z];
   }
@@ -57,7 +57,7 @@ class CamRig {
       k = 22;
     } else { // shoulder
       const fc = f.J[J.CHE], oc = o.J[J.CHE];
-      const [dx, dz] = this.sdir(oc.x - fc.x, oc.z - fc.z, dt);
+      const [dx, dz] = this.sdir(oc.x - fc.x, oc.z - fc.z, dt, gr ? 8 : 14);
       const rx = -dz, rz = dx; // 오른쪽
       if (gr && gr.pos !== 'CLINCH') {
         // 그라운드: 깔린 선수 몸이 놓인 축(A.yaw)의 옆에서 비스듬히 내려다본다(중계 화면처럼). 전에는 내 선수 등 뒤 2m 높이라
@@ -73,7 +73,10 @@ class CamRig {
         // 내 선수 오른쪽 1.5m·뒤 1.9m·높이 2.2m(머리 위)에서 본다. 옆 1.3m·뒤 2.7m에서는 킥복싱 거리(1m 안팎)에서 상대가 내 등 뒤에 겹쳐,
         // 상대 가슴이 14~17%, 공격해 오는 오른손이 45%의 시간 동안 안 보였고 폰에서는 선수가 작았다(화면 높이의 33%). 지금은 가슴 5%, 키 37%
         tp.set(fc.x - dx * 1.9 + rx * 1.5, 2.2, fc.z - dz * 1.9 + rz * 1.5);
-        tl.set(lerp(fc.x, oc.x, .75), .9, lerp(fc.z, oc.z, .75)); k = 5;
+        // 서 있을 때는 더 바짝 따라간다(5 → 7): 상대 오른쪽으로 돌면 카메라가 뒤처져 내 선수가 상대를 0.3초 넘게 통째로 가렸다
+        // 보는 점은 두 선수 사이 75%, 내 선수에서 1.4m까지만: 3m 넘게 떨어지면 내 선수가 왼쪽 아래로 밀려 조이스틱과 겹치고 발이 화면 밖으로 나갔다
+        const lq = Math.min(.75, 1.4 / (Math.hypot(oc.x - fc.x, oc.z - fc.z) || 1));
+        tl.set(lerp(fc.x, oc.x, lq), .9, lerp(fc.z, oc.z, lq)); k = gr || f.state !== 'stand' || o.state !== 'stand' ? 5 : 7;
       }
     }
     const bpx = tp.x, bpz = tp.z;
