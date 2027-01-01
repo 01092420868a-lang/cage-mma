@@ -102,6 +102,7 @@ function shinContact(f, k, f0, oj, kw) {
 // 다리 킥(로킥)용: 정강이가 상대 허벅지(엉덩이-무릎, 반지름 0.075)·정강이(무릎-발, 0.055)를 뚫지 않게 발 목표를 민다(내 정강이 0.06 포함).
 // 맞으면 킥 목표는 멈추지만 실제 발은 스프링으로 0.08m 뒤처져 따라오다 허벅지 속 목표까지 들어가 0.13m(두 다리 굵기 합 0.135) 파고들었다
 const _lc1 = new V3(), _lc2 = new V3();
+const _hcv1 = new V3(), _hcv2 = new V3(), _hcv3 = new V3(), _hcv4 = new V3(); // 일어설 때 아래팔이 얼굴을 비키는 계산용
 // hd(맞은 뒤): 덜 눌리고 더 세게 민다. 맞기 전부터 이러면 먼 거리에서 덜 맞았다
 function legContact(f, k, f0, oj, kw, hd) {
   if (kw <= 0) return f;
@@ -2351,7 +2352,7 @@ class Fighter {
         if (d.path === 'kick') { const H = this.J[HIP_IDX[i]], rx = f0.x - H.x, rz = f0.z - H.z, h2 = rx * rx + rz * rz; if (h2 > .09) { /* 밀 방향이 도는 방향과 어긋난 만큼 덜 밀려 정강이가 8cm 파고들었다: nt로 나눠 메운다 */ const dx = P.f[i].x - f0.x, dz = P.f[i].z - f0.z, tq = dz * rx - dx * rz, nt = tq * tq / Math.max(1e-9, h2 * (dx * dx + dz * dz)), th = clamp(tq / h2 / lerp(1, Math.max(.3, nt), st.hit ? .8 : .5), -.6, .6), c = Math.cos(th), sn = Math.sin(th); P.f[i].x = H.x + rx * c - rz * sn; P.f[i].z = H.z + rx * sn + rz * c; } }
         const D = P.f[i].sub(f0), cD = st.cD || (st.cD = new V3());
         if (cD.lengthSq() > D.lengthSq()) D.lerp(cD, .75 ** (this.k60 || 1));
-        else { const dv = _lc2.subVectors(D, cD), L = dv.length(), gl = .18 * (this.k60 || 1); if (L > gl) D.copy(cD).addScaledVector(dv, gl / L); } // 막는 양이 한 프레임에 30cm까지 한꺼번에 들어오면 발이 튀었다(이어 치기 시험 50 → 103번)
+        else { const dv = _lc2.subVectors(D, cD), L = dv.length(), gl = .13 * (this.k60 || 1); if (L > gl) D.copy(cD).addScaledVector(dv, gl / L); } // 막는 양이 한 프레임에 한꺼번에 들어오면 발이 튀었다(이어 치기 시험의 로킥 튐: 제한 18cm 43번, 13cm 23번)
         cD.copy(D); P.f[i].add(f0);
       } }
       // 무릎 방향: 접을 때는 앞·위, 골반이 넘어가면(turn over) 무릎이 차는 방향(가로)을 향해 정강이가 수평으로 눕는다
@@ -2724,6 +2725,16 @@ class Fighter {
       _f1.copy(To); fixToe(H, K, F, To, 32); if (u < 1) To.lerpVectors(_f1, To, u).sub(F).setLength(DIM.toe).add(F); floorToe(F, To, K, H);
     }
     for (let i = 0; i < 2; i++) this.swh[2 + i] = limitSwivel(this.J[SH_IDX[i]], this.J[EL_IDX[i]], this.J[HA_IDX[i]], null, this.swv[2 + i], this.swh[2 + i], mA * mL);
+    // 다운에서 일어설 때 아래팔이 얼굴을 뚫고 지나가지 않게 팔을 얼굴 앞으로 비킨다(머리 옆에 놓인 손이 몸 앞으로 오며 머리 중심 1~5cm까지 지나갔다)
+    { const on = this.jb ? this.jb.rise && this.jb.kd : this.state === 'down' && this.downT > .3; if (on && this.jb && this.hcJ !== this.jb) { this.hcJ = this.jb; this.hcO = null; } /* 누워 있을 때 비킨 양은 일어서기 시작 자세에 이미 들어 있다 */ if (on || this.hcO) { const O = this.hcO || (this.hcO = [new V3(), new V3()]), N = this.hcN || (this.hcN = [new V3(), new V3()]), C = this.J[J.HEAD], R = .18, d = Math.min(dt || 1 / 60, 1 / 30); let z = 0;
+      for (let i = 0; i < 2; i++) { const h = this.J[SH_IDX[i]], a = this.J[EL_IDX[i]], w = this.J[HA_IDX[i]], n = N[i], o = O[i], t = _hcv1.set(0, 0, 0);
+        if (on) { const c = segClosest(C, a, w, _hcv2).sub(C), l = c.length(); if (l < R) {
+          _hcv3.subVectors(w, a).normalize(); const f = _hcv4.subVectors(this.J[J.NOSE], C).normalize().multiplyScalar(.1).add(c); f.addScaledVector(_hcv3, -f.dot(_hcv3)); if (f.lengthSq() > 1e-6) f.normalize();
+          if (n.lengthSq() < .5) n.copy(f); else n.lerp(f, 1 - Math.exp(-d * 6)).normalize(); // 미는 방향은 천천히 바꾼다
+          const b = c.dot(n), q = l * l - b * b, x = Math.sqrt(Math.max(0, R * R - q)) - b; t.copy(n).multiplyScalar(x * sstep(clamp((R - l) / .03, 0, 1))); const r = _hcv2.subVectors(w, h), rl = r.length(), ti = t.dot(r) / Math.max(rl, .05); if (ti < 0) t.addScaledVector(r, -ti / Math.max(rl, .05) * (1 - sstep(clamp((rl - .25) / .2, 0, 1)))); } else n.set(0, 0, 0); }
+        o.lerp(t, 1 - Math.exp(-d * 14)); if (o.lengthSq() < 1e-7) { if (!on) o.set(0, 0, 0); } else z = 1;
+        if (o.lengthSq() > 1e-7) { a.add(o).sub(h).setLength(DIM.up).add(h); w.add(o); if (w.y < .06) w.y = .06; w.sub(a).setLength(DIM.fo).add(a); } }
+      if (!on && !z) this.hcO = this.hcN = null; } }
     // 다운에서 일어설 때: 누운 팔이 거의 다 펴져 있으면 손이 몇 mm만 당겨져도 팔꿈치가 옆으로 5cm 넘게 튀어나온다.
     //   팔꿈치가 지난 속도에서 프레임당 2cm 넘게 벗어나면 벗어난 만큼을 남겨 두었다가 0.1초 시간상수로 풀고, 위팔·아래팔 길이에 맞춰 손을 조금 옮긴다
     if (this.jb && this.jb.rise && this.jb.kd) this.rqT = .4; else if (this.state !== 'stand' || this.strike) this.rqT = 0;
