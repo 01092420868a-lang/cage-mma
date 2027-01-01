@@ -593,7 +593,14 @@ class Game {
     // 둘 다 서 있을 때는 발 사이 0.7m까지만 붙는다. 0.58m(클린치 거리)까지 붙으면 가슴 사이가 0.46m라 두 선수의 가드(팔꿈치가 가슴 앞 0.25~0.3m)가
     // 들어갈 자리가 없어 팔뚝이 X자로 서로를 뚫었다. 가장 짧은 타격(니킥 0.9m)보다 가깝다. 밀어내기는 부드럽게(초속 1.5m까지) 건다
     const ss = a.state === 'stand' && b.state === 'stand', SM = ss ? .7 : .58;
-    const cw = Math.max(clamp((pen + .06) / .06, 0, 1), clamp((SM + .18 - d) / .16, 0, 1)); a.ctW = b.ctW = cw;
+    // 돌려차기가 닿는 순간부터 반쯤 거둘 때까지(회수 65%)는 걸린 다리 때문에 1.05m 안으로 못 들어온다. 전에는 맞으면서 그대로 걸어 들어와, 거두는 다리가 상대 몸을 지나갔다
+    //   한 발로 선 차는 선수는 그대로 두고 상대만 초속 1.5m까지 물러난다. 둘 다 차는 중이면 밀지 않는다
+    const kv = f => { const q = f.strike; return ss && q && q.d.limb === 'f' && q.d.path === 'kick' && q.ph > 0 ? q.ph === 1 ? 1 : 1 - sstep(clamp((q.r - .4) / .25, 0, 1)) : 0; }, ka = kv(a), kb = kv(b), kw = Math.max(ka, kb), KM = SM + .35 * kw;
+    if (kw > 0 && d < KM && !(a.strike && b.strike && a.strike.d.limb === 'f' && b.strike.d.limb === 'f')) {
+      const o = ka > 0 ? b : a, g = ka > 0 ? 1 : -1, m = Math.min((KM - d) * kexp(20, dt), 1.5 * kw * dt); o.pos.x += ux * m * g; o.pos.z += uz * m * g; arenaClamp(o.pos, .35);
+      const v = -(o.vel.x * ux + o.vel.z * uz) * g; if (v > 0) { const k = kexp(12, dt) * kw; o.vel.x += ux * v * k * g; o.vel.z += uz * v * k * g; }
+    }
+    const cw = Math.max(clamp((pen + .06) / .06, 0, 1), clamp((KM + .18 - d) / .16, 0, 1)); a.ctW = b.ctW = cw;
     // 그라운드에서 일어선 직후에는 서로 밀어내며 0.78m까지 벌어진다(0.5초, 초속 1.3m까지). 전에는 0.58m(클린치 거리)에 붙은 채
     // 가슴이 0.4m까지 겹쳐 서 있었다. 0.95m까지 벌리면 다시 붙어 싸우는 일이 줄어 판정승이 34% → 56%로 늘었다(CPU전 32경기)
     let sp = 0; if (a.sepT > 0 || b.sepT > 0) { a.sepT = Math.max(0, (a.sepT || 0) - dt); b.sepT = Math.max(0, (b.sepT || 0) - dt); sp = Math.min(Math.max(0, .78 - d), 1.3 * dt); }
