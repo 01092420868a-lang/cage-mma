@@ -581,3 +581,8 @@
 - 자료(검색 요약만 봤고 원문은 못 읽었다): 어느 쪽으로 움직이든 두 발을 엇갈리거나 모으지 않는다. 발 간격은 어깨너비 안팎을 유지한다. 가는 쪽 발이 먼저 나가고 다른 발이 미끄러지듯 따라가 간격을 다시 맞춘다. (검색에 나온 글: [Title Boxing](https://www.titleboxing.com/blogs/news/fundamentals-of-footwork), [Art of Manliness](https://www.artofmanliness.com/health-fitness/fitness/boxing-basics-part-ii-stance-footwork/), [ExpertBoxing](https://expertboxing.com/perfect-boxing-stance-width). 어느 문장이 어느 글인지는 확인하지 못했다.)
 - 디딜 자리의 최소 간격 0.28m는 **추정**이다. 0.33m로 하면 방향을 급히 바꿀 때 발이 더 뒤처져서 줄였다.
 - v0.12.495: 뒤에 남은 다리가 다 펴지면(0.90m부터) 앞 발이 20% 갔을 때부터 뒷발을 뗀다. "다른 발이 바로 따라가 간격을 맞춘다"는 위 설명에 맞춘 것이고, 0.90m와 20%는 시험으로 고른 값이다(**추정**).
+
+## 페인트 (v0.12.496)
+
+- 자료(검색 요약만 봤고 원문은 못 읽었다): 팔은 두고 어깨만 잽을 치듯 내미는 어깨 페인트, 앞손을 살짝 뻗기, 짧은 스텝, 엉덩이와 어깨를 낮추기를 쓴다. 상대가 일찍 반응하게 만든 뒤 열린 곳을 친다. 같은 페인트를 두 번 넘게 이어 쓰지 않는다. 얼마나 자주 하는지 수치는 못 찾았다. (검색에 나온 글: [Evolve MMA](https://evolve-mma.com/blog/10-essential-boxing-feints-and-how-to-use-them/), [ExpertBoxing](https://expertboxing.com/5-feints-for-boxing-tricks), [Warrior Punch](https://warriorpunch.com/how-to-feint-in-boxing/), [The Arena Gym](https://thearenagym.com/using-feints-and-level-changes-to-land-punches-in-kickboxing/). 어느 문장이 어느 글인지는 확인하지 못했다.)
+- 앞손 15cm·어깨 11°·0.3초, 낮추기 7.5cm·0.36초, 한 선수가 분당 12~13번은 모두 **추정**이다.

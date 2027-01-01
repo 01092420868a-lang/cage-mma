@@ -36,6 +36,7 @@ const CHK_RET = [['rkick'], ['rkick'], ['cross'], ['cross', 'lhook'], ['teep'], 
 const REACH = { jab: 1.16, cross: 1.2, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp: 1.0, lkick: 1.14, rkick: 1.3, teep: 1.12, rbody: 1.32, lhead: 1.18, rhead: 1.25, bjab: 1.08, bcross: 1.14, blhook: 1.02, brhook: .96, obliq: 1.06, rknee: .9, sman: 1.5, ovh: 1.12, swk: 1.22, rteep: 1.22, fknee: 1.25, sbf: 1.12, bsk: 1.2, fkick: 1.3 };
 const STRIKE_KEYS = { jab: ['X'], cross: ['Y'], lhook: ['LB', 'X'], rhook: ['LB', 'Y'], lupp: ['RB', 'X'], rupp: ['RB', 'Y'], lkick: ['A'], rkick: ['B'], lhead: ['LB', 'A'], rhead: ['LB', 'B'], teep: ['RB', 'A'], rbody: ['RB', 'B'], bjab: ['X'], bcross: ['Y'], blhook: ['LB', 'X'], brhook: ['LB', 'Y'], obliq: ['A'], rknee: ['B'], sman: ['LT', 'X'], ovh: ['LT', 'Y'], swk: ['LT', 'A'], rteep: ['LT', 'B'], fknee: ['LT', 'B'], sbf: ['LT', 'Y'], bsk: ['LT', 'A'], fkick: ['LT', 'B'] };
 
+const FNP = [.55, 1.6]; // 페인트에 속을 확률, 속은 상대를 받아칠 확률(초당, read를 곱한다)
 const _ai1 = new V3(), _ai2 = new V3();
 // 킥복싱 CPU 스텝: RG_L 유지하려는 거리를 바꾸는 폭(m), RG_C 옆돌기(0이면 안 돎), RG_D 공격 결정 간격 배율(드나드느라 줄어든 타격 수를 예전만큼 맞춘다), RG_P 들어가서 치기까지 기다리는 시간(초)
 const RG_L = [-.08, 0, .15, .3, .4], RG_C = [-1, -.5, 0, 0, 0, .5, 1], RG_D = .77, RG_P = .95;
@@ -49,7 +50,7 @@ class AI {
   snap(o, gr) {
     return {
       t: this.t, st: o.state, sid: o.strike ? o.strike.id : 0, sph: o.strike ? o.strike.ph : -1, spath: o.strike ? o.strike.d.path : '', stgt: o.strike ? o.strike.tgt : '', sr: o.strike ? o.strike.r : 0,
-      shid: o.sh ? o.sh.id : 0, sht: o.sh ? o.sh.t : 0,
+      bk: !!o.block, fn: o.fnQ ? o.fnN : 0, shid: o.sh ? o.sh.id : 0, sht: o.sh ? o.sh.t : 0,
       tr: gr && gr.tr && gr.tr.who === o ? { id: gr.tr.id, dir: gr.tr.dir } : null,
       se: gr && gr.subE && gr.subE.atk === o ? gr.subE.id : 0, gs: !!o.gs,
       aD: gr && gr.sub ? (gr.sub.atk === o ? gr.sub.aA : gr.sub.aD) : 0,
@@ -81,6 +82,8 @@ class AI {
       else if (r < pb + ps) { this.slip.t = .28; if (s.spath === 'hook') { this.slip.x = 0; this.slip.y = -1; } else { this.slip.x = pick([-1, 1]); this.slip.y = -.3; } }
       else if (r < pb + ps + pk) this.backT = .35;
     }
+    // 상대의 페인트에 속는다: 진짜 공격보다는 덜, 가드를 올리거나 한 발 물러난다. 속임수를 잘 읽을수록(read) 덜 속는다
+    if (s.fn && dist < 1.9 && this.seen1('f' + s.fn) && !f.strike && chance(FNP[0] * (1 - .6 * p.read))) { if (chance(pk + .25)) this.backT = .22; else this.holdRT = Math.max(this.holdRT || 0, rnd(.25, .45)); }
     if (this.holdRT > 0) { this.holdRT -= dt; this.press('RT'); }
     if (this.slip.t > 0) { this.slip.t -= dt; this.stick('R', this.slip.x, this.slip.y); }
     // 거리 관리
@@ -152,6 +155,12 @@ class AI {
     if (f.gbG > .7 && this.holdRT > 0 && chance(dt * 6 * p.read)) { this.holdRT = 0; this.backT = .35; }
     // 상대가 휘청이면 몰아쳐 끝내러 간다
     if (o.rockT > 0 && o.state === 'stand' && f.rockT <= 0 && dist < 1.8 && f.stam > 10 && this.decT > .6) this.decT = rnd(.15, .6) / p.aggr;
+    // 킥복싱: 간을 보는 동안 2~5초마다 치는 척한다. 공격을 정하기 직전이면 더 자주 건다. 상대가 속아 얼굴을 가리면 가끔 비어 있는 몸통·다리를 바로 친다
+    if (kb && dist < 1.75 && f.stam > 15 && f.rockT <= 0) {
+      this.fnW = (this.fnW ?? rnd(.5, 2)) - dt * (this.decT < .6 ? 2 : 1);
+      if (this.fnW <= 0 && !(this.holdRT > 0) && !(this.backT > 0)) { const k = Math.abs(this.fnR || 0) > 1 ? (this.fnR > 0 ? 1 : 0) : chance(.72) ? 0 : 1; if (f.feint(k)) { const d = k ? -1 : 1; this.fnR = d * (this.fnR || 0) > 0 ? this.fnR + d : d; /* 같은 것은 두 번까지만 이어 건다 */ this.fnW = rnd(2, 5.5); this.fnG = .45; if (this.decT < .3) this.decT = .3; } else this.fnW = .2; }
+      if (this.fnG > 0) { this.fnG -= dt; if (s.bk && dist < 1.3 && this.decT > .3 && chance(dt * FNP[1] * p.read)) { this.fnG = 0; this.plan = pick([['blhook'], ['rkick'], ['rkick'], ['rbody'], ['lkick']]).slice(); this.planT = .5; return; } }
+    }
     if (this.decT <= 0 && dist < 1.7 && f.stam > 18) {
       // 실제 경기처럼 거리 재기·페인트 시간을 둔다(예전엔 초당 1회 넘게 쳐서 라운드당 유효타가 너무 많았다)
       // 4~10초면 CPU끼리 둘이 합쳐 분당 14번쯤밖에 안 쳐서 밋밋했다(사용자: '박진감 넘치게'). 2.8~7초로 줄인다
