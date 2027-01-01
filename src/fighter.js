@@ -3047,7 +3047,7 @@ class Fighter {
     const o = this.opp, me = this.strike, A = this.J, ks = this.lks || (this.lks = { id: 0, a: 0, m: 0, i: 0, z: 1 }); if (this.state !== 'stand' || this.jb) { ks.a = 0; return; }
     const ok = o && o.state === 'stand' && !o.jb && me && me.d.limb === 'f' && me.d.path === 'kick' && me.tgt === 'leg', mine = ok && ks.id === me.id; if (!ok && !(ks.a > 0)) return;
     const i = ks.a > 0 && !mine ? ks.i : me.li, B = o && o.J, H = A[HIP_IDX[i]], K = A[KN_IDX[i]], F = A[FT_IDX[i]], To = A[TOE_IDX[i]], rot = a => { const c = Math.cos(a), n = Math.sin(a); for (const q of [K, F, To]) { const X = q.x - H.x, Z = q.z - H.z; q.x = H.x + X * c + Z * n; q.z = H.z - X * n + Z * c; } };
-    if (ks.a > 0 && !mine) { ks.a *= Math.exp(-dt * 16); if (ks.a < .003) ks.a = 0; else rot(ks.z * ks.a * sstep(clamp((F.y - .08) / .14, 0, 1))); return; } // 킥이 끊기거나 이어질 때 한 번에 풀면 튄다
+    if (ks.a > 0 && !mine) { ks.a = Math.max(ks.a * Math.exp(-dt * 16), ks.a - 2.4 * dt); if (ks.a < .003) ks.a = 0; else rot(ks.z * ks.a * sstep(clamp((F.y - .08) / .14, 0, 1))); return; } // 킥이 끊기거나 이어질 때 한 번에 풀면 튄다
     ks.id = me.id; ks.i = i; if (!(ks.a > 0)) { const s = leftV(this.yaw, _kg1).multiplyScalar(i ? 1 : -1); ks.z = s.x * (F.z + K.z - 2 * H.z) - s.z * (F.x + K.x - 2 * H.x) > 0 ? -1 : 1; } const z = ks.z; // 온 쪽으로 되돌리는 회전 방향: 거두는 중에 바뀌지 않게 잡아 둔다
     const pen = () => { let x = -.1, lv = .3; for (let k = 0; k < 2; k++) for (let m = 0; m < 2; m++) { if (o.strike && o.strike.d.limb === 'f' && o.strike.li === k) continue; const r = m ? B[KN_IDX[k]] : _kg3.lerpVectors(B[HIP_IDX[k]], B[KN_IDX[k]], .3), e = m ? B[FT_IDX[k]] : B[KN_IDX[k]], y = .05 + (m ? .05 : .075) - .045 - segDist(K, F, r, e); if (y > x) { x = y; lv = Math.max(.2, Math.hypot(_sd.c1.x - H.x, _sd.c1.z - H.z)); } } return x > 0 ? x / lv : 0; };
     const on = me.ph === 1 || me.ph === 0 && me.t > me.st * .6;
@@ -3073,16 +3073,17 @@ class Fighter {
   // 미들킥·헤드킥을 거두는 다리가 상대 허벅지 위로 내려앉거나 걸리면, 닿은 방향 그대로(위에서 닿으면 위로) 다리 전체를 엉덩이 둘레로 비킨다.
   //   legPush는 옆으로만 돌려, 허벅지 위에 가로로 얹힌 정강이를 못 뗐다. 한 프레임에 5cm까지, 1.5cm씩만 빨라진다. 이미 넘어간 뒤에는 처음 닿은 쪽(g.n)으로 되돌린다
   //   로킥은 정강이를 legStop·legPush가 맡으므로 허벅지끼리만 본다(상대가 걸어 들어오면 허벅지가 15cm 겹쳤다)
+  //   비킨 양은 각도로 쌓는다. 닿은 점이 밀린 거리로 쌓았더니 점이 엉덩이 가까이로 옮겨 갈 때 같은 거리가 큰 각도가 되어 거두는 발이 19cm 튀었다
   legLift(dt) {
     const o = this.opp, G = this.llS || (this.llS = [0, 1].map(() => ({ p: new V3(), q: new V3(), n: new V3(), v: 0, on: false }))), A = this.J, B = o && o.J, me = this.strike, ok = this.state === 'stand' && !this.jb && o && o.state === 'stand' && !o.jb;
     for (let i = 0; i < 2; i++) { const g = G[i], kk = ok && me && me.li === i && me.d.limb === 'f' && me.d.path === 'kick' && me.hit && (me.tgt === 'body' || me.tgt === 'head' || me.tgt === 'leg') && (me.ph === 2 || me.ph === 1 && me.tgt === 'leg'); if (!kk && !(g.p.lengthSq() > 1e-6)) { g.on = false; g.v = 0; continue; }
       const H = A[HIP_IDX[i]], K = A[KN_IDX[i]], F = A[FT_IDX[i]], To = A[TOE_IDX[i]], w = sstep(clamp((F.y - .08) / .14, 0, 1));
-      const rot = (c, d) => { if (c.lengthSq() < .01) return; _f1.copy(c).normalize(); _f2.addVectors(c, d).normalize(); _fq.setFromUnitVectors(_f1, _f2); for (const z of [K, F, To]) z.sub(H).applyQuaternion(_fq).add(H); };
-      if (g.p.lengthSq() > 1e-6) rot(g.q, _f3.copy(g.p).multiplyScalar(w));
+      const rot = (v, m) => { const a = v.length() * m; if (a < 1e-4) return; _fq.setFromAxisAngle(_f1.copy(v).normalize(), a); for (const z of [K, F, To]) z.sub(H).applyQuaternion(_fq).add(H); };
+      if (g.p.lengthSq() > 1e-6) rot(g.p, w);
       let x = -.1; const c = _kg1;
       if (kk) for (let k = 0; k < 2; k++) for (let m = 0; m < (me.tgt === 'leg' ? 1 : 4); m++) { const a = m & 1, b = m >> 1, p = a ? K : _kg2.lerpVectors(H, K, .3), q = a ? F : K, r = b ? B[KN_IDX[k]] : _kg3.lerpVectors(B[HIP_IDX[k]], B[KN_IDX[k]], .3), e = b ? B[FT_IDX[k]] : B[KN_IDX[k]];
         const ds = segDist(p, q, r, e), rs = (a ? .05 : .075) + (b ? .05 : .075) - .02; _f3.subVectors(_sd.c1, _sd.c2); const fl = g.on && _f3.dot(g.n) < 0, y = fl ? rs + ds : rs - ds; if (y > x) { x = y; g.q.subVectors(_sd.c1, H); c.copy(_f3).multiplyScalar(fl ? -1 : 1); } }
-      if (x > 0) { if (c.lengthSq() > 1e-4) { c.normalize(); if (g.on) c.lerp(g.n, .5).normalize(); g.n.copy(c); g.on = true; } else if (!g.on) continue; g.v = Math.min(.05, x, g.v + .015); const d = _f3.copy(g.n).multiplyScalar(g.v * dt * 60); g.p.add(d); const mx = .28 * (1 - sstep(clamp((me.r - .45) / .4, 0, 1))); /* 다 거둘 때쯤에는 풀려 있어야 한다: 얽힌 채 끝까지 밀다가 한 번에 풀려 발이 20cm 튀었다 */ if (g.p.length() > mx) g.p.setLength(mx); else rot(g.q, d.multiplyScalar(w)); }
+      if (x > 0) { if (c.lengthSq() > 1e-4) { c.normalize(); if (g.on) c.lerp(g.n, .5).normalize(); g.n.copy(c); g.on = true; } else if (!g.on) continue; const ql = Math.max(.2, g.q.length()); g.v = Math.max(Math.min(.05, x / ql, g.v + .015), g.v - .015); const d = _f3.crossVectors(g.q, g.n); if (d.lengthSq() < 1e-5) continue; d.normalize().multiplyScalar(g.v * dt * 60); g.p.add(d); const mx = .7 * (1 - sstep(clamp((me.r - .45) / .4, 0, 1))); /* 다 거둘 때쯤에는 풀려 있어야 한다: 얽힌 채 끝까지 밀다가 한 번에 풀려 발이 20cm 튀었다 */ if (g.p.length() > mx) g.p.setLength(mx); else rot(d, w); }
       else { g.v = 0; if (x < -.015) g.p.multiplyScalar(Math.exp(-dt * 9)); if (x < -.06) g.on = false; }
     }
   }
