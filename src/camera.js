@@ -87,10 +87,12 @@ class CamRig {
         // 이긴 내 선수가 세리머니를 할 때: 3.6초에 걸쳐 선수 둘레를 돌아 비스듬한 앞쪽으로 간다(가까운 쪽으로 돈다). 전에는 결과 화면 내내 등만 보였다
         if (win) {
           const W = this.wn || (this.wn = { a: Math.atan2(tp.x - fc.x, tp.z - fc.z), d: 0, t: 0 }); W.t += dt; // KO 다시 보기가 도는 동안에는 여기로 오지 않아 시계도 멈춘다
-          if (!W.d) { const u = wrapA(f.yaw + .5 - W.a), v = wrapA(f.yaw - .5 - W.a); W.d = Math.abs(u) < Math.abs(v) ? u : v; }
-          const e = sstep(clamp(W.t / 3.6, 0, 1)), A = W.a + W.d * e, R = lerp(2.42, 2.9, e);
-          tp.set(fc.x + Math.sin(A) * R, lerp(2.2, 1.55, e), fc.z + Math.cos(A) * R);
-          tl.x = lerp(tl.x, fc.x, e); tl.z = lerp(tl.z, fc.z, e); tl.y = lerp(.9, 1.1, e);
+          // 상대가 쓰러져 있으면 앞이 아니라 옆쪽으로 돌고, 두 선수 사이를 본다: 이긴 선수는 쓰러진 상대를 보고 서서, 정면으로 가면 쓰러진 선수가 화면 아래로 잘렸다(가로 화면에서 몸의 17%만 보임)
+          // 세로 화면은 옆이 좁아서 앞쪽에 두되 높이서 내려다본다
+          if (!W.d) { W.ko = o.state === 'ko' || o.state === 'down'; W.V = W.ko ? (this.cam.aspect < 1 ? [.5, 3.3, 1.9, .35] : [1.1, 3.1, 1.55, .4]) : [.5, 2.9, 1.55, 0]; const u = wrapA(f.yaw + W.V[0] - W.a), v = wrapA(f.yaw - W.V[0] - W.a); W.d = Math.abs(u) < Math.abs(v) ? u : v; }
+          const e = sstep(clamp(W.t / 3.6, 0, 1)), A = W.a + W.d * e, R = lerp(2.42, W.V[1], e), q = W.V[3] * Math.min(1, 1.6 / (Math.hypot(oc.x - fc.x, oc.z - fc.z) || 1)), wx = (oc.x - fc.x) * q * e, wz = (oc.z - fc.z) * q * e;
+          tp.set(fc.x + wx + Math.sin(A) * R, lerp(2.2, W.V[2], e), fc.z + wz + Math.cos(A) * R);
+          tl.x = lerp(tl.x, fc.x + wx, e); tl.z = lerp(tl.z, fc.z + wz, e); tl.y = lerp(.9, 1.1, e);
         }
       }
     }

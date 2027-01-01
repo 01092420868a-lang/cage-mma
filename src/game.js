@@ -668,7 +668,7 @@ class Game {
       rig.cam.aspect = asp;
       // 타이틀 메뉴 뒤 데모 경기와 결과 화면: 가로 화면에서는 왼쪽 메뉴 판(45%)이 선수를 가렸다. 화면을 오른쪽으로 18% 밀어 선수를 판 옆에 둔다(0.4초에 걸쳐)
       //   어깨 시점은 내 선수가 가운데보다 왼쪽에 서서 30%를 민다. 세로 화면의 결과 표는 아래에 있어서 그림을 위로 올린다
-      { const res = this.menu.open && this.menu.scr === 'result', want = (res || this.menu.open && this.cfg.mode === 'attract') && asp > 1.2 ? (res ? (m === 'shoulder' ? .3 - .06 * clamp(rig.wn ? rig.wn.t / 3.6 : 0, 0, 1) : .24) : .18) : 0;
+      { const res = this.menu.open && this.menu.scr === 'result', want = (res || this.menu.open && this.cfg.mode === 'attract') && asp > 1.2 ? (res ? (m === 'shoulder' ? .3 + (rig.wn && rig.wn.ko ? .04 : -.06) * clamp(rig.wn ? rig.wn.t / 3.6 : 0, 0, 1) : .24) : .18) : 0;
         this.vu = (this.vu || 0) + ((res && asp < 1 ? (H < 700 ? .2 : .18) : 0) - (this.vu || 0)) * kexp(8, rdt);
         this.vo = (this.vo || 0) + (want - (this.vo || 0)) * kexp(8, rdt);
         const vy = (.05 + .06 * clamp((800 - H) / 130, 0, 1)) * rig.pw * clamp((1 - asp) / .3, 0, 1) + this.vu; /* 세로 화면에서는 발이 버튼에 닿지 않게 그림을 올린다. 버튼 크기는 그대로라 짧은 폰일수록 버튼이 화면 위쪽까지 오니 더 올린다 */ if (this.vo > .002 || vy > .002) rig.cam.setViewOffset(W, H, -W * this.vo, H * vy, W, H); else { this.vo = 0; if (rig.cam.view && rig.cam.view.enabled) rig.cam.clearViewOffset(); } }
