@@ -1142,7 +1142,9 @@ class Fighter {
       let an = Math.atan2(_f3.crossVectors(e.p, t).dot(ax), e.p.dot(t)); if (e.a != null) an += TAU * Math.round((e.a - an) / TAU); /* 처음 고른 쪽에서 각도를 이어 센다 */ else if (Math.abs(an) > .5) {
         // 도는 동안 무릎·팔꿈치가 가장 낮아지는 높이를 두 방향으로 재서, 매트에 닿게 되면 덜 내려가는 쪽으로 돈다: 매트에 걸렸다가 풀리며 한 프레임에 6~8cm 튀었다
         const low = w => { let m = 9; for (let z = 1; z < 6; z++) m = Math.min(m, cy + h * _f3.copy(e.p).applyAxisAngle(ax, w * z / 6).y); return m; }, a2 = an - Math.sign(an) * TAU, y1 = low(an); if (y1 < .06 && low(a2) > y1 + .03) an = a2; } e.a = an;
-      const d = Math.min(dt, 1 / 30), W = 10; e.v = (e.v + W * W * clamp(an, -1.2, 1.2) * d) / (1 + 2 * W * d); e.p.applyAxisAngle(ax, e.v * d); T.copy(t).multiplyScalar(wz).addScaledVector(e.p, 1 - wz); }
+      const d = Math.min(dt, 1 / 30), W = 10; e.v = (e.v + W * W * clamp(an, -1.2, 1.2) * d) / (1 + 2 * W * d); e.p.applyAxisAngle(ax, e.v * d);
+      if (!leg) { const c = matPole(_f3.copy(e.p), ax, cy, h, e.p, 1, .04), b = Math.atan2(_f4.crossVectors(e.p, c).dot(ax), e.p.dot(c)), m = 10 * d * a(u / .06); e.p.applyAxisAngle(ax, clamp(b, -m, m)); } // 팔꿈치가 매트 밑으로 들어가면 바깥으로 민다(risePose와 같다)
+      T.copy(t).multiplyScalar(wz).addScaledVector(e.p, 1 - wz); }
     solvePose(P, _KJ); const x = 1 - a(u / .22); for (let j = 0; j < NJ; j++) { S[j].copy(_KJ[j]); if (x > 0) S[j].addScaledVector(q.e[j], x); }
     // 무릎·팔꿈치 자리는 위에서 정한 방향으로만 둔다(뼈 길이는 뒤에서 맞춘다): 남는 차이를 더하면 팔다리 축을 가로질러 뒤집혔다
     if (wz < 1) for (let c = 0; c < 4; c++) { const i = c & 1, leg = c > 1, m = (leg ? KN_IDX : EL_IDX)[i], A = S[(leg ? HIP_IDX : SH_IDX)[i]], B = S[(leg ? FT_IDX : HA_IDX)[i]], L = leg ? DIM.th : DIM.up, h = Math.sqrt(Math.max(1e-4, L * L - A.distanceToSquared(B) / 4)); S[m].lerp(_f1.addVectors(A, B).multiplyScalar(.5).addScaledVector(q.sp[c].p, h), 1 - wz); }
@@ -2702,6 +2704,8 @@ class Fighter {
     if (this.J[J.PEL].distanceTo(this.Jp[J.PEL]) > .3) this.swh.fill(false);
     // 그라운드에서는 다리가 많이 접혀(엉덩이-발목 0.2m대) 무릎이 축에서 멀다: 같은 각속도라도 무릎이 크게 휘둘리므로 더 느리게 돌린다
     const mA = (this.state === 'grapple' ? 9 : 15.7) * Math.min(dt || 1 / 60, 1 / 30);
+    // 쓰러져 누운 뒤(1초~)에는 30%로 돌린다: 바닥에 막혀 물리 래그돌과 어긋나 있던 무릎이 풀리며 가만히 누운 다리가 한 프레임에 7~10cm 돌았다
+    const mL = this.state === 'down' ? 1 - .7 * sstep(clamp((this.downT - .7) / .4, 0, 1)) : 1;
     { // 골반 축(X=왼쪽 엉덩이 쪽, Y=위, Z=앞): refitLeg와 같은 방식
       const Jn = this.J, X = _f1.subVectors(Jn[J.HIPL], Jn[J.HIPR]).normalize(), Y = _f2.addVectors(Jn[J.HIPL], Jn[J.HIPR]).multiplyScalar(-.5).add(Jn[J.PEL]);
       Y.addScaledVector(X, -Y.dot(X)).normalize(); const Z = _f3.crossVectors(X, Y), AX = [X, Y, Z];
@@ -2709,14 +2713,14 @@ class Fighter {
       const rg = this.state === 'down' || this.state === 'ko';
       // 다운에서 일어설 때도 40%로 돌린다: 접은 다리의 무릎이 한 번에 돌아 7cm 튀었다
       // 앞차기와 백 스핀 킥(맞은 뒤)의 차는 무릎은 제한 속도의 40%로 돌린다: 다리가 접힌 채 무릎 방향이 프레임당 15°로 돌다 딱 멈춰 0.11~0.2m 튀었다
-      for (let i = 0; i < 2; i++) this.swh[i] = limitSwivel(Jn[HIP_IDX[i]], Jn[KN_IDX[i]], Jn[FT_IDX[i]], rg ? null : Jn[TOE_IDX[i]], this.swv[i], this.swh[i], this.state === 'stand' && this.strike && this.strike.li === i && (this.strike.d.path === 'back' && this.strike.ph > 0 || this.strike.d.path === 'front') ? mA * .4 : this.jb && this.jb.rise && this.jb.kd ? mA * .4 : mA, AX, i ? -1 : 1);
+      for (let i = 0; i < 2; i++) this.swh[i] = limitSwivel(Jn[HIP_IDX[i]], Jn[KN_IDX[i]], Jn[FT_IDX[i]], rg ? null : Jn[TOE_IDX[i]], this.swv[i], this.swh[i], this.state === 'stand' && this.strike && this.strike.li === i && (this.strike.d.path === 'back' && this.strike.ph > 0 || this.strike.d.path === 'front') ? mA * .4 : this.jb && this.jb.rise && this.jb.kd ? mA * .4 : mA * mL, AX, i ? -1 : 1);
     }
     // 무릎 돌림 제한이 무릎만 돌려, 뜬 발이 무릎이 굽는 면에서 40° 가까이 옆으로 꺾였다(발목 제한은 그 앞에서 맞춘 값이다): 발목이 뜬 만큼 발을 다시 맞춘다
     if (this.state === 'stand') for (let i = 0; i < 2; i++) {
       const H = this.J[HIP_IDX[i]], K = this.J[KN_IDX[i]], F = this.J[FT_IDX[i]], To = this.J[TOE_IDX[i]], u = sstep((F.y - .1) / .08); if (u <= 0) continue;
       _f1.copy(To); fixToe(H, K, F, To, 32); if (u < 1) To.lerpVectors(_f1, To, u).sub(F).setLength(DIM.toe).add(F); floorToe(F, To, K, H);
     }
-    for (let i = 0; i < 2; i++) this.swh[2 + i] = limitSwivel(this.J[SH_IDX[i]], this.J[EL_IDX[i]], this.J[HA_IDX[i]], null, this.swv[2 + i], this.swh[2 + i], mA);
+    for (let i = 0; i < 2; i++) this.swh[2 + i] = limitSwivel(this.J[SH_IDX[i]], this.J[EL_IDX[i]], this.J[HA_IDX[i]], null, this.swv[2 + i], this.swh[2 + i], mA * mL);
     // 다운에서 일어설 때: 누운 팔이 거의 다 펴져 있으면 손이 몇 mm만 당겨져도 팔꿈치가 옆으로 5cm 넘게 튀어나온다.
     //   팔꿈치가 지난 속도에서 프레임당 2cm 넘게 벗어나면 벗어난 만큼을 남겨 두었다가 0.1초 시간상수로 풀고, 위팔·아래팔 길이에 맞춰 손을 조금 옮긴다
     if (this.jb && this.jb.rise && this.jb.kd) this.rqT = .4; else if (this.state !== 'stand' || this.strike) this.rqT = 0;
@@ -2733,7 +2737,9 @@ class Fighter {
     // 쓰러진 상태는 위에서 따로 부드럽게 한다
     if (!this.tdv) this.tdv = [new V3(), new V3()], this.tdw = [new V3(), new V3()], this.tdh = [false, false];
     if (this.state === 'down' || this.state === 'ko' || this.J[J.PEL].distanceTo(this.Jp[J.PEL]) > .3) this.tdh[0] = this.tdh[1] = false;
-    else for (let i = 0; i < 2; i++) {
+    // 다운된 동안에는 발끝 방향만 기억해 둔다: 비워 두면 일어서는 첫 프레임에 제한이 없어 발끝이 9~18cm 돌았다
+    if (this.state === 'down') for (let i = 0; i < 2; i++) { const d = this.tdv[i].subVectors(this.J[TOE_IDX[i]], this.J[FT_IDX[i]]); this.tdw[i].set(0, 0, 0); this.tdh[i] = d.lengthSq() > 1e-6; d.normalize(); }
+    else if (this.state !== 'ko') for (let i = 0; i < 2; i++) {
       const Fo = this.J[FT_IDX[i]], To = this.J[TOE_IDX[i]], d = _f4.subVectors(To, Fo), dl = d.length(); if (dl < 1e-5) continue; d.multiplyScalar(1 / dl);
       const pv = this.tdv[i];
       // 속도만 묶으면 앞차기를 시작하는 첫 프레임에 멈춰 있던 발이 바로 상한으로 돌고(발목 15mm, 발끝 42mm), 목표에 닿으면 한 번에 멈췄다.
