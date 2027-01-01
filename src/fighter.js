@@ -2840,6 +2840,7 @@ class Fighter {
     { const V = this.swa || (this.swa = [new V3(), new V3()]), O = this.swo || (this.swo = [false, false]); if (this.J[J.PEL].distanceTo(this.Jp[J.PEL]) > .3) O.fill(false);
       const ok = this.state === 'stand' && !(this.strike && (this.strike.d.s360 || this.strike.d.path === 'back')), m = 10 * Math.min(dt || 1 / 60, 1 / 30);
       for (let i = 0; i < 2; i++) O[i] = limitSwivel(this.J[SH_IDX[i]], this.J[EL_IDX[i]], this.J[HA_IDX[i]], null, V[i], ok && O[i], m); }
+    this.elbRoll(dt || 1 / 60);
     // 보이는 무릎의 프레임 사이 이동 변화(가속)를 묶는다(60fps에서 0.07m). 엉덩이·발목 사이 원 위로 다시 올려 뼈 길이를 지킨다.
     // 쓰러진 상태: 래그돌 다리를 다시 맞출 때 굽는 방향을 새로 골라 무릎이 0.15~0.25m 넘어갔다.
     // 그라운드 자세 섞기(jb): 끝 무렵 보정 전 자세로 되돌리며 무릎 돌림 방향이 바뀌어 하프 아래 무릎이 0.17m 튀었다.
@@ -2880,6 +2881,26 @@ class Fighter {
     t.addScaledVector(z, -t.dot(z)); if (t.lengthSq() < 1e-4) return; t.normalize();
     up.addScaledVector(z, -up.dot(z)); if (up.lengthSq() < 1e-4 || Jn[J.PEL].distanceTo(this.Jp[J.PEL]) > .3) { up.copy(t); return; } up.normalize();
     const a = Math.atan2(_hu3.crossVectors(up, t).dot(z), up.dot(t)), m = (rg ? 7 : HUW) * dt; if (Math.abs(a) <= m) up.copy(t); else up.applyAxisAngle(z, Math.sign(a) * m);
+  }
+  // 기술이 맞아 끊긴 뒤 손이 가드로 돌아오는 동안, 보이는 팔꿈치가 어깨-손 축 둘레로 도는 속도를 조금씩만 바꾼다(손이 15cm 팔꿈치 원을 그릴 때 프레임당 0.15rad).
+  //   내려가 있던 손이 어깨 앞을 지나 올라오면 팔꿈치가 반대쪽으로 넘어가야 하는데, 위의 속도 제한만으로는 멈췄다가 한 프레임에 다 돌아 8cm씩 튀었다.
+  //   이어서 주먹을 내면 두 배로 풀어 준다(한 번에 풀면 그 프레임에 튄다). 다 따라잡으면 꺼진다
+  elbRoll(dt) {
+    const Jn = this.J, R = this.elR || (this.elR = [0, 1].map(() => ({ a: new V3(), n: new V3(), av: 0, ok: false, on: false }))), k = dt * 60, act = this.state === 'stand' && (this.inNew || this.inE < this.inD) && this.inArm < 0;
+    for (let i = 0; i < 2; i++) {
+      const r = R[i], S = Jn[SH_IDX[i]], E = Jn[EL_IDX[i]], hit = this.strike && this.strike.d.limb === 'h' && this.strike.li === i, a = _f1.subVectors(Jn[HA_IDX[i]], S).normalize(), n = _f2.subVectors(E, S), h = n.dot(a), l = n.addScaledVector(a, -h).length();
+      if (this.state !== 'stand' || hit && !r.on || l < .01 || !(k > 0)) { r.ok = r.on = false; r.av = 0; continue; }
+      n.multiplyScalar(1 / l);
+      if (r.ok) {
+        const p = _f3.copy(r.n).applyQuaternion(_fq.setFromUnitVectors(r.a, a)), g = Math.atan2(_f4.crossVectors(p, n).dot(a), p.dot(n));
+        if (act && !hit) r.on = true;
+        if (r.on) {
+          const A = (hit ? .3 : .15) * k / Math.max(.5, l / .15), v = clamp(Math.sign(g) * Math.min(Math.abs(g), Math.sqrt(2 * A * Math.abs(g)) * .8 + A * .5), r.av * k - A, r.av * k + A);
+          r.av = v / k; if (Math.abs(g - v) > 1e-3) { n.copy(p).applyAxisAngle(a, v); E.copy(S).addScaledVector(a, h).addScaledVector(n, l); } else if (!act) r.on = false;
+        } else r.av = g / k;
+      } else r.av = 0;
+      r.ok = true; r.a.copy(a); r.n.copy(n);
+    }
   }
   // 하이킥·스피닝 백 피스트에 맞은 머리를 정강이(팔뚝) 바깥으로 바로 밀어낸다. 반동(flk)만으로는 맞고 한두 프레임 동안 머리가 3~8cm만 움직여
   //   정강이가 머리 속을 지나갔다. 가슴을 축으로 고개를 돌려 목 길이를 지키고, 한 프레임에 4cm까지만 밀며 천천히 되돌린다
