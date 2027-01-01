@@ -39,7 +39,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#16181d;color:var(--in
 #rnd{font-size:12px;color:var(--dim)}
 #posl{position:absolute;top:84px;text-shadow:0 1px 2px #000;left:50%;transform:translateX(-50%);font-size:15px;color:var(--ink);background:var(--panel);padding:2px 12px;border-radius:4px}
 #posl:empty{display:none}
-#flash{position:fixed;top:30%;left:0;right:0;text-align:center;font:clamp(44px,9vw,110px) "Black Han Sans",sans-serif;color:#fff;text-shadow:0 4px 24px #000,0 0 2px #000;opacity:0;pointer-events:none}
+#flash{position:fixed;top:max(50px,12%);left:0;right:0;text-align:center;font:clamp(40px,min(9vw,15vh),110px)/1.2 "Black Han Sans",sans-serif;color:#fff;text-shadow:0 4px 24px #000,0 0 2px #000;opacity:0;pointer-events:none}
 #flash.show{animation:flash 1.5s ease-out forwards}
 #kbcnt{position:fixed;top:clamp(122px,17vh,170px);left:0;right:0;text-align:center;font:600 clamp(15px,1.8vw,22px)/1.5 "Noto Sans KR",sans-serif;color:#fff;text-shadow:0 2px 10px #000,0 0 2px #000;white-space:pre-line;pointer-events:none;display:none}
 #kbcnt.on{display:block}
@@ -213,6 +213,7 @@ body.touch .ev{top:calc(166px + env(safe-area-inset-top))}
 @media(orientation:portrait){#touch.kb{--u:clamp(50px,12.3vmin,86px)}#touch.kb .tz.L{bottom:calc(var(--u)*3.6 + 24px)}}
 @media(max-height:390px) and (orientation:landscape){#touch.kb{--u:48px}}
 @media(max-height:420px){.pbar{top:6px}.pbar .nm{font-size:15px}#touch .ttop{top:88px}}
+@media(orientation:portrait){#flash{top:26%;font-size:clamp(44px,9vw,110px)}}
 @media(max-width:700px){.ev.cb{font-size:16px}.ev.cb.l2{font-size:19px}}
 @media(max-height:500px) and (orientation:landscape){body.touch #ev1,body.touch #cb1{top:calc(101px + env(safe-area-inset-top))}.ev.cb.l2{font-size:24px}}
 /* 휴대폰 가로 화면(세로 500px 이하. Claude 앱 안에서는 280~300px밖에 안 된다)은 패드와 배치를 따로 쓴다.
@@ -221,7 +222,7 @@ body.touch .ev{top:calc(166px + env(safe-area-inset-top))}
 .pbar{top:calc(4px + env(safe-area-inset-top));width:31vw;left:calc(8px + env(safe-area-inset-left));padding:2px 8px 5px}.pbar.r{left:auto;right:calc(8px + env(safe-area-inset-right))}
 .pbar .nm{font-size:14px;line-height:1.25;white-space:nowrap}.dm{margin:1px 0 3px;gap:3px}.dm span,.dm span:first-child{height:9px}.dm:has(label){display:none}.st{height:5px}.gd{height:3px;margin-top:2px}
 #clock{top:env(safe-area-inset-top);padding:3px 10px 4px}#tm{font-size:20px}#rnd{display:block;font-size:11px;line-height:1.2;white-space:nowrap}
-#flash{top:26%;font-size:clamp(38px,15vh,64px)}
+#flash{top:44px;font-size:clamp(36px,13vh,56px);line-height:1.15}
 #kbcnt{top:calc(48px + env(safe-area-inset-top));font-size:13px;line-height:1.35}#kbcnt b{font-size:18px}
 #tele{top:74px;font-size:14px;padding:2px 10px}#tele b{font-size:18px}
 #toast{bottom:10px;font-size:14px;padding:4px 12px}
