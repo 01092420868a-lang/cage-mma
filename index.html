@@ -84,7 +84,7 @@ body.train #trn{display:block}body.mopen #trn,body.rep #trn{display:none}
 #trn button{pointer-events:auto;font:14px "IBM Plex Sans KR",sans-serif;color:var(--ink);background:rgba(255,255,255,.12);border:0;border-radius:6px;padding:7px 12px;cursor:pointer}
 #trn b{color:var(--gold)}#trn i{font:600 15px "IBM Plex Sans KR",sans-serif;margin-left:10px;color:var(--ink);font-variant-numeric:tabular-nums}
 #trn p{margin:5px 0 0;font-size:15px;min-height:1.4em;color:var(--ink)}
-body.train #touch .tinfo b{display:none}
+body.train #touch .tinfo b,#touch.kb .tinfo b{display:none}
 @media(orientation:portrait){body.touch #trn{top:calc(144px + env(safe-area-inset-top))}body.touch.train .ev{top:calc(246px + env(safe-area-inset-top))}}
 @media(max-height:760px) and (min-height:501px){.panel.title li{min-height:31px;padding-top:1px;padding-bottom:1px}}
 .panel li span{white-space:nowrap;margin-right:12px}.panel li em.nt{text-align:right}
@@ -225,6 +225,7 @@ body.touch .ev{top:calc(166px + env(safe-area-inset-top))}
 @media(max-height:390px) and (orientation:landscape){#touch.kb{--u:48px}}
 @media(max-height:420px){.pbar{top:6px}.pbar .nm{font-size:15px}#touch .ttop{top:88px}}
 @media(orientation:portrait){#flash{top:26%;font-size:clamp(44px,9vw,110px)}body:has(#kbcnt.on) #flash{top:calc(246px + env(safe-area-inset-top));font-size:clamp(40px,9vw,80px)}}
+@media(orientation:portrait) and (max-height:760px){#flash{top:46%;text-shadow:0 0 2px #000,0 0 5px #000,0 3px 16px rgba(0,0,0,.85)}}
 @media(max-width:700px){.ev.cb{font-size:16px}.ev.cb.l2{font-size:19px}}
 @media(max-height:500px) and (orientation:landscape){body.touch #ev1,body.touch #cb1{top:calc(101px + env(safe-area-inset-top))}.ev.cb.l2{font-size:24px}}
 /* 휴대폰 가로 화면(세로 500px 이하. Claude 앱 안에서는 280~300px밖에 안 된다)은 패드와 배치를 따로 쓴다.

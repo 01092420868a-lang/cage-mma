@@ -671,7 +671,7 @@ class Game {
       { const res = this.menu.open && this.menu.scr === 'result', want = (res || this.menu.open && this.cfg.mode === 'attract') && asp > 1.2 ? (res ? (m === 'shoulder' ? .3 - .06 * clamp(rig.wn ? rig.wn.t / 3.6 : 0, 0, 1) : .24) : .18) : 0;
         this.vu = (this.vu || 0) + ((res && asp < 1 ? (H < 700 ? .2 : .18) : 0) - (this.vu || 0)) * kexp(8, rdt);
         this.vo = (this.vo || 0) + (want - (this.vo || 0)) * kexp(8, rdt);
-        const vy = .05 * rig.pw * clamp((1 - asp) / .3, 0, 1) + this.vu; /* 세로 화면에서는 발이 버튼에 닿지 않게 그림을 조금 올린다 */ if (this.vo > .002 || vy > .002) rig.cam.setViewOffset(W, H, -W * this.vo, H * vy, W, H); else { this.vo = 0; if (rig.cam.view && rig.cam.view.enabled) rig.cam.clearViewOffset(); } }
+        const vy = (.05 + .06 * clamp((800 - H) / 130, 0, 1)) * rig.pw * clamp((1 - asp) / .3, 0, 1) + this.vu; /* 세로 화면에서는 발이 버튼에 닿지 않게 그림을 올린다. 버튼 크기는 그대로라 짧은 폰일수록 버튼이 화면 위쪽까지 오니 더 올린다 */ if (this.vo > .002 || vy > .002) rig.cam.setViewOffset(W, H, -W * this.vo, H * vy, W, H); else { this.vo = 0; if (rig.cam.view && rig.cam.view.enabled) rig.cam.clearViewOffset(); } }
       rig.cam.updateProjectionMatrix();
       this.oct.update(rig.cam, rdt); r.setViewport(0, 0, W, H); r.render(this.scene, rig.cam);
     }
