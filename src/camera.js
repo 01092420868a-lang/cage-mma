@@ -31,7 +31,8 @@ class CamRig {
       g.F.forEach((F, i) => { const c = F.J[J.CHE]; if (this.init && lp[i].distanceToSquared(c) > .64) jump = true; lp[i].copy(c); });
       if (jump) this.init = false; }
     const gr = g.gr;
-    if (mode === 'fp' && f && (f.state === 'ko' || f.state === 'down' || f.state === 'tapped')) mode = 'shoulder';
+    const win = f && !gr && g.phase === 'over' && g.phaseT > 1 && g.result && g.result.w === f && f.state === 'idle'; if (!win) this.wn = null; else if (mode === 'fp' && !this.wn) this.init = false; // 1인칭은 머리에서 빠져나오며 화면이 휙 돌지 않게 장면을 바로 바꾼다
+    if (mode === 'fp' && f && (win || f.state === 'ko' || f.state === 'down' || f.state === 'tapped')) mode = 'shoulder';
     if (mode === 'broadcast' || !f) {
       const a = g.F[0].J[J.CHE], b = g.F[1].J[J.CHE];
       const m = _c3.addVectors(a, b).multiplyScalar(.5);
@@ -81,6 +82,14 @@ class CamRig {
         // 보는 점은 두 선수 사이 75%, 내 선수에서 1.4m까지만: 3m 넘게 떨어지면 내 선수가 왼쪽 아래로 밀려 조이스틱과 겹치고 발이 화면 밖으로 나갔다
         const lq = Math.min(.75, 1.4 / (Math.hypot(oc.x - fc.x, oc.z - fc.z) || 1));
         tl.set(lerp(fc.x, oc.x, lq), .9, lerp(fc.z, oc.z, lq)); k = gr || f.state !== 'stand' || o.state !== 'stand' ? 5 : 7;
+        // 이긴 내 선수가 세리머니를 할 때: 3.6초에 걸쳐 선수 둘레를 돌아 비스듬한 앞쪽으로 간다(가까운 쪽으로 돈다). 전에는 결과 화면 내내 등만 보였다
+        if (win) {
+          const W = this.wn || (this.wn = { a: Math.atan2(tp.x - fc.x, tp.z - fc.z), d: 0 });
+          if (!W.d) { const u = wrapA(f.yaw + .5 - W.a), v = wrapA(f.yaw - .5 - W.a); W.d = Math.abs(u) < Math.abs(v) ? u : v; }
+          const e = sstep(clamp((g.phaseT - 1) / 3.6, 0, 1)), A = W.a + W.d * e, R = lerp(2.42, 2.9, e);
+          tp.set(fc.x + Math.sin(A) * R, lerp(2.2, 1.55, e), fc.z + Math.cos(A) * R);
+          tl.x = lerp(tl.x, fc.x, e); tl.z = lerp(tl.z, fc.z, e); tl.y = lerp(.9, 1.1, e);
+        }
       }
     }
     const bpx = tp.x, bpz = tp.z;
