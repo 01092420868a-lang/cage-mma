@@ -80,7 +80,8 @@ const GSTANCE = (() => {
   const POSE = {
     std: { py: .72, cy: .5 },
     boxing: { ph: .95, pitch: .1, py: .78, cy: .56, lead: [.1, .08, .28], rear: [.09, .1, .17], fLead: [.12, .28], fRear: [.17, -.28], pelX: 0 },
-    kick: { ph: .985, pitch: .07, py: .56, cy: .36, lead: [.12, .11, .28], rear: [.12, .13, .18], fLead: [.15, .21], fRear: [.18, -.21], pelX: 0 },
+    // 킥복싱 골반 높이: 모캡 킥 준비 자세(Kicking 1~3)의 무릎은 33~42°인데 .985에서는 43/49°로 더 앉아 있었다 → 1.01(35/42°)
+    kick: { ph: 1.01, pitch: .07, py: .56, cy: .36, lead: [.12, .11, .28], rear: [.12, .13, .18], fLead: [.15, .21], fRear: [.18, -.21], pelX: 0 },
     mma: { ph: .97, pitch: .11, py: .76, cy: .54, lead: [.13, 0, .36], rear: [.12, .06, .21], fLead: [.13, .29], fRear: [.17, -.28], pelX: 0 } };
   S.mma = loop('Fighting_Idle');
   for (const k in POSE) if (S[k]) Object.assign(S[k], POSE[k]);

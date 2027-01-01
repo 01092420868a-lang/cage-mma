@@ -1454,6 +1454,10 @@ class Fighter {
   }
   // ---- 스탠딩 포즈 생성 ----
   // 제자리 흔들림(모캡 대기 클립): 지금 스탠스의 클립을 얹고, 스탠스를 바꾸면 앞 클립을 0.5초쯤에 걸쳐 새 클립으로 섞는다
+  // 골반 높이를 정하는 빠르기. 실제 속도를 그대로 쓰면 로프에 닿아 멈추는 순간(속도가 한 번에 0) 골반이 1cm 튀었다: 0.15초쯤 늦게 부드럽게 따라간다
+  phVt(v) {
+    const q = this.phq || (this.phq = { x: v, v: 0, t: -1 }), d = Math.min(1 / 30, this.g.dt || 1 / 60); if (q.t !== this.g.time) { q.t = this.g.time; const w = 14, e = Math.min(v, 1.2) - q.x; q.v += (w * w * e - 2 * w * q.v) * d; q.x += q.v * d; } return Math.max(0, q.x);
+  }
   gstSway(ov, dt) {
     const t = this.g.time + this.idx * 1.37, A = gstOverlay(ov, t, this.gsOa || (this.gsOa = mkGstO()));
     if (this.gsOv !== ov) { if (this.gsOv) { this.gsOp = this.gsOv; this.gsOw = 0; } this.gsOv = ov; }
@@ -1514,8 +1518,8 @@ class Fighter {
     const rk = ra * (Math.sin(tm * 3.1) * .11 + Math.sin(tm * 5.3 + 1) * .06), kb = ra * (.05 + .05 * Math.max(0, Math.sin(tm * 2.3)));
     // 바운스(hopTick): 무릎으로 눌렀다가 앞꿈치로 떠오른다. 골반이 3cm쯤 오르내리고, 떠오를 때 뒤꿈치가 2cm 들리며(발끝은 바닥), 어깨·손은 조금 늦게 따라온다
     const hb = this.bnc || 0, hop = this.hopP || 0 /* 경기 시작 첫 자세는 hopTick보다 먼저 만든다: 비어 있으면 NaN이 몸 메시 뼈에 남아 몸이 사라졌다 */, hs = Math.sin(hop * 2 * PI), hup = hb * sstep(clamp((hs + .1) / 1.1, 0, 1)), hlag = hb * Math.sin(hop * 2 * PI - 1.1), bn = hb * (.5 - .5 * hs), hmv = hb * (this.bncM || 0);
-    // 높이 서는 스탠스(MMA 1.01m)는 움직일 때 무릎을 굽혀 0.96m까지 낮춘다: 다리가 다 펴진 높이라 옆으로 걸을 때 발이 벌어질 때마다 골반이 6cm씩 꺼졌다 올라왔다
-    const phS = lerp(gv('ph'), GSTANCE.base.ph, this.gsk), phM = this.gsr ? phS + .03 * sstep(clamp(Math.hypot(this.vel.x, this.vel.z), 0, 1)) : Math.min(phS, lerp(phS, .96, sstep(clamp((Math.hypot(this.vel.x, this.vel.z) - .15) / 1, 0, 1))));
+    // 높이 서는 스탠스는 움직일 때 무릎을 굽혀 0.98m까지 낮춘다(0.96은 옆걸음에서 무릎이 54~57° 굽어 앉은 채 걷는 것 같았다): 다리가 다 펴진 높이라 옆으로 걸을 때 발이 벌어질 때마다 골반이 6cm씩 꺼졌다 올라왔다
+    const phS = lerp(gv('ph'), GSTANCE.base.ph, this.gsk), phV = this.phVt(Math.hypot(this.vel.x, this.vel.z)), phM = this.gsr ? phS + .03 * sstep(clamp(phV, 0, 1)) : Math.min(phS, lerp(phS, .98, sstep(clamp((phV - .15) / 1, 0, 1))));
     // 옆으로 빼기: 허리만 옆으로 꺾지 않고(전에는 22°) 무릎을 조금 굽히고 골반을 옮기며 어깨를 빼는 쪽으로 돌린다
     const slp = Math.min(1, Math.abs(lat));
     let ph = phM - duck * .2 - .06 * slp - drop - (this.stam < 15 ? .03 : 0) - kb - LMP[0] * limp + .03 * sstep(this.rstK || 0) - .03 * bn + hmv * (MVU * (.5 + .5 * hs) - MVD * (.5 - .5 * hs));
