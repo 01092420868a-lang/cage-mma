@@ -2731,6 +2731,7 @@ class Fighter {
       _f1.copy(To); fixToe(H, K, F, To, 32); if (u < 1) To.lerpVectors(_f1, To, u).sub(F).setLength(DIM.toe).add(F); floorToe(F, To, K, H);
     }
     for (let i = 0; i < 2; i++) this.swh[2 + i] = limitSwivel(this.J[SH_IDX[i]], this.J[EL_IDX[i]], this.J[HA_IDX[i]], null, this.swv[2 + i], this.swh[2 + i], mA * (this.jb && this.jb.rise && this.jb.kd ? .6 : mL)); // 다운에서 일어설 때는 60%: 손이 어깨 옆 10cm를 스치면 팔꿈치가 한 프레임에 17cm 넘어갔다
+    this.legPush(Math.min(dt || 1 / 60, 1 / 30));
     // 다운에서 일어설 때 아래팔이 얼굴을 뚫고 지나가지 않게 팔을 얼굴 앞으로 비킨다(머리 옆에 놓인 손이 몸 앞으로 오며 머리 중심 1~5cm까지 지나갔다)
     { const on = this.jb ? this.jb.rise && this.jb.kd : this.state === 'down' && this.downT > .3; if (on && this.jb && this.hcJ !== this.jb) { this.hcJ = this.jb; this.hcO = null; } /* 누워 있을 때 비킨 양은 일어서기 시작 자세에 이미 들어 있다 */ if (on || this.hcO) { const O = this.hcO || (this.hcO = [new V3(), new V3()]), N = this.hcN || (this.hcN = [new V3(), new V3()]), C = this.J[J.HEAD], R = .18, d = Math.min(dt || 1 / 60, 1 / 30); let z = 0;
       for (let i = 0; i < 2; i++) { const h = this.J[SH_IDX[i]], a = this.J[EL_IDX[i]], w = this.J[HA_IDX[i]], n = N[i], o = O[i], t = _hcv1.set(0, 0, 0);
@@ -2980,6 +2981,21 @@ class Fighter {
   }
   // 선 채로 가까이 붙으면 앞다리끼리 무릎이 서로 뚫고 지나갔다(허벅지끼리 15cm까지): 두 선수가 무릎을 옆으로 조금씩 벌려 비킨다.
   //   차는 다리는 빼 둔다(맞아야 한다). 비키는 양(a)은 겹침이 있는 동안 늘고 없으면 줄어, 살짝 스치는 정도에서 멈춘다
+  // 로킥·카프킥이 닿은 뒤: 실제로 그려질 다리끼리 겹치면 다리 전체를 엉덩이 수직축으로 돌려 뗀다. 차는 다리는 온 쪽으로 되돌리고(mg만큼은 살이 눌린다), 체크하려고 든 다리는 킥이 쓸고 가는 쪽으로 밀린다.
+  //   legContact는 발 목표만 밀어서, 스프링으로 늦게 오는 발과 체크하며 올라오는 무릎이 서로 10~15cm 파고들었다. 차는 다리를 한 번에 많이 밀면 발이 튕겨 보여(튐 3배) 프레임당 0.02rad씩 빨라져 0.07rad까지만 민다
+  legPush(dt) {
+    const o = this.opp, G = this.lpS || (this.lpS = [0, 1].map(() => ({ a: 0, s: 1 }))), A = this.J, ok = this.state === 'stand' && !this.jb && o && o.state === 'stand' && !o.jb, me = this.strike, t = ok && o.strike;
+    const low = q => q && q.d.limb === 'f' && q.d.path === 'kick' && q.hit && (q.tgt === 'leg' || q.tgt === 'calf');
+    for (let i = 0; i < 2; i++) { const g = G[i], ck = low(t) && this.chkT > 0 && this.chkLi === i, kk = ok && low(me) && me.li === i; if (!ck && !kk && !(g.a > 0)) continue;
+      const H = A[HIP_IDX[i]], K = A[KN_IDX[i]], F = A[FT_IDX[i]], To = A[TOE_IDX[i]], w = sstep(clamp((F.y - .08) / .14, 0, 1)), rot = a => { const c = Math.cos(a), n = Math.sin(a); for (const q of [K, F, To]) { const X = q.x - H.x, Z = q.z - H.z; q.x = H.x + X * c + Z * n; q.z = H.z - X * n + Z * c; } };
+      if (ck || kk) { const B = kk ? this : o, q = B.strike.li ? 1 : -1; leftV(B.yaw, _kg1).multiplyScalar(kk ? -q : q); const z = _kg1.x * (F.z + K.z - 2 * H.z) - _kg1.z * (F.x + K.x - 2 * H.x) > 0 ? 1 : -1; if (!(g.a > .01)) g.s = z; }
+      if (g.a > 0) rot(g.s * g.a * w);
+      let x = -.1, lv = .3; const mg = kk ? .035 : .015;
+      if (ck || kk) { const B = o.J; for (let k = 0; k < 2; k++) { if (ck && k !== o.strike.li) continue; for (let m = 0; m < 4; m++) { const a = m & 1, b = m >> 1, p = a ? K : _kg2.lerpVectors(H, K, .3), q = a ? F : K, r = b ? B[KN_IDX[k]] : _kg3.lerpVectors(B[HIP_IDX[k]], B[KN_IDX[k]], .3), e = b ? B[FT_IDX[k]] : B[KN_IDX[k]];
+        const y = (a ? .05 : .075) + (b ? .05 : .075) - mg - segDist(p, q, r, e); if (y > x) { x = y; lv = Math.max(.2, Math.hypot(_sd.c1.x - H.x, _sd.c1.z - H.z)); } } } }
+      const a0 = g.a, a1 = x > 0 ? Math.min(.7, a0 + (g.v = Math.min(kk ? .07 : .2, x / lv, (g.v || 0) + (kk ? .02 : .2))) * dt * 60) : x > -.015 && (ck || kk) ? a0 : a0 * Math.exp(-dt * 9); g.a = a1 < .003 ? 0 : a1; if (!(x > 0)) g.v = 0;
+      if (a1 > a0) rot(g.s * (a1 - a0) * w); }
+  }
   kneeGive(dt) {
     const G = this.kgv || (this.kgv = [0, 1].map(() => ({ a: 0, v: 0, s: 1 }))), o = this.opp, on = this.state === 'stand' && !this.gr && !this.jb && o && o.state === 'stand' && !o.jb && this.pos.distanceToSquared(o.pos) < 2.25, lf = leftV(this.yaw, _kg1), d = Math.min(dt, 1 / 30);
     for (let i = 0; i < 2; i++) {
