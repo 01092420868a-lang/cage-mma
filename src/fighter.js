@@ -8,6 +8,7 @@ function bezArc(A, B, C, D, f) {
   const L = clamp(f, 0, 1) * _baL[16]; let i = 1; while (i < 16 && _baL[i] < L) i++;
   return (i - 1 + (L - _baL[i - 1]) / Math.max(_baL[i] - _baL[i - 1], 1e-6)) / 16;
 }
+const STK = [.9, .8]; // 뒤처진 발을 일찍 떼는 다리 길이(m), 앞 발과 겹치는 비율
 const FMIN = .28; // 걸음을 디딜 때 두 발 사이 최소 거리(m)
 // 뒷발 헤드킥을 막는 팔(v0.12.493): at 준비 시간의 이만큼 지나면 올리고, off 회수의 이만큼 지나면 내린다. x·y·z 가슴 기준 손 자리(m), ex·ey·ez 팔꿈치 방향
 const HKB = { at: .35, off: .4, x: .17, y: .17, z: .13, ex: .45, ey: -1, ez: .25 };
@@ -1414,7 +1415,10 @@ class Fighter {
     const ahead = wk ? fdur * 1.6 : this.rsP() >= 0 ? fdur : lerp(fdur * 1.5, (T + fdur) / 2 - MVA, pu); // MVA: 다 앞질러 디디면 앞다리가 끝까지 펴진 채 바닥에 못 닿고 떠서 끌려갔다
     // 끊긴 킥의 발이 아직 공중이어도, 몸이 밀려 디딤다리가 다 펴지면 디딤발이 낮게 반 걸음 따라간다: 전에는 기다리다가 다리에 끌려 바닥에서 7~10cm 떠올랐다
     const ovr = worst >= 0 && this.ft[1 - worst].air && this.J[HIP_IDX[worst]].distanceTo(this.ft[worst].p) > LSR;
-    if (worst >= 0 && (ovr || this.ft[1 - worst].t >= 1 - lap) && (!hold || this.ftH >= hold) && !(this.strike && this.strike.d.limb === 'f') && !(this.state !== 'stand' && this.state !== 'idle' && this.state !== 'grapple')) {
+    // 뒤에 남은 다리가 다 펴지면(엉덩이-디딘 점 STK[0]m부터 5cm에 걸쳐) 앞 발이 20% 갔을 때부터 따라 뜬다: 방향을 급히 꺾은 뒤 앞 발이 70% 갈 때까지 기다리느라
+    //   뒷발이 몸에서 0.97m까지 뒤처지고, 다 편 다리에 끌려 바닥에서 34cm까지 떠올랐다
+    const stw = worst >= 0 && !ld && !wk ? clamp((this.J[HIP_IDX[worst]].distanceTo(this.ft[worst].p) - STK[0]) / .05, 0, 1) : 0;
+    if (worst >= 0 && (ovr || this.ft[1 - worst].t >= 1 - lerp(lap, Math.max(lap, STK[1]), stw)) && (!hold || this.ftH >= hold) && !(this.strike && this.strike.d.limb === 'f') && !(this.state !== 'stand' && this.state !== 'idle' && this.state !== 'grapple')) {
       const f = this.ft[worst], [lx, lz] = this.footLocal(worst);
       f.a.copy(f.p);
       // 태클·스터프·스프롤처럼 발을 자세로 직접 놓는 상태에서는 디딤점 기록(p)이 갱신되지 않는다. 그 사이 몸이 멀리 가면
