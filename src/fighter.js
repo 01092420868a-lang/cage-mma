@@ -15,6 +15,7 @@ const STRIKE_TEMPO = .8;
 const KICK_PEN = -.17; // 다리 킥 펴기 상한 여유(m): 목표 표면에서 멈춘다
 const UPPER_J = [J.CHE, J.HEAD, J.NOSE, J.SHL, J.SHR, J.ELL, J.ELR, J.HAL, J.HAR];
 const TD_UP_J = [J.PEL, J.HIPL, J.HIPR, ...UPPER_J];
+const _kg1 = new V3(), _kg2 = new V3(), _kg3 = new V3();
 const _tdp1 = new V3(), _tdp2 = new V3(), _tdp3 = new V3(), _tdp4 = new V3(), _tdp5 = new V3();
 // 차는 다리는 펀치처럼 즉시 따라가게 두면 단계가 바뀌는 순간(뻗기→회수) 꺾임이 그대로 보여서, 아주 빠른 스프링으로만 다듬는다
 // 미들킥(PKB)·헤드킥(PKH) 경로(polPath): 빨라지는 구간, 펴기 시작, 다 펴기, 접은 반경(m), 오르기 시작·끝, 지나치는 비율, 더 펴기(m), 치는 구간 길이 비율, 돌아 나가는 최소 각도(rad)
@@ -2471,6 +2472,7 @@ class Fighter {
         for (let i = 0; i < 2; i++) { if (!this.gr && !this.strike && hp[i].distanceToSquared(this.tp.h[i]) > .04) ht[i] = .12; hp[i].copy(this.tp.h[i]); ht[i] -= dt;
           if (ht[i] > 0 && !this.strike && wl[i] !== Infinity) wl[i] *= .35 + .65 * (1 - ht[i] / .12); } }
       if (this.wasRag) { this.pv.zero(); this.wasRag = false; }
+      this.kneeGive(dt);
       springPose(this.pose, this.pv, this.tp, w, wl, dt);
       // 밀린 글러브가 자기 얼굴 속으로 들어가지 않게 한다(글러브는 손목에서 앞으로 10cm까지의 선, 머리 중심에서 11cm). 헤드킥을 막으면 5cm까지 볼에 묻혔다
       if (this.gdk && this.state === 'stand' && this.gk > 0) for (let i = 0; i < 2; i++) {
@@ -2955,6 +2957,23 @@ class Fighter {
       o.copy(d);
     }
     return keep;
+  }
+  // 선 채로 가까이 붙으면 앞다리끼리 무릎이 서로 뚫고 지나갔다(허벅지끼리 15cm까지): 두 선수가 무릎을 옆으로 조금씩 벌려 비킨다.
+  //   차는 다리는 빼 둔다(맞아야 한다). 비키는 양(a)은 겹침이 있는 동안 늘고 없으면 줄어, 살짝 스치는 정도에서 멈춘다
+  kneeGive(dt) {
+    const G = this.kgv || (this.kgv = [0, 1].map(() => ({ a: 0, v: 0, s: 1 }))), o = this.opp, on = this.state === 'stand' && !this.gr && !this.jb && o && o.state === 'stand' && !o.jb && this.pos.distanceToSquared(o.pos) < 2.25, lf = leftV(this.yaw, _kg1), d = Math.min(dt, 1 / 30);
+    for (let i = 0; i < 2; i++) {
+      const e = G[i]; let x = -.1, sd = 0;
+      if (on && !(this.strike && this.strike.d.limb === 'f' && this.strike.li === i)) for (let j = 0; j < 2; j++) {
+        if (o.strike && o.strike.d.limb === 'f' && o.strike.li === j) continue;
+        for (let m = 0; m < 4; m++) { const a = m & 1, b = m >> 1, A = this.J, B = o.J;
+          const p = a ? A[KN_IDX[i]] : _kg2.lerpVectors(A[HIP_IDX[i]], A[KN_IDX[i]], .3), q = a ? A[FT_IDX[i]] : A[KN_IDX[i]], r = b ? B[KN_IDX[j]] : _kg3.lerpVectors(B[HIP_IDX[j]], B[KN_IDX[j]], .3), t = b ? B[FT_IDX[j]] : B[KN_IDX[j]];
+          const y = (a ? .05 : .075) + (b ? .05 : .075) + .04 - segDist(p, q, r, t); if (y > x && _sd.c1.y > .22 /* 발목 쪽끼리 닿는 것은 무릎을 돌려도 안 풀린다 */) { x = y; sd = _sd.c1.x * lf.x + _sd.c1.z * lf.z - _sd.c2.x * lf.x - _sd.c2.z * lf.z; } }
+      }
+      if (e.a < .03 && x > 0) e.s = Math.abs(sd) < .01 ? (i ? -1 : 1) : Math.sign(sd); // 비키는 쪽은 시작할 때 정한다
+      e.v += (clamp(x / .05, -1, 1) * 8 - e.v) * kexp(15, d); e.a += e.v * d; if (e.a < 0) { e.a = 0; e.v = Math.max(0, e.v); } if (e.a > .7) { e.a = .7; e.v = Math.min(0, e.v); }
+      if (e.a > 0) this.tp.kp[i].normalize().addScaledVector(lf, e.s * e.a);
+    }
   }
   kneePlantPost(keep, dt) {
     for (let i = 0; i < 2; i++) {
