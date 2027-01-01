@@ -11,6 +11,7 @@ function bezArc(A, B, C, D, f) {
 // 페인트(feint): 치는 척 앞어깨와 앞손을 짧게 내밀었다 거둔다. t 걸리는 시간(초), z·y 앞손이 나가는·내려가는 거리(m), tw 앞어깨를 미는 각(rad), dip 무릎을 낮추는 깊이(m), ln 앞으로 숙이는 각, fw 몸이 나가는 거리(m)
 //   0: 잽 시늉, 1: 몸통을 노리는 척 낮추기
 const FNT = [{ t: .3, z: .15, y: -.02, tw: .2, dip: .015, ln: .05, fw: .05 }, { t: .36, z: .06, y: -.03, tw: .12, dip: .075, ln: .14, fw: .05 }];
+const GIN = .2; // 테이크다운으로 넘어질 때 손을 어깨에서 떼어 놓는 제한을 이 시간(초)에 걸쳐 건다: 첫 프레임부터 걸면 가드하던 팔이 11cm 튀었다
 const CKP = [.04, .14, .7, .015]; // 체크하려고 든 다리가 로킥에 밀리는 속도: 프레임마다 더해지는 양, 최대(rad/프레임), 떨어진 뒤 프레임마다 남는 비율, 되돌아오는 속도가 프레임마다 늘어나는 양. 한 번에 0.2로 밀리고 떨어지면 바로 멎어 발이 8~11cm 튀었다.
 //   되돌리는 것은 내려 딛기 전에 시작한다: 발이 낮아지면 밀린 각도를 높이에 맞춰 지우므로, 남아 있으면 딛는 발이 옆으로 휙 돌아와 7~8cm 튀었다
 const CSK = .12; // 몸 전체 펀치: 어깨-손 거리 한계가 늘어나기 시작하는 모서리를 둥글리는 폭(m)
@@ -2554,7 +2555,7 @@ class Fighter {
       // 다른 상태(그라운드 하위에서 자기 어깨 쪽으로 손을 끌어당길 때 등)도 손이 어깨 7cm까지 붙어 팔꿈치가 뒤집혔다:
       // 0.18m 구 밖으로, 가슴 중심→어깨(바깥) 방향으로 민다. 이 방향은 누워 있어도 몸에 붙어 따라 돈다
       // 킥을 찰 때는 균형을 잡으려 휘두르는 뒷손이 어깨 앞을 지나며 팔이 다 접혀 팔꿈치가 튀었다(리어 킥): 0.25m로 넓힌다(펀치에 쓰면 크로스 회수가 나빠졌다)
-      { const tk = !this.gr && (this.state === 'shoot' || this.state === 'stuffed' || this.state === 'sprawl'), R = tk ? .26 : (this.state === 'stand' && this.strike && this.strike.d.limb === 'f' ? .25 : .18);
+      { const tk = !this.gr && (this.state === 'shoot' || this.state === 'stuffed' || this.state === 'sprawl'), R = tk ? lerp(this.state === 'sprawl' ? .22 : .18, .26, sstep(Math.min(1, (this.tkT = (this.tkT || 0) + (dt || 1 / 60)) / .12))) /* 처음부터 0.26이면 가드하던 손이 태클 첫 프레임에 10cm 밀려 나갔다 */ : (this.tkT = 0, this.state === 'stand' && this.strike && this.strike.d.limb === 'f' ? .25 : .18);
         const tkP = this.tkOn; this.tkOn = tk;
         for (let i = 0; i < 2; i++) {
           const shj = _f4.copy(this.J[SH_IDX[i]]).multiplyScalar(2).sub(this.Jp[SH_IDX[i]]), w = _f3.subVectors(this.pose.h[i], shj), c = w.lengthSq() - R * R;
@@ -2720,7 +2721,7 @@ class Fighter {
             if (dl > mx) { jb.lag = Math.max(jb.lag, dl - mx); _fc2.sub(dv.multiplyScalar(1 - mx / dl)); } }
           // 섞는 동안 손이 자기 어깨 바로 앞을 지나가면(백에서 일어설 때 3cm) 다 접힌 팔의 팔꿈치가 한 프레임에 뒤집혔다(가속 0.36).
           // 어깨 0.3m 안에서는 손을 아래팔 방향(섞인 팔꿈치→손, 매끄럽게 움직인다)으로 부드럽게 밀어낸다
-          { const q = Math.max(0, 1 - _fc2.distanceTo(Jn[SH_IDX[i]]) / .3); if (q > 0) { const d = _fc3.subVectors(_fc2, Jn[EL_IDX[i]]); if (d.lengthSq() > 1e-6) _fc2.addScaledVector(d.normalize(), .3 * q * q * (jb.rise ? sstep(jb.t / .3) : 1)); } } // 일어설 때는 서서히: 접힌 채 누워 있던 팔이 첫 프레임에 밀려 팔꿈치가 튀었다(다운 0.11m, 그라운드에서 일어날 때 0.1~0.2m)
+          { const q = Math.max(0, 1 - _fc2.distanceTo(Jn[SH_IDX[i]]) / .3); if (q > 0) { const d = _fc3.subVectors(_fc2, Jn[EL_IDX[i]]); if (d.lengthSq() > 1e-6) _fc2.addScaledVector(d.normalize(), .3 * q * q * (jb.rise ? sstep(jb.t / .3) : jb.fall ? sstep(Math.min(1, jb.t / GIN)) : 1)); } } // 일어설 때는 서서히: 접힌 채 누워 있던 팔이 첫 프레임에 밀려 팔꿈치가 튀었다(다운 0.11m, 그라운드에서 일어날 때 0.1~0.2m)
           twoBone(Jn[SH_IDX[i]], _fc2, DIM.up, DIM.fo, _fv, Jn[EL_IDX[i]], Jn[HA_IDX[i]], null, 0, 0, jb.rise ? .001 + .049 * sstep(jb.t / .3) : .05); // 부드러운 펴짐: 다 펴진 팔(0.626m)이 한 프레임에 0.556m로 굽으며 팔꿈치가 0.14m 튀어나왔다(테이크다운 거는 쪽)
         } };
         refit();
@@ -2732,7 +2733,7 @@ class Fighter {
           for (let i = 0; i < 2; i++) { const e = E[i], sh = Jn[SH_IDX[i]], ha = Jn[HA_IDX[i]], el = Jn[EL_IDX[i]], ax = _fc3.subVectors(ha, sh), al = ax.length(); if (al < 1e-4) continue; ax.multiplyScalar(1 / al);
             const t = _fc4.subVectors(el, sh);
             // 손은 어깨에서 0.24m 안으로 들이지 않고, 어깨에서 본 손 방향은 초당 9rad까지만 돌린다(어깨를 뚫고 지나가는 대신 둘레로 돌아간다)
-            const pd = _fc5.subVectors(this.Jp[HA_IDX[i]], this.Jp[SH_IDX[i]]); let L = Math.max(al, .24 + .5 * Math.max(0, al - .12)); if (L > al && al > .36) L = al;
+            const pd = _fc5.subVectors(this.Jp[HA_IDX[i]], this.Jp[SH_IDX[i]]); let L = Math.max(al, .24 + .5 * Math.max(0, al - .12)); if (L > al && al > .36) L = al; if (L > al) L = lerp(al, L, sstep(Math.min(1, jb.t / GIN)));
             if (pd.lengthSq() > 1e-6) { pd.normalize(); const an = Math.acos(clamp(pd.dot(ax), -1, 1)), mx = 9 * d;
               if (an > mx) { const cr = _fc2.crossVectors(pd, ax); if (cr.lengthSq() < 1e-6) cr.crossVectors(pd, UPV); if (cr.lengthSq() < 1e-6) cr.set(1, 0, 0); ax.copy(pd).applyAxisAngle(cr.normalize(), mx); jb.lag = Math.max(jb.lag || 0, (an - mx) * .2); } }
             if (L < .6) ha.copy(sh).addScaledVector(ax, L);
