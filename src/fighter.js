@@ -237,7 +237,7 @@ const PSI = .12; // 서서 치는 잽·크로스에서 앞발을 내딛는 거�
 const TPF = .5; // 앞발 팁킥 디딤발이 클립 발끝 방향을 따르는 비율: 다 따르면 바깥으로 82°까지 돌아갔다
 // 백 스핀 킥(태권도 뒤차기 순서: 돌며 무릎 접기 → 어깨 너머로 보기 → 뒤꿈치를 곧게 밀기 → 같은 선으로 다시 접기 → 마저 돌아 딛기)
 //   자세: 숙이기 시작(준비 비율), 풀기 시작·끝(회수 비율), 골반 숙임, 가슴을 도로 세우는 양, 가슴 비틀기, 고개 돌림(rad), 팔꿈치 내림
-const BSK0 = .35, BSK2 = .2, BSK3 = .8, BSKP = 1.05, BSKS = .3, BSKT = .65, BSKH = 2.2, BSKE = 1.5, BSKO = 1;
+const BSK0 = .35, BSK2 = 0, BSK3 = .6, BSKP = 1.05, BSKS = .3, BSKT = .65, BSKH = 2.2, BSKE = 1.5, BSKO = 1;
 //   회전: 반 바퀴를 마치는 때(준비 비율), 나머지 반 바퀴를 시작하는 때(회수 비율). 거리: BSKD m보다 가까우면 모자란 만큼(최대 BSKM) 디딤발을 물린다(준비의 BSKQ 동안)
 const BSKR = .75, BSKU = .25, BSKD = 1.6, BSKM = .6, BSKQ = .75;
 //   발: 다 접는 때·밀기 시작(준비 비율), 맞은 뒤 더 뻗는 양, 노리는 높이(골반 0~가슴 1), 다시 다 접는 때·딛기 시작(회수 비율), 엉덩이~발 최소 거리
@@ -1597,6 +1597,7 @@ class Fighter {
     //   상체가 앞이 아니라 옆으로 16°씩 휘청였다: 기본 스탠스(cy .18)와의 차이만큼 축을 돌려 넣는다. 기본 스탠스는 그대로다
     // 백 스핀 킥: 등을 돌리고 다리를 뻗는 만큼 골반째 앞(상대 반대쪽)으로 숙인다. 선 채로 차면 고관절이 뒤로 35°밖에 안 젖혀져 무릎이 꺾인 채 뒷발질하듯 나갔다
     //   가슴은 골반보다 덜 숙이고 차는 쪽으로 튼다(어깨 너머로 상대를 본다)
+    //   숙임은 닿자마자 풀기 시작해 회수 60%에서 끝낸다: 20~80%에 풀면 숙인 채 몸이 되돌아 상체가 초당 484°로 벌떡 일어섰다
     const bkw = st && st.d.path === 'back' ? st.ph < 2 ? sstep(clamp((st.t / st.st - BSK0) / (1.05 - BSK0), 0, 1)) : 1 - sstep(clamp((st.r - BSK2) / (BSK3 - BSK2), 0, 1)) : 0;
     if (bkw > 0) { const f = -ls * gpy + pivot, A = BSKP * bkw; P.pq.multiply(qEul(A * Math.cos(f), 0, A * Math.sin(f), _fq)); pitch -= BSKS * bkw; }
     const bkt = this.bskTw(st); if (bkt) twist += bkt; twist -= .45 * lat * (1 - this.gsk);
@@ -1940,9 +1941,10 @@ class Fighter {
   }
   // 몸통: 골반·가슴 방향과 골반 높이를 클립 자세로 옮긴다. 준비 40%에 걸쳐 들어오고, 회수 35%부터 스탠스로 풀린다.
   //   몸통 스프링이 0.035초쯤 늦게 따라오므로 그만큼 앞선 프레임을 목표로 준다
+  // 클립의 bo: 거두는 10~70%에서 상체가 클립을 따르는 비율을 이만큼 더 줄인다. 팁킥은 발이 디딤발 옆까지 돌아왔는데도 상체가 19° 젖혀져 뒤로 넘어질 것 같았다(다른 킥은 13° 아래)
   clipBody(P, st, drop, yaw) {
     const c = clipSample(st.clip.k, clipX(st, st.t + .035), st.cmir, this.cpB || (this.cpB = mkClipPose())), u = st.t / st.st, r = clamp((st.t - strTe(st)) / strRc(st), 0, 1);
-    const w0 = sstep(u / (st.clip.in || CLIN)), ro = sstep((r - CLOUT) / (1 - CLOUT)), w = st.cw = w0 * (1 - (st.d.limb === 'f' ? 1 - CWE : 1) * ro), wb = w * CLB * (st.clip.b ?? 1) * st.cn, qy = qYaw(yaw, _cl1), q = _cl2.copy(P.pq).multiply(P.sp).slerp(_cl3.copy(qy).multiply(c.cq), wb);
+    const w0 = sstep(u / (st.clip.in || CLIN)), ro = sstep((r - CLOUT) / (1 - CLOUT)), w = st.cw = w0 * (1 - (st.d.limb === 'f' ? 1 - CWE : 1) * ro), wb = w * CLB * (st.clip.b ?? 1) * st.cn * (1 - (st.clip.bo || 0) * sstep(clamp((r - .1) / .6, 0, 1))), qy = qYaw(yaw, _cl1), q = _cl2.copy(P.pq).multiply(P.sp).slerp(_cl3.copy(qy).multiply(c.cq), wb);
     P.pq.slerp(_cl3.copy(qy).multiply(c.pq), wb * (st.clip.p ?? 1)); P.sp.copy(P.pq).invert().multiply(q);
     // 팔만 늦게 들어오는 클립(ia): 뒷발 팁킥은 뒷손이 0.08초 만에 가드에서 엉덩이 뒤까지 50cm를 갔다
     st.cwa = (st.clip.ia ? sstep(u / st.clip.ia) : w0) * (1 - (st.d.limb === 'f' ? 1 - CWA : 1) * ro);
