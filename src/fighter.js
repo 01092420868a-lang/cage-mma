@@ -11,6 +11,8 @@ function bezArc(A, B, C, D, f) {
 // 페인트(feint): 치는 척 앞어깨와 앞손을 짧게 내밀었다 거둔다. t 걸리는 시간(초), z·y 앞손이 나가는·내려가는 거리(m), tw 앞어깨를 미는 각(rad), dip 무릎을 낮추는 깊이(m), ln 앞으로 숙이는 각, fw 몸이 나가는 거리(m)
 //   0: 잽 시늉, 1: 몸통을 노리는 척 낮추기
 const FNT = [{ t: .3, z: .15, y: -.02, tw: .2, dip: .015, ln: .05, fw: .05 }, { t: .36, z: .06, y: -.03, tw: .12, dip: .075, ln: .14, fw: .05 }];
+const CKP = [.04, .14, .7, .015]; // 체크하려고 든 다리가 로킥에 밀리는 속도: 프레임마다 더해지는 양, 최대(rad/프레임), 떨어진 뒤 프레임마다 남는 비율, 되돌아오는 속도가 프레임마다 늘어나는 양. 한 번에 0.2로 밀리고 떨어지면 바로 멎어 발이 8~11cm 튀었다.
+//   되돌리는 것은 내려 딛기 전에 시작한다: 발이 낮아지면 밀린 각도를 높이에 맞춰 지우므로, 남아 있으면 딛는 발이 옆으로 휙 돌아와 7~8cm 튀었다
 const CSK = .12; // 몸 전체 펀치: 어깨-손 거리 한계가 늘어나기 시작하는 모서리를 둥글리는 폭(m)
 const STK = [.9, .8]; // 뒤처진 발을 일찍 떼는 다리 길이(m), 앞 발과 겹치는 비율
 const FMIN = .28; // 걸음을 디딜 때 두 발 사이 최소 거리(m)
@@ -3104,7 +3106,7 @@ class Fighter {
       let x = -.1, lv = .3; const mg = kk ? .035 : .015;
       if (ck || kk) { const B = o.J; for (let k = 0; k < 2; k++) { if (ck && k !== o.strike.li) continue; for (let m = 0; m < 4; m++) { const a = m & 1, b = m >> 1, p = a ? K : _kg2.lerpVectors(H, K, .3), q = a ? F : K, r = b ? B[KN_IDX[k]] : _kg3.lerpVectors(B[HIP_IDX[k]], B[KN_IDX[k]], .3), e = b ? B[FT_IDX[k]] : B[KN_IDX[k]];
         const y = (a ? .05 : .075) + (b ? .05 : .075) - mg - segDist(p, q, r, e); if (y > x) { x = y; lv = Math.max(.2, Math.hypot(_sd.c1.x - H.x, _sd.c1.z - H.z)); } } } }
-      const a0 = g.a, a1 = x > 0 ? Math.min(.7, a0 + (g.v = Math.min(kk ? .07 : .2, x / lv, (g.v || 0) + (kk ? .02 : .2))) * dt * 60) : x > -.015 && (ck || kk) ? a0 : a0 * Math.exp(-dt * 9); g.a = a1 < .003 ? 0 : a1; if (!(x > 0)) g.v = 0;
+      const a0 = g.a, a1 = x > 0 ? Math.min(.7, a0 + (g.v = Math.max(kk ? 0 : (g.v || 0) * CKP[2], Math.min(kk ? .07 : CKP[1], x / lv, (g.v || 0) + (kk ? .02 : CKP[0])))) * dt * 60) : ck && (g.v = (g.v || 0) * CKP[2]) > .02 && this.chkT > .12 ? Math.min(.7, a0 + g.v * dt * 60) : x > -.015 && (kk || ck && this.chkT > .12) ? a0 : g.c || ck ? a0 - Math.min(a0 * (1 - Math.exp(-dt * 9)), g.w = (g.w || 0) + CKP[3] * dt * 60) : a0 * Math.exp(-dt * 9); if (ck) g.c = true; else if (kk || !(a1 > .003)) g.c = false; if (!(a1 < a0)) g.w = 0; g.a = a1 < .003 ? 0 : a1; if (!(x > 0) && !ck) g.v = 0;
       if (a1 > a0) rot(g.s * (a1 - a0) * w); }
   }
   // 미들킥·헤드킥을 거두는 다리가 상대 허벅지 위로 내려앉거나 걸리면, 닿은 방향 그대로(위에서 닿으면 위로) 다리 전체를 엉덩이 둘레로 비킨다.
