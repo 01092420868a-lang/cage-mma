@@ -2489,11 +2489,12 @@ class Fighter {
       { const q = this.strike; if (q) this.pSb = q.d.s360 && q.d.limb === 'h' && !(q.ph === 2 && q.r > .6) ? q : null; else if (this.pSb) { this.sbC = { t: 0, i: this.pSb.li }; this.pSb = null; }
         const c = this.sbC; if (c) { c.t += dt; if (c.t >= .36 || q || this.state !== 'stand') this.sbC = null; else { const A = this.J, l = _kg1.subVectors(A[J.SHL], A[J.SHR]).setY(0).normalize(); this.tp.h[c.i].addScaledVector(_kg2.set(-l.z, 0, l.x), .25 * Math.sin(PI * c.t / .36) ** 2); } } }
       springPose(this.pose, this.pv, this.tp, w, wl, dt);
-      // 밀린 글러브가 자기 얼굴 속으로 들어가지 않게 한다(글러브는 손목에서 앞으로 10cm까지의 선, 머리 중심에서 11cm). 헤드킥을 막으면 5cm까지 볼에 묻혔다
+      // 밀린 글러브가 자기 얼굴 속으로 들어가지 않게 한다(글러브는 손목에서 앞으로 10cm까지의 선, 머리 중심에서 11cm). 헤드킥을 막으면 5cm까지 볼에 묻혔다.
+      // 0.06초에 걸쳐 건다: 막는 첫 프레임에 다 걸리면 앞손이 맞은 쪽과 반대로 3cm 튀어 나갔다가 돌아왔다
       if (this.gdk && this.state === 'stand' && this.gk > 0) for (let i = 0; i < 2; i++) {
-        if (this.strike && this.strike.d.limb === 'h' && this.strike.li === i || this.gdk[i].p.lengthSq() < 1e-6) continue;
+        if (this.strike && this.strike.d.limb === 'h' && this.strike.li === i || this.gdk[i].p.lengthSq() < 1e-6) { this.gdk[i].w = 0; continue; }
         const B = this.J, h = this.pose.h[i], hd = _gk3.copy(B[J.HEAD]).multiplyScalar(2).sub(this.Jp[J.HEAD]), ax = _gk1.subVectors(B[HA_IDX[i]], B[EL_IDX[i]]).normalize(), v = _gk2.subVectors(h, hd); v.addScaledVector(ax, clamp(-v.dot(ax), -.01, .097));
-        const l = v.length(), m = .11, k = .02, q = m - l, kw = Math.min(1, this.gdk[i].p.length() / .02) * sstep(Math.min(1, this.gk)); if (q > 0 && l > .02) h.addScaledVector(v, (q - k * (1 - Math.exp(-q / k))) / l * kw);
+        const l = v.length(), m = .11, k = .02, q = m - l, kw = (this.gdk[i].w = Math.min(1, (this.gdk[i].w || 0) + dt / .06)) * Math.min(1, this.gdk[i].p.length() / .02) * sstep(Math.min(1, this.gk)); if (q > 0 && l > .02) h.addScaledVector(v, (q - k * (1 - Math.exp(-q / k))) / l * kw);
       }
       // 태클이 막혀 꿇는 동안 발 목표는 엉덩이가 내려오는 만큼 앞으로 당겨지는데(무릎이 앞 바닥에 꿇을 자리), 느린 스프링으로 따라가는 발이
       // 0.25m 뒤처져 무릎이 앞으로 못 꿇고 옆으로 0.47m 벌어졌다가 0.5초 동안 바닥을 미끄러져 모였다. 스프링을 거친 발에도 같은 한계를 건다.
