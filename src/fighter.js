@@ -105,7 +105,7 @@ const _lc1 = new V3(), _lc2 = new V3();
 // hd(맞은 뒤): 덜 눌리고 더 세게 민다. 맞기 전부터 이러면 먼 거리에서 덜 맞았다
 function legContact(f, k, f0, oj, kw, hd) {
   if (kw <= 0) return f;
-  const cap = hd ? .16 : .15, sf = hd ? .015 : .03;
+  const cap = hd ? .3 /* .16이면 앞으로 밀고 들어온 만큼 다 못 막아 정강이가 허벅지 한가운데까지 들어갔다 */ : .15, sf = hd ? .015 : .03;
   let best = 0; const n = _fb7.set(0, 0, 0), m = _fb8;
   for (const t of [.35, .5, .65, .8, 1]) {
     const p = _fb5.lerpVectors(k, f, t);
@@ -2351,6 +2351,7 @@ class Fighter {
         if (d.path === 'kick') { const H = this.J[HIP_IDX[i]], rx = f0.x - H.x, rz = f0.z - H.z, h2 = rx * rx + rz * rz; if (h2 > .09) { /* 밀 방향이 도는 방향과 어긋난 만큼 덜 밀려 정강이가 8cm 파고들었다: nt로 나눠 메운다 */ const dx = P.f[i].x - f0.x, dz = P.f[i].z - f0.z, tq = dz * rx - dx * rz, nt = tq * tq / Math.max(1e-9, h2 * (dx * dx + dz * dz)), th = clamp(tq / h2 / lerp(1, Math.max(.3, nt), st.hit ? .8 : .5), -.6, .6), c = Math.cos(th), sn = Math.sin(th); P.f[i].x = H.x + rx * c - rz * sn; P.f[i].z = H.z + rx * sn + rz * c; } }
         const D = P.f[i].sub(f0), cD = st.cD || (st.cD = new V3());
         if (cD.lengthSq() > D.lengthSq()) D.lerp(cD, .75 ** (this.k60 || 1));
+        else { const dv = _lc2.subVectors(D, cD), L = dv.length(), gl = .18 * (this.k60 || 1); if (L > gl) D.copy(cD).addScaledVector(dv, gl / L); } // 막는 양이 한 프레임에 30cm까지 한꺼번에 들어오면 발이 튀었다(이어 치기 시험 50 → 103번)
         cD.copy(D); P.f[i].add(f0);
       } }
       // 무릎 방향: 접을 때는 앞·위, 골반이 넘어가면(turn over) 무릎이 차는 방향(가로)을 향해 정강이가 수평으로 눕는다
