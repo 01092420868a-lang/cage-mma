@@ -2430,6 +2430,12 @@ class Fighter {
         }
       }
       this.rtdOn = true;
+      // 쓰러져 1초쯤 지나면 정신을 차린다: 가쁜 숨에 가슴이 오르내리고, 고개를 바닥에서 조금 들며 얼굴을 위쪽으로 돌린다(전에는 일어서기 전 0.4~0.9초 동안 온몸이 굳어 있었다). KO로 쓰러진 몸은 움직이지 않는다
+      if (this.state === 'down' && this.downT > 1) { const Jn = this.J, t = this.downT - 1, w = sstep(clamp(t / .5, 0, 1)), b = .014 * w * (.5 - .5 * Math.cos(t * 4.2)), hw = sstep(clamp((t - .15) / .9, 0, 1));
+        Jn[J.CHE].y += b; for (const q of [J.SHL, J.SHR, J.HEAD, J.NOSE]) Jn[q].y += b * .5;
+        const H = Jn[J.HEAD], nk = _hcv1.addVectors(Jn[J.SHL], Jn[J.SHR]).multiplyScalar(.5), k = _f1.subVectors(H, nk), no = _f2.subVectors(Jn[J.NOSE], H), ax = _f3.copy(k).normalize(); // 목에서 머리로 가는 축 둘레로 얼굴을 위로 돌린다
+        const up = _f4.crossVectors(ax, no).y > 0 ? 1 : -1; no.applyAxisAngle(ax, up * .3 * hw * Math.sin(1.1 * t + .3));
+        const kl = k.length(); k.y += .035 * hw * (.8 + .2 * Math.sin(t * 2.6)); k.setLength(kl); H.addVectors(nk, k); Jn[J.NOSE].addVectors(H, no); }
     } else {
       this.rtdOn = false;
       // 2차 스프링: 예전 1차 보간(초당 비율 r)과 반응 시간이 비슷하도록 고유진동수 w ≈ 2.15r
@@ -2733,7 +2739,7 @@ class Fighter {
           if (n.lengthSq() < .5) n.copy(f); else n.lerp(f, 1 - Math.exp(-d * 6)).normalize(); // 미는 방향은 천천히 바꾼다
           const b = c.dot(n), q = l * l - b * b, x = Math.sqrt(Math.max(0, R * R - q)) - b; t.copy(n).multiplyScalar(x * sstep(clamp((R - l) / .03, 0, 1))); const r = _hcv2.subVectors(w, h), rl = r.length(), ti = t.dot(r) / Math.max(rl, .05); if (ti < 0) t.addScaledVector(r, -ti / Math.max(rl, .05) * (1 - sstep(clamp((rl - .25) / .2, 0, 1)))); } else n.set(0, 0, 0); }
         o.lerp(t, 1 - Math.exp(-d * 14)); if (o.lengthSq() < 1e-7) { if (!on) o.set(0, 0, 0); } else z = 1;
-        if (o.lengthSq() > 1e-7) { a.add(o).sub(h).setLength(DIM.up).add(h); w.add(o); if (w.y < .06) w.y = .06; w.sub(a).setLength(DIM.fo).add(a); } }
+        if (o.lengthSq() > 1e-7) { a.add(o).sub(h).setLength(DIM.up).add(h); w.add(o); if (a.y < .05) { /* 민 팔꿈치가 바닥 밑으로 들어가지 않게: 바닥 높이에서 위팔 길이에 맞춰 옆으로 편다 */ const ax = a.x - h.x, az = a.z - h.z, al = Math.hypot(ax, az), dy = Math.min(h.y - .05, DIM.up * .99), k = al > 1e-4 ? Math.sqrt(DIM.up * DIM.up - dy * dy) / al : 1; a.set(h.x + ax * k, .05, h.z + az * k); } if (w.y < .06) w.y = .06; w.sub(a).setLength(DIM.fo).add(a); } }
       if (!on && !z) this.hcO = this.hcN = null; } }
     // 다운에서 일어설 때: 누운 팔이 거의 다 펴져 있으면 손이 몇 mm만 당겨져도 팔꿈치가 옆으로 5cm 넘게 튀어나온다.
     //   팔꿈치가 지난 속도에서 프레임당 2cm 넘게 벗어나면 벗어난 만큼을 남겨 두었다가 0.1초 시간상수로 풀고, 위팔·아래팔 길이에 맞춰 손을 조금 옮긴다
@@ -2746,6 +2752,8 @@ class Fighter {
         const e = _fc3.copy(a).sub(b).addScaledVector(q.v, -d), l = e.length();
         if (l > lm) { _fc4.copy(q.o); q.o.addScaledVector(e, lm / l - 1).clampLength(0, .12); a.add(q.o).sub(_fc4); }
         if (q.o.lengthSq() > 1e-6) { a.sub(h).setLength(DIM.up).add(h); w.sub(a).setLength(DIM.fo).add(a); }
+        // 손이 어깨 10cm 옆을 지나면 어깨-손 축이 홱 돌아 팔꿈치가 한 프레임에 20~40cm 넘어갔다(300번에 한 번꼴): 어깨 기준으로 프레임당 10cm까지만 움직인다
+        { const EC = .1 * d * 60, p = _fc4.subVectors(b, this.Jp[SH_IDX[i]]), m = _fc3.subVectors(a, h).sub(p), ml = m.length(); if (ml > EC) { a.copy(p).addScaledVector(m, EC / ml).setLength(DIM.up).add(h); if (a.y < .05) a.y = .05; w.sub(a).setLength(DIM.fo).add(a); } }
         q.v.copy(a).sub(b).multiplyScalar(1 / d); } }
     // 발끝 방향 돌림 속도 제한(초당 25rad): 발목 제한이 '정강이 뒤를 보는 발끝'을 한 번에 앞으로 뒤집어, 스프롤에서 일어설 때 발끝이 2프레임에 180° 돌았다.
     // 쓰러진 상태는 위에서 따로 부드럽게 한다
