@@ -2001,6 +2001,8 @@ class Fighter {
     if (st && st.d === STR.teep) { const q = .05 * sstep(clamp(st.e * 1.4, 0, 1)); P.pel.x -= Math.sin(this.yaw) * q; P.pel.z -= Math.cos(this.yaw) * q; }
     const kick = st && st.d.limb === 'f' ? st.li : -1, A = this.ft[0], B = this.ft[1];
     let tx, tz, beta;
+    // 걷는 빠르기(0.2초쯤 걸려 줄어든다)와 마지막으로 가던 방향: 스틱을 반대로 꺾으면 속도가 0을 지나는 한 프레임만 '멈췄다'고 보고 아래의 체중 옮기기가 통째로 되살아나, 골반이 6cm 튀었다 되돌아왔다(가속이 평소의 네 배)
+    const W = this.wsU || (this.wsU = { x: 0, z: 1, v: 0 }), sv = Math.hypot(this.vel.x, this.vel.z); W.v = Math.max(sv, W.v * Math.exp(-5 * (this.dt || 1 / 60))); if (sv > .3 || sv > W.v * .9 && sv > .01) { W.x = this.vel.x / sv; W.z = this.vel.z / sv; }
     // 킥 중 디딤발이 아직 걸음 중이면(걸어가다 바로 찰 때, 카프킥 미끄러져 들어가기·뒷발 킥 스텝) 내려앉는 순간에야 체중 이동(0.75)이 한꺼번에 들어가
     //   골반이 디딤발 쪽으로 프레임당 0.1m(6m/s) 튀었다(옆걸음 중 카프킥 발끝 0.22). 걸음 진행만큼 지금 디딤발 자리로 서서히 옮긴다
     if (kick >= 0) { const S = kick === 0 ? B : A; tx = S.p.x; tz = S.p.z; beta = .75 * clamp(st.e * 1.5, 0, 1) * (S.t < 1 ? sstep(S.t) : 1); P.pel.x += (tx - cx) * beta; P.pel.z += (tz - cz) * beta; return; }
@@ -2011,8 +2013,7 @@ class Fighter {
     let mx = 0, mz = 0;
     for (let i = 0; i < 2; i++) { const sw = this.ft[i], F = this.ft[1 - i]; if (sw.t >= 1) continue; const w = .3 * Math.sin(Math.PI * clamp(sw.t, 0, 1)) * clamp(Math.hypot(sw.b.x - sw.a.x, sw.b.z - sw.a.z) / .3, .15, 1); /* 몇 cm짜리 자리 고치기에서는 체중을 거의 옮기지 않는다 */ mx += (F.p.x - cx) * w; mz += (F.p.z - cz) * w; }
     if (!mx && !mz) return;
-    const vx = this.vel.x, vz = this.vel.z, v2 = vx * vx + vz * vz;
-    if (v2 > 1e-4) { const a = (mx * vx + mz * vz) / v2 * clamp(Math.sqrt(v2) / .6, 0, 1); mx -= vx * a; mz -= vz * a; const q = 1 - BWS * clamp((Math.sqrt(v2) - .6) / .8, 0, 1); mx *= q; mz *= q; }
+    if (W.v > .01) { const a = (mx * W.x + mz * W.z) * clamp(W.v / .6, 0, 1); mx -= W.x * a; mz -= W.z * a; const q = 1 - BWS * clamp((W.v - .6) / .8, 0, 1); mx *= q; mz *= q; }
     P.pel.x += mx; P.pel.z += mz;
   }
   // 서 있을 때의 고개: 턱을 당기고(HST), 몸이 흔들리는 몫의 35%를 따라가고(HSG), 머리가 오르내리는 만큼 반대로 끄덕여 시선을 맞추고(HSV), 아주 조금 천천히 흔든다(HSN).
