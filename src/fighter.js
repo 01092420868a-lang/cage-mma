@@ -661,13 +661,14 @@ class Fighter {
     if (this.chkT > 0) this.chkT = d.limb === 'f' && this.chkLi === ((d.lead ? this.stance : -this.stance) > 0 ? 0 : 1) ? 0 : Math.min(this.chkT, .12); // 체크하던 발은 바로 내려 디딤발이 된다: 든 채로 반대 발을 차 두 다리가 다 떴다
     // 새 타격은 실제 손 위치에서 출발해 스스로 이어진다: 앞 타격이 끊겨 걸어 둔 관성 보간을 끈다(남겨 두면 뻗는 손을 끌어당겨 팔꿈치가 0.38m 튀었다)
     // 단 치지 않는 팔에 걸린 것은 남긴다: 이어 치던 펀치가 끊긴 바로 다음 발을 차면 보간이 한 프레임에 사라져 팔꿈치가 0.31 튀었다
+    const in2 = d.limb === 'h' && this.inArm < 0 && (this.inNew || this.inE < this.inD); // 두 팔 다 걸려 있었다: 치는 팔만 새로 걸면 다른 팔의 보간이 한 프레임에 사라진다
     { const li = d.limb === 'h' ? ((d.lead ? this.stance : -this.stance) > 0 ? 0 : 1) : -1, on = this.inNew || this.inE < this.inD;
       if (on && li >= 0 && this.inArm < 0) this.inArm = 1 - li; else if (!on || li >= 0 && this.inArm === li) { this.inNew = false; this.inE = this.inD = 0; } } // 킥은 끄지 않는다: 끊긴 킥 뒤에 바로 차면 두 팔의 보간이 한 프레임에 사라져 손이 0.12~0.19 튀었다
     // 치던 중 맞아 끊기거나 킥을 거두던 중에 눌러 둔 펀치가 바로 나가면, 움직이던 손이 새 타격의 출발점에서 한 프레임에 멈췄다(뒷발 팁킥 → 뒷손 0.14m 튐).
     //   그 손이나 팔꿈치가 어깨 기준 초속 1.5m보다 빠르면 속도를 이어받는다.
     //   뻗은 채 멈춘 손(어깨에서 0.38m 넘게)도 그렇다: 잽이 닿은 순간 바로 앞손 훅으로 이으면 팔꿈치가 첫 프레임에 0.12m 접혔다
     if (d.limb === 'h') { const li = (d.lead ? this.stance : -this.stance) > 0 ? 0 : 1, S = SH_IDX[li], dv = Math.max(this.fdt || 1 / 60, 1 / 480), v = j => _f1.subVectors(this.J[j], this.Jp[j]).add(this.Jp[S]).sub(this.J[S]).length() / dv;
-      if (Math.max(v(HA_IDX[li]), v(EL_IDX[li])) > 1.5 || this.J[HA_IDX[li]].distanceTo(this.J[S]) > .38) { this.inNew = true; this.inD = .26; this.inArm = li; } }
+      if (Math.max(v(HA_IDX[li]), v(EL_IDX[li])) > 1.5 || this.J[HA_IDX[li]].distanceTo(this.J[S]) > .38) { this.inNew = true; this.inD = .26; this.inArm = in2 ? -1 : li; } }
     let re = 0;
     // 펀치를 회수하는 도중(팔꿈치 초속 10m)에 펀치를 이어 치면 새 타격이 지금 손 위치에서 속도 0으로 출발해 팔꿈치가 한 프레임에 멈췄다(0.18 튐).
     // 이때는 팔에 관성 보간을 새로 건다: 지난 속도로 조금 더 가다가 0.26초 안에 새 궤적으로 붙는다
@@ -2804,17 +2805,20 @@ class Fighter {
             for (let k = 0; k < 4; k++) if (this.inArm < 0 || (k >> 1) === this.inArm) { const vo = _fv.copy(R(this.Jp, k)).sub(R(this.Jpp, k)).multiplyScalar(fr), p1 = _fc2.copy(R(this.Jp, k)), nw = R(Jn, k);
               X[k].copy(p1).add(vo).sub(nw); Vv[k].copy(vo).sub(nw).add(N1[k]).multiplyScalar(1 / ddt);
               if (X[k].lengthSq() > .09) X[k].setLength(.3); if (Vv[k].lengthSq() > 64) Vv[k].setLength(8); }
+            // 맞아서 끊긴 팔은 빠를수록 천천히 푼다(28 → 10까지): 초속 5m로 나가던 손을 같은 세기로 당기면 한 프레임에 멈춘다
+            const O = this.inO || (this.inO = [0, 0]); for (let i = 0; i < 2; i++) O[i] = this.inArm < 0 && !(this.strike && this.strike.d.limb === 'h' && this.strike.li === i) ? clamp(50 / Math.max(.1, Vv[i * 2 + 1].length(), Vv[i * 2].length()), 10, om) : om; if (this.inArm < 0) this.inD = Math.max(this.inD, 6.5 / Math.min(O[0], O[1]));
           }
-          const t = this.inE, ex = Math.exp(-om * t);
-          for (let k = 0; k < 4; k++) if (this.inArm < 0 || (k >> 1) === this.inArm) Jn[IN_J[k]].addScaledVector(X[k], (1 + om * t) * ex).addScaledVector(Vv[k], t * ex);
+          const t = this.inE;
+          for (let k = 0; k < 4; k++) if (this.inArm < 0 || (k >> 1) === this.inArm) { const w = this.inO[k >> 1], ex = Math.exp(-w * t); Jn[IN_J[k]].addScaledVector(X[k], (1 + w * t) * ex).addScaledVector(Vv[k], t * ex); }
           this.inE += ddt;
         }
         // 빠르게 거두던 팔은 관성으로 손이 어깨 5cm 앞까지 밀려 들어가 팔이 다 접히고 팔꿈치가 뒤집혔다(크로스 → 크로스 0.22).
         // 손이 어깨에 ARM_MIN보다 가까워지면, 관성을 더하기 전 자세 쪽으로 되돌려 거리를 지킨다
         for (let i = 0; i < 2; i++) if (this.inArm < 0 || this.inArm === i) {
           const v = _f1.subVectors(Jn[HA_IDX[i]], Jn[SH_IDX[i]]), L = v.length(); if (L < ARM_MIN) { const w = _fv.subVectors(this.pose.h[i], Jn[SH_IDX[i]]); v.normalize().lerp(w.normalize(), 1 - L / ARM_MIN).normalize(); Jn[HA_IDX[i]].copy(Jn[SH_IDX[i]]).addScaledVector(v, lerp(ARM_MIN, L, L / ARM_MIN)); }
-          // 관성이 손을 팔 길이(0.626m) 끝까지 밀면 팔이 완전히 펴져 잠겼다가 풀리는 프레임에 팔꿈치가 0.13m 튀어나왔다: 원래 자세보다 더 펴지는 몫만 부드럽게 눌러 둔다
-          else { const R1 = Math.max(.57, Math.min(L, this.pose.h[i].distanceTo(Jn[SH_IDX[i]]))); if (L > R1) Jn[HA_IDX[i]].copy(Jn[SH_IDX[i]]).addScaledVector(v, (R1 + .03 * (1 - Math.exp((R1 - L) / .03))) / L); }
+          // 관성이 손을 팔 길이(0.626m) 끝까지 밀면 팔이 완전히 펴져 잠겼다가 풀리는 프레임에 팔꿈치가 0.13m 튀어나왔다: 원래 자세보다 더 펴지는 몫만 0.61m에 다가갈수록 눌러 둔다
+          //   끝 3cm에서만 누르면, 발차기 중에 뿌리치던 손(초속 6m)이 맞고 나서 세 번째 프레임에 벽에 부딪힌 듯 섰다
+          else { const R1 = Math.max(.3, Math.min(L, this.pose.h[i].distanceTo(Jn[SH_IDX[i]]))), sf = Math.max(.02, .61 - R1); if (L > R1) Jn[HA_IDX[i]].copy(Jn[SH_IDX[i]]).addScaledVector(v, (R1 + sf * (1 - Math.exp((R1 - L) / sf))) / L); }
         }
         for (let i = 0; i < 2; i++) {
           // 관성 보간은 팔만 건드리므로 다리는 다시 맞추지 않는다(전에는 여기서 고관절 범위를 다시 걸어, 무릎 돌림 속도 제한이 붙잡아 둔 무릎을
