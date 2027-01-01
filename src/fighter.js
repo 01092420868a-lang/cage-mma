@@ -193,6 +193,13 @@ function jbCyl(a, b, p, out, jb, key) {
   const k = 1 - sstep(Math.min(ra, rb) / .15), hx = Math.sin(ph) * r, hz = Math.cos(ph) * r;
   return out.set(hx + (a.x + (b.x - a.x) * p - hx) * k, a.y + (b.y - a.y) * p, hz + (a.z + (b.z - a.z) * p - hz) * k);
 }
+// 무릎·팔꿈치 방향 t(축 ax에 수직, 길이 1)가 매트에 닿으면(축 가운데 높이 cy, 튀어나온 길이 h) 닿지 않을 만큼 바깥(lf·sd)으로 눕힌다
+const _mpU = new V3(), _mpV = new V3();
+function matPole(t, ax, cy, h, lf, sd, c = .06) {
+  const U = _mpU.set(0, 1, 0).addScaledVector(ax, -ax.y), ul = U.length(); if (ul < .2) return t; U.multiplyScalar(1 / ul);
+  const mn = Math.min(.95, (c - cy) / (h * ul)); if (t.dot(U) >= mn) return t;
+  const V = _mpV.crossVectors(ax, U), sg = V.dot(lf) * sd < 0 ? -1 : 1; return t.copy(U).multiplyScalar(mn).addScaledVector(V, sg * Math.sqrt(1 - mn * mn));
+}
 function jbArmRel(Jn, F, k, w) {
   for (let i = 0; i < 2; i++) {
     const S = SH_IDX[i], E = EL_IDX[i], H = HA_IDX[i];
@@ -1131,7 +1138,7 @@ class Fighter {
       e.p.addScaledVector(ax, -e.p.dot(ax)); t.addScaledVector(ax, -t.dot(ax)); if (e.p.lengthSq() < 1e-6) e.p.copy(t); e.p.normalize(); if (t.lengthSq() < 1e-4) continue; t.normalize();
       // 엉덩이가 아직 낮으면 무릎이 몸 밑으로 들어갈 자리가 없다: 목표 방향을 매트에 안 닿을 만큼 바깥으로 눕힌다
       const L = leg ? DIM.th : DIM.up, B = (leg ? P.f : P.h)[i], cy = (A.y + B.y) / 2, h = Math.sqrt(Math.max(1e-4, L * L - A.distanceToSquared(B) / 4));
-      { const U = _f3.set(0, 1, 0).addScaledVector(ax, -ax.y), ul = U.length(); if (ul > .2) { U.multiplyScalar(1 / ul); const sn = t.dot(U), mn = Math.min(.95, (.06 - cy) / (h * ul)); if (sn < mn) { const V = _f4.crossVectors(ax, U), sg = V.dot(leftV(q.y0 + q.tw * r, _f5)) * (i ? -1 : 1) < 0 ? -1 : 1; t.copy(U).multiplyScalar(mn).addScaledVector(V, sg * Math.sqrt(1 - mn * mn)); } } }
+      matPole(t, ax, cy, h, leftV(q.y0 + q.tw * r, _f5), i ? -1 : 1);
       let an = Math.atan2(_f3.crossVectors(e.p, t).dot(ax), e.p.dot(t)); if (e.a != null) an += TAU * Math.round((e.a - an) / TAU); /* 처음 고른 쪽에서 각도를 이어 센다 */ else if (Math.abs(an) > .5) {
         // 도는 동안 무릎·팔꿈치가 가장 낮아지는 높이를 두 방향으로 재서, 매트에 닿게 되면 덜 내려가는 쪽으로 돈다: 매트에 걸렸다가 풀리며 한 프레임에 6~8cm 튀었다
         const low = w => { let m = 9; for (let z = 1; z < 6; z++) m = Math.min(m, cy + h * _f3.copy(e.p).applyAxisAngle(ax, w * z / 6).y); return m; }, a2 = an - Math.sign(an) * TAU, y1 = low(an); if (y1 < .06 && low(a2) > y1 + .03) an = a2; } e.a = an;
@@ -1236,8 +1243,11 @@ class Fighter {
       if (!R.on) mid(F, e.p);
       e.p.addScaledVector(ax, -e.p.dot(ax)); t.addScaledVector(ax, -t.dot(ax));
       if (e.p.lengthSq() < 1e-6) e.p.copy(t); e.p.normalize();
-      if (t.lengthSq() > 1e-4) { let an = Math.atan2(_rs[7].crossVectors(e.p, t).dot(ax), e.p.dot(t)); if (Math.abs(an) > 2.4 && e.v * an < 0) an -= Math.sign(an) * TAU; const d = Math.min(dt, 1 / 30); e.v = (e.v + 81 * clamp(an, -1, 1) * d) / (1 + 18 * d); e.p.applyAxisAngle(ax, e.v * d); }
-      O[el].addVectors(O[sh], O[ha]).multiplyScalar(.5).addScaledVector(e.p, .25); flr(O[el]);
+      if (t.lengthSq() > 1e-4) { const cy = (O[ha].y + O[sh].y) / 2; let h = 0; if (jb.kd) { const D2 = O[ha].distanceToSquared(O[sh]) / 4; h = Math.sqrt(Math.max(1e-4, DIM.up * DIM.up - D2)); matPole(t.normalize(), ax, cy, h, lf, sd); }
+        let an = Math.atan2(_rs[7].crossVectors(e.p, t).dot(ax), e.p.dot(t)); if (Math.abs(an) > 2.4 && e.v * an < 0) an -= Math.sign(an) * TAU; const d = Math.min(dt, 1 / 30); e.v = (e.v + 81 * clamp(an, -1, 1) * d) / (1 + 18 * d); e.p.applyAxisAngle(ax, e.v * d);
+        // 도는 동안에도 매트 밑으로 내려가지 않게 초당 10rad까지 바깥으로 민다. 전에는 팔꿈치 높이만 잘라 올려, 팔꿈치가 바로 밑을 향하면 남은 옆 성분이 작아 한 프레임에 15~25cm 튀었다
+        if (h) { const c = matPole(_rs[7].copy(e.p), ax, cy, h, e.p, 1, .04), a = Math.atan2(_rs[8].crossVectors(e.p, c).dot(ax), e.p.dot(c)), m = 10 * d * fy; e.p.applyAxisAngle(ax, clamp(a, -m, m)); } }
+      O[el].addVectors(O[sh], O[ha]).multiplyScalar(.5).addScaledVector(e.p, .25); if (!jb.kd) flr(O[el]);
     }
     R.on = true; for (let i = 0; i < NJ; i++) S[i].copy(O[i]);
   }
