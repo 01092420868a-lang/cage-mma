@@ -2485,6 +2485,9 @@ class Fighter {
           if (ht[i] > 0 && !this.strike && wl[i] !== Infinity) wl[i] *= .35 + .65 * (1 - ht[i] / .12); } }
       if (this.wasRag) { this.pv.zero(); this.wasRag = false; }
       this.kneeGive(dt);
+      // 스피닝 백 피스트가 도는 중에 맞아 끊기면 뒤로 뻗은 손이 가드 자리로 곧장 오느라 어깨를 12cm로 스쳐 팔꿈치가 휙 넘어갔다: 0.36초 동안 가슴 앞쪽으로 25cm까지 둘러 오게 한다
+      { const q = this.strike; if (q) this.pSb = q.d.s360 && q.d.limb === 'h' && !(q.ph === 2 && q.r > .6) ? q : null; else if (this.pSb) { this.sbC = { t: 0, i: this.pSb.li }; this.pSb = null; }
+        const c = this.sbC; if (c) { c.t += dt; if (c.t >= .36 || q || this.state !== 'stand') this.sbC = null; else { const A = this.J, l = _kg1.subVectors(A[J.SHL], A[J.SHR]).setY(0).normalize(); this.tp.h[c.i].addScaledVector(_kg2.set(-l.z, 0, l.x), .25 * Math.sin(PI * c.t / .36) ** 2); } } }
       springPose(this.pose, this.pv, this.tp, w, wl, dt);
       // 밀린 글러브가 자기 얼굴 속으로 들어가지 않게 한다(글러브는 손목에서 앞으로 10cm까지의 선, 머리 중심에서 11cm). 헤드킥을 막으면 5cm까지 볼에 묻혔다
       if (this.gdk && this.state === 'stand' && this.gk > 0) for (let i = 0; i < 2; i++) {
@@ -2818,7 +2821,9 @@ class Fighter {
           const v = _f1.subVectors(Jn[HA_IDX[i]], Jn[SH_IDX[i]]), L = v.length(); if (L < ARM_MIN) { const w = _fv.subVectors(this.pose.h[i], Jn[SH_IDX[i]]); v.normalize().lerp(w.normalize(), 1 - L / ARM_MIN).normalize(); Jn[HA_IDX[i]].copy(Jn[SH_IDX[i]]).addScaledVector(v, lerp(ARM_MIN, L, L / ARM_MIN)); }
           // 관성이 손을 팔 길이(0.626m) 끝까지 밀면 팔이 완전히 펴져 잠겼다가 풀리는 프레임에 팔꿈치가 0.13m 튀어나왔다: 원래 자세보다 더 펴지는 몫만 0.61m에 다가갈수록 눌러 둔다
           //   끝 3cm에서만 누르면, 발차기 중에 뿌리치던 손(초속 6m)이 맞고 나서 세 번째 프레임에 벽에 부딪힌 듯 섰다
-          else { const R1 = Math.max(.3, Math.min(L, this.pose.h[i].distanceTo(Jn[SH_IDX[i]]))), sf = Math.max(.02, .61 - R1); if (L > R1) Jn[HA_IDX[i]].copy(Jn[SH_IDX[i]]).addScaledVector(v, (R1 + sf * (1 - Math.exp((R1 - L) / sf))) / L); }
+          else { const R1 = Math.max(.3, Math.min(L, this.pose.h[i].distanceTo(Jn[SH_IDX[i]]))), sf = Math.max(.02, .61 - R1); if (L > R1) Jn[HA_IDX[i]].copy(Jn[SH_IDX[i]]).addScaledVector(v, (R1 + sf * (1 - Math.exp((R1 - L) / sf))) / L);
+            // 치지 않는 팔은 0.60m까지만 편다(0.08초에 걸쳐 줄인다): 헤드킥이 끊기면 팔이 끝까지 펴져 다섯 프레임 잠겼다가 풀리며 팔꿈치가 튀었다
+            const L2 = Jn[HA_IDX[i]].distanceTo(Jn[SH_IDX[i]]), xm = .626 - .026 * clamp(this.inE / .08, 0, 1) - .05; if (L2 > xm && !(this.strike && this.strike.d.limb === 'h' && this.strike.li === i)) Jn[HA_IDX[i]].sub(Jn[SH_IDX[i]]).multiplyScalar((xm + .05 * (1 - Math.exp((xm - L2) / .05))) / L2).add(Jn[SH_IDX[i]]); }
         }
         for (let i = 0; i < 2; i++) {
           // 관성 보간은 팔만 건드리므로 다리는 다시 맞추지 않는다(전에는 여기서 고관절 범위를 다시 걸어, 무릎 돌림 속도 제한이 붙잡아 둔 무릎을
