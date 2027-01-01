@@ -102,8 +102,9 @@ const _ga = Array.from({ length: 6 }, () => new V3()), _gb = new QT(), _gc = new
 function gsArm(gr, f, o, gs, st, ext) {
   const P = f.tp, i = gs.li, s = i ? -1 : 1, top = gr.role(f) === 'top', cl = gr.pos === 'CLINCH', bk = gr.pos === 'BACK', S = f.J[SH_IDX[i]];
   let el = gs.n === 'elbow';
-  const u = clamp(gs.t / st, 0, 1), wd = sstep(u / .4) * (1 - sstep((u - .4) / .45)); // 당기기
-  const hit = gs.t < st ? sstep((u - .35) / .65) : ext; // 치기
+  // 당기기를 0.08초 만에 끝내고 바로 되돌려 치면 손 목표가 한 프레임에 15cm씩 뒤로 갔다 와 손이 10cm 튀었다: 당기기를 절반까지 늘리고, 그사이에 치기가 서서히 시작되게 겹친다
+  const u = clamp(gs.t / st, 0, 1), h0 = el ? .1 : .25, wd = sstep(u / .5) * (1 - sstep((u - .5) / .5)); // 당기기
+  const hit = gs.t < st ? sstep((u - h0) / (1 - h0)) : ext; // 치기
   const tgt = _ga[0].copy(gs.d.zone === 'head' ? o.J[J.HEAD] : o.J[J.CHE]);
   // 백에서는 뒤통수가 아니라 옆으로 돌려 턱·관자놀이를 친다(뒤통수 타격은 반칙)
   if (bk) { _ga[1].subVectors(o.J[J.NOSE], o.J[J.HEAD]).normalize(); tgt.addScaledVector(_ga[1], .06).addScaledVector(leftV(f.yaw, _ga[2]), s * .1); }
@@ -127,7 +128,7 @@ function gsArm(gr, f, o, gs, st, ext) {
   const dir = _ga[3].subVectors(tgt, S), D = dir.length() || 1; dir.multiplyScalar(1 / D);
   const lat = _ga[4].subVectors(f.J[SH_IDX[i]], f.J[SH_IDX[1 - i]]).normalize(), H = _ga[5];
   H.copy(S).addScaledVector(dir, el ? .12 : .16).addScaledVector(lat, .12); if (top) H.y += .08;
-  P.h[i].lerp(H, .75 * wd);
+  P.h[i].lerp(H, (el ? .75 : .65) * wd);
   if (el) {
     // 팔꿈치 끝이 목표에 닿도록: 어깨에서 목표 쪽으로 위팔 길이만큼이 팔꿈치, 아래팔은 접어 가슴 앞으로
     H.copy(S).addScaledVector(dir, DIM.up).addScaledVector(lat, -.2).addScaledVector(dir, -.1); if (top) H.y += .06;
@@ -697,6 +698,12 @@ class Grapple {
     // 손이 상대 머리·몸통 속에 들어가지 않게 표면에서 멈춘다(파운딩 목표가 상대 머리 관절 중심이라 주먹이 머리를 뚫었고,
     // 마운트 아래 선수 손은 위 선수 골반 속 10cm에 있었다). 서브미션(목 조르기 등) 손은 아래에서 따로 덮어쓴다
     for (const f of [T, B]) { const o = this.other(f); for (let i = 0; i < 2; i++) softContact(f.tp.h[i], f.J[SH_IDX[i]], o.J, 1); }
+    // 백에서 이어 칠 때 상대 목 너머에 있던 손을 당기면, 표면 제한이 반대편으로 바뀌며 손 목표가 한 프레임에 25cm를 건너뛰었다(팔꿈치 0.1 튐).
+    // 치는 손(과 친 뒤 0.15초)의 목표는 골반 기준 속도가 초당 180m/s²보다 빨리 커지지 않게 묶는다
+    { const d = Math.min(this.g.dt || 1 / 60, 1 / 30), HM = this.gsHm || (this.gsHm = [0, 1, 2, 3].map(() => ({ p: new V3(), v: 0, t: 9 })));
+      for (const f of [T, B]) for (let i = 0; i < 2; i++) { const m = HM[f.idx * 2 + i], h = f.tp.h[i]; m.t = f.gs && !f.gs.leg && f.gs.li === i ? 0 : m.t + d;
+        const w = _g1.subVectors(h, f.tp.pel).sub(m.p); let L = w.length(); const mx = (m.v + 180 * d) * d; if (m.t < .15 && L > mx) { h.addScaledVector(w, mx / L - 1); L = mx; }
+        m.v = L / d; m.p.subVectors(h, f.tp.pel); } }
     // 맞은 반동(머리·몸통)은 보간이 느려 묻히므로 Fighter.grappleHitSnap에서 관절에 직접 얹는다
     const se = this.subE || this.sub;
     if (se) {
