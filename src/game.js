@@ -667,9 +667,11 @@ class Game {
       rig.cam.fov = asp < 1.4 ? Math.min(lerp(100, Math.max(80, vf(.65)), rig.pw), vf(1.4)) : rig.f0;
       rig.cam.aspect = asp;
       // 타이틀 메뉴 뒤 데모 경기와 결과 화면: 가로 화면에서는 왼쪽 메뉴 판(45%)이 선수를 가렸다. 화면을 오른쪽으로 18% 밀어 선수를 판 옆에 둔다(0.4초에 걸쳐)
-      { const want = this.menu.open && (this.cfg.mode === 'attract' || this.menu.scr === 'result') && asp > 1.2 ? .18 : 0;
+      //   어깨 시점은 내 선수가 가운데보다 왼쪽에 서서 30%를 민다. 세로 화면의 결과 표는 아래에 있어서 그림을 위로 올린다
+      { const res = this.menu.open && this.menu.scr === 'result', want = (res || this.menu.open && this.cfg.mode === 'attract') && asp > 1.2 ? (res ? (m === 'shoulder' ? .3 : .24) : .18) : 0;
+        this.vu = (this.vu || 0) + ((res && asp < 1 ? (H < 700 ? .2 : .18) : 0) - (this.vu || 0)) * kexp(8, rdt);
         this.vo = (this.vo || 0) + (want - (this.vo || 0)) * kexp(8, rdt);
-        const vy = .05 * rig.pw * clamp((1 - asp) / .3, 0, 1); /* 세로 화면에서는 발이 버튼에 닿지 않게 그림을 조금 올린다 */ if (this.vo > .002 || vy > .002) rig.cam.setViewOffset(W, H, -W * this.vo, H * vy, W, H); else { this.vo = 0; if (rig.cam.view && rig.cam.view.enabled) rig.cam.clearViewOffset(); } }
+        const vy = .05 * rig.pw * clamp((1 - asp) / .3, 0, 1) + this.vu; /* 세로 화면에서는 발이 버튼에 닿지 않게 그림을 조금 올린다 */ if (this.vo > .002 || vy > .002) rig.cam.setViewOffset(W, H, -W * this.vo, H * vy, W, H); else { this.vo = 0; if (rig.cam.view && rig.cam.view.enabled) rig.cam.clearViewOffset(); } }
       rig.cam.updateProjectionMatrix();
       this.oct.update(rig.cam, rdt); r.setViewport(0, 0, W, H); r.render(this.scene, rig.cam);
     }
@@ -892,8 +894,8 @@ class Game {
 class Menu {
   constructor(g) { this.g = g; this.open = false; this.scr = null; this.sel = 0; this.join = [null, null]; this.el = $('menu'); }
   // 결과표가 뜨면 끝날 때 띄운 큰 글자('판정' 등)와 양옆 사건 글자('패리!' 등)를 지운다(남아 있으면 결과표 위·옆에 겹쳤다)
-  show(scr) { if (scr === 'result') { this.g.streakResult(); for (const id of ['flash', 'ev0', 'ev1', 'cb0', 'cb1']) $(id).classList.remove('show'); } this.scr = scr; this.sel = 0; this.open = true; this.join = [null, null]; this.el.classList.add('on'); document.body.classList.add('mopen'); this.render(); }
-  hide() { this.open = false; this.el.classList.remove('on'); document.body.classList.remove('mopen'); }
+  show(scr) { if (scr === 'result') { this.g.streakResult(); for (const id of ['flash', 'ev0', 'ev1', 'cb0', 'cb1']) $(id).classList.remove('show'); } this.scr = scr; this.sel = 0; this.open = true; this.join = [null, null]; this.el.classList.add('on'); document.body.classList.add('mopen'); document.body.classList.toggle('mres', scr === 'result'); this.render(); }
+  hide() { this.open = false; this.el.classList.remove('on'); document.body.classList.remove('mopen', 'mres'); }
   items() {
     const o = this.g.opts;
     switch (this.scr) {
