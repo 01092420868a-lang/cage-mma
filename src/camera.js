@@ -15,11 +15,11 @@ class CamRig {
   }
   // 두 가슴 사이 방향. 가슴이 겹치거나 엇갈리면 방향이 순간 뒤집혀 화면이 휙 돌아가므로,
   // 가까울수록 천천히 따라가는 평활 방향을 쓴다
-  sdir(x, z, dt, r = 8) {
+  sdir(x, z, dt, r = 8, slow) {
     const l = Math.hypot(x, z), d = this.sd || (this.sd = { x: 0, z: 1, ok: false });
     if (l > 1e-4) {
       x /= l; z /= l;
-      if (!d.ok || (l > .5 && d.x * x + d.z * z < -.3)) { d.x = x; d.z = z; d.ok = true; } // 처음이거나 시점 전환으로 기준이 뒤바뀐 경우
+      if (!d.ok || (!slow && l > .5 && d.x * x + d.z * z < -.3)) { d.x = x; d.z = z; d.ok = true; } // 처음이거나 시점 전환으로 기준이 뒤바뀐 경우
       else { const k = kexp(r * clamp((l - .1) / .4, 0, 1), dt); d.x += (x - d.x) * k; d.z += (z - d.z) * k; const m = Math.hypot(d.x, d.z) || 1; d.x /= m; d.z /= m; }
     }
     return [d.x, d.z];
@@ -56,8 +56,9 @@ class CamRig {
       } else if (o) tl.lerp(o.J[J.HEAD], .45);
       k = 22;
     } else { // shoulder
-      const fc = f.J[J.CHE], oc = o.J[J.CHE];
-      const [dx, dz] = this.sdir(oc.x - fc.x, oc.z - fc.z, dt, gr ? 8 : 14);
+      // 누가 쓰러졌을 때는 방향을 천천히 따라간다: 쓰러진 상대가 내 선수 너머(카메라 쪽)로 넘어가면 방향이 뒤집혀 카메라가 0.4초 만에 반대편으로 날아갔다
+      const fc = f.J[J.CHE], oc = o.J[J.CHE], dn = !gr && [f, o].some(q => q.state === 'down' || q.state === 'ko');
+      const [dx, dz] = this.sdir(oc.x - fc.x, oc.z - fc.z, dt, gr ? 8 : dn ? 2.5 : 14, dn);
       const rx = -dz, rz = dx; // 오른쪽
       if (gr && gr.pos !== 'CLINCH') {
         // 그라운드: 깔린 선수 몸이 놓인 축(A.yaw)의 옆에서 비스듬히 내려다본다(중계 화면처럼). 전에는 내 선수 등 뒤 2m 높이라
