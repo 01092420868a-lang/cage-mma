@@ -88,16 +88,17 @@ function hipViol(H, K, X, Y, Z, sd) {
 // pq 대신 골반 축을 직접 넘길 수도 있다(X=왼쪽, Y=위, Z=앞; 보간된 관절에서 구한 것)
 // 비슷하게 좋은 자리가 양쪽에 있으면 프레임마다 반대편을 골라 무릎이 가다 되돌아왔다(헤드킥을 거두며 펀치로 이을 때 0.15~0.18m).
 // 자세를 푸는 동안(solvePose)은 지난 프레임의 무릎 방향(_hfp)에 가까운 쪽을 더 쳐준다(1rad에 3점)
-let _hfp = null; const _hfd = new V3();
+// _hfs: 끊긴 킥 다리는 돌리는 각(a)과 그 속도(v)를 기억해 프레임마다 HSA(rad)씩만 빨라지게 한다. 접는 도중 허벅지가 안쪽 한계를 넘는 순간 무릎이 한 번에 7cm 튀었다
+const HSA = .07; let _hfp = null, _hfs = null; const _hfd = new V3();
 function hipFit(H, K, F, pq, sd, AX) {
   const { X, Y, Z } = _hp;
   if (AX) { X.copy(AX[0]); Y.copy(AX[1]); Z.copy(AX[2]); } else { X.set(1, 0, 0).applyQuaternion(pq); Y.set(0, 1, 0).applyQuaternion(pq); Z.set(0, 0, 1).applyQuaternion(pq); }
-  if (hipViol(H, K, X, Y, Z, sd) <= 0) return;
+  const hs = _hfs, v1 = hipViol(H, K, X, Y, Z, sd); if (v1 <= 0 && !(hs && (hs.a || hs.v))) { if (hs) hs.v = 0; return; }
   const { u, c, e1, e2 } = _lk;
   u.subVectors(F, H); const L = u.length(); if (L < 1e-5) return; u.multiplyScalar(1 / L);
   c.copy(H).addScaledVector(u, _lk.t.subVectors(K, H).dot(u));
   e1.subVectors(K, c); const r = e1.length(); if (r < 1e-4) return; e1.multiplyScalar(1 / r); e2.crossVectors(u, e1);
-  let best = 0, bv = Infinity, pa = null; if (_hfp && _hfp.lengthSq() > .5) pa = Math.atan2(_hfp.dot(e2), _hfp.dot(e1)); // e1·e2는 다리 축에 수직이라 그대로 내적해도 된다
+  let best = 0, bv = Infinity, pa = null; if (v1 > 0) { if (_hfp && _hfp.lengthSq() > .5) pa = Math.atan2(_hfp.dot(e2), _hfp.dot(e1)); // e1·e2는 다리 축에 수직이라 그대로 내적해도 된다
   for (let n = 1; n < 48; n++) {
     const th = (n < 24 ? n : n - 48) * (Math.PI / 24); // 가까운 각도부터 양쪽으로
     _lt.copy(c).addScaledVector(e1, r * Math.cos(th)).addScaledVector(e2, r * Math.sin(th));
@@ -111,7 +112,8 @@ function hipFit(H, K, F, pq, sd, AX) {
     const v0 = n => { _lt.copy(c).addScaledVector(e1, r * Math.cos(n)).addScaledVector(e2, r * Math.sin(n)); return _lt.y < KNEE_FLOOR ? Infinity : hipViol(H, _lt, X, Y, Z, sd); };
     if (v0(best) <= 0) { let a = best - Math.sign(best) * (Math.PI / 24), b = best; if (Math.sign(a) !== Math.sign(best)) a = 0;
       if (v0(a) > 0) { for (let it = 0; it < 10; it++) { const m = (a + b) / 2; if (v0(m) > 0) a = m; else b = m; } best = b; } }
-  }
+  } }
+  if (hs) { const A = HSA * _swk, g = best - hs.a, w = clamp(Math.sign(g) * Math.min(Math.abs(g), Math.sqrt(2 * A * Math.abs(g)) * .8 + A * .5), hs.v - A, hs.v + A); hs.v = w; hs.a += w; if (!best && Math.abs(hs.a) < .005) hs.a = hs.v = 0; best = hs.a; }
   K.copy(c).addScaledVector(e1, r * Math.cos(best)).addScaledVector(e2, r * Math.sin(best));
 }
 // 다리 하나를 제한 안에서 푼다: 발 목표는 바닥 위로, 무릎은 150° 이하로, 무릎은 바닥 위로, 고관절은 가동 범위 안으로
@@ -123,7 +125,7 @@ function solveLeg(H, tgt, pole, K, F, sw, k, pq, sd, AX) {
   if (pq || AX) {
     if (AX) _lko.copy(AX[0]); else _lko.set(1, 0, 0).applyQuaternion(pq);
     liftKnee(H, K, F, _lko.multiplyScalar(sd || 1));
-    hipFit(H, K, F, pq, sd, AX);
+    _hfs = sw && sw.hs; hipFit(H, K, F, pq, sd, AX); _hfs = null;
   } else liftKnee(H, K, F);
   return miss;
 }

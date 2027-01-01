@@ -2498,6 +2498,8 @@ class Fighter {
       // 무르게 한 시간이 끝나면 0.15초에 걸쳐 보통 세기로 되돌린다: 한 프레임에 되돌리면 맞고 바로 반격할 때 몸통이 갑자기 돌아 팔꿈치가 0.13m 튀었다
       const w = 2.15 * (this.gr ? lerp(this.gr.blendK, Math.max(this.gr.blendK, 14), this.gsW) : this.state === 'tapped' ? 5 : (this.riseT > 0 ? 7 : soft ? 11 * rise : lerp(11, 24, sstep(clamp(-this.sbT / .15, 0, 1))))), wl = [w, w, w, w], sk = this.swm.sk;
       for (let i = 0; i < 4; i++) sk[i] = kexp(this.gr ? 12 : 16, dt);
+      // 킥이 끊겨 공중에서 접히는 다리: 고관절 범위 보정을 서서히 건다(body.js hipFit). 보정이 다 풀리거나 그 발로 다시 차면 끝낸다
+      for (let i = 0; i < 2; i++) { const q = this.swm.sw[2 + i], k = this.strike && this.strike.d.limb === 'f' && this.strike.li === i; if (this.state === 'stand' && this.ft[i].air && !k) q.hs = q.hs || { a: 0, v: 0 }; else if (q.hs && (this.state !== 'stand' || k || !q.hs.a)) q.hs = null; }
       if (this.strike) { const h = this.strike.d.limb === 'h', i = h ? this.strike.li : 2 + this.strike.li; wl[i] = h ? Infinity : this.strike.ph === 2 ? Math.min(this.strike.d.kw || KICK_W, KICK_W_RC) : (this.strike.d.kw || KICK_W); sk[i] = kexp(h ? 40 : KICK_SK + (this.strike.ph === 2 && this.strike.d.path !== 'back' ? 30 * sstep(clamp((this.strike.r - .3) / .3, 0, 1)) : 0), dt); }
       // 맞아서 끊기면 몸 스프링이 물러지는데(sbT) 차던 다리까지 한 번에 물러지면 발이 한 프레임에 40% 느려졌다: 공중에 있는 그 발만 킥 때 세기에서 0.1초에 걸쳐 낮춘다
       if (!this.gr && !(this.strike && this.strike.d.s360)) for (let i = 0; i < 2; i++) if (this.ft[i].air && !(this.strike && this.strike.d.limb === 'f' && this.strike.li === i)) wl[2 + i] = lerp(this.ft[i].kw || KICK_W, 40, sstep(this.ft[i].te / .1));
