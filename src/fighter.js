@@ -8,6 +8,8 @@ function bezArc(A, B, C, D, f) {
   const L = clamp(f, 0, 1) * _baL[16]; let i = 1; while (i < 16 && _baL[i] < L) i++;
   return (i - 1 + (L - _baL[i - 1]) / Math.max(_baL[i] - _baL[i - 1], 1e-6)) / 16;
 }
+// 뒷발 헤드킥을 막는 팔(v0.12.493): at 준비 시간의 이만큼 지나면 올리고, off 회수의 이만큼 지나면 내린다. x·y·z 가슴 기준 손 자리(m), ex·ey·ez 팔꿈치 방향
+const HKB = { at: .35, off: .4, x: .17, y: .17, z: .13, ex: .45, ey: -1, ez: .25 };
 // ---------- 파이터: 스탠딩 이동, 타격, 태클, 데미지, 다운/KO ----------
 const STAND_H = .99, BOB_H = .02, KBK_B = 1.3, KBK_H = 1.4; // BOB_H: 걸음 오르내림 최고 높이(m). KBK_B·KBK_H: 미들킥·하이킥을 찰 때 확보하는 거리(m) // 걸음 오르내림 최고 높이(m)
 // 타격 템포: 모든 타격의 준비·회수 시간에 곱한다(1 = moves.js 그대로). 사용자 요청 '박진감 넘치게 스피드하게'로 0.8
@@ -1652,6 +1654,10 @@ class Fighter {
     { const g = this.g, on = S === 'idle' && (g.phase === 'roundEnd' ? g.phaseT > .25 : g.phase === 'over' && (g.phaseT > .5 || this.rstK > 0)); this.rstK = clamp((this.rstK || 0) + (on ? 1.4 : -2.5) * (g.dt || 1 / 60), 0, 1); }
     this.gsw = this.gsr ? Math.min(1, (this.gsw || 0) + (this.g.dt || 1 / 60) / .5) : 0;
     const cdk = sstep(this.cdK), rst = sstep(this.rstK || 0);
+    // 가드한 채 헤드킥이 오면 차는 쪽 팔을 조금 더 올려 팔뚝으로 귀 옆을 막는다. 전에는 두 글러브가 얼굴 앞에 그대로 있고 정강이가 어깨 위로 넘어왔다.
+    //   리드 하이킥은 발이 가운데로 올라와 팔을 벌리면 글러브 사이로 들어오므로 뺀다
+    { const K = this.hkK || (this.hkK = [0, 0]), q = live && o && this.block && o.strike, h = this.g.dt || 1 / 60, on = q && q.d.limb === 'f' && !q.d.lead && q.d.path === 'kick' && q.d.tgt === 'head' && (q.ph === 1 || (q.ph === 0 ? q.t > HKB.at * q.st : q.r < HKB.off));
+      for (let i = 0; i < 2; i++) K[i] = clamp(K[i] + (on && q.li === 1 - i ? h / .12 : -h / .24), 0, 1); }
     // 서로 붙어 있으면(발 사이 0.7~0.95m) 두 선수 앞손이 각자 가슴 앞 0.31m에 나와 있어 가운데서 글러브와 팔뚝이 겹쳤다.
     // 가까울수록 앞손을 얼굴 앞으로 당긴다(목표는 거리에 연속)
     const cd = live && o ? Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z) : 9, cl = sstep((.95 - cd) / .25);
@@ -1666,6 +1672,8 @@ class Fighter {
       gy -= .016 * hlag; gy += .1 * Math.min(1, duck); // 숙이면 고개가 가슴보다 더 내려가 손이 얼굴에서 멀어진다: 그만큼 올린다
       if (gw > 0) { // 하이 가드: 글러브를 두 볼 앞에 둔다. 자리는 얼굴이 보는 쪽 기준
         const q = go ? (lead ? go.lead : go.rear) : null, m = gow, a = -ls * gcy, c = Math.cos(a), n = Math.sin(a), x = s * .085, z = .19 + (lead ? .02 : 0); gx = lerp(gx, x * c - z * n + (q ? s * q[0] * m : 0), gw); gy = lerp(gy, .11 + (q ? q[1] * m : 0), gw); gz = lerp(gz, x * n + z * c + (q ? q[2] * m : 0), gw); }
+      const hkk = gw * sstep(this.hkK[i]);
+      if (hkk > 0) { const a = -ls * gcy, c = Math.cos(a), n = Math.sin(a), x = s * HKB.x, z = HKB.z; gx = lerp(gx, x * c - z * n, hkk); gy = lerp(gy, HKB.y, hkk); gz = lerp(gz, x * n + z * c, hkk); }
       // 휘청일 때 손을 0.14m 내리기만 하면 뒷손 가드가 어깨 11cm까지 붙어, 크로스를 거두며 숙였던 몸이 돌아올 때 팔꿈치가 한 프레임에 0.27m 뒤집혔다: 앞으로도 0.08m 내민다
       if (this.rockT > 0) { gy -= .14; gz += .08; } else if (this.stam < 20) gy -= .07;
       if (cdk > 0) { gx += s * .02 * cdk; gy -= .15 * cdk * (1 - gw); gz += .05 * cdk * (1 - gw); } // 상대가 카운트를 받는 동안은 손을 조금 내리고 기다린다
@@ -1674,7 +1682,7 @@ class Fighter {
       if (gbk > 0) { gx = lerp(gx, s * .47, gbk); gy = lerp(gy, -.1 + (lead ? .05 : 0), gbk); gz = lerp(gz, .2, gbk); }
       P.h[i].set(gx, gy, gz).applyQuaternion(cq).add(che);
       if (this.gdk && gw > 0) P.h[i].addScaledVector(this.gdk[i].p, gw);
-      P.ep[i].set(lerp(s * .6, s * .4, gw), -1, -.2 * (1 - gw)).applyQuaternion(cq);
+      P.ep[i].set(lerp(lerp(s * .6, s * .4, gw), s * HKB.ex, hkk), lerp(-1, HKB.ey, hkk), lerp(-.2 * (1 - gw), HKB.ez, hkk)).applyQuaternion(cq);
       if (rst > 0) P.ep[i].lerp(_f2.set(s * .5, -.35, -.8).applyQuaternion(cq), rst);
       if (crw > 0) {
         if (ARENA_N === RING_N) { const X = this.pos.x > 0 ? 1 : -1, Z = this.pos.z > 0 ? 1 : -1, lx = leftV(yaw, _f2).x * s * X > 0; // 이 손이 x쪽 로프를 잡나 z쪽 로프를 잡나

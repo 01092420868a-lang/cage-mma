@@ -569,3 +569,9 @@
 
 ### 누웠다 일어날 때 팔과 얼굴 (v0.12.465)
 - 아래팔이 머리 중심에서 18cm 안으로 들어오면 얼굴 앞쪽으로 비킨다. 자료 없이 정한 값이다(추정).
+
+## 헤드킥을 막는 팔 (v0.12.493)
+
+- 자료(검색 요약만 봤고 원문은 못 읽었다): 손을 낮게 두면 빠른 킥에 늦는다. 킥이 오는 쪽 팔에 힘을 주고 팔을 평소보다 조금 더 올려 막는다. 두 팔뚝을 이마 높이까지 올리고 턱을 당긴다는 글도 있었다. (검색에 나온 글: [Dynamic Striking](https://dynamicstriking.com/blogs/news/blocking-high-kicks-with-jean-charles-skarbowsky), [Muay Thai Guy](https://www.muay-thai-guy.com/blog/improve-muay-thai-defense), [Evolve MMA](https://evolve-mma.com/blog/10-essential-muay-thai-defense-techniques-to-master/). Skarbowsky 이름이 붙은 내용 말고는 어느 문장이 어느 글인지 확인하지 못했다.)
+- 글러브를 귀 옆에 두는지, 반대쪽 손으로 받치는지는 검색 결과에 없었다. 글러브를 얼굴 앞에서 관자놀이 옆으로 옮기는 자리, 준비 시간 35%에서 올리기 시작하는 시점, 회수 40%에서 내리는 시점은 **추정**이고 사진을 보고 골랐다.
+- 리드 하이킥은 뺐다. 게임에서는 발이 가운데로 올라와 팔을 벌리면 글러브 사이로 얼굴에 닿았다.

@@ -395,7 +395,7 @@ class Game {
   flash(text, dur) {
     if (this.cfg && this.cfg.mode === 'attract') return; // 메뉴 뒤 데모 경기의 큰 글자가 메뉴 글자를 가리지 않게
     Net.rec('fl', text, dur || 1.5);
-    const el = $('flash'); el.textContent = text; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    const el = $('flash'); el.textContent = text; el.classList.toggle('lo', text === '파이트!'); el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
     el.style.animationDuration = (dur || 1.5) + 's';
   }
   // ---- 프레임 ----
