@@ -51,8 +51,11 @@ class CamRig {
       //   전에는 '얼굴 앞 2m'와 상대 머리를 점끼리 섞어서, 도는 기술로 얼굴이 뒤를 보면 보는 점이 눈을 지나가며 화면이 한 프레임에 30도씩 뒤집혔다
       if (o && !gr) {
         const od = _c4.subVectors(o.J[J.HEAD], h), ol = od.length() || 1; od.multiplyScalar(1 / ol);
-        const w = .45 * sstep((fwd.dot(od) - .1) / .8);
+        const w = .45 * sstep((fwd.dot(od) - .1) / .8), oy = od.y;
         tl.copy(h).addScaledVector(od.multiplyScalar(1 - w).addScaledVector(fwd, w).normalize(), 2);
+        // 시선을 10도쯤 내린다: 상대 머리를 똑바로 보면 화면 위쪽 절반이 어두운 관중석이고 상대는 가슴 아래가 잘렸다. 발차기를 하는 동안에는 더 내려다봐서 내 다리가 보인다
+        const sk = f.strike; this.fkp = (this.fkp || 0) + ((sk && sk.d.limb === 'f' && sk.ph < 2 ? 1 : 0) - (this.fkp || 0)) * kexp(7, dt);
+        tl.y = Math.max(tl.y - .36 - .4 * this.fkp, h.y + 2 * (oy - .4)); // 상대 머리가 화면 위로 잘리지 않는 데까지만
       } else if (o) tl.lerp(o.J[J.HEAD], .45);
       k = 22;
     } else { // shoulder
