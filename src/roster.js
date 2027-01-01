@@ -74,7 +74,7 @@ const Corner = {
     const me = g.F.filter(f => !f.ai && !f.remote), row = (n, x, y) => `<tr><td>${x}</td><th>${n}</th><td>${y}</td></tr>`, [a, b] = g.F; this.on = true;
     $('cor').innerHTML = `<div><h3>${d[0]}라운드</h3><table><tr><td style="color:${a.css}">${esc(a.name)}</td><th></th><td style="color:${b.css}">${esc(b.name)}</td></tr>` + row('유효타', d[1], d[2]) + row('시도', d[3], d[4]) + row('막음', d[7], d[8]) + row('다운시킴', d[5], d[6]) + '</table>' +
       me.map(f => `<p>${me.length > 1 ? `<b style="color:${f.css}">${esc(f.name)}</b> ` : '<b>코너</b> '}${this.tip(g, d, f.idx)}</p>`).join('') + (g.netMode ? '' : '<small>버튼이나 화면을 누르면 다음 라운드</small>') + '</div>';
-    $('cor').onclick = () => { this.skip = true; }; $('cor').className = 'on'; this.skip = false;
+    $('cor').onclick = () => { this.skip = true; }; $('cor').className = g.camMode === 'shoulder' || g.camMode === 'fp' ? 'on side' : 'on'; this.skip = false;
   },
   hide() { if (this.on) { this.on = false; $('cor').className = ''; } },
   // 라운드가 끝나고 0.9초 뒤에 띄운다. 다음 라운드가 없으면(판정으로 감) 띄우지 않는다

@@ -69,6 +69,11 @@ body.touch #vs{background:rgba(10,11,14,.95)}
 #cor table{width:100%;border-collapse:collapse;font-size:16px;table-layout:fixed}#cor td{padding:3px 0;font-variant-numeric:tabular-nums}#cor th{font-weight:400;color:var(--dim);font-size:14px}
 #cor p{margin:10px 0 0;font-size:16px;line-height:1.45;word-break:keep-all}#cor p b{color:var(--gold);margin-right:6px}#cor small{display:block;margin-top:10px;color:var(--dim)}
 @media(max-height:420px){#cor h3{font-size:20px;margin:0}#cor table{font-size:14px}#cor td{padding:1px 0}#cor p{margin-top:6px;font-size:14px}}
+/* 혼자 보는 시점에서는 가운데 서 있는 내 선수를 가리지 않게 가로 화면은 왼쪽, 세로 화면은 아래에 둔다. 라운드 이름이 카드에 있으니 큰 글자는 숨긴다 */
+body:has(#cor.on) #flash{visibility:hidden}
+@media(orientation:landscape){#cor.side{justify-content:flex-start;padding-left:calc(3vw + env(safe-area-inset-left))}#cor.side>div{width:min(400px,34vw);padding:14px 18px 12px}}
+@media(orientation:portrait){#cor.side{align-items:flex-end;padding-bottom:calc(16px + env(safe-area-inset-bottom))}}
+@media(orientation:portrait) and (max-height:700px){#cor.side>div{padding:10px 18px}#cor.side h3{font-size:20px;margin:0}#cor.side table{font-size:14px}#cor.side td{padding:1px 0}#cor.side p{margin-top:6px;font-size:14px}#cor.side small{margin-top:5px}}
 body.mopen #vs,body.mopen #cor{display:none}
 #trn{position:fixed;left:50%;top:calc(86px + env(safe-area-inset-top));transform:translateX(-50%);z-index:6;display:none;width:max-content;max-width:94vw;text-align:center;background:var(--panel);padding:6px 12px;border-radius:8px;pointer-events:none}
 body.train #trn{display:block}body.mopen #trn,body.rep #trn{display:none}
