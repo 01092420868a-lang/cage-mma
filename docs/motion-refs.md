@@ -345,6 +345,10 @@
 - 게임: 맞기 직전 발의 방향이 +14~18° → −2~+6°(거리 0.85m에서만 아직 조금 올라간다).
 - 추정: 내려오는 각도와 끝 높이(노리는 곳보다 22cm 아래). 각도를 적은 자료는 찾지 못했다.
 
+## 카프킥이 종아리에서 멈춤 (v0.12.467)
+
+- 전에는 발이 상대 종아리를 지나갔다. 로킥과 같은 계산으로 정강이와 발을 상대 다리 겉에서 막는다. 눌리는 깊이(1.5~3cm)와 한 프레임 한도(13cm)는 로킥 값을 그대로 썼다(추정).
+
 ## 카프킥이 닿는 각도 (v0.12.361)
 
 - 자료(검색 발췌): 정면에서는 정강이가 종아리에 닿지 않으니 45°쯤 비켜 디디며 찬다. 골반을 돌려 힘을 싣고, 크게 휘두르지 않고 짧게 찬다. ([Evolve MMA](https://evolve-mma.com/blog/the-rise-of-the-calf-kick-in-mma/), [LowKickMMA](https://www.lowkickmma.com/how-to-defend-against-calf-kicks-according-to-mma-muay-thai-and-kickboxing-pros/))

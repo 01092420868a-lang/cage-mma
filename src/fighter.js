@@ -2344,8 +2344,8 @@ class Fighter {
         else if (st.ph < 2 && d.path !== 'back') D.lerp(cD, (1 - GRW) ** k6); // 막는 양이 한두 프레임에 다 들어오면 뻗은 다리가 도로 접히며 무릎이 튀어나왔다: 늘어날 때도 나눠 넣는다
         cD.copy(D); P.f[i].add(f0);
       } }
-      else if (st.tgt === 'leg') { const o = this.opp; if (o && o.state !== 'down' && o.state !== 'ko') {
-        // 로킥: 정강이가 상대 다리를 뚫고 지나가지 않게 막는다(위 몸통 킥과 같이, 밀어낸 양은 프레임마다 25%씩만 줄인다)
+      else if (st.tgt === 'leg' || st.tgt === 'calf') { const o = this.opp; if (o && o.state !== 'down' && o.state !== 'ko') {
+        // 로킥·카프킥: 정강이가 상대 다리를 뚫고 지나가지 않게 막는다(위 몸통 킥과 같이, 밀어낸 양은 프레임마다 25%씩만 줄인다)
         const f0 = _fcH.copy(P.f[i]);
         legContact(P.f[i], this.J[KN_IDX[i]], this.J[FT_IDX[i]], o.J, st.ph < 2 ? 1 : st.kc, st.hit);
         // 발만 밀면 맞은 직후 다리가 접히며 무릎이 솟아(굽힘 28 → 66°, 무릎 78 → 91cm) 니킥처럼 보였다: 미들킥처럼 다리 전체를 엉덩이 수직축으로 되돌려 편 채로 걸친다
@@ -2724,7 +2724,7 @@ class Fighter {
       const H = this.J[HIP_IDX[i]], K = this.J[KN_IDX[i]], F = this.J[FT_IDX[i]], To = this.J[TOE_IDX[i]], u = sstep((F.y - .1) / .08); if (u <= 0) continue;
       _f1.copy(To); fixToe(H, K, F, To, 32); if (u < 1) To.lerpVectors(_f1, To, u).sub(F).setLength(DIM.toe).add(F); floorToe(F, To, K, H);
     }
-    for (let i = 0; i < 2; i++) this.swh[2 + i] = limitSwivel(this.J[SH_IDX[i]], this.J[EL_IDX[i]], this.J[HA_IDX[i]], null, this.swv[2 + i], this.swh[2 + i], mA * mL);
+    for (let i = 0; i < 2; i++) this.swh[2 + i] = limitSwivel(this.J[SH_IDX[i]], this.J[EL_IDX[i]], this.J[HA_IDX[i]], null, this.swv[2 + i], this.swh[2 + i], mA * (this.jb && this.jb.rise && this.jb.kd ? .6 : mL)); // 다운에서 일어설 때는 60%: 손이 어깨 옆 10cm를 스치면 팔꿈치가 한 프레임에 17cm 넘어갔다
     // 다운에서 일어설 때 아래팔이 얼굴을 뚫고 지나가지 않게 팔을 얼굴 앞으로 비킨다(머리 옆에 놓인 손이 몸 앞으로 오며 머리 중심 1~5cm까지 지나갔다)
     { const on = this.jb ? this.jb.rise && this.jb.kd : this.state === 'down' && this.downT > .3; if (on && this.jb && this.hcJ !== this.jb) { this.hcJ = this.jb; this.hcO = null; } /* 누워 있을 때 비킨 양은 일어서기 시작 자세에 이미 들어 있다 */ if (on || this.hcO) { const O = this.hcO || (this.hcO = [new V3(), new V3()]), N = this.hcN || (this.hcN = [new V3(), new V3()]), C = this.J[J.HEAD], R = .18, d = Math.min(dt || 1 / 60, 1 / 30); let z = 0;
       for (let i = 0; i < 2; i++) { const h = this.J[SH_IDX[i]], a = this.J[EL_IDX[i]], w = this.J[HA_IDX[i]], n = N[i], o = O[i], t = _hcv1.set(0, 0, 0);
