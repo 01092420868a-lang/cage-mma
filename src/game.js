@@ -661,12 +661,15 @@ class Game {
       const me = this.me || 0, rig = this.rigs[0]; rig.update(rdt, m, m === 'broadcast' ? null : F[me], F[1 - me], this);
       // 세로 화면(휴대폰)에서는 가로 시야가 좁아지지 않게 세로 화각을 넓힌다
       const asp = W / H; rig.f0 = rig.f0 || rig.cam.fov;
-      rig.cam.fov = asp < 1.4 ? Math.min(100, 2 * Math.atan(Math.tan(rig.f0 * Math.PI / 360) * 1.4 / asp) * 180 / Math.PI) : rig.f0;
+      // 어깨 시점으로 서서 싸울 때는 화각을 80도까지만 넓힌다(더 좁은 화면은 가로 시야 0.65가 들어오게). 100도까지 넓히면 선수가 화면 높이의 24%로 작았다. 그라운드와 KO 뒤에는 누운 몸이 가로로 길어 100도까지 넓힌다
+      const ko = F.some(f => f.state === 'ko'), pw = m === 'shoulder' && asp < 1.4 && !this.gr && !ko ? 1 : 0; rig.pw = (rig.pw ?? pw) + (pw - (rig.pw ?? pw)) * kexp(ko ? 2.5 : 5, rdt);
+      const vf = w => 2 * Math.atan(Math.tan(rig.f0 * Math.PI / 360) * w / asp) * 180 / Math.PI;
+      rig.cam.fov = asp < 1.4 ? Math.min(lerp(100, Math.max(80, vf(.65)), rig.pw), vf(1.4)) : rig.f0;
       rig.cam.aspect = asp;
       // 타이틀 메뉴 뒤 데모 경기와 결과 화면: 가로 화면에서는 왼쪽 메뉴 판(45%)이 선수를 가렸다. 화면을 오른쪽으로 18% 밀어 선수를 판 옆에 둔다(0.4초에 걸쳐)
       { const want = this.menu.open && (this.cfg.mode === 'attract' || this.menu.scr === 'result') && asp > 1.2 ? .18 : 0;
         this.vo = (this.vo || 0) + (want - (this.vo || 0)) * kexp(8, rdt);
-        if (this.vo > .002) rig.cam.setViewOffset(W, H, -W * this.vo, 0, W, H); else { this.vo = 0; if (rig.cam.view && rig.cam.view.enabled) rig.cam.clearViewOffset(); } }
+        const vy = .05 * rig.pw * clamp((1 - asp) / .3, 0, 1); /* 세로 화면에서는 발이 버튼에 닿지 않게 그림을 조금 올린다 */ if (this.vo > .002 || vy > .002) rig.cam.setViewOffset(W, H, -W * this.vo, H * vy, W, H); else { this.vo = 0; if (rig.cam.view && rig.cam.view.enabled) rig.cam.clearViewOffset(); } }
       rig.cam.updateProjectionMatrix();
       this.oct.update(rig.cam, rdt); r.setViewport(0, 0, W, H); r.render(this.scene, rig.cam);
     }
