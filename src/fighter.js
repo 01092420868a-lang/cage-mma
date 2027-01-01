@@ -2726,6 +2726,13 @@ class Fighter {
           // 섞는 동안 손이 자기 어깨 바로 앞을 지나가면(백에서 일어설 때 3cm) 다 접힌 팔의 팔꿈치가 한 프레임에 뒤집혔다(가속 0.36).
           // 어깨 0.3m 안에서는 손을 아래팔 방향(섞인 팔꿈치→손, 매끄럽게 움직인다)으로 부드럽게 밀어낸다
           { const q = Math.max(0, 1 - _fc2.distanceTo(Jn[SH_IDX[i]]) / .3); if (q > 0) { const d = _fc3.subVectors(_fc2, Jn[EL_IDX[i]]); if (d.lengthSq() > 1e-6) _fc2.addScaledVector(d.normalize(), .3 * q * q * (jb.rise ? sstep(jb.t / .3) : jb.fall ? sstep(Math.min(1, jb.t / GIN)) : 1)); } } // 일어설 때는 서서히: 접힌 채 누워 있던 팔이 첫 프레임에 밀려 팔꿈치가 튀었다(다운 0.11m, 그라운드에서 일어날 때 0.1~0.2m)
+          // 그라운드가 풀려 일어설 때 손이 위로 딸려 갔다가 매트를 짚으러 한 프레임에 방향을 꺾었다(사이드 아래 0.1m). 어깨 기준 손의 가속을 180m/s²로 묶고, 닿기 전에 미리 줄인다
+          if (jb.rise && !jb.kd && this.Jp[HA_IDX[i]].lengthSq() > 0) {
+            const d = Math.min(dt || 1 / 60, 1 / 30), S0 = Jn[SH_IDX[i]], H = jb.hs || (jb.hs = [null, null]), h = H[i] || (H[i] = { p: this.Jp[HA_IDX[i]].clone().sub(this.Jp[SH_IDX[i]]), v: new V3() });
+            const q = _fc3.subVectors(_fc2, S0).sub(h.p), L = q.length(), vd = Math.min(6, L / d, Math.sqrt(360 * L) * .7);
+            if (L > 1e-5) q.multiplyScalar(vd / L); q.sub(h.v); const l = q.length(), m = 180 * d; if (l > m) q.multiplyScalar(m / l);
+            h.v.add(q); h.p.addScaledVector(h.v, d); _fc2.copy(S0).add(h.p); jb.lag = Math.max(jb.lag, Math.max(0, L - vd * d - .02));
+          }
           twoBone(Jn[SH_IDX[i]], _fc2, DIM.up, DIM.fo, _fv, Jn[EL_IDX[i]], Jn[HA_IDX[i]], null, 0, 0, jb.rise ? .001 + .049 * sstep(jb.t / .3) : .05); // 부드러운 펴짐: 다 펴진 팔(0.626m)이 한 프레임에 0.556m로 굽으며 팔꿈치가 0.14m 튀어나왔다(테이크다운 거는 쪽)
         } };
         refit();

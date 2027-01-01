@@ -174,7 +174,7 @@ class Game {
     const bk = gr.pos === 'BACK', tp = fl(A.x, A.z, A.yaw, 0, 0, cl ? -.6 : bk ? -.45 : .8), bp = fl(A.x, A.z, A.yaw, 0, 0, cl ? .6 : bk ? .85 : -.5);
     const T = gr.top, B = gr.bot; this.gr = null;
     for (const [f, p] of [[T, tp], [B, bp]]) {
-      f.gr = null; f.state = 'stand'; f.gs = null; f.cover = false; f.startJB(cl ? .3 : .5);
+      f.gr = null; f.state = 'stand'; f.gs = null; f.cover = false; f.startJB(cl ? .3 : f === B ? .7 : .6); /* 전에는 둘 다 0.5초: 누운 선수가 손을 짚고 일어서기엔 너무 빨라 팔다리가 튀었다(시간은 추정) */
       // 누워 있던 아래 선수를 선 자세로 곧장 섞으면 발이 엉덩이 바로 밑을 지나며 다 접힌 다리의 무릎이 0.4m 뒤집혔다(사이드·마운트에서 일어날 때 14m/s).
       // 다운에서 일어설 때처럼 웅크린 자세를 거쳐 섞는다
       if (!cl && f === B) f.jb.rise = true;
@@ -182,7 +182,7 @@ class Game {
       // 자세 차이가 작으니 섞기도 0.3초로 줄인다(디딘 발 미끄러짐 합계 7.96 → 2.11m, 10번)
       if (cl) { f.pos.set(f.J[0].x, 0, f.J[0].z); _c2.subVectors(p, f.pos).setY(0); const l = _c2.length(); f.vel.copy(_c2).multiplyScalar(l > 1e-4 ? Math.min(3.2, l * 9) / l : 0); }
       else { f.pos.copy(p); f.vel.set(0, 0, 0); }
-      arenaClamp(f.pos, .4); f.lockT = .35;
+      arenaClamp(f.pos, .4); f.lockT = cl ? .35 : .5;
     }
     for (const f of [T, B]) { f.yaw = Math.atan2(f.opp.pos.x - f.pos.x, f.opp.pos.z - f.pos.z); f.initFeet(); f.buildStand(); f.pose.copy(f.tp); f.pv.zero(); }
     this.event(gr.top, name);

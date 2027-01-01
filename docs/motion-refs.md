@@ -616,3 +616,7 @@
 
 - 자료(검색 발췌): 몸통 팁 킥은 연속 공격 도중인 상대를 끊고 리듬을 깨뜨린다. 명치에 깨끗이 들어가면 잠깐 숨이 막히고 앞으로 나오던 기세가 꺾인다. 발췌만 봐서 문장마다 어느 글인지는 확인하지 못했다. (검색 결과에 나온 글: [Evolve MMA](https://evolve-mma.com/blog/the-complete-guide-to-the-muay-thai-push-kick/), [Fairtex](https://www.fairtex.com/blogs/news/muay-thai-teep-mastery-timing-power-and-control))
 - 맞고 나서 몇 초 뒤에 다시 칠 수 있는지 적은 자료는 찾지 못했다. 몸통 킥 0.2초, 몸통 펀치 0.08초, 다리 킥 0.1초는 **추정**이다.
+
+## 그라운드가 풀려 일어서기 (v0.12.505)
+
+- 이번에는 새 자료를 찾지 않았다. 아래 선수 0.7초, 위 선수 0.6초, 손 가속 한계 180m/s²는 모두 **추정**이다. 동작 순서(앉아서 한 손을 뒤에 짚고, 발을 딛고, 가드를 올린다)는 전과 같다.
