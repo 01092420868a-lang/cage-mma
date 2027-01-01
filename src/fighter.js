@@ -8,6 +8,7 @@ function bezArc(A, B, C, D, f) {
   const L = clamp(f, 0, 1) * _baL[16]; let i = 1; while (i < 16 && _baL[i] < L) i++;
   return (i - 1 + (L - _baL[i - 1]) / Math.max(_baL[i] - _baL[i - 1], 1e-6)) / 16;
 }
+const FMIN = .28; // 걸음을 디딜 때 두 발 사이 최소 거리(m)
 // 뒷발 헤드킥을 막는 팔(v0.12.493): at 준비 시간의 이만큼 지나면 올리고, off 회수의 이만큼 지나면 내린다. x·y·z 가슴 기준 손 자리(m), ex·ey·ez 팔꿈치 방향
 const HKB = { at: .35, off: .4, x: .17, y: .17, z: .13, ex: .45, ey: -1, ez: .25 };
 // ---------- 파이터: 스탠딩 이동, 타격, 태클, 데미지, 다운/KO ----------
@@ -1338,6 +1339,10 @@ class Fighter {
   uncross(i, lx, t) {
     const f = this.ft[1 - i], o = f.t < 1 ? f.b : f.p, [ox] = this.footLocal(1 - i), sg = Math.sign(lx - ox) || 1, lv = leftV(this.yaw, _f4), c = ((t.x - o.x) * lv.x + (t.z - o.z) * lv.z) * sg;
     if (c < .1) t.addScaledVector(lv, (.1 - c) * sg);
+    // 스탠스 방향(다른 발 → 이 발)으로도 FMIN보다 가까이 디디지 않는다: 초속 2m쯤으로 비스듬히 움직이면 따라오는 발이 다른 발 15~20cm 옆까지 와서 두 발을 모으고 선 모양이 됐다
+    if (this.gsr) return; // 코너로 걸어갈 때는 보통 걸음이라 발이 서로 지나간다
+    const [ax, az] = this.footLocal(i), [bx, bz] = this.footLocal(1 - i), fw = fwdV(this.yaw, _f4), L = Math.hypot(ax - bx, az - bz) || 1, u = (ax - bx) / L, v = (az - bz) / L, nx = u * fw.z + v * fw.x, nz = v * fw.z - u * fw.x, e = Math.min(FMIN, L) - (t.x - o.x) * nx - (t.z - o.z) * nz;
+    if (e > 0) { t.x += nx * e; t.z += nz * e; }
   }
   // 도는 기술을 시작할 때 떠 있던 발: SCT초에 걸쳐 속도를 줄이며 그만큼 더 가서 내려 딛는다.
   //   전에는 그 자리에 한 프레임 멈췄다가 바닥으로 뚝 떨어져, 옆이나 뒤로 가다가 돌면 발이 한 프레임에 9cm 튀었다

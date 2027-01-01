@@ -575,3 +575,8 @@
 - 자료(검색 요약만 봤고 원문은 못 읽었다): 손을 낮게 두면 빠른 킥에 늦는다. 킥이 오는 쪽 팔에 힘을 주고 팔을 평소보다 조금 더 올려 막는다. 두 팔뚝을 이마 높이까지 올리고 턱을 당긴다는 글도 있었다. (검색에 나온 글: [Dynamic Striking](https://dynamicstriking.com/blogs/news/blocking-high-kicks-with-jean-charles-skarbowsky), [Muay Thai Guy](https://www.muay-thai-guy.com/blog/improve-muay-thai-defense), [Evolve MMA](https://evolve-mma.com/blog/10-essential-muay-thai-defense-techniques-to-master/). Skarbowsky 이름이 붙은 내용 말고는 어느 문장이 어느 글인지 확인하지 못했다.)
 - 글러브를 귀 옆에 두는지, 반대쪽 손으로 받치는지는 검색 결과에 없었다. 글러브를 얼굴 앞에서 관자놀이 옆으로 옮기는 자리, 준비 시간 35%에서 올리기 시작하는 시점, 회수 40%에서 내리는 시점은 **추정**이고 사진을 보고 골랐다.
 - 리드 하이킥은 뺐다. 게임에서는 발이 가운데로 올라와 팔을 벌리면 글러브 사이로 얼굴에 닿았다.
+
+## 스텝 밟을 때 두 발 간격 (v0.12.494)
+
+- 자료(검색 요약만 봤고 원문은 못 읽었다): 어느 쪽으로 움직이든 두 발을 엇갈리거나 모으지 않는다. 발 간격은 어깨너비 안팎을 유지한다. 가는 쪽 발이 먼저 나가고 다른 발이 미끄러지듯 따라가 간격을 다시 맞춘다. (검색에 나온 글: [Title Boxing](https://www.titleboxing.com/blogs/news/fundamentals-of-footwork), [Art of Manliness](https://www.artofmanliness.com/health-fitness/fitness/boxing-basics-part-ii-stance-footwork/), [ExpertBoxing](https://expertboxing.com/perfect-boxing-stance-width). 어느 문장이 어느 글인지는 확인하지 못했다.)
+- 디딜 자리의 최소 간격 0.28m는 **추정**이다. 0.33m로 하면 방향을 급히 바꿀 때 발이 더 뒤처져서 줄였다.
