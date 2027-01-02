@@ -1571,12 +1571,13 @@ class Fighter {
     const ra = this.rockT > 0 ? Math.min(1, this.rockT, .1 + (this.rockS ?? 9) / .4) : 0, tm = this.g.time;
     const rk = ra * (Math.sin(tm * 3.1) * .11 + Math.sin(tm * 5.3 + 1) * .06), kb = ra * (.05 + .05 * Math.max(0, Math.sin(tm * 2.3)));
     // 바운스(hopTick): 무릎으로 눌렀다가 앞꿈치로 떠오른다. 골반이 3cm쯤 오르내리고, 떠오를 때 뒤꿈치가 2cm 들리며(발끝은 바닥), 어깨·손은 조금 늦게 따라온다
-    const hb = this.bnc || 0, hop = this.hopP || 0 /* 경기 시작 첫 자세는 hopTick보다 먼저 만든다: 비어 있으면 NaN이 몸 메시 뼈에 남아 몸이 사라졌다 */, hs = Math.sin(hop * 2 * PI), hup = hb * sstep(clamp((hs + .1) / 1.1, 0, 1)), hlag = hb * Math.sin(hop * 2 * PI - 1.1), bn = hb * (.5 - .5 * hs), hmv = hb * (this.bncM || 0);
+    // hwt: 제자리에서 튈 때 두 박자에 한 번 무게가 앞발과 뒷발을 오간다(실제 기록 ACCAD Male2_E8_Bounce: 앞뒤 ±4cm, 발목 높이 5~13cm). 가벼워진 발은 뒤꿈치가 더 들린다
+    const hb = this.bnc || 0, hop = this.hopP || 0 /* 경기 시작 첫 자세는 hopTick보다 먼저 만든다: 비어 있으면 NaN이 몸 메시 뼈에 남아 몸이 사라졌다 */, hs = Math.sin(hop * 2 * PI), hup = hb * sstep(clamp((hs + .1) / 1.1, 0, 1)), hlag = hb * Math.sin(hop * 2 * PI - 1.1), bn = hb * (.5 - .5 * hs), hmv = hb * (this.bncM || 0), hwt = (1 - (this.bncM || 0)) * Math.min(1, hb * 2) * Math.sin(hop * PI);
     // 높이 서는 스탠스는 움직일 때 무릎을 굽혀 0.98m까지 낮춘다(0.96은 옆걸음에서 무릎이 54~57° 굽어 앉은 채 걷는 것 같았다): 다리가 다 펴진 높이라 옆으로 걸을 때 발이 벌어질 때마다 골반이 6cm씩 꺼졌다 올라왔다
     const phS = lerp(gv('ph'), GSTANCE.base.ph, this.gsk), phV = this.phVt(Math.hypot(this.vel.x, this.vel.z)), phM = this.gsr ? phS + .03 * sstep(clamp(phV, 0, 1)) : Math.min(phS, lerp(phS, .98, sstep(clamp((phV - .15) / 1, 0, 1))));
     // 옆으로 빼기: 허리만 옆으로 꺾지 않고(전에는 22°) 무릎을 조금 굽히고 골반을 옮기며 어깨를 빼는 쪽으로 돌린다
     const slp = Math.min(1, Math.abs(lat));
-    let ph = phM - duck * .2 - .06 * slp - drop - (this.stam < 15 ? .03 : 0) - kb - LMP[0] * limp + .03 * sstep(this.rstK || 0) - .03 * bn - (fnA ? fnA.dip * fnk : 0) + hmv * (MVU * (.5 + .5 * hs) - MVD * (.5 - .5 * hs));
+    let ph = phM - duck * .2 - .06 * slp - drop - (this.stam < 15 ? .03 : 0) - kb - LMP[0] * limp + .03 * sstep(this.rstK || 0) - (.03 + .012 * (1 - (this.bncM || 0))) * bn - (fnA ? fnA.dip * fnk : 0) + hmv * (MVU * (.5 + .5 * hs) - MVD * (.5 - .5 * hs));
     // 걸음 오르내림: 걸을 때 골반 높이가 0.3~0.7cm밖에 안 변해 미끄러지듯 움직였다(v0.12.30 비교 녹화). 발을 드는 동안 디딤발 위로 몸이 조금 올라섰다가
     //   딛으며 내려앉게 한다(최고 BOB_H). 발차기 중에는 디딤발 동작이 따로 있어 넣지 않는다
     if ((S === 'stand' || S === 'idle') && !kick) for (const F of this.ft) if (F.t < 1) ph += BOB_H * Math.sin(PI * clamp(F.t, 0, 1)) ** 2; // 제곱: 시작·끝에서 속도 0(그냥 sin이면 발을 떼고 디딜 때마다 몸 전체가 5mm/프레임²로 꺾였다)
@@ -1620,6 +1621,7 @@ class Fighter {
     fl(this.pos.x, this.pos.z, yaw, -lat * .1 + rk * .3 + (this.sprLv || 0) + ls * GS.pelX * .5 + (this.hopO ? this.hopO[0] : 0), ph, fwdOff, P.pel);
     P.pel.x += fk.px; P.pel.z += fk.pz;
     this.surge(dtg, P.pel);
+    if (hwt) { const a = this.ft[0].p, b = this.ft[1].p, k = (this.stance > 0 ? 1 : -1), dx = (a.x - b.x) * k, dz = (a.z - b.z) * k, L = Math.hypot(dx, dz) || 1; P.pel.x += dx / L * hwt * .035; P.pel.z += dz / L * hwt * .035; } // 두 번 뛰는 동안 무게가 앞발과 뒷발을 한 번 오간다
     // 니킥·플라잉 니: 골반끼리 0.58m(넓적다리 + 배 반쪽) 안으로 들어가지 않게 부드럽게 민다. 몸을 앞으로 싣는 거리(lunge 0.42m)를 상대와 상관없이 다 써서
     //   상대가 마주 들어오면 두 몸통이 3cm까지 겹쳐 서로를 통과했다
     if (st && st.d.path === 'knee' && this.opp && this.opp.state === 'stand') { const q = this.opp.J[J.PEL], dx = P.pel.x - q.x, dz = P.pel.z - q.z, L = Math.hypot(dx, dz), R = .58, B = .05;
@@ -1758,7 +1760,7 @@ class Fighter {
       // 코너로 걸을 때 몸이 지나간 뒤에 남은 발은 떼기 전에 뒤꿈치가 7cm까지 들린다: 다리 길이가 모자라 발이 끌려가던 것을 막는다
       { let wh = 0; if (this.gsw > 0 && this.ft[i].t >= 1) { const q = fwdV(yaw, _gk1); wh = sstep(((P.pel.x - P.f[i].x) * q.x + (P.pel.z - P.f[i].z) * q.z - .1) / .3) * sstep(this.gsw); }
         const w = this.whl || (this.whl = [0, 0]); w[i] += clamp(wh - w[i], -6 * dtg, 12 * dtg); if (w[i] > 0) { P.f[i].y += .07 * w[i]; P.f[i].addScaledVector(fwdV(yaw, _gk1), .03 * w[i]); } }
-      P.f[i].y += .02 * hl[i] + (this.ft[i].t >= 1 ? .018 * hup : .018 * hup * (1 - Math.sin(PI * this.ft[i].t)));
+      P.f[i].y += .02 * hl[i] + .016 * (hb - hmv) * hup * (1 + hwt * (lead ? -1 : 1)) + (this.ft[i].t >= 1 ? .018 * hup : .018 * hup * (1 - Math.sin(PI * this.ft[i].t)));
       // 슈퍼맨 펀치: 뒷발로 차는 시늉을 하며 앞발로 뛰어오른다. 뒷발은 뒤·위로 차 올리고 앞발은 몸과 함께 뜬다
       //   손 기술만: 플라잉 니는 아래 킥 쪽에서 디딤발을 따로 띄우는데 여기까지 걸려 디딤발이 0.78m로 두 번 떴다
       if (st && st.hj && st.d.fly && st.d.limb === 'h') { const r = st.hj / st.d.fly; P.f[i].y += st.hj + (lead ? .04 : .3) * r; if (!lead) P.f[i].addScaledVector(fwdV(yaw, _gk1), -.18 * r); }
@@ -1769,7 +1771,7 @@ class Fighter {
       flDir(yaw, s * lerp(lead ? .05 : .5, .1, sstep(this.gsw)), 0, 1, P.kp[i]);
       if (this.ft[i].air && this.ft[i].k0) P.kp[i].lerp(this.ft[i].k0, 1 - sstep(this.ft[i].t / .8)); // 끊긴 킥: 들려 있던 무릎 방향을 서서히 푼다(한 번에 바꾸면 무릎이 0.19m 홱 돌았다)
       const wkq = sstep(this.gsw); // 코너로 걸을 때: 싸우는 스탠스의 발끝(뒷발 49° 바깥)이 아니라 7°만 벌린다
-      fwdV(lerp(yaw - ls * (lead ? .25 : .85), yaw + s * .13, wkq), P.td[i]).y = -.15 - .3 * hl[i] - .22 * hup - 1.3 * (this.whl ? this.whl[i] : 0) - (st && st.d.s360 && lead ? 9 * (this.pvh || 0) : 0);
+      fwdV(lerp(yaw - ls * (lead ? .25 : .85), yaw + s * .13, wkq), P.td[i]).y = -.15 - .3 * hl[i] - .22 * hup - 12 * .016 * (hb - hmv) * hup * (1 + hwt * (lead ? -1 : 1)) - 1.3 * (this.whl ? this.whl[i] : 0) - (st && st.d.s360 && lead ? 9 * (this.pvh || 0) : 0);
       // 체크: 앞다리 무릎을 바깥·위로 들어 정강이를 킥 쪽으로 세운다. 0.08초에 올리고 끝 0.12초에 내린다. 발은 무릎 밑(정강이 높이 0.3m)
       if (this.chkT > 0 && i === this.chkLi) {
         const u = this.chkU();
