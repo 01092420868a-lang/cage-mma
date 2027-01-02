@@ -320,8 +320,8 @@ class PoseVel {
   zero() { for (const k of ['pel', 'pq', 'sp', 'nk']) this[k].set(0, 0, 0); for (let i = 0; i < 2; i++) for (const k of ['h', 'ep', 'f', 'kp', 'td']) this[k][i].set(0, 0, 0); }
 }
 // P를 목표 T 쪽으로 스프링으로 끌어간다. w: 몸통 고유진동수(rad/s), wl: [왼손, 오른손, 왼발, 오른발] (Infinity면 그대로 따라감)
-function springPose(P, V, T, w, wl, dt) {
-  sprV(P.pel, V.pel, T.pel, w, dt); sprQ(P.pq, V.pq, T.pq, w, dt); sprQ(P.sp, V.sp, T.sp, w, dt); sprQ(P.nk, V.nk, T.nk, w * 1.2, dt);
+function springPose(P, V, T, w, wl, dt, wn) { // wn: 목 스프링 세기(없으면 몸의 1.2배)
+  sprV(P.pel, V.pel, T.pel, w, dt); sprQ(P.pq, V.pq, T.pq, w, dt); sprQ(P.sp, V.sp, T.sp, w, dt); sprQ(P.nk, V.nk, T.nk, wn || w * 1.2, dt);
   for (let i = 0; i < 2; i++) {
     const wh = wl[i], wf = wl[2 + i];
     sprV(P.h[i], V.h[i], T.h[i], wh, dt); sprV(P.ep[i], V.ep[i], T.ep[i], wh, dt);

@@ -1,4 +1,5 @@
 const _hkA = new QT(), _hkB = new QT(), _hkC = new QT(), _hkD = new QT();
+const FHK = [['hp', 'vhp'], ['hy', 'vhy'], ['hr', 'vhr']];
 const MVF = .2, MVO = .3, MVA = .045, MVH = .04, MVB = .9, MVP = .93, MVU = .005, MVD = .022, TDA = 300, KFF = [1.8, .75, .5], GRW = .8, XKD = .3, KFK = [1.5, .82, .3], KFR = [1.8, .78, .2], KFH = [1.8, .78, 0], KFL = [1.8, .88, .5], KTA = .35, LKF = 18, BWS = .75, DKH = .085, DKQ = .15, HFE = .95, FSM = .6, HST = .14, HSG = .35, HSV = .7, HSN = .02, KTW = 2.5, PGC = .04, PVL = .035, PVB = .12, _pvb = new V3(); // 이동 중 통통 튀기: 걸음 늘림, 두 발이 함께 뜨는 비율 상한, 앞질러 딛기 줄임(s), 함께 딛는 시간(s), 세기, 앞발이 떠날 때의 위상, 올라가는·눌리는 높이(m)
 'use strict';
 // 3차 베지어를 길이 비율 f만큼 간 곳의 매개변수. 매개변수를 그대로 쓰면 조절점 간격에 따라 발이 빨라졌다 느려졌다 한다
@@ -404,9 +405,9 @@ class Fighter {
       if (this.lastHit[z] > REGEN[z][1] && this.hp[z] > 0 && !(this.state === 'ko' || this.state === 'tapped')) this.hp[z] = Math.min(this.cap[z], this.hp[z] + REGEN[z][0] * dt);
     }
     const f = this.flk, K = 170, C = 17;
-    f.vhp += (-K * f.hp - C * f.vhp) * dt; f.hp += f.vhp * dt;
-    f.vhy += (-K * f.hy - C * f.vhy) * dt; f.hy += f.vhy * dt;
-    f.vhr += (-K * f.hr - C * f.vhr) * dt; f.hr += f.vhr * dt;
+    // 맞은 고개는 돌아갈 때 빠르고 돌아올 때 느리다: 돌아가는 동안만 시간을 1.4배로, 돌아올 때는 0.9배로 흐르게 한다(최대 각은 전과 비슷하게 1.25배로 메운다).
+    //   전에는 0.15초에 걸쳐 천천히 돌아(초속 3~9rad) 맞은 것이 물렁해 보였다. 럭비·복싱 충격을 본뜬 머리 모형 낙하 시험은 초속 11~41rad이다
+    for (const [q, v] of FHK) { const go = f[q] * f[v] >= 0, h = dt * (go ? 1.4 : .9); f[v] += (-K * f[q] - C * f[v]) * h; f[q] += f[v] * h * (go ? 1.25 : 1); }
     f.vsp += (-K * f.sp - C * f.vsp) * dt; f.sp += f.vsp * dt;
     f.vbr += (-110 * f.br - 13 * f.vbr) * dt; f.br += f.vbr * dt; f.vby += (-110 * f.by - 13 * f.vby) * dt; f.by += f.vby * dt; // 막은 힘에 상체가 기울고(br) 도는(by) 정도: 0.15초에 가장 크고 0.4초면 돌아온다
     // 맞으면 골반(무게중심)이 맞은 방향으로 밀렸다가 덜 감쇠된 스프링처럼 몇 번 흔들리며 돌아온다
@@ -983,7 +984,7 @@ class Fighter {
     const mfw = fwdV(this.yaw, _f3), mlf = leftV(this.yaw, _f4), mlf0 = mlf.clone(), fk = this.flk, pw = dmg * (blocked ? .3 : 1), pp = zone === 'body' && d.path === 'front' ? pw + 2.5 * (d.push || 0) * (blocked ? .3 : 1) : pw;
     dmg *= zone === 'head' ? .62 : zone === 'body' ? .5 : .75 * (d.legx || 1); // 몸통은 더 천천히 쌓인다
     if (zone === 'head') {
-      this.applyDmg('head', dmg);
+      this.applyDmg('head', dmg); if (!blocked) this.nkT = .25; // 목 스프링을 0.2초쯤 4배로: 고개가 충격을 바로 따라 돈다
       this.stun += (d.stun || dmg) * (blocked ? .15 : 1) * (1 + (100 - this.hp.head) / 80) * (counter ? 1.4 : 1) * (kc ? 1.8 : 1);
       fk.vhp += dir.dot(mfw) * pw * 1.6 - (d.path === 'upp' ? pw : 0); fk.vhy += dir.dot(mlf) * pw * 1.8; fk.vhr -= dir.dot(mlf) * pw * .8; /* 고개 옆 기울기(hr)는 +가 정수리를 오른쪽(-x)으로 눕힌다. 왼쪽(+x)으로 밀리면 정수리도 왼쪽으로 가야 해 부호를 뒤집었다(전에는 훅·하이킥에 정수리가 주먹 쪽으로 기울었다: 외부 검토 지적, 회전 순서로 확인) */
     } else if (zone === 'body') {
@@ -2596,7 +2597,7 @@ class Fighter {
       // 스피닝 백 피스트가 도는 중에 맞아 끊기면 뒤로 뻗은 손이 가드 자리로 곧장 오느라 어깨를 12cm로 스쳐 팔꿈치가 휙 넘어갔다: 0.36초 동안 가슴 앞쪽으로 25cm까지 둘러 오게 한다
       { const q = this.strike; if (q) this.pSb = q.d.s360 && q.d.limb === 'h' && !(q.ph === 2 && q.r > .6) ? q : null; else if (this.pSb) { this.sbC = { t: 0, i: this.pSb.li }; this.pSb = null; }
         const c = this.sbC; if (c) { c.t += dt; if (c.t >= .36 || q || this.state !== 'stand') this.sbC = null; else { const A = this.J, l = _kg1.subVectors(A[J.SHL], A[J.SHR]).setY(0).normalize(); this.tp.h[c.i].addScaledVector(_kg2.set(-l.z, 0, l.x), .25 * Math.sin(PI * c.t / .36) ** 2); } } }
-      springPose(this.pose, this.pv, this.tp, w, wl, dt);
+      this.nkT = Math.max(0, (this.nkT || 0) - dt); springPose(this.pose, this.pv, this.tp, w, wl, dt, this.nkT > 0 ? w * 1.2 * lerp(1, 4, sstep(this.nkT / .2)) : 0);
       // 밀린 글러브가 자기 얼굴 속으로 들어가지 않게 한다(글러브는 손목에서 앞으로 10cm까지의 선, 머리 중심에서 11cm). 헤드킥을 막으면 5cm까지 볼에 묻혔다.
       // 0.06초에 걸쳐 건다: 막는 첫 프레임에 다 걸리면 앞손이 맞은 쪽과 반대로 3cm 튀어 나갔다가 돌아왔다
       if (this.gdk && this.state === 'stand' && this.gk > 0) for (let i = 0; i < 2; i++) {
