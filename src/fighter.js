@@ -151,9 +151,9 @@ function softContact(h, sh, oj, kw, tl = .5) {
 // 팁킥·앞차기: 엉덩이에서 발 목표(f)로 가는 길이 상대 몸통과 만나면 몸 앞에서 4cm에 걸쳐 눌리며 멈춘다. softContact는 목표점만 봐서,
 //   목표가 상대 등 뒤에 있으면 닿지 않은 것으로 보고 발이 몸을 통과했다(맞은 팁킥의 절반이 몸통 가운데를 넘었다). 스치는 만큼은 덜 막는다
 //   실제 발은 목표보다 5cm쯤 더 나가서, 몸 반지름(0.25)에 맞추면 발목이 몸통 축 8~15cm 앞까지 들어가 발이 배에 묻혔다: 4cm 더 앞(0.29)에서 멈추고, 붙어 있을 때는 엉덩이 앞 0.2m까지 접는다
-function pushStop(f, H, oj, kw) {
+function pushStop(f, H, oj, kw, R = .29) {
   const u = _fb4.subVectors(f, H), L = u.length(); if (L < .1 || kw <= 0) return; u.multiplyScalar(1 / L);
-  const R = .29, B = .04, d = segDist(H, _fb7.copy(H).addScaledVector(u, 1.6), _fb5.lerpVectors(oj[J.PEL], oj[J.CHE], .1), _fb6.lerpVectors(oj[J.PEL], oj[J.CHE], 1.05)), q = R * R - d * d; if (q <= 0) return;
+  const B = .04, d = segDist(H, _fb7.copy(H).addScaledVector(u, 1.6), _fb5.lerpVectors(oj[J.PEL], oj[J.CHE], .1), _fb6.lerpVectors(oj[J.PEL], oj[J.CHE], 1.05)), q = R * R - d * d; if (q <= 0) return;
   const e = Math.max(.2, _sd.c1.distanceTo(H) - Math.sqrt(q)); if (L > e) f.addScaledVector(u, (e + B * Math.tanh((L - e) / B) - L) * sstep(Math.min(1, q / (R * R * .5))) * kw);
 }
 // 거두는 팁킥 발이 상대 허벅지·정강이 가까이(0.3m, 0.27m) 내려오면 자기 엉덩이 쪽으로 민다. 실제 발이 목표보다 8~10cm 늦어서 넉넉히 잡는다. K: 지난 프레임 무릎
@@ -2383,9 +2383,9 @@ class Fighter {
         // 돌린 각은 이어서 쌓고(되먹임, 초당 12rad까지), 안 닿으면 천천히 푼다. 도는 방향은 처음 닿을 때 정한다(축 한가운데서 뒤집히지 않게)
         {
           const H = this.J[HIP_IDX[i]], K = this.J[KN_IDX[i]], dtk = Math.max(0, st.t - (st.wkT ?? st.t)); st.wkT = st.t;
-          // 빨리 들어오는 다리라 한 프레임 앞(지금 + 지난 프레임 변화)을 보고 판단한다
+          // 빨리 들어오는 다리라 한 프레임 앞(지금 + 지난 프레임 변화)을 보고 판단한다. 스위치 킥은 발이 더 빨라(프레임당 10cm) 몸통 한가운데까지 들어갔다: 0.28m부터 일찍 돌린다
           const K2 = _lw3.copy(K).multiplyScalar(2).sub(this.Jp[KN_IDX[i]]), F2 = _lw4.copy(this.J[FT_IDX[i]]).multiplyScalar(2).sub(this.Jp[FT_IDX[i]]);
-          const dk = segDist(K2, F2, _lw1.lerpVectors(o.J[J.PEL], o.J[J.CHE], .1), _lw2.lerpVectors(o.J[J.PEL], o.J[J.CHE], .95)), x = (st.tgt === 'head' && st.ph < 2 && !st.hit ? .28 : .2) - dk, lv = Math.hypot(_sd.c1.x - H.x, _sd.c1.z - H.z);
+          const dk = segDist(K2, F2, _lw1.lerpVectors(o.J[J.PEL], o.J[J.CHE], .1), _lw2.lerpVectors(o.J[J.PEL], o.J[J.CHE], .95)), x = ((st.tgt === 'head' && st.ph < 2 && !st.hit) || st.n === 'swk' ? .28 : .2) - dk, lv = Math.hypot(_sd.c1.x - H.x, _sd.c1.z - H.z);
           let want = st.wk || 0;
           // 백 스핀 킥은 뒤꿈치를 몸통 가운데로 곧게 미는 기술이라 다리를 옆으로 돌려 걸치지 않는다(회수 중 무릎이 0.17m 튀었다). 팁킥·앞차기도 앞으로 미는 기술이라 뺀다(발이 배에서 옆으로 미끄러져 등 뒤로 빠졌다)
           if (!dn && x > 0 && lv > .1 && d.path === 'kick') { if (!st.wsg) { const c = _sd.c2, F = F2; st.wsg = (F.x - H.x) * (c.z - H.z) - (F.z - H.z) * (c.x - H.x) > 0 ? -1 : 1; } want = Math.min(.9, Math.abs(want) + (x < .04 ? x * x / .08 : x - .02) / lv) * st.wsg; }
@@ -2397,6 +2397,8 @@ class Fighter {
         // 미들킥은 발끝보다 정강이로 막는다(헤드킥은 둘 다 약하게: 발끝을 세게 밀면 무릎이, 정강이를 세게 밀면 발끝이 튀었다): 발끝을 엉덩이 쪽으로 밀어내면 편 다리가 두 프레임 만에 접혀 무릎이 튀어 나갔다(평균 60 → 49mm). 발은 몸을 감고 돈다
         // 백 스핀 킥은 회수 중에도 발을 막는다(맞은 상대가 접혔다 펴지며 상체가 발 쪽으로 0.23m 돌아와 발이 배 속 0.15m에 묻혔다)
         if (dn) { /* 막을 몸이 없다 */ } else if (st.ph < 2) softContact(P.f[i], this.J[HIP_IDX[i]], o.J, Math.min(1, st.kx) * (d.path === 'kick' ? st.tgt === 'body' ? .3 : .5 : 1), 1); else if (d.path === 'back') softContact(P.f[i], this.J[HIP_IDX[i]], o.J, st.kc, 1);
+        // 백 스핀 킥: 맞은 상대가 배를 접으며 앞으로 숙이면 뒤꿈치가 몸통 한가운데까지 묻혔다. 맞은 뒤 4프레임에 걸쳐 팁킥처럼 몸 앞에서 멈추게 한다(한 번에 걸면 0.2m 튀었다)
+        if (!dn && d.path === 'back' && st.hit) { st.hpw = Math.min(1, (st.hpw || 0) + .25 * (this.k60 || 1)); pushStop(P.f[i], this.J[HIP_IDX[i]], o.J, st.hpw * (st.ph < 2 ? 1 : st.kc), .24); }
         if (!dn && d.path === 'front') pushStop(P.f[i], this.J[HIP_IDX[i]], o.J, 1);
         if (!dn && d.path === 'front' && !d.jump && st.ph === 2) thighOut(P.f[i], this.J[HIP_IDX[i]], this.J[KN_IDX[i]], o.J, sstep(st.r / .15) * (1 - sstep((st.r - .8) / .2)));
         if (!dn) shinContact(P.f[i], this.J[KN_IDX[i]], this.J[FT_IDX[i]], o.J, (st.ph < 2 ? 1 : st.kc) * (d.path === 'kick' ? st.tgt === 'body' ? 1.7 : .8 : 1));
