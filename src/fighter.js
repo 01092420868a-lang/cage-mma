@@ -59,6 +59,7 @@ const _evj = new V3(), _jk1 = new V3(), _jk2 = new V3(), _jk3 = new V3(), SCT = 
 // 킥 착지: KLL 디딜 때 엉덩이-발 거리(m, 다리 길이 0.91), KLC 골반을 낮추는 한도(m), KLH·KLO 디딘 뒤 버티고 푸는 시간(초), KSA·KSB 디딤발에서 이만큼 벗어나면 몸을 멈춘다(m)
 const KLL = .78, KLC = .14, KLH = .1, KLO = .4, KSA = .1, KSB = .15, KPB = .3; // KPB 거두며 몸을 디딤발 위로 되돌리는 한도(m)
 // 카프킥 디딤발의 회전 꼬리: 거두기 시작해 .04초부터 .46초까지 천천히 되돌린다. 전에는 찬 발이 아직 공중인 0.2초 동안 45°를 되돌아 돌았다
+const SGA = .4, SGT = .18; // 걸음마다 몸 속도가 출렁이는 비율, 앞서 가는 발이 디딘 뒤 다시 가장 빨라질 때까지(초)
 const pvTail = q => q.a * (1 - sstep(clamp((q.t - .04) / .42, 0, 1)));
 const HUW = 14, _hu1 = new V3(), _hu2 = new V3(), _hu3 = new V3();
 const KVT = .1, KVR = .2, JVT = .05, JVR = .4;
@@ -1435,7 +1436,7 @@ class Fighter {
     // 코너로 걸어갈 때(wk)는 두 발이 번갈아 앞으로 나가는 보통 걸음이다: 한 걸음 0.38초, 두 발을 딛고 0.08초(분당 133걸음). 전에는 0.3초·0.05초라 분당 171걸음으로 종종걸음을 쳤다
     // 푸시 스텝: 가는 쪽 발이 먼저 나가고, 3분의 1쯤 갔을 때 뒤따르는 발이 떠서 두 발이 '타닥' 짝지어 옮겨진 뒤 잠깐 함께 딛는다(실제 선수의 전진·후진·옆 스텝).
     //   전에는 두 발이 같은 간격으로 번갈아 나가 종종걸음처럼 보였다. 느린 걸음(초속 0.8m 아래)은 한 발씩 옮긴다
-    const wk = this.gsr ? 1 : 0, pu = clamp((spd - .8) / .6, 0, 1) * (1 - wk), hbs = pu * (this.bnc || 0) * (this.bncM || 0), fdur = wk ? lerp(.24, .38, clamp(spd / 1.1, 0, 1)) : clamp(.2 - spd * .02, .13, .2) * (1 + MVF * hbs); let ld = false;
+    const wk = this.gsr ? 1 : 0, pu = clamp((spd - .8) / .6, 0, 1) * (1 - wk), hbs = pu * (this.bnc || 0) * (this.bncM || 0), fdur = wk ? lerp(.24, .38, clamp(spd / 1.1, 0, 1)) : clamp(.23 - spd * .02, .13, .3) * (1 + MVF * hbs); let ld = false;
     if (worst >= 0 && spd > .3) { const [ax, az] = this.footLocal(worst), [bx, bz] = this.footLocal(1 - worst), fw = fwdV(yaw, _f4), dx = ax - bx, dz = az - bz; ld = (dx * fw.z + dz * fw.x) * vx + (dz * fw.z - dx * fw.x) * vz > 0; }
     if (this.ft[0].t >= 1 && this.ft[1].t >= 1) this.ftH = (this.ftH || 0) + dt; else this.ftH = 0; // 두 발이 함께 딛고 있은 시간
     // 두 발 겹침(MVO): 앞 발이 70% 갔을 때 뒤따르는 발이 뜬다. 전에는 20%(튀는 스텝)에서 떠 이동 시간의 46%를 두 발이 다 떠 있었고, 뒷발로 바닥을 미는 모습이 없었다
@@ -1496,6 +1497,16 @@ class Fighter {
   // 골반 높이를 정하는 빠르기. 실제 속도를 그대로 쓰면 로프에 닿아 멈추는 순간(속도가 한 번에 0) 골반이 1cm 튀었다: 0.15초쯤 늦게 부드럽게 따라간다
   phVt(v) {
     const q = this.phq || (this.phq = { x: v, v: 0, t: -1 }), d = Math.min(1 / 30, this.g.dt || 1 / 60); if (q.t !== this.g.time) { q.t = this.g.time; const w = 14, e = Math.min(v, 1.2) - q.x; q.v += (w * w * e - 2 * w * q.v) * d; q.x += q.v * d; } return Math.max(0, q.x);
+  }
+  // 걸음마다 몸이 나가는 속도가 출렁인다: 앞서 가는 발이 떠날 때(뒷발이 미는 순간) 가장 빠르고, 그 발이 디딜 때 가장 느리다
+  //   전에는 초속 2.2m로 똑같이 미끄러져 갔다. 실제 격투 스텝 기록(ACCAD Male2_E4_QuickAdvance)은 걸음마다 1.3~2.6m/s를 오간다. 보이는 골반만 앞뒤로 3cm쯤 움직이고 선수 위치(pos)는 그대로다
+  surge(dt, pel) {
+    const q = this.srg || (this.srg = { x: 0, z: 0, c: 0, tg: 9, L: -1, m: 0 }), vx = this.vel.x, vz = this.vel.z, sp = Math.hypot(vx, vz), on = this.state === 'stand' && !this.jb && !(this.strike && this.strike.d.limb === 'f') && sp > .5;
+    if (!(dt > 0)) { pel.x += q.x; pel.z += q.z; return; }
+    q.m += ((on ? clamp((sp - .5) / .7, 0, 1) : 0) - q.m) * kexp(8, dt);
+    if (on) { const [ax, az] = this.footLocal(0), [bx, bz] = this.footLocal(1), fw = fwdV(this.yaw, _gk1), dx = ax - bx, dz = az - bz, i = (dx * fw.z + dz * fw.x) * vx + (dz * fw.z - dx * fw.x) * vz > 0 ? 0 : 1, f = this.ft[i]; if (i !== q.L) { q.L = i; q.tg = 9; }
+      if (f.t < 1) q.tg = 0; else q.tg += dt; const c = f.t < 1 ? Math.cos(PI * f.t) : q.tg < SGT ? -Math.cos(PI * q.tg / SGT) : Math.exp(-(q.tg - SGT) / .08); q.c += (c - q.c) * kexp(30, dt); const a = SGA * q.m * q.c * dt; q.x += vx * a; q.z += vz * a; }
+    const k = Math.exp(-dt * 3); q.x *= k; q.z *= k; pel.x += q.x; pel.z += q.z;
   }
   gstSway(ov, dt) {
     const t = this.g.time + this.idx * 1.37, A = gstOverlay(ov, t, this.gsOa || (this.gsOa = mkGstO()));
@@ -1608,6 +1619,7 @@ class Fighter {
     else if (S === 'sprawl') this.sprLv = sprL; else if (this.sprLv) { this.sprLv *= Math.exp(-(this.g.dt || 1 / 60) * 10); if (Math.abs(this.sprLv) < 1e-3) this.sprLv = 0; }
     fl(this.pos.x, this.pos.z, yaw, -lat * .1 + rk * .3 + (this.sprLv || 0) + ls * GS.pelX * .5 + (this.hopO ? this.hopO[0] : 0), ph, fwdOff, P.pel);
     P.pel.x += fk.px; P.pel.z += fk.pz;
+    this.surge(dtg, P.pel);
     // 니킥·플라잉 니: 골반끼리 0.58m(넓적다리 + 배 반쪽) 안으로 들어가지 않게 부드럽게 민다. 몸을 앞으로 싣는 거리(lunge 0.42m)를 상대와 상관없이 다 써서
     //   상대가 마주 들어오면 두 몸통이 3cm까지 겹쳐 서로를 통과했다
     if (st && st.d.path === 'knee' && this.opp && this.opp.state === 'stand') { const q = this.opp.J[J.PEL], dx = P.pel.x - q.x, dz = P.pel.z - q.z, L = Math.hypot(dx, dz), R = .58, B = .05;
