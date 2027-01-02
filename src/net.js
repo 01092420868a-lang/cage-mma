@@ -241,7 +241,7 @@ const Net = {
     const s = this.snap, o = f.opp, now = performance.now() / 1000, L = this.ld || (this.ld = { v: new V3(), X: new V3(), H: [], o: new V3(), fo: [new V3(), new V3()], kp: [new V3(), new V3()], len: [0, 0], fy: [0, 0], T: .2, ia: 0 });
     if (s.ia > 0 && s.ia !== L.ia && this.inTs && this.inN - s.ia < 60) { L.ia = s.ia; const t = now - this.inTs[s.ia & 63] / 1000; L.T += (clamp(t, .03, .4) - L.T) * .1; }
     const on = game.phase === 'fight' && !s.g && f.state === 'stand' && !f.rockT && o.state !== 'down', p = f.pad;
-    const mx = on ? p.lx : 0, my = on ? p.ly : 0, fw = fwdV(f.yaw, _n1), lf = leftV(f.yaw, _n2), sp = (my < -.3 ? 1.95 : 2.2) * (d.k ? .35 : 1) * (p.held(BTN.RT) ? .55 : 1) * (.4 + .6 * f.hp.legs / 100) * (.7 + .3 * clamp(f.stam / STAM_MAX, 0, 1)), k = 1 - Math.exp(-11 * dt);
+    const mx = on ? p.lx : 0, my = on ? p.ly : 0, fw = fwdV(f.yaw, _n1), lf = leftV(f.yaw, _n2), sp = (my < -.3 ? 1.95 : 2.2) * (d.k ? .35 : 1) * (p.held(BTN.RT) ? .55 : 1) * (.4 + .6 * f.hp.legs / 100) * (.7 + .3 * clamp(f.stam / STAM_MAX, 0, 1)), k = 1 - Math.exp(-(mx * mx + my * my < .002 && !d.k ? 7 : 11) * dt); // 멈출 때는 호스트(fighter.js)와 같이 천천히
     L.v.x += ((fw.x * my - lf.x * mx) * sp - L.v.x) * k; L.v.z += ((fw.z * my - lf.z * mx) * sp - L.v.z) * k;
     L.X.addScaledVector(L.v, dt); L.H.push([now, L.X.x, L.X.z]); while (L.H.length > 2 && L.H[1][0] < now - .6) L.H.shift();
     const t0 = now - Math.min(.5, L.T + (this.sD || 0)); let i = L.H.length - 1; while (i > 0 && L.H[i][0] > t0) i--;
@@ -280,7 +280,7 @@ const Net = {
     const mv = Math.abs(lat) + slp * slp + Math.abs(duck) + Math.abs(sway) + Math.abs(hun); if (mv < .004 && Math.abs(w) < .004) return;
     if (mv >= .004) {
       const fx = [0, 1].map(q => J0[FT_IDX[q]].clone()), kp = [0, 1].map(q => { const h = J0[HIP_IDX[q]], v = J0[KN_IDX[q]].clone().sub(h), g = fx[q].clone().sub(h); return v.addScaledVector(g, -v.dot(g) / Math.max(1e-6, g.lengthSq())); });
-      const o = flDir(f.yaw, -lat * .1, -.2 * duck - .06 * slp - .02 * hun, -.08 * sway - .1 * hun, new V3()), Y = qYaw(f.yaw, new QT()); _nq.copy(Y).multiply(qEul(.5 * duck + .1 * slp - .35 * sway + .2 * hun, -.45 * lat, .26 * lat)).multiply(Y.conjugate());
+      const o = flDir(f.yaw, -lat * .04, -.2 * duck - .11 * slp - .02 * hun, -.08 * sway - .1 * hun, new V3()), Y = qYaw(f.yaw, new QT()); _nq.copy(Y).multiply(qEul(.5 * duck + .36 * slp - .35 * sway + .2 * hun, -.45 * lat, .34 * lat)).multiply(Y.conjugate());
       const nz = _n4.subVectors(J0[J.NOSE], J0[J.HEAD]);
       for (let j = 0; j < J.HIPL; j++) if (j !== J.PEL && j !== J.NOSE) J0[j].sub(P).applyQuaternion(_nq).add(P).add(o);
       J0[J.NOSE].copy(J0[J.HEAD]).add(nz); P.add(o); // 고개는 상대를 계속 본다
