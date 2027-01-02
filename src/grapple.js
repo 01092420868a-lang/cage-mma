@@ -102,8 +102,10 @@ const _ga = Array.from({ length: 6 }, () => new V3()), _gb = new QT(), _gc = new
 function gsArm(gr, f, o, gs, st, ext) {
   const P = f.tp, i = gs.li, s = i ? -1 : 1, top = gr.role(f) === 'top', cl = gr.pos === 'CLINCH', bk = gr.pos === 'BACK', S = f.J[SH_IDX[i]];
   let el = gs.n === 'elbow';
+  // 쉬는 손이 팔 길이(0.62m)보다 먼 곳을 짚고 있으면 어깨 옆까지 한 번에 당기느라 팔꿈치가 7cm 튀었다: 펀치는 멀수록 덜 당긴다(절반까지)
+  if (gs.wk0 == null) gs.wk0 = el ? 1 : 1 - .5 * sstep((P.h[i].distanceTo(S) - .62) / .25);
   // 당기기를 0.08초 만에 끝내고 바로 되돌려 치면 손 목표가 한 프레임에 15cm씩 뒤로 갔다 와 손이 10cm 튀었다: 당기기를 절반까지 늘리고, 그사이에 치기가 서서히 시작되게 겹친다
-  const u = clamp(gs.t / st, 0, 1), h0 = el ? .1 : .25, wd = sstep(u / .5) * (1 - sstep((u - .5) / .5)); // 당기기
+  const u = clamp(gs.t / st, 0, 1), h0 = el ? .1 : .25, wd = gs.wk0 * sstep(u / .5) * (1 - sstep((u - .5) / .5)); // 당기기
   const hit = gs.t < st ? sstep((u - h0) / (1 - h0)) : ext; // 치기
   const tgt = _ga[0].copy(gs.d.zone === 'head' ? o.J[J.HEAD] : o.J[J.CHE]);
   // 백에서는 뒤통수가 아니라 옆으로 돌려 턱·관자놀이를 친다(뒤통수 타격은 반칙)

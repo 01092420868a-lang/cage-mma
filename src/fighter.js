@@ -2295,7 +2295,7 @@ class Fighter {
       else if (st.ph < 2 && st.pol) { this.polPath(st, s, A, yaw, P.f[i]); this.kickCarry(P.f[i], st); (st.Fp || (st.Fp = new V3())).copy(P.f[i]); }
       else if (st.ph < 2) { bez3(st.G, P1, P2, A, st.fp, P.f[i]); this.kickCarry(P.f[i], st); if (st.fpH != null) (st.Fp || (st.Fp = new V3())).copy(P.f[i]); }
       // 빗나간 킥도 맞은 킥과 같은 길로 접어 돌아온다. 전에는 다리가 몸 앞을 가로질러 반대쪽에 떨어져, 두 발을 모으고 무릎을 거의 편 채 0.2초쯤 서 있다가 뒤늦게 발을 뺐다
-      else if (front || hk <= 0) bez(A, front ? fl(qx, qz, ky, s * .12, ch * (d.path === 'front' ? .6 : .7), d.path === 'front' ? .45 : .12, _fc) : fl(qx, qz, yaw, s * .26, ch * .65, .14, _fc), st.G, 1 - st.fp, P.f[i]);
+      else if (front || hk <= 0) bez(A, front ? fl(qx, qz, ky, s * .12, ch * (d.path === 'front' ? .6 : .7), d.path === 'front' ? .45 : .12, _fc) : fl(qx, qz, yaw, s * (st.n === 'rbody' ? .45 : .26), ch * .65, .14, _fc), st.G, 1 - st.fp, P.f[i]); // 미들킥은 더 바깥으로 돌아 나와야 발이 상대 허벅지에 덜 걸린다
       else {
         // 하이킥 회수: 목표(몸 앞 반대쪽)에서 당김점(엉덩이 뒤 옆)으로 곧장 가면 발이 골반 수평 0.33m 옆을 직선으로 스쳐
         // 골반 둘레를 한 프레임에 58°씩 돌았다(무릎 0.25 튐). 차고 들어온 바깥 호(P2 쪽)를 먼저 되짚어 큰 반지름으로 돌아온다.
