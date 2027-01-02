@@ -64,7 +64,7 @@ const Touch = {
   // hold: 누르는 동안 유지(가드), drag: 누른 채 움직이면 오른쪽 스틱(머리 움직임)
   bindG(b) {
     const G = b._g; let pid = null, sx = 0, sy = 0, fired = false, moved = false, tn = 0;
-    const flash = t => { if (!t) return; const f = b.querySelector('.fx'); if (f) { f.textContent = t; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); } };
+    const flash = t => { if (!t) return; const f = b.querySelector('.fx'); if (f) { setTx(f, t); popEl(f, 'on'); } };
     const fire = (k, nm) => { if (!k) return; if (Array.isArray(k)) k = k[(tn++) % k.length]; this.press(k); this.vib(12); flash(nm); };
     b.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation(); if (pid !== null) return;

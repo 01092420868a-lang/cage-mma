@@ -200,8 +200,8 @@ const _FT = mkJ(), _FF = mkJ(), _fc3 = new V3(), _fc4 = new V3(), _fc5 = new V3(
 // 자세 섞기(jb)에서 팔(팔꿈치·손)은 어깨 기준 상대 위치로 섞는다. 위치로 따로 섞으면 넘어지며 어깨가 손 위를 지나갈 때
 // 어깨-손이 0.1m까지 붙어 팔꿈치 방향이 한 프레임에 뒤집혔다(하프 위 0.135). k=0: 섞기 전 목표 자세의 어깨 기준 팔을 기억, k=1: 섞은 어깨에 다시 붙인다
 const _jbA2 = new V3(), _jbR = [new V3(), new V3(), new V3(), new V3()], _jbA = new V3(), _jbB = new V3(), _jbQ = new THREE.Quaternion(), _jbI = new THREE.Quaternion();
-// 크게 뛰어드는 기술이 앞으로 나갈 수 있는 비율: 발 사이 0.95m까지는 뛰어들 자리가 없다(앞으로 숙인 머리가 상대 머리에 닿는다)
-function bigLungeLm(dd, lunge) { return clamp((dd - .95) / lunge, .1, 1); }
+// 크게 뛰어드는 기술이 앞으로 나갈 수 있는 비율: 발 사이 1.03m까지는 뛰어들 자리가 없다(앞으로 숙인 머리가 상대 머리에 닿는다)
+function bigLungeLm(dd, lunge) { return clamp((dd - 1.03) / lunge, .1, 1); } // .95면 1.25~1.5m에서 슈퍼맨 펀치가 팔꿈치 약 100°로 접힌 채 맞았다
 const LEG_POL = [J.HIPL, J.KNL, J.FTL, J.TOEL, J.HIPR, J.KNR, J.FTR, J.TOER];
 // 엉덩이 기준 벡터 a → b를 원기둥 좌표로 섞는다: 수직축 둘레 각도·수평 거리·높이를 따로. 구면 보간은 두 방향이 거의 정반대면 아래쪽을 거쳐 돌아
 //   발이 바닥에 눌려 엉덩이 바로 밑(0.17m)에 오고 무릎이 0.56m 뒤집혔다. 각도 차는 섞는 동안 연속이 되게 지난 값(jb.pd[key]) 쪽으로 2π를 맞춘다

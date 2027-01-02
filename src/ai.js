@@ -34,6 +34,7 @@ const CHK_RET = [['rkick'], ['rkick'], ['cross'], ['cross', 'lhook'], ['teep'], 
 // 서 있는 상대에게 실제로 닿는 거리(고정 테스트 kreach)에서 0.02~0.04 뺀 값. 앞다리 킥은 스텝이 없어 뒷다리 킥보다 짧다
 // (예전 값으로는 팁킥·왼 로킥을 닿지 않는 1.2~1.3m에서 차서 헛발질만 했다)
 const REACH = { jab: 1.16, cross: 1.2, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp: 1.0, lkick: 1.14, rkick: 1.3, teep: 1.12, rbody: 1.32, lhead: 1.18, rhead: 1.25, bjab: 1.08, bcross: 1.14, blhook: 1.02, brhook: .96, obliq: 1.06, rknee: .9, sman: 1.5, ovh: 1.12, swk: 1.22, rteep: 1.22, fknee: 1.25, sbf: 1.12, bsk: 1.2, fkick: 1.3 };
+const RGMIN = { sman: [1.1, 'cross'], fkick: [.95, 'rknee'], fknee: [.9, 'rknee'] }; // 뛰어드는 기술은 이보다 가까우면 대신 이것을 낸다: 붙어서 뛰면 팔다리를 뻗을 자리가 없다
 const STRIKE_KEYS = { jab: ['X'], cross: ['Y'], lhook: ['LB', 'X'], rhook: ['LB', 'Y'], lupp: ['RB', 'X'], rupp: ['RB', 'Y'], lkick: ['A'], rkick: ['B'], lhead: ['LB', 'A'], rhead: ['LB', 'B'], teep: ['RB', 'A'], rbody: ['RB', 'B'], bjab: ['X'], bcross: ['Y'], blhook: ['LB', 'X'], brhook: ['LB', 'Y'], obliq: ['A'], rknee: ['B'], sman: ['LT', 'X'], ovh: ['LT', 'Y'], swk: ['LT', 'A'], rteep: ['LT', 'B'], fknee: ['LT', 'B'], sbf: ['LT', 'Y'], bsk: ['LT', 'A'], fkick: ['LT', 'B'] };
 
 const FNP = [.55, 1.6]; // 페인트에 속을 확률, 속은 상대를 받아칠 확률(초당, read를 곱한다)
@@ -135,7 +136,7 @@ class AI {
     this.decT -= dt;
     if (this.plan.length) {
       if (f.canChain() && dist <= REACH[this.plan[0]] + .02) {
-        const n = this.plan.shift(); this.press(...STRIKE_KEYS[n].flatMap(k => k === 'LT' && !f.g.cfg.kb ? ['LB', 'RB'] : k)); // MMA에서는 LT가 레슬링이라 특수기를 LB+RB로 낸다
+        const q = this.plan.shift(), m = RGMIN[q], n = m && dist < m[0] ? m[1] : q; this.press(...STRIKE_KEYS[n].flatMap(k => k === 'LT' && !f.g.cfg.kb ? ['LB', 'RB'] : k)); // MMA에서는 LT가 레슬링이라 특수기를 LB+RB로 낸다
         if (n === 'bjab' || n === 'bcross' || n === 'blhook' || n === 'brhook' || n === 'obliq' || n === 'rknee' || n === 'fknee' || n === 'sbf' || n === 'bsk') this.stick('R', 0, -1); else if (n === 'fkick') this.stick('R', 0, 1);
       }
       return;

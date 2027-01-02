@@ -3,6 +3,7 @@
 const $ = id => document.getElementById(id);
 const setTx = (e, t) => { if (e.textContent !== t) e.textContent = t; }; // 바뀔 때만 쓴다: 같은 글자를 매 프레임 다시 써도 화면 배치를 새로 계산한다
 const setBar = (e, v) => { const t = `scaleX(${clamp(v, 0, 1).toFixed(3)})`; if (e._b !== t) { e._b = t; e.style.transform = t; } }; // 막대는 폭 대신 배율로 줄인다: 매 프레임 바뀌어도 배치를 다시 계산하지 않는다
+const popEl = (e, c) => { e.classList.add(c); e.classList.toggle('alt'); }; // 글자 애니메이션을 처음부터 다시 튼다: 내용이 같은 두 키프레임을 번갈아 써서, 배치를 강제로 계산하지 않는다
 const DIFF_N = { easy: '쉬움', normal: '보통', hard: '어려움' };
 const CAM_N = { shoulder: '3인칭', fp: '1인칭', broadcast: '중계 시점', split: '분할 3인칭', splitfp: '분할 1인칭' };
 
@@ -368,7 +369,7 @@ class Game {
   // 연속 유효타·카운터 배지: 친 선수 쪽 이벤트 글자 아래. big: 금색으로 크게
   badge(f, text, big) {
     Net.rec('cb', f.idx, text, big ? 1 : 0);
-    const el = $('cb' + f.idx); el.textContent = text; el.classList.toggle('l2', !!big); el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    const el = $('cb' + f.idx); el.textContent = text; el.classList.toggle('l2', !!big); popEl(el, 'show');
   }
   // 깨끗이 맞힌 타격이 1.3초 안에 이어지면 센다. 맞은 쪽이 세던 것은 끊긴다
   combo(att, vic, ctr) {
@@ -392,12 +393,12 @@ class Game {
   event(f, text, small) {
     Net.rec('ev', f.idx, text, small ? 1 : 0);
     const el = $('ev' + f.idx); el.textContent = text; el.style.color = f.css; el.classList.toggle('sm', !!small);
-    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    popEl(el, 'show');
   }
   flash(text, dur) {
     if (this.cfg && this.cfg.mode === 'attract') return; // 메뉴 뒤 데모 경기의 큰 글자가 메뉴 글자를 가리지 않게
     Net.rec('fl', text, dur || 1.5);
-    const el = $('flash'); el.textContent = text; el.classList.toggle('lo', text === '파이트!'); el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    const el = $('flash'); el.textContent = text; el.classList.toggle('lo', text === '파이트!'); popEl(el, 'show');
     el.style.animationDuration = (dur || 1.5) + 's';
   }
   // ---- 프레임 ----
@@ -679,7 +680,7 @@ class Game {
     }
     $('split').style.display = m === 'split' || m === 'splitfp' ? 'block' : 'none';
   }
-  toast(t) { if (!/^시점/.test(t)) Net.rec('ts', t); const el = $('toast'); el.textContent = t; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
+  toast(t) { if (!/^시점/.test(t)) Net.rec('ts', t); const el = $('toast'); el.textContent = t; popEl(el, 'show'); }
   // ---- HUD ----
   hud() {
     if (!$('hud').classList.contains('on')) return;
