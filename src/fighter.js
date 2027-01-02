@@ -2509,7 +2509,7 @@ class Fighter {
       this.sbT = (this.sbT || 0) - dt; const crouch = this.state === 'stuffed' || this.state === 'sprawl', soft = crouch || this.sbT > 0;
       // 스프롤·태클 막힘에서 일어서는 첫 0.15초는 스프링을 더 느리게 시작한다: 처음부터 같은 세기로 당기면 엉덩이가 한 번에 솟아
       // 바닥에 닿은 무릎이 한 프레임에 0.17m씩 끌려갔다
-      const rise = !crouch && this.sbT > 0 ? .45 + .55 * clamp((.35 - this.sbT) / .15, 0, 1) : 1;
+      const rise = !crouch && this.sbT > 0 ? .45 + .55 * clamp((.35 - this.sbT) / .15, 0, 1) : this.state === 'sprawl' ? .5 + .5 * clamp((.55 - this.sprT) / .1, 0, 1) /* 들어갈 때도 가슴이 한 프레임 만에 초속 4m로 떨어져 손이 남고 팔꿈치가 튀었다 */ : 1;
       // 덮치기로 들어간 아래 선수: 스프링 자세가 다운 전 선 자세에 남아 있어, 섞기(jb) 목표가 엉덩이 0.84m에서 내려오는 자세가 됐다.
       //   목표 발이 엉덩이 밑을 지나며 무릎이 튀었다(0.2). 래그돌에서 섞기가 따로 이어 주므로 첫 프레임에 그라운드 목표로 바로 맞춘다
       //   손(h)·팔꿈치 방향(ep)은 예전처럼 스프링으로 따라가게 둔다(같이 맞추면 손이 어깨 기준 속도 제한에 오래 걸려 팔꿈치가 0.33 튀었다)
@@ -2703,6 +2703,7 @@ class Fighter {
               T.copy(F).add(_fpa.subVectors(jb.from[TOE_IDX[i]], jb.from[FT_IDX[i]]).lerp(_fpb.subVectors(_FTG[TOE_IDX[i]], _FTG[FT_IDX[i]]), p)); if (T.y < .03) T.y = .03;
             } }
           if (!rise) jbArmRel(this.J, jb.from, 1, w);
+          if (!rise && jb.v0) { const q = JVT * (1 - Math.exp(-jb.t / JVT)) * (1 - sstep(jb.t / JVR)); for (const i of LIMB_J) { if (pol && LEG_POL.includes(i)) continue; this.J[i].addScaledVector(jb.v0[i], q); if (this.J[i].y < .04) this.J[i].y = .04; } }
           // 붙잡고 있는 동안 손을 서서히 놓는다: 손이 가슴 쪽으로 20%까지(팔꿈치는 절반) 당겨진다
           // 붙잡기가 끝나는 순간 당김을 0으로 끊으면 손이 한 프레임에 20% 되돌아가 튀었다(서브미션 승리 0.5초 뒤 팔 0.16): 섞이는 만큼 서서히 줄인다
           if (h) { const r = u < h ? .2 * u / h : .2 * (1 - w); if (r > 0) { for (const j of [J.HAL, J.HAR]) this.J[j].lerp(jb.from[J.CHE], r); for (const j of [J.ELL, J.ELR]) this.J[j].lerp(jb.from[J.CHE], r * .5); } }
@@ -3028,6 +3029,11 @@ class Fighter {
   // 발이 4m/s로 미끄러졌다. 실제 발에서 시작하면 제자리가 먼 발은 걸음(updateFeet)으로 들어 옮겨 딛는다
   ftFromPose() { for (let i = 0; i < 2; i++) { const F = this.J[FT_IDX[i]], f = this.ft[i]; if (F.y > .15) continue; f.p.set(F.x, .07, F.z); f.t = 1; f.air = false; } }
   startJB(dur, fall, hold) { this.jb = { from: this.J.map(v => v.clone()), t: 0, dur, fall, hold: hold || 0 }; }
+  // 섞기를 시작하기 직전 팔다리 속도(골반 기준)를 이어받는다: 펀치·태클 도중에 클린치나 그라운드로 들어가면 움직이던 손발이 첫 프레임에 멈춰 7~14cm 튀었다
+  carryLimbs() {
+    if (this.Jp[J.HAL].lengthSq() === 0) return; const k = 1 / Math.max(this.fdt || 1 / 60, 1 / 480), P = this.J[J.PEL], Q = this.Jp[J.PEL];
+    this.jb.v0 = this.J.map((v, i) => { const u = new V3(); return LIMB_J.includes(i) ? u.subVectors(v, this.Jp[i]).sub(P).add(Q).multiplyScalar(k).clampLength(0, 10) : u; });
+  }
   // 넘어지는 방향 dir(수평 단위 벡터)으로 ang만큼 기울며 mv만큼 밀린다
   // hip: 골반을 축으로 돌며 엉덩이가 바닥으로 떨어진다(다리가 들리는 더블렉). 아니면 발을 축으로 앞으로 덮친다
   // td: { o: 상대, att: 거는 쪽인지, kind: 'double'|'single'|'body' }
