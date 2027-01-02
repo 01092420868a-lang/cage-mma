@@ -1543,6 +1543,8 @@ class Fighter {
     const gow = sstep(this.gstW) * clamp(1.2 - Math.hypot(this.vel.x, this.vel.z) / 1.5, .7, 1) * lerp(1, .55, sstep(this.gk || 0)), go = gow ? this.gstSway(GT.ov, dtg) : null;
     const gv = k => GS[k] + (go ? go[k] * gow : 0);
     if (st) { const d = st.d, e = st.e; lunge = (d.lunge || 0) * e * (st.lm ?? 1); twist = -st.s * (d.twist || 0) * e; leanF = (d.lean || 0) * e; pivot = -st.s * (d.pivot || 0) * e; roll = st.s * (d.roll || 0) * e; drop = (d.drop || 0) * e;
+      // 어퍼는 다리로 올려 친다: 먼저 무릎을 굽혀 내려갔다가 치면서 골반이 솟는다(실제 기록 ACCAD E8 UppercutRight: 골반 1.00 → 0.91 → 1.05m). 전에는 맞는 순간 가장 낮았다
+      if (d.path === 'upp' && st.tgt !== 'body') { if (st.ph < 2) { const u = clamp(st.t / (st.st + st.ac), 0, 1); drop = st.upD = .1 * Math.sin(PI * Math.min(1, u / .65)) - .07 * sstep(clamp((u - .45) / .55, 0, 1)); } else drop = (st.upD || 0) * e / (st.eE || 1); }
       // 바디 펀치: 실제처럼 무릎을 굽혀 높이를 낮추고(0.1m) 상체를 조금 숙여 친다. 허리를 세운 채 팔만 내리면 어깨에서 손이 아래로 꺾여 보였다
       if (d.limb === 'h' && st.tgt === 'body') { drop += .1 * e; leanF += .06 * e; }
       // 킥은 골반 회전·기울임을 발보다 먼저 kr로 몰고, 높이 찰수록 상체를 뒤로 젖히고 디딤발 앞꿈치로 올라선다
@@ -2159,7 +2161,7 @@ class Fighter {
       if (st.ph < 2) {
         let C;
         if (d.path === 'hook') C = fl(px, pz, yaw, st.s * (d.lead ? .65 : .75), (st.tgt === 'body' ? 1.36 : 1.5) - duck * .2, d.lead ? .45 : .35, _fc); // 바깥으로 돌아 들어간다(.5면 앞으로 찌르다 끝에 가서야 옆으로 돌았다. 머리 훅은 주먹이 턱 높이에서 바로 돌아 나간다: 1.36이면 내려갔다 올라왔다)
-        else if (d.path === 'upp') C = fl(px, pz, yaw, st.s * .1, 1.15 - duck * .2, .35, _fc); // 1.0이면 손을 어깨 아래 17cm까지 떨어뜨렸다가 올려 쳤다
+        else if (d.path === 'upp') C = fl(px, pz, yaw, st.s * .1, 1 - duck * .2, .3, _fc); // 주먹이 가슴 아래(1.2m)까지 내려갔다가 올라온다. 실제 기록은 0.87m까지 내려간다
         else if (d.ovh) { C = _fc.lerpVectors(G, A, .45); C.y += .32; C.addScaledVector(leftV(yaw, _fc2), st.s * .22); } // 오버핸드: 어깨 위·바깥으로 크게 돌려 내려찍는다
         else C = _fc.lerpVectors(G, A, .5);
         bez(G, C, A, st.e, P.h[i]);
