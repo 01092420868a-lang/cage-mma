@@ -1,6 +1,8 @@
 'use strict';
 // ---------- 경기 진행, 렌더링, HUD, 메뉴 ----------
 const $ = id => document.getElementById(id);
+const setTx = (e, t) => { if (e.textContent !== t) e.textContent = t; }; // 바뀔 때만 쓴다: 같은 글자를 매 프레임 다시 써도 화면 배치를 새로 계산한다
+const setBar = (e, v) => { const t = `scaleX(${clamp(v, 0, 1).toFixed(3)})`; if (e._b !== t) { e._b = t; e.style.transform = t; } }; // 막대는 폭 대신 배율로 줄인다: 매 프레임 바뀌어도 배치를 다시 계산하지 않는다
 const DIFF_N = { easy: '쉬움', normal: '보통', hard: '어려움' };
 const CAM_N = { shoulder: '3인칭', fp: '1인칭', broadcast: '중계 시점', split: '분할 3인칭', splitfp: '분할 1인칭' };
 
@@ -683,24 +685,24 @@ class Game {
     if (!$('hud').classList.contains('on')) return;
     for (const f of this.F) {
       const el = $('pb' + f.idx);
-      { const sn = f.ai && this.cfg.kb ? f.ai.sty.n : '', nm = el.querySelector('.nm'); nm.textContent = f.name; nm.dataset.sty = sn; } // 킥복싱 CPU의 스타일을 이름 옆에 작게 붙인다
+      { const sn = f.ai && this.cfg.kb ? f.ai.sty.n : '', nm = el.querySelector('.nm'); setTx(nm, f.name); if (nm.dataset.sty !== sn) nm.dataset.sty = sn; } // 킥복싱 CPU의 스타일을 이름 옆에 작게 붙인다
       const z = el.querySelectorAll('.dm b');
-      const cz = el.querySelectorAll('.dm s'); ['head', 'body', 'legs'].forEach((k, i) => cz[i].style.width = clamp(f.cap[k], 0, 100) + '%');
-      z[0].style.width = clamp(f.hp.head, 0, 100) + '%'; z[1].style.width = clamp(f.hp.body, 0, 100) + '%'; z[2].style.width = clamp(f.hp.legs, 0, 100) + '%';
-      el.classList.toggle('leg', f.hp.legs < 35); el.querySelector('.st b').style.width = clamp(f.stam / STAM_MAX * 100, 0, 100) + '%';
+      const cz = el.querySelectorAll('.dm s'); ['head', 'body', 'legs'].forEach((k, i) => setBar(cz[i], f.cap[k] / 100));
+      setBar(z[0], f.hp.head / 100); setBar(z[1], f.hp.body / 100); setBar(z[2], f.hp.legs / 100);
+      el.classList.toggle('leg', f.hp.legs < 35); setBar(el.querySelector('.st b'), f.stam / STAM_MAX);
       el.querySelector('.st i').style[f.idx ? 'right' : 'left'] = f.stamMax + '%';
-      { const e = el.querySelector('.gd'), v = f.gbG || 0; e.classList.toggle('on', v > .08); e.classList.toggle('hi', v > .66); e.firstChild.style.width = Math.round(v * 100) + '%'; }
+      { const e = el.querySelector('.gd'), v = f.gbG || 0; e.classList.toggle('on', v > .08); e.classList.toggle('hi', v > .66); setBar(e.firstChild, v); }
       el.classList.toggle('rock', f.rockT > 0);
     }
     const t = Math.max(0, Math.ceil(this.timer));
-    $('tm').textContent = this.cfg.train ? '연습' : `${(t / 60) | 0}:${String(t % 60).padStart(2, '0')}`;
-    $('rnd').textContent = this.cfg.train ? '' : this.ext && this.round === this.cfg.rounds ? '연장 라운드' : this.cfg.streak ? `${this.cfg.streak}단계` : `${this.round}R / ${this.cfg.rounds}`;
+    setTx($('tm'), this.cfg.train ? '연습' : `${(t / 60) | 0}:${String(t % 60).padStart(2, '0')}`);
+    setTx($('rnd'), this.cfg.train ? '' : this.ext && this.round === this.cfg.rounds ? '연장 라운드' : this.cfg.streak ? `${this.cfg.streak}단계` : `${this.round}R / ${this.cfg.rounds}`);
     const gr = this.gr;
-    $('posl').textContent = gr ? `${POS_NAME[gr.pos]} · ${gr.top.name} ${gr.pos === 'CLINCH' ? '주도' : gr.pos === 'BACK' ? '백' : '탑'}` : '';
+    setTx($('posl'), gr ? `${POS_NAME[gr.pos]} · ${gr.top.name} ${gr.pos === 'CLINCH' ? '주도' : gr.pos === 'BACK' ? '백' : '탑'}` : '');
     let tele = '';
     if (gr && gr.tr && this.cfg.tele && gr.tr.t > .3) tele = `${esc(gr.tr.who.name)} ${esc(gr.tr.def.n)}  <b>${ARROW[gr.tr.dir]}</b>`;
     if (gr && gr.subE) tele = `${esc(gr.subE.atk.name)}: ${esc(gr.subE.d.n)}!  <small>LT로 차단</small>`;
-    $('tele').innerHTML = tele;
+    { const e = $('tele'); if (e._h !== tele) { e._h = tele; e.innerHTML = tele; } }
     this.drawSub();
     // 조작 힌트
     let tf = null;
