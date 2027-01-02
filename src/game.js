@@ -1137,7 +1137,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const ms = _last < 0 ? 1000 / 60 : now - _last; if (ms <= 0) return; _last = now;
   perfWatch(ms);
-  Input.poll(); try { game.frame(Math.min(.05, ms / 1000)); } finally { Input.endFrame(); }
+  game.fnow = now; Input.poll(); try { game.frame(Math.min(.05, ms / 1000)); } finally { Input.endFrame(); }
 }
 requestAnimationFrame(loop);
 // 초대 링크(#r1234)로 열면 바로 그 방에 들어간다

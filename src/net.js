@@ -196,7 +196,7 @@ const Net = {
   // 늦게 온 스냅샷 때문에 방금 그린 자세가 틀렸으면, 그 차이를 0.1초쯤에 걸쳐 속도까지 이어서 푼다(전에는 바로 새 자세로 튀었다)
   interp(i, out) {
     const sb = this.sb; if (!sb || sb.length < 2 || this.sOff === null) return false;
-    const now = performance.now() / 1000;
+    const now = (game.fnow || performance.now()) / 1000;
     if (i === 0) {
       this.sD += (this.sW - this.sD) * (this.sW > this.sD ? .1 : .02); const tg = now + this.sOff - this.sD, dt = Math.min(.1, now - (this.rcT || now)); this.rcP = this.rc; this.rcT = now; this.rcD = dt;
       this.rc = !this.rc || Math.abs(tg - this.rc) > .3 ? tg : this.rc + dt * clamp(1 + (tg - this.rc) * 6, .8, 1.2);
@@ -238,7 +238,7 @@ const Net = {
   // 스틱을 밀면 왕복 지연+보간만큼(약 0.2초) 뒤에야 내 선수가 움직여 조작이 먹지 않는 것처럼 느껴졌다. 그동안 갔을 거리를 내 스틱으로 계산해
   //   그 PRG배만큼 몸을 앞서 옮긴다. 디딘 발은 내려앉을 때의 어긋남을 그대로 지켜 미끄러지지 않고, 떠 있는 발만 몸을 따라간다
   lead(f, d, dt) {
-    const s = this.snap, o = f.opp, now = performance.now() / 1000, L = this.ld || (this.ld = { v: new V3(), X: new V3(), H: [], o: new V3(), fo: [new V3(), new V3()], kp: [new V3(), new V3()], len: [0, 0], fy: [0, 0], T: .2, ia: 0 });
+    const s = this.snap, o = f.opp, now = (game.fnow || performance.now()) / 1000, L = this.ld || (this.ld = { v: new V3(), X: new V3(), H: [], o: new V3(), fo: [new V3(), new V3()], kp: [new V3(), new V3()], len: [0, 0], fy: [0, 0], T: .2, ia: 0 });
     if (s.ia > 0 && s.ia !== L.ia && this.inTs && this.inN - s.ia < 60) { L.ia = s.ia; const t = now - this.inTs[s.ia & 63] / 1000; L.T += (clamp(t, .03, .4) - L.T) * .1; }
     const on = game.phase === 'fight' && !s.g && f.state === 'stand' && !f.rockT && o.state !== 'down', p = f.pad;
     const mx = on ? p.lx : 0, my = on ? p.ly : 0, fw = fwdV(f.yaw, _n1), lf = leftV(f.yaw, _n2), sp = (my < -.3 ? 1.95 : 2.2) * (d.k ? .35 : 1) * (p.held(BTN.RT) ? .55 : 1) * (.4 + .6 * f.hp.legs / 100) * (.7 + .3 * clamp(f.stam / STAM_MAX, 0, 1)), k = 1 - Math.exp(-(mx * mx + my * my < .002 && !d.k ? 7 : 11) * dt); // 멈출 때는 호스트(fighter.js)와 같이 천천히
@@ -264,7 +264,7 @@ const Net = {
   // 가드를 누르거나 몸을 빼도 왕복 지연+보간만큼(0.2~0.4초) 뒤에야 몸이 움직였다. 호스트와 같은 식으로 내 입력을 풀어 두고,
   //   '지금 값 - 그만큼 전 값'만 화면의 몸에 더한다: 진짜 자세가 도착하면 차이가 0이 되어 저절로 빠진다. 맞고 막는 판정은 그대로 호스트가 한다
   dodge(f, d, dt) {
-    const s = this.snap, L = this.ld, now = performance.now() / 1000, p = f.pad; if (!L) return;
+    const s = this.snap, L = this.ld, now = (game.fnow || performance.now()) / 1000, p = f.pad; if (!L) return;
     const D = this.dg || (this.dg = { x: 0, y: 0, ix: 0, iy: 0, ih: 0, h: 0, q0: [0, 0, 0, 0], g: 0, b: 0, H: [], o: [0, 0, 0, 0, 0], w: 0, kf: 1, h0: [new V3(-.1, .1, .3), new V3(.1, .1, .3)], ok: 0 });
     const on = game.phase === 'fight' && !s.g && f.state === 'stand' && !game.menu.open, m = !on ? 0 : f.rockT ? .5 : 1, rx = p.rx * m, ry = p.ry * m, sf = .55 + .45 * clamp(f.stam / STAM_MAX, 0, 1), k = 1 - Math.exp(-(rx * rx + ry * ry < .1 ? 14 : 20) * sf * dt), kl = 1 - Math.exp(-40 * dt);
     // 호스트(fighter.js의 lnI·lean)와 같은 두 단계로 푼다. 숙이기는 호스트가 DKH초 늦게 시작하므로 그 곡선(h)을 따로 두고, 나중에 뺄 때는 그것을 쓴다
@@ -341,7 +341,8 @@ const Net = {
       sb: (sg => sg ? { k: sg.kind, a: sg.atk.idx, n: sg.d.n, x: +sg.x.toFixed(3), na: sg.na, nd: sg.nd,
         pa: +sg.pa.toFixed(3), pd: +sg.pd.toFixed(3), wa: +sg.wa.toFixed(3), wd: +sg.wd.toFixed(3), ov: sg.ov ? 1 : 0, t: +sg.t.toFixed(2) } : null)(gr.struggle()) } : null;
     const kind = this.inp && this.inp.kind;
-    const s = { q: (this.q = (this.q || 0) + 1), ht: Math.round(performance.now()) % 1e9, ia: this.inp && this.inp.n | 0, ph: g.phase, pt: Math.round(g.phaseT * 10) / 10, tm: Math.round(g.timer * 10) / 10, rd: g.round, n: g.cfg.rounds, ex: g.ext ? 1 : 0, F: g.F.map(fs), g: gi, e: this.evq,
+    // ht는 이 자세를 계산한 프레임의 시각이다: 보내는 순간의 시계를 쓰면 계산이 오래 걸린 프레임만 몇 ms 늦게 찍혀, 손님 화면에서 몸이 한 프레임에 30mm씩 튀었다
+    const s = { q: (this.q = (this.q || 0) + 1), ht: Math.round((g.fnow || performance.now()) * 10) / 10 % 1e9, ia: this.inp && this.inp.n | 0, ph: g.phase, pt: Math.round(g.phaseT * 10) / 10, tm: Math.round(g.timer * 10) / 10, rd: g.round, n: g.cfg.rounds, ex: g.ext ? 1 : 0, F: g.F.map(fs), g: gi, e: this.evq,
       L: kind === 'touch' ? g.touchLayout(gf) : null, cx: kind !== 'touch' ? g.ctxFor(gf) : null, tele: g.cfg.tele ? 1 : 0, kt: g.kt, kb: g.cfg.kb ? 1 : 0 };
     if (g.phase === 'over' && g.result) {
       const r = g.result; s.res = { w: r.w ? r.w.idx : -1, m: r.method, d: r.detail || '', r: r.round, t: Math.round(r.time) };
@@ -349,7 +350,7 @@ const Net = {
     }
     // 하나가 사라져도 다음 것으로 메우게 바로 전에 보낸 자세를 차이(mm)로 함께 싣는다. 한 번에 4KB까지라 넘칠 것 같으면 뺀다
     const V = s.F.map(f => [...f.J, ...f.p]), O = this.pv; this.pv = { t: s.ht, V };
-    if (O && s.ht > O.t && s.ht - O.t < 300 && g.phase !== 'over') { const v = { t: s.ht - O.t, D: V.map((a, q) => a.map((x, j) => x - O.V[q][j])) }; if (new TextEncoder().encode(JSON.stringify(s)).length + JSON.stringify(v).length < 3900) s.pv = v; }
+    if (O && s.ht > O.t && s.ht - O.t < 300 && g.phase !== 'over') { const v = { t: Math.round((s.ht - O.t) * 10) / 10, D: V.map((a, q) => a.map((x, j) => x - O.V[q][j])) }; if (new TextEncoder().encode(JSON.stringify(s)).length + JSON.stringify(v).length < 3900) s.pv = v; }
     this.r.presence({ s }).catch(e => { if (e && e.code === 'invalid_argument') { s.e = []; s.cx = null; delete s.pv; this.r.presence({ s }).catch(() => { }); } });
   },
 };
