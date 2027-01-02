@@ -371,7 +371,7 @@ class Fighter {
     if (this.swh) this.swh.fill(false); if (this.swo) this.swo.fill(false); if (this.tdh) this.tdh[0] = this.tdh[1] = false; this.rtdOn = false; this.sbT = 0; this.kdOk = false;
     // 지난 라운드·경기의 움직임 기억(골반 속도·가속, 가드 섞기, 들썩임, 손 흔들림 타이머, 팔꿈치·무릎 방향 기억, 거리)도 지운다.
     //   남아 있으면 새 라운드 첫 자세가 지난 장면(예: 거리 1.1m의 붙은 가드)에서 출발해 매번 달라졌고, 같은 시드로 돌려도 첫 프레임부터 손이 5cm 달랐다
-    this.acc.set(0, 0, 0); this.pvel.set(0, 0, 0); this.bnc = 0; this.hopO = this.hopG = null; this.gdk = null; this.lgh = 0; this.gbk = 0; this.gk = 0; this.gkb = 0; this.dist = 3; this.hbT = 0; this.hsA = null; this.hjT = null; this.hjP = null; this.hl = null; this.pkk = false; this.pst = null; this.kdp = null; this.Jpp = null; this.hlf = 125; this.bhw = 0; this.bhOn = false; this.swv = null; this.tdv = null;
+    this.acc.set(0, 0, 0); this.pvel.set(0, 0, 0); this.inr = null; this.bnc = 0; this.hopO = this.hopG = null; this.gdk = null; this.lgh = 0; this.gbk = 0; this.gk = 0; this.gkb = 0; this.dist = 3; this.hbT = 0; this.hsA = null; this.hjT = null; this.hjP = null; this.hl = null; this.pkk = false; this.pst = null; this.kdp = null; this.Jpp = null; this.hlf = 125; this.bhw = 0; this.bhOn = false; this.swv = null; this.tdv = null;
     for (const v of this.swm.sw) v.set(0, 0, 0); this.swm.hf = null; this.swm.sk.fill(1); this.swm.sw[0].av = this.swm.sw[1].av = 0;
     this.initFeet();
     this.buildStand(); this.pose.copy(this.tp); this.pv.zero(); solvePose(this.pose, this.J);
@@ -526,7 +526,7 @@ class Fighter {
       // 다운 카운트 때 물러나기(game.js kbTick이 매 프레임 넣는다): 속도로 움직여 보통 뒷걸음이 나오게 한다. 전에는 자리만 옮겨 발이 끌렸다
       if (this.bkV) { tvx = this.bkV[0]; tvz = this.bkV[1]; this.bkV = null; }
       if (this.pnT > 0 && S === 'stand') { const ux = o.pos.x - this.pos.x, uz = o.pos.z - this.pos.z, ul = Math.hypot(ux, uz) || 1; tvx = ux / ul * 3; tvz = uz / ul * 3; }
-      const ak = kexp(S === 'stand' || S === 'idle' ? 11 : 5, dt);
+      const ak = kexp(S === 'stand' && !this.strike && tvx * tvx + tvz * tvz < .01 ? 7 : S === 'stand' || S === 'idle' ? 11 : 5, dt); // 스틱을 놓으면 실제 기록(ACCAD E3 Advance·E5 Retreat)처럼 0.4초쯤에 걸쳐 선다. 치기 시작하면 전처럼 바로 선다
       this.vel.x += (tvx - this.vel.x) * ak; this.vel.z += (tvz - this.vel.z) * ak;
     }
     if (act && p.pressed(BTN.LS) && this.dashCd <= 0 && this.stam > 8 && this.hp.legs > 30 && Math.max(this.legW(0), this.legW(1)) < .5) {
@@ -1500,6 +1500,16 @@ class Fighter {
   }
   // 걸음마다 몸이 나가는 속도가 출렁인다: 앞서 가는 발이 떠날 때(뒷발이 미는 순간) 가장 빠르고, 그 발이 디딜 때 가장 느리다
   //   전에는 초속 2.2m로 똑같이 미끄러져 갔다. 실제 격투 스텝 기록(ACCAD Male2_E4_QuickAdvance)은 걸음마다 1.3~2.6m/s를 오간다. 보이는 골반만 앞뒤로 3cm쯤 움직이고 선수 위치(pos)는 그대로다
+  // 골반 관성: 출발하면 골반이 발보다 조금 늦게 따라오고, 멈추면 가던 쪽으로 조금 더 나갔다가 돌아온다
+  inertia(dt, pel) {
+    const q = this.inr || (this.inr = { x: 0, z: 0, u: 0, w: 0, px: 0, pz: 0 }), G = this.state !== 'stand' || this.jb || this.strike && this.strike.d.limb === 'f' ? 0 : this.strike ? .2 : .4;
+    if (dt > 0) {
+      let ax = this.vel.x - q.px, az = this.vel.z - q.pz; q.px = this.vel.x; q.pz = this.vel.z; const m = Math.hypot(ax, az), M = 25 * dt; if (m > M) { ax *= M / m; az *= M / m; } // 맞아서 떠밀리는 순간은 작게
+      q.u -= ax * G; q.w -= az * G;
+      for (let n = Math.max(1, Math.ceil(dt * 120)), i = 0, h = dt / n; i < n; i++) { q.u += (-64 * q.x - 9.6 * q.u) * h; q.w += (-64 * q.z - 9.6 * q.w) * h; q.x += q.u * h; q.z += q.w * h; }
+    }
+    pel.x += q.x; pel.z += q.z;
+  }
   surge(dt, pel) {
     const q = this.srg || (this.srg = { x: 0, z: 0, c: 0, tg: 9, L: -1, m: 0 }), vx = this.vel.x, vz = this.vel.z, sp = Math.hypot(vx, vz), on = this.state === 'stand' && !this.jb && !(this.strike && this.strike.d.limb === 'f') && sp > .5;
     if (!(dt > 0)) { pel.x += q.x; pel.z += q.z; return; }
@@ -1620,7 +1630,7 @@ class Fighter {
     else if (S === 'sprawl') this.sprLv = sprL; else if (this.sprLv) { this.sprLv *= Math.exp(-(this.g.dt || 1 / 60) * 10); if (Math.abs(this.sprLv) < 1e-3) this.sprLv = 0; }
     fl(this.pos.x, this.pos.z, yaw, -lat * .1 + rk * .3 + (this.sprLv || 0) + ls * GS.pelX * .5 + (this.hopO ? this.hopO[0] : 0), ph, fwdOff, P.pel);
     P.pel.x += fk.px; P.pel.z += fk.pz;
-    this.surge(dtg, P.pel);
+    this.surge(dtg, P.pel); this.inertia(dtg, P.pel);
     if (hwt) { const a = this.ft[0].p, b = this.ft[1].p, k = (this.stance > 0 ? 1 : -1), dx = (a.x - b.x) * k, dz = (a.z - b.z) * k, L = Math.hypot(dx, dz) || 1; P.pel.x += dx / L * hwt * .035; P.pel.z += dz / L * hwt * .035; } // 두 번 뛰는 동안 무게가 앞발과 뒷발을 한 번 오간다
     // 니킥·플라잉 니: 골반끼리 0.58m(넓적다리 + 배 반쪽) 안으로 들어가지 않게 부드럽게 민다. 몸을 앞으로 싣는 거리(lunge 0.42m)를 상대와 상관없이 다 써서
     //   상대가 마주 들어오면 두 몸통이 3cm까지 겹쳐 서로를 통과했다
