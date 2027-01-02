@@ -148,7 +148,9 @@ class AI {
       if (this.ckR > 0 && !(f.chkT > .06) && f.stam > 18 && f.rockT <= 0) { this.ckR = 0; /* 든 발이 거의 내려온 뒤에 찬다 */ const w = CHK_RET.filter(q => dist < REACH[q[0]] + .12); if (w.length) { this.plan = pick(w).slice(); this.planT = .5; this.holdRT = this.backT = 0; return; } } }
     if (o.strike && o.strike.ph === 2 && dist < 1.45 && this.seen1('p' + o.strike.id) && chance(p.aggr * .12 * (sty ? sty.ctr : 1))) { this.plan = [pick(sty ? sty.ret : ['cross', 'lhook', 'rkick'])]; this.planT = .4; return; }
     // 사거리 안에서는 가드를 자주 올려 둔다. 잽처럼 빠른 공격은 보고 막을 수 없어서 미리 올린 가드로 막아야 한다
-    if (dist < 1.4 && !(this.holdRT > 0) && chance(dt * pb * 2.4)) this.holdRT = rnd(.5, 1.1);
+    //   상대가 0.7초 넘게 공격하지 않으면 덜 올린다. 전에는 상대가 가만히 있어도 30~40%를 웅크리고 있어서 스탠스마다 다른 손 모양이 안 보이고 손이 굳어 보였다
+    this.oaT = o.strike ? 0 : (this.oaT ?? 9) + dt;
+    if (dist < 1.4 && !(this.holdRT > 0) && chance(dt * pb * (this.oaT < .7 ? 3.84 : .72))) this.holdRT = rnd(.4, .88);
     // 앞다리가 로우킥으로 많이 상하면 스탠스를 바꿔 다친 다리를 뒤로 뺀다(실제 경기에서 흔한 대응). 한 번 바꾸면 다시 돌아가지 않는다
     if (!this.swSt && f.legHurt() > .45 && !f.strike && chance(dt * .5)) { this.swSt = 1; this.press('RS'); }
     // 상대 가드가 벌어지면 바로 큰 것을 넣는다. 내 가드가 곧 깨질 것 같으면 가드를 풀고 물러난다
