@@ -132,7 +132,10 @@ function gsArm(gr, f, o, gs, st, ext) {
   if (el) {
     // 팔꿈치 끝이 목표에 닿도록: 어깨에서 목표 쪽으로 위팔 길이만큼이 팔꿈치, 아래팔은 접어 가슴 앞으로
     H.copy(S).addScaledVector(dir, DIM.up).addScaledVector(lat, -.2).addScaledVector(dir, -.1); if (top) H.y += .06;
-    P.h[i].lerp(H, hit); P.ep[i].lerp(_ga[2].copy(dir).addScaledVector(lat, .25), Math.max(hit, .6 * wd)).normalize();
+    P.h[i].lerp(H, hit);
+    // 거둘 때 손이 어깨 바로 앞(13cm)을 지나 팔이 다 접히면서 팔꿈치가 한 프레임에 7~8cm 튀었다: 가슴 안쪽으로 15cm까지 붙여 거둔다
+    if (gs.t >= st && !cl) P.h[i].addScaledVector(lat, -.6 * hit * (1 - hit));
+    P.ep[i].lerp(_ga[2].copy(dir).addScaledVector(lat, .25), Math.max(hit, .6 * wd)).normalize();
   } else {
     // 펀치는 바깥으로 살짝 휘어 들어간다(백은 크게 돌린다)
     P.h[i].lerp(tgt, hit).addScaledVector(lat, (bk ? .2 : .07) * 4 * hit * (1 - hit) * (gs.t < st ? 1 : .4));
