@@ -9,3 +9,13 @@ node gen.js mocap.json mocap_data.js       # const MOCAP = {...} 로 만든다
 ```
 
 `src/mocap.js` = `mocap_data.js` + 그 아래의 스탠스 계산(`mocapStance`, `GSTANCE`, `gstOverlay`)이다. 데이터를 새로 만들면 파일 위쪽의 `const MOCAP = {...};` 부분만 바꾼다.
+
+## ACCAD 자료 (카프킥)
+
+`Calf_Kick` 클립은 Open Motion Project(ACCAD / The Ohio State University, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/))의 `Male2_G16_DoubleKick`을 고쳐 만들었다. 자료는 https://accad.osu.edu/research/motion-lab/system-data 의 `Male2_bvh.zip`이다.
+
+```
+node accad.js <bvh 폴더> out.txt     # 나온 한 줄을 src/mocap.js의 const MOCAP 끝에 넣는다
+```
+
+바꾼 점: 좌표와 크기를 게임에 맞추고, 첫 킥과 둘째 킥의 착지를 잇고, 다리 올림각(×0.55)과 골반 기울기(×0.65)를 줄였다.

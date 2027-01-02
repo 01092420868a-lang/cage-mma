@@ -2036,7 +2036,7 @@ class Fighter {
   // 치는 손·차는 발: 준비 동안과 회수 때는 클립 궤적을 따르고, 맞을 무렵에는 상대를 겨눈 궤적(strikePose)으로 넘어간다
   clipLimb(P, st) {
     const i = st.li, h = st.d.limb === 'h', c = clipSample(st.clip.k, clipX(st, st.t), st.cmir, this.cpL || (this.cpL = mkClipPose())), u = st.t / st.st, r = clamp((st.t - strTe(st)) / strRc(st), 0, 1);
-    const q = st.ph < 2 ? st.qE = sstep((u - CLQ) / (1 - CLQ)) : (st.te != null ? st.qE ?? 1 : 1) * (1 - sstep(r / .35)), w = h ? st.clip.h * st.chs * (st.ph < 2 ? bmp(clamp(u, 0, 1)) : bmp(r)) : sstep(u / (st.clip.in || CLIN)) * (1 - q) * (1 - sstep((r - CLOUT) / (1 - CLOUT))) * CLL * (st.clip.l ?? 1) * st.cn, yq = qYaw(this.yaw, _cl1); if (w <= 0) return;
+    const q = st.ph < 2 ? st.qE = sstep((u - CLQ) / (1 - CLQ)) : (st.te != null ? st.qE ?? 1 : 1) * (1 - sstep(r / .35)), w = h ? st.clip.h * st.chs * (st.ph < 2 ? bmp(clamp(u, 0, 1)) : bmp(r)) : sstep(u / (st.clip.in || CLIN)) * (1 - q) * (1 - sstep((r - CLOUT) / (1 - CLOUT))) * CLL * (st.clip.l ?? 1) * st.cn * (st.clip.near ? sstep((Math.hypot(this.opp.pos.x - this.pos.x, this.opp.pos.z - this.pos.z) - st.clip.near) / .3) : 1), yq = qYaw(this.yaw, _cl1); if (w <= 0) return;
     if (h) { P.h[i].lerp(_cv1.copy(c.h[i]).applyQuaternion(yq).add(this.J[SH_IDX[i]]), w); P.ep[i].lerp(_cv1.copy(c.ep[i]).applyQuaternion(yq), w); return; }
     const N = _cv1.copy(c.f[i]).applyQuaternion(yq).add(this.J[HIP_IDX[i]]); if (N.y < .07) N.y = .07;
     P.f[i].lerp(N, w);

@@ -10,3 +10,5 @@
 - 개발 기록: `DEVLOG.md`
 
 선수 메쉬는 [MakeHuman](https://github.com/makehumancommunity/makehuman) 기본 인체 메쉬(CC0)를 변형한 것이다. 만드는 방법은 `tools/human/README.md`에 있다.
+
+카프킥 동작은 [Open Motion Project](https://accad.osu.edu/research/motion-lab/system-data)(ACCAD / The Ohio State University, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/))의 자료를 고쳐 만들었다. 바꾼 점은 `tools/mocap/README.md`에 있다.
