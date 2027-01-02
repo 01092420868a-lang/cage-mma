@@ -2383,9 +2383,9 @@ class Fighter {
         // 돌린 각은 이어서 쌓고(되먹임, 초당 12rad까지), 안 닿으면 천천히 푼다. 도는 방향은 처음 닿을 때 정한다(축 한가운데서 뒤집히지 않게)
         {
           const H = this.J[HIP_IDX[i]], K = this.J[KN_IDX[i]], dtk = Math.max(0, st.t - (st.wkT ?? st.t)); st.wkT = st.t;
-          // 빨리 들어오는 다리라 한 프레임 앞(지금 + 지난 프레임 변화)을 보고 판단한다. 스위치 킥은 발이 더 빨라(프레임당 10cm) 몸통 한가운데까지 들어갔다: 0.28m부터 일찍 돌린다
+          // 빨리 들어오는 다리라 한 프레임 앞(지금 + 지난 프레임 변화)을 보고 판단한다. 스위치 킥은 발이 더 빨라(프레임당 10cm) 몸통 한가운데까지 들어갔다: 0.28m부터 일찍 돌린다. 미들킥도 CPU 경기에서 일곱에 하나는 정강이가 배에 8cm 넘게 묻혀 0.3m부터 돌린다
           const K2 = _lw3.copy(K).multiplyScalar(2).sub(this.Jp[KN_IDX[i]]), F2 = _lw4.copy(this.J[FT_IDX[i]]).multiplyScalar(2).sub(this.Jp[FT_IDX[i]]);
-          const dk = segDist(K2, F2, _lw1.lerpVectors(o.J[J.PEL], o.J[J.CHE], .1), _lw2.lerpVectors(o.J[J.PEL], o.J[J.CHE], .95)), x = ((st.tgt === 'head' && st.ph < 2 && !st.hit) || st.n === 'swk' ? .28 : .2) - dk, lv = Math.hypot(_sd.c1.x - H.x, _sd.c1.z - H.z);
+          const dk = segDist(K2, F2, _lw1.lerpVectors(o.J[J.PEL], o.J[J.CHE], .1), _lw2.lerpVectors(o.J[J.PEL], o.J[J.CHE], .95)), x = ((st.tgt === 'head' && st.ph < 2 && !st.hit) || st.n === 'swk' ? .28 : st.n === 'rbody' ? .3 : .2) - dk, lv = Math.hypot(_sd.c1.x - H.x, _sd.c1.z - H.z);
           let want = st.wk || 0;
           // 백 스핀 킥은 뒤꿈치를 몸통 가운데로 곧게 미는 기술이라 다리를 옆으로 돌려 걸치지 않는다(회수 중 무릎이 0.17m 튀었다). 팁킥·앞차기도 앞으로 미는 기술이라 뺀다(발이 배에서 옆으로 미끄러져 등 뒤로 빠졌다)
           if (!dn && x > 0 && lv > .1 && d.path === 'kick') { if (!st.wsg) { const c = _sd.c2, F = F2; st.wsg = (F.x - H.x) * (c.z - H.z) - (F.z - H.z) * (c.x - H.x) > 0 ? -1 : 1; } want = Math.min(.9, Math.abs(want) + (x < .04 ? x * x / .08 : x - .02) / lv) * st.wsg; }
