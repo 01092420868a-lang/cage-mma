@@ -91,6 +91,14 @@ class AI {
     let want = sty ? 1.14 + sty.rg : this.style === 'grappler' ? 1.05 : this.style === 'striker' ? 1.22 : 1.12, my;
     const kb = f.g.cfg.kb;
     if (kb) {
+      // 공방과 탐색을 번갈아 한다: 누가 치면 1.6초 동안은 서로 3배로 빨리 받아치고, 끝나면 25cm 더 떨어져 1.8~3.4초 간을 본다.
+      //   전에는 한두 방 치고 1.5초 쉬는 일이 고르게 이어졌다(공방 평균 1.1~1.4초). 세계선수권 경기 분석은 공방 2.2초, 탐색 2.3초다
+      //   상대가 쉬지 않고 치면 보통 속도로 받아치다가 3.2초마다 다시 몰아친다(계속 쉬는 상태로 두면 연타에 가만히 맞는다)
+      this.htT = f.strike || o.strike ? 0 : (this.htT ?? 9) + dt;
+      this.htN = this.htT < .8 ? ((this.htN || 0) + dt) % 3.2 : 0;
+      const hot = this.htT < .8 && this.htN < 1.6;
+      if (this.htO && !hot) this.decT = Math.max(this.decT, rnd(1.8, 3.4)); this.htO = hot;
+      this.htW = hot ? (o.ai ? 3 : 2) : /* 사람이 상대면 덜 몰아친다: 3배면 보통 난이도에서 맞는 수가 37% 늘었다 */ this.htT < .8 ? 1 : .6; if (this.htT > .3 && !hot) want += .25;
       // 킥복싱: 한 거리에 서서 옆으로만 돌지 않고, 유지하려는 거리를 0.4~1.2초마다 바꿔 들어갔다 빠진다. 치고 나면 자주 빠져나온다
       // (전에는 서 있는 시간의 74%가 옆돌기, 앞뒤 움직임은 8%였다)
       this.rgT = (this.rgT || 0) - dt;
@@ -133,7 +141,7 @@ class AI {
     if (o.state === 'down' && dist < 1.9 && !f.g.cfg.kb && chance(dt * 2)) { this.press('LT'); return; }
     if (f.state !== 'stand') return;
     // 공격
-    this.decT -= dt;
+    this.decT -= dt * (kb ? this.htW : 1);
     if (this.plan.length) {
       if (f.canChain() && dist <= REACH[this.plan[0]] + .02) {
         const q = this.plan.shift(), m = RGMIN[q], n = m && dist < m[0] ? m[1] : q; this.press(...STRIKE_KEYS[n].flatMap(k => k === 'LT' && !f.g.cfg.kb ? ['LB', 'RB'] : k)); // MMA에서는 LT가 레슬링이라 특수기를 LB+RB로 낸다
