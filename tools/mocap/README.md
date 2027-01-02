@@ -19,3 +19,11 @@ node accad.js <bvh 폴더> out.txt     # 나온 한 줄을 src/mocap.js의 const
 ```
 
 바꾼 점: 좌표와 크기를 게임에 맞추고, 첫 킥과 둘째 킥의 착지를 잇고, 다리 올림각(×0.55)과 골반 기울기(×0.65)를 줄였다.
+
+`Rear_Calf_Kick`(뒷발 카프킥)은 같은 자료의 `Male2_G15_RoundhouseBodyRight`를 고쳐 만들었다.
+
+```
+node accad.js <bvh 폴더> out.txt .42 .5 rear
+```
+
+바꾼 점: 좌표와 크기를 게임에 맞추고, 몸통 높이 킥의 다리 올림각(×0.42)과 골반 기울기(×0.5)를 줄였다. 5~48프레임을 썼다.

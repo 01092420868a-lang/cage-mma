@@ -11,7 +11,7 @@ function stageAIP(n) {
   const [A, B, t] = n <= 4 ? [AIP.easy, AIP.normal, (n - 1) / 3] : n <= 7 ? [AIP.normal, AIP.hard, (n - 4) / 3] : [AIP.hard, AIP_MAX, Math.min(1, (n - 7) / 5)];
   const o = {}; for (const k in A) o[k] = A[k] + (B[k] - A[k]) * clamp(t, 0, 1); return o;
 }
-const COMBOS = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'lhook'], ['cross', 'lhook'], ['jab', 'rkick'], ['lkick'], ['rkick'], ['jab', 'cross', 'rbody'], ['rhead'], ['teep'], ['lhook', 'cross'], ['jab', 'rupp', 'lhook'], ['bjab', 'lhook'],
+const COMBOS = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'lhook'], ['cross', 'lhook'], ['jab', 'rkick'], ['lkick'], ['rkick'], ['rcalf'], ['jab', 'rcalf'], ['jab', 'cross', 'rbody'], ['rhead'], ['teep'], ['lhook', 'cross'], ['jab', 'rupp', 'lhook'], ['bjab', 'lhook'],
   ['jab', 'rhook'], ['lupp', 'cross'], ['cross', 'lhook', 'rhook'], ['lhead'], ['obliq'], ['jab', 'rknee'],
   ['rbody'], ['lhook', 'rbody']]; // 리어 훅·리드 어퍼·리드 하이킥도 쓴다. 미들킥은 3연타 끝에만 있어 MMA 한 라운드(타격 130~155번)에 0~2번뿐이었다
 // 특수기(킥복싱·MMA 공통)
@@ -23,19 +23,19 @@ const KB_STY = {
     main: [['jab', 'cross', 'rkick'], ['jab', 'cross', 'rkick'], ['cross', 'lhook', 'rkick'], ['jab', 'cross', 'lhook'], ['blhook', 'cross'], ['jab', 'cross', 'blhook'], ['blhook', 'lhook', 'cross'], ['blhook', 'rkick'], ['rupp', 'lhook'], ['cross', 'lkick'], ['cross', 'lhook', 'rbody']],
     sp: [['jab', 'ovh'], ['ovh', 'lhook'], ['sman'], ['jab', 'cross', 'swk']] },
   kick: { n: '킥 전문가', rg: .12, cir: .7, out: .5, dec: 1.05, def: [.95, .8, 1], ctr: 1.2, ret: ['rbody', 'rkick', 'teep'], mix: [.62, .2], gst: 'kick',
-    main: [['rbody'], ['rbody'], ['teep'], ['teep', 'rbody'], ['jab', 'rbody'], ['teep', 'cross'], ['rkick'], ['jab', 'rknee'], ['cross', 'rknee'], ['lhead'], ['jab', 'rhead'], ['lkick']],
+    main: [['rbody'], ['rbody'], ['teep'], ['teep', 'rbody'], ['jab', 'rbody'], ['teep', 'cross'], ['rkick'], ['jab', 'rknee'], ['cross', 'rknee'], ['lhead'], ['jab', 'rhead'], ['lkick'], ['rcalf']],
     sp: [['swk'], ['rteep'], ['jab', 'cross', 'swk'], ['fknee'], ['fkick']] },
   count: { n: '카운터 파이터', rg: .1, cir: 1.3, out: .85, dec: 1.12, def: [.95, 1.4, 1.8], ctr: 1.6, ret: ['cross', 'cross', 'lhook', 'lkick', 'teep'], mix: [.58, .22], gst: 'base',
-    main: [['jab'], ['jab'], ['jab', 'cross'], ['cross'], ['jab', 'rhead'], ['jab', 'cross', 'lkick'], ['lhead'], ['lkick'], ['jab', 'teep'], ['jab', 'lhook'], ['teep']],
+    main: [['jab'], ['jab'], ['jab', 'cross'], ['cross'], ['jab', 'rhead'], ['jab', 'cross', 'lkick'], ['lhead'], ['lkick'], ['jab', 'rcalf'], ['jab', 'teep'], ['jab', 'lhook'], ['teep']],
     sp: [['sbf'], ['bsk'], ['jab', 'bsk'], ['lkick', 'sbf'], ['rteep']] },
 };
 // 로킥을 체크한 뒤 받아치는 것(자료: 바로 로킥, 크로스, 팁킥)
 const CHK_RET = [['rkick'], ['rkick'], ['cross'], ['cross', 'lhook'], ['teep'], ['swk']];
 // 서 있는 상대에게 실제로 닿는 거리(고정 테스트 kreach)에서 0.02~0.04 뺀 값. 앞다리 킥은 스텝이 없어 뒷다리 킥보다 짧다
 // (예전 값으로는 팁킥·왼 로킥을 닿지 않는 1.2~1.3m에서 차서 헛발질만 했다)
-const REACH = { jab: 1.16, cross: 1.2, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp: 1.0, lkick: 1.14, rkick: 1.3, teep: 1.12, rbody: 1.32, lhead: 1.18, rhead: 1.25, bjab: 1.08, bcross: 1.14, blhook: 1.02, brhook: .96, obliq: 1.06, rknee: .9, sman: 1.5, ovh: 1.12, swk: 1.22, rteep: 1.22, fknee: 1.25, sbf: 1.12, bsk: 1.2, fkick: 1.3 };
+const REACH = { jab: 1.16, cross: 1.2, lhook: 1.08, rhook: 1.0, lupp: 1.0, rupp: 1.0, lkick: 1.14, rkick: 1.3, rcalf: 1.28, teep: 1.12, rbody: 1.32, lhead: 1.18, rhead: 1.25, bjab: 1.08, bcross: 1.14, blhook: 1.02, brhook: .96, obliq: 1.06, rknee: .9, sman: 1.5, ovh: 1.12, swk: 1.22, rteep: 1.22, fknee: 1.25, sbf: 1.12, bsk: 1.2, fkick: 1.3 };
 const RGMIN = { sman: [1.1, 'cross'], fkick: [.95, 'rknee'], fknee: [.9, 'rknee'] }; // 뛰어드는 기술은 이보다 가까우면 대신 이것을 낸다: 붙어서 뛰면 팔다리를 뻗을 자리가 없다
-const STRIKE_KEYS = { jab: ['X'], cross: ['Y'], lhook: ['LB', 'X'], rhook: ['LB', 'Y'], lupp: ['RB', 'X'], rupp: ['RB', 'Y'], lkick: ['A'], rkick: ['B'], lhead: ['LB', 'A'], rhead: ['LB', 'B'], teep: ['RB', 'A'], rbody: ['RB', 'B'], bjab: ['X'], bcross: ['Y'], blhook: ['LB', 'X'], brhook: ['LB', 'Y'], obliq: ['A'], rknee: ['B'], sman: ['LT', 'X'], ovh: ['LT', 'Y'], swk: ['LT', 'A'], rteep: ['LT', 'B'], fknee: ['LT', 'B'], sbf: ['LT', 'Y'], bsk: ['LT', 'A'], fkick: ['LT', 'B'] };
+const STRIKE_KEYS = { jab: ['X'], cross: ['Y'], lhook: ['LB', 'X'], rhook: ['LB', 'Y'], lupp: ['RB', 'X'], rupp: ['RB', 'Y'], lkick: ['A'], rkick: ['B'], rcalf: ['B'], lhead: ['LB', 'A'], rhead: ['LB', 'B'], teep: ['RB', 'A'], rbody: ['RB', 'B'], bjab: ['X'], bcross: ['Y'], blhook: ['LB', 'X'], brhook: ['LB', 'Y'], obliq: ['A'], rknee: ['B'], sman: ['LT', 'X'], ovh: ['LT', 'Y'], swk: ['LT', 'A'], rteep: ['LT', 'B'], fknee: ['LT', 'B'], sbf: ['LT', 'Y'], bsk: ['LT', 'A'], fkick: ['LT', 'B'] };
 
 const FNP = [.55, 1.6]; // 페인트에 속을 확률, 속은 상대를 받아칠 확률(초당, read를 곱한다)
 const _ai1 = new V3(), _ai2 = new V3();
@@ -137,7 +137,7 @@ class AI {
     if (this.plan.length) {
       if (f.canChain() && dist <= REACH[this.plan[0]] + .02) {
         const q = this.plan.shift(), m = RGMIN[q], n = m && dist < m[0] ? m[1] : q; this.press(...STRIKE_KEYS[n].flatMap(k => k === 'LT' && !f.g.cfg.kb ? ['LB', 'RB'] : k)); // MMA에서는 LT가 레슬링이라 특수기를 LB+RB로 낸다
-        if (n === 'bjab' || n === 'bcross' || n === 'blhook' || n === 'brhook' || n === 'obliq' || n === 'rknee' || n === 'fknee' || n === 'sbf' || n === 'bsk') this.stick('R', 0, -1); else if (n === 'fkick') this.stick('R', 0, 1);
+        if (n === 'bjab' || n === 'bcross' || n === 'blhook' || n === 'brhook' || n === 'obliq' || n === 'rknee' || n === 'fknee' || n === 'sbf' || n === 'bsk') this.stick('R', 0, -1); else if (n === 'fkick' || n === 'rcalf') this.stick('R', 0, 1);
       }
       return;
     }
@@ -160,7 +160,7 @@ class AI {
     if (kb && dist < 1.75 && f.stam > 15 && f.rockT <= 0) {
       this.fnW = (this.fnW ?? rnd(.5, 2)) - dt * (this.decT < .6 ? 2 : 1);
       if (this.fnW <= 0 && !(this.holdRT > 0) && !(this.backT > 0)) { const k = Math.abs(this.fnR || 0) > 1 ? (this.fnR > 0 ? 1 : 0) : chance(.72) ? 0 : 1; if (f.feint(k)) { const d = k ? -1 : 1; this.fnR = d * (this.fnR || 0) > 0 ? this.fnR + d : d; /* 같은 것은 두 번까지만 이어 건다 */ this.fnW = rnd(2, 5.5); this.fnG = .45; if (this.decT < .3) this.decT = .3; } else this.fnW = .2; }
-      if (this.fnG > 0) { this.fnG -= dt; if (s.bk && dist < 1.3 && this.decT > .3 && chance(dt * FNP[1] * p.read)) { this.fnG = 0; this.plan = pick([['blhook'], ['rkick'], ['rkick'], ['rbody'], ['lkick']]).slice(); this.planT = .5; return; } }
+      if (this.fnG > 0) { this.fnG -= dt; if (s.bk && dist < 1.3 && this.decT > .3 && chance(dt * FNP[1] * p.read)) { this.fnG = 0; this.plan = pick([['blhook'], ['rkick'], ['rcalf'], ['rbody'], ['lkick']]).slice(); this.planT = .5; return; } }
     }
     if (this.decT <= 0 && dist < 1.7 && f.stam > 18) {
       // 실제 경기처럼 거리 재기·페인트 시간을 둔다(예전엔 초당 1회 넘게 쳐서 라운드당 유효타가 너무 많았다)
@@ -174,7 +174,7 @@ class AI {
       let c = pick(COMBOS); if (!chance(p.combo)) c = c.slice(0, 1);
       // 부상 의식: 상대가 절뚝이면(무릎 과부하) 그 다리를 더 노리고, 내 무릎이 다쳤으면 그 다리로 차는 콤보는 피한다
       const ow = Math.max(o.legW(0), o.legW(1), .7 * o.legHurt());
-      if (ow > 0 && chance(.25 + .5 * ow)) c = pick([['rkick'], ['lkick'], ['obliq'], ['jab', 'rkick']]);
+      if (ow > 0 && chance(.25 + .5 * ow)) c = pick([['rkick'], ['lkick'], ['rcalf'], ['obliq'], ['jab', 'rkick']]);
       const lead = f.stance > 0 ? 0 : 1, bad = n => { const k = STR[n]; return k && k.limb === 'f' && chance(1.4 * f.legW(k.lead ? lead : 1 - lead)); };
       if (c.some(bad)) c = pick([['jab', 'cross'], ['jab'], ['cross', 'lhook']]);
       // 몸통 공략: 7번에 1번꼴로(상대 몸통이 다쳤으면 더 자주) 바디 훅·바디 크로스를 섞는다. 전에는 몸통 펀치가 바디 잽 하나뿐이었다
