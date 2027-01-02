@@ -265,13 +265,16 @@ const Net = {
   //   '지금 값 - 그만큼 전 값'만 화면의 몸에 더한다: 진짜 자세가 도착하면 차이가 0이 되어 저절로 빠진다. 맞고 막는 판정은 그대로 호스트가 한다
   dodge(f, d, dt) {
     const s = this.snap, L = this.ld, now = performance.now() / 1000, p = f.pad; if (!L) return;
-    const D = this.dg || (this.dg = { x: 0, y: 0, g: 0, b: 0, H: [], o: [0, 0, 0, 0, 0], w: 0, kf: 1, h0: [new V3(-.1, .1, .3), new V3(.1, .1, .3)], ok: 0 });
-    const on = game.phase === 'fight' && !s.g && f.state === 'stand' && !game.menu.open, m = !on ? 0 : f.rockT ? .5 : 1, k = 1 - Math.exp(-15 * (.55 + .45 * clamp(f.stam / STAM_MAX, 0, 1)) * dt);
-    D.x += (p.rx * m - D.x) * k; D.y += (p.ry * m - D.y) * k; D.g = clamp(D.g + (on && p.held(BTN.RT) ? 1 : -1) * dt / .08, 0, 1); D.b = clamp(D.b + (on && p.held(BTN.RT) ? 1 : -1) * dt / .18, 0, 1);
+    const D = this.dg || (this.dg = { x: 0, y: 0, ix: 0, iy: 0, ih: 0, h: 0, q0: [0, 0, 0, 0], g: 0, b: 0, H: [], o: [0, 0, 0, 0, 0], w: 0, kf: 1, h0: [new V3(-.1, .1, .3), new V3(.1, .1, .3)], ok: 0 });
+    const on = game.phase === 'fight' && !s.g && f.state === 'stand' && !game.menu.open, m = !on ? 0 : f.rockT ? .5 : 1, rx = p.rx * m, ry = p.ry * m, sf = .55 + .45 * clamp(f.stam / STAM_MAX, 0, 1), k = 1 - Math.exp(-(rx * rx + ry * ry < .1 ? 14 : 20) * sf * dt), kl = 1 - Math.exp(-40 * dt);
+    // 호스트(fighter.js의 lnI·lean)와 같은 두 단계로 푼다. 숙이기는 호스트가 DKH초 늦게 시작하므로 그 곡선(h)을 따로 두고, 나중에 뺄 때는 그것을 쓴다
+    D.dn = ry < -.6 ? (D.dn || 0) + dt : 0; D.ix += (rx - D.ix) * kl; D.iy += (ry - D.iy) * kl; D.ih += (ry * (D.dn > 0 && D.dn < DKH ? DKQ : 1) - D.ih) * kl; D.x += (D.ix - D.x) * k; D.y += (D.iy - D.y) * k; D.h += (D.ih - D.h) * k; D.g = clamp(D.g + (on && p.held(BTN.RT) ? 1 : -1) * dt / .08, 0, 1); D.b = clamp(D.b + (on && p.held(BTN.RT) ? 1 : -1) * dt / .18, 0, 1);
     if (d.k) D.kT = now; const st = now - (D.kT || 0) < this.sD + .06; D.kf += ((st ? 0 : 1) - D.kf) * (1 - Math.exp(-dt / .04)); // 치는 동안 손은 진짜 타격을 따른다
-    const F = [D.x, Math.min(1, Math.abs(D.x)), Math.max(0, -D.y), Math.max(0, D.y), sstep(D.g), sstep(D.b) * (1 - .6 * Math.min(1, Math.max(0, -D.y)))], H = D.H; H.push([now, ...F]); while (H.length > 2 && H[1][0] < now - .7) H.shift();
-    const t0 = now - Math.min(.55, L.T + (this.sD || 0) + .02); let i = H.length - 1; while (i > 0 && H[i][0] > t0) i--;
+    const F = [D.x, Math.min(1, Math.abs(D.x)), Math.max(0, -D.y), Math.max(0, D.y), sstep(D.g), sstep(D.b) * (1 - .6 * Math.min(1, Math.max(0, -D.y)))], H = D.H; H.push([now, F[0], F[1], Math.max(0, -D.h), Math.max(0, D.h), F[4], F[5]]); while (H.length > 2 && H[1][0] < now - .7) H.shift();
+    // 진짜 자세가 도착하는 때에 맞춰 뺀다(늦으면 겹쳐서 3~8cm 더 나갔다 돌아왔다. netdg 시험)
+    const t0 = now - Math.min(.55, L.T + (this.sD || 0) - .02); let i = H.length - 1; while (i > 0 && H[i][0] > t0) i--;
     const A = H[i], B = H[Math.min(H.length - 1, i + 1)], u = B[0] > A[0] ? clamp((t0 - A[0]) / (B[0] - A[0]), 0, 1) : 0, e = 1 - Math.exp(-dt / .025), O = D.o;
+    for (let q = 0; q < 4; q++) D.q0[q] = lerp(A[q + 1], B[q + 1], u);
     for (let q = 0; q < 5; q++) { const k = q < 4 ? q : 5; O[q] += ((on ? (F[k] - lerp(A[k + 1], B[k + 1], u)) * (q < 4 ? DGK : 1) : 0) - O[q]) * e; }
     const gl = lerp(A[5], B[5], u), gd = F[4] - gl; D.w += ((!on || Math.abs(gd) < .02 ? 0 : gd > 0 ? gd / (1 - gl) : gd / gl) - D.w) * e; const w = D.w * D.kf; // +면 가드 자리로, -면 가드 전 손 자리로 옮기는 비율
     const J0 = f.J, [lat, slp, duck, sway, hun] = O, P = J0[J.PEL];
@@ -280,7 +283,9 @@ const Net = {
     const mv = Math.abs(lat) + slp * slp + Math.abs(duck) + Math.abs(sway) + Math.abs(hun); if (mv < .004 && Math.abs(w) < .004) return;
     if (mv >= .004) {
       const fx = [0, 1].map(q => J0[FT_IDX[q]].clone()), kp = [0, 1].map(q => { const h = J0[HIP_IDX[q]], v = J0[KN_IDX[q]].clone().sub(h), g = fx[q].clone().sub(h); return v.addScaledVector(g, -v.dot(g) / Math.max(1e-6, g.lengthSq())); });
-      const o = flDir(f.yaw, -lat * .04, -.2 * duck - .11 * slp - .02 * hun, -.08 * sway - .1 * hun, new V3()), Y = qYaw(f.yaw, new QT()); _nq.copy(Y).multiply(qEul(.5 * duck + .36 * slp - .35 * sway + .2 * hun, -.45 * lat, .34 * lat)).multiply(Y.conjugate());
+      const o = flDir(f.yaw, -lat * .04, -.2 * duck - .11 * slp - .02 * hun, -.08 * sway - .1 * hun, new V3()), Y = qYaw(f.yaw, new QT()); const R = (a, b, c, d, h) => qEul(.5 * c + .36 * b - .35 * d + .2 * h, -.45 * a, .34 * a), Z = D.q0;
+      // 지금 몸에 이미 들어 있는 기울기(Z)를 풀고 새 기울기를 넣는다: 차이만 돌리면 돌아올 때 몸이 앞뒤로 13cm 어긋났다
+      _nq.copy(Y).multiply(R(Z[0] + lat, Z[1] + slp, Z[2] + duck, Z[3] + sway, hun)).multiply(R(Z[0], Z[1], Z[2], Z[3], 0).conjugate()).multiply(Y.conjugate());
       const nz = _n4.subVectors(J0[J.NOSE], J0[J.HEAD]);
       for (let j = 0; j < J.HIPL; j++) if (j !== J.PEL && j !== J.NOSE) J0[j].sub(P).applyQuaternion(_nq).add(P).add(o);
       J0[J.NOSE].copy(J0[J.HEAD]).add(nz); P.add(o); // 고개는 상대를 계속 본다
