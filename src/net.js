@@ -283,13 +283,17 @@ const Net = {
     const mv = Math.abs(lat) + slp * slp + Math.abs(duck) + Math.abs(sway) + Math.abs(hun); if (mv < .004 && Math.abs(w) < .004) return;
     if (mv >= .004) {
       const fx = [0, 1].map(q => J0[FT_IDX[q]].clone()), kp = [0, 1].map(q => { const h = J0[HIP_IDX[q]], v = J0[KN_IDX[q]].clone().sub(h), g = fx[q].clone().sub(h); return v.addScaledVector(g, -v.dot(g) / Math.max(1e-6, g.lengthSq())); });
-      const o = flDir(f.yaw, -lat * .04, -.2 * duck - .11 * slp - .02 * hun, -.08 * sway - .1 * hun, new V3()), Y = qYaw(f.yaw, new QT()); const R = (a, b, c, d, h) => qEul(.5 * c + .36 * b - .35 * d + .2 * h, -.45 * a, .34 * a), Z = D.q0;
+      const o = flDir(f.yaw, -lat * .04, -.2 * duck - .08 * slp - .02 * hun, -.08 * sway - .1 * hun, new V3()), Y = qYaw(f.yaw, new QT()); const R = (a, b, c, d, h) => qEul(0, 0, .34 * a).multiply(qEul(.5 * c + .36 * b - .35 * d + .2 * h, -.45 * a, 0)), Z = D.q0;
       // 지금 몸에 이미 들어 있는 기울기(Z)를 풀고 새 기울기를 넣는다: 차이만 돌리면 돌아올 때 몸이 앞뒤로 13cm 어긋났다
       _nq.copy(Y).multiply(R(Z[0] + lat, Z[1] + slp, Z[2] + duck, Z[3] + sway, hun)).multiply(R(Z[0], Z[1], Z[2], Z[3], 0).conjugate()).multiply(Y.conjugate());
       const nz = _n4.subVectors(J0[J.NOSE], J0[J.HEAD]);
       for (let j = 0; j < J.HIPL; j++) if (j !== J.PEL && j !== J.NOSE) J0[j].sub(P).applyQuaternion(_nq).add(P).add(o);
       J0[J.NOSE].copy(J0[J.HEAD]).add(nz); P.add(o); // 고개는 상대를 계속 본다
-      for (let q = 0; q < 2; q++) { J0[HIP_IDX[q]].add(o); twoBone(J0[HIP_IDX[q]], fx[q], DIM.th, DIM.sh, kp[q].lengthSq() > 1e-8 ? kp[q] : fwdV(f.yaw, _n1), J0[KN_IDX[q]], J0[FT_IDX[q]]); }
+      // 장갑 올리기(buildStand의 gy와 같은 값)
+      const ga = (1 - F[4]) * D.kf; if (ga > .01) for (let q = 0; q < 2; q++) { const z = q ? -1 : 1, dy = (.1 * duck + .15 * slp + .08 * (Math.max(0, -z * (Z[0] + lat)) - Math.max(0, -z * Z[0])) * (z === f.stance ? 1 : .3)) * ga, S = J0[SH_IDX[q]], E = J0[EL_IDX[q]], N = J0[HA_IDX[q]];
+        const v = _n5.subVectors(N, S), ek = E.clone().sub(S); ek.addScaledVector(v, -ek.dot(v) / Math.max(1e-6, v.lengthSq())); if (ek.lengthSq() < 1e-8) continue; ek.normalize(); const t = N.clone().addScaledVector(_n1.subVectors(J0[J.CHE], P).normalize(), dy); twoBone(S, t, DIM.up, DIM.fo, ek, E, N); }
+      _nq.copy(Y).multiply(qEul(0, 0, .34 * lat)).multiply(Y.conjugate()); // 옆 피하기는 골반째 기운다
+      for (let q = 0; q < 2; q++) { J0[HIP_IDX[q]].add(o).sub(P).applyQuaternion(_nq).add(P); twoBone(J0[HIP_IDX[q]], fx[q], DIM.th, DIM.sh, kp[q].lengthSq() > 1e-8 ? kp[q] : fwdV(f.yaw, _n1), J0[KN_IDX[q]], J0[FT_IDX[q]]); }
     }
     if (Math.abs(w) >= .004) for (let q = 0; q < 2; q++) { const S = J0[SH_IDX[q]], E = J0[EL_IDX[q]], N = J0[HA_IDX[q]], z = q ? -1 : 1, h = D.h0[q];
       const T = hand(_n4, h.x, h.y, h.z);

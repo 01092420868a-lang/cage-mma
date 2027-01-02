@@ -1594,7 +1594,7 @@ class Fighter {
     // 옆 피하기(슬립): 골반은 거의 제자리에 두고 무릎을 굽히며 머리를 옆·앞·아래로 뺀다(실제 기록 ACCAD E19 DodgeLeft: 머리 옆 38·앞 17·아래 26cm, 골반 옆 0·아래 7cm).
     //   전에는 몸을 세운 채 골반까지 옆으로 밀려 몸통이 통째로 미끄러졌다(머리 옆 29·앞 -2·아래 8cm)
     const slp = Math.min(1, Math.abs(lat)), dsw = this.dsh && S === 'stand' ? Math.sin(PI * Math.min(1, this.dsh.t / .45)) ** 2 : 0; // 대시: 몸을 5cm 낮추며 민다(실제 기록 ACCAD E4 QuickAdvance: 골반 0.99 → 0.92m)
-    let ph = phM - duck * .2 - .11 * slp - .05 * dsw - drop - (this.stam < 15 ? .03 : 0) - kb - LMP[0] * limp + .03 * sstep(this.rstK || 0) - (.03 + .012 * (1 - (this.bncM || 0))) * bn - (fnA ? fnA.dip * fnk : 0) + hmv * (MVU * (.5 + .5 * hs) - MVD * (.5 - .5 * hs));
+    let ph = phM - duck * .2 - .08 * slp - .05 * dsw - drop - (this.stam < 15 ? .03 : 0) - kb - LMP[0] * limp + .03 * sstep(this.rstK || 0) - (.03 + .012 * (1 - (this.bncM || 0))) * bn - (fnA ? fnA.dip * fnk : 0) + hmv * (MVU * (.5 + .5 * hs) - MVD * (.5 - .5 * hs));
     // 걸음 오르내림: 걸을 때 골반 높이가 0.3~0.7cm밖에 안 변해 미끄러지듯 움직였다(v0.12.30 비교 녹화). 발을 드는 동안 디딤발 위로 몸이 조금 올라섰다가
     //   딛으며 내려앉게 한다(최고 BOB_H). 발차기 중에는 디딤발 동작이 따로 있어 넣지 않는다
     if ((S === 'stand' || S === 'idle') && !kick) for (const F of this.ft) if (F.t < 1) ph += BOB_H * Math.sin(PI * clamp(F.t, 0, 1)) ** 2; // 제곱: 시작·끝에서 속도 0(그냥 sin이면 발을 떼고 디딜 때마다 몸 전체가 5mm/프레임²로 꺾였다)
@@ -1662,7 +1662,8 @@ class Fighter {
     // 스프롤은 골반째 앞으로 엎어진다(허리만 숙이면 뒤로 뺀 다리가 고관절 뒤쪽 한계 35°를 넘는다)
     if (S === 'sprawl') { const a = pitch * .95; P.pq.multiply(qEul(a, 0, 0, _fq)); pitch -= a; }
     // 관성 기울기의 절반: 골반 방향(yaw - ls·gpy + pivot)이 옆을 봐도 움직이는 쪽으로 기울게 축을 돌려 넣는다
-    { const f = -ls * gpy + pivot, c = Math.cos(f), n = Math.sin(f), r = iR * IR_SIGN + 2 * stl; P.pq.multiply(qEul((iP * c - r * n) * .5, 0, (iP * n + r * c) * .5, _fq)); }
+    // 옆 피하기는 골반째 기울인다(.34rad): 허리만 꺾으면 두 무릎이 똑같이 굽는다. 실제 기록(ACCAD E19)은 피하는 쪽 무릎만 25° 더 굽는다
+    { const f = -ls * gpy + pivot, c = Math.cos(f), n = Math.sin(f), r = iR * IR_SIGN + 2 * stl + .68 * lat; P.pq.multiply(qEul((iP * c - r * n) * .5, 0, (iP * n + r * c) * .5, _fq)); }
     // 모캡 피격 동작: 골반을 돌리고, 상체 기울기의 35%는 골반째, 나머지는 허리에서 기울인다(축은 몸이 보는 방향 기준이라 골반·가슴 방향만큼 돌려 넣는다)
     let hrP = 0, hrR = 0, hrT = 0;
     if (hr) { const lean = (A, L, f, w) => { const c = Math.cos(f), n = Math.sin(f); hrP = (A * c + L * n) * w; hrR = -(L * c - A * n) * w; };
@@ -1675,7 +1676,7 @@ class Fighter {
     const bkw = st && st.d.path === 'back' ? st.ph < 2 ? sstep(clamp((st.t / st.st - BSK0) / (1.05 - BSK0), 0, 1)) : 1 - sstep(clamp((st.r - BSK2) / (BSK3 - BSK2), 0, 1)) : 0;
     if (bkw > 0) { const f = -ls * gpy + pivot, A = BSKP * bkw; P.pq.multiply(qEul(A * Math.cos(f), 0, A * Math.sin(f), _fq)); pitch -= BSKS * bkw; }
     const bkt = this.bskTw(st); if (bkt) twist += bkt; twist -= .45 * lat * (1 - this.gsk);
-    { const f = -ls * (gcy - GSTANCE.base.cy), c = Math.cos(f), n = Math.sin(f), p0 = gpt, dp = pitch - p0 + iP * .5, dr = lat * .34 + rk + iR * IR_SIGN * .5 - stl;
+    { const f = -ls * (gcy - GSTANCE.base.cy), c = Math.cos(f), n = Math.sin(f), p0 = gpt, dp = pitch - p0 + iP * .5, dr = rk + iR * IR_SIGN * .5 - stl;
       qEul(p0 + dp * c - dr * n + hrP, ls * (gpy - gcy) + twist + hrT - 1.4 * stp, dp * n + dr * c + roll * (hrk ? .1 : kick ? .5 : 1) + hrR, P.sp); }
     this.clipGhost(P, st, live, dtg, yaw);
     if (st && st.clip) this.clipBody(P, st, drop, yaw);
@@ -1741,7 +1742,7 @@ class Fighter {
       // 손 자리는 가슴 기준 값인데 가슴은 옆으로 28~32° 틀어져 있다. 그대로 두면 두 손이 같이 돌아가 뒷손은 얼굴 옆으로 벗어나고 앞손이 얼굴 반대쪽까지 넘어왔다:
       //   가슴을 튼 만큼 거의 다 되돌려 얼굴이 보는 쪽에 놓는다
       { const a = -ls * (gcy - GSTANCE.base.cy * .3), c = Math.cos(a), n = Math.sin(a), x = gx - (lead ? 0 : s * .03), z = gz; gx = x * c - z * n; gz = x * n + z * c; }
-      gy -= .016 * hlag; gy += .1 * Math.min(1, duck) + .1 * slp; // 숙이면 고개가 가슴보다 더 내려가 손이 얼굴에서 멀어진다: 그만큼 올린다
+      gy -= .016 * hlag; gy += .1 * Math.min(1, duck) + .15 * slp + .08 * Math.max(0, -s * lat) * (lead ? 1 : .3); // 숙이면 고개가 가슴보다 더 내려가 손이 얼굴에서 멀어진다: 그만큼 올린다
       if (gw > 0) { // 하이 가드: 글러브를 두 볼 앞에 둔다. 자리는 얼굴이 보는 쪽 기준
         const q = go ? (lead ? go.lead : go.rear) : null, m = gow, a = -ls * gcy, c = Math.cos(a), n = Math.sin(a), x = s * .085, z = .19 + (lead ? .02 : 0); gx = lerp(gx, x * c - z * n + (q ? s * q[0] * m : 0), gw); gy = lerp(gy, .11 + (q ? q[1] * m : 0), gw); gz = lerp(gz, x * n + z * c + (q ? q[2] * m : 0), gw); }
       const hkk = gw * sstep(this.hkK[i]);
