@@ -156,6 +156,13 @@ function pushStop(f, H, oj, kw) {
   const R = .29, B = .04, d = segDist(H, _fb7.copy(H).addScaledVector(u, 1.6), _fb5.lerpVectors(oj[J.PEL], oj[J.CHE], .1), _fb6.lerpVectors(oj[J.PEL], oj[J.CHE], 1.05)), q = R * R - d * d; if (q <= 0) return;
   const e = Math.max(.2, _sd.c1.distanceTo(H) - Math.sqrt(q)); if (L > e) f.addScaledVector(u, (e + B * Math.tanh((L - e) / B) - L) * sstep(Math.min(1, q / (R * R * .5))) * kw);
 }
+// 거두는 팁킥 발이 상대 허벅지·정강이 가까이(0.3m, 0.27m) 내려오면 자기 엉덩이 쪽으로 민다. 실제 발이 목표보다 8~10cm 늦어서 넉넉히 잡는다. K: 지난 프레임 무릎
+function thighOut(f, H, K, oj, kw) {
+  if (kw <= 0) return; const bk = _fb4.set(H.x - f.x, 0, H.z - f.z), bl = bk.length(); if (bl < .05) return; bk.multiplyScalar(1 / bl); let mx = 0;
+  for (let j = 0; j < 2; j++) for (let m = 0; m < 2; m++) { const a = m ? oj[KN_IDX[j]] : oj[HIP_IDX[j]], b = m ? oj[FT_IDX[j]] : oj[KN_IDX[j]], r = m ? .27 : .3, d = segDist(_fb7.copy(f).lerp(K, .35), f, a, b); if (d >= r) continue;
+    const n = _fb5.subVectors(_sd.c1, _sd.c2), nb = n.x * bk.x + n.z * bk.z; mx = Math.max(mx, -nb + Math.sqrt(Math.max(0, nb * nb + r * r - d * d))); }
+  if (mx > 0) f.addScaledVector(bk, Math.min(mx, Math.max(0, bl - .05), .45) * kw);
+}
 const GFO = .05, GZA = .07, GZB = .06, GMN = .22, GWQ = .15, _gcA = new V3(); // 손목에서 글러브 가운데까지, 멈추기 시작하는 거리, 멈추는 데 쓰는 거리, 어깨에서 손까지 최소(m), 비껴 닿을 때 막는 정도
 // 훅·어퍼는 치는 글러브의 가운데(el→ha 방향으로 손목에서 7cm)로 잰다: 손목으로 재면 글러브가 상대 글러브 속으로 5~7cm 들어갔다
 //   직선의 GZA, GZB는 글러브 모양(반지름 6.5cm, 손목 앞 16cm)으로 재서 멈췄을 때 잽은 막 닿고 크로스는 3cm 눌리게 맞췄다
@@ -1302,6 +1309,7 @@ class Fighter {
       this.jfl = { y: h0, h: h0, v: vy, i: n, o: new V3().subVectors(this.tp.f[n], this.ft[n].p), kp: this.tp.kp[n].clone(), td: this.tp.td[n].clone(), s: null };
     }
     this.kdAt = this.g.time;
+    this.fkg = st.d.path === 'front' && !st.d.jump ? { i: st.li, q: new V3() } : null;
     this.ft[st.li].kw = st.ph === 2 ? Math.min(st.d.kw || KICK_W, KICK_W_RC) : st.d.kw || KICK_W;
     // 차던 중에 끊기면 킥 자세(몸 젖힘·골반 회전)가 한 프레임에 사라져 골반이 0.13m, 무릎이 0.15m 튀었다: 잠깐 몸 스프링을 무르게 해 따라가게 한다
     if (!(st.ph === 2 && st.r > .85)) this.sbT = Math.max(this.sbT || 0, .25);
@@ -1854,6 +1862,10 @@ class Fighter {
     if (this.cgW > 0) { const g = this.cgg; this.clipArms(P, st, cq, che, g, this.cgW * (g.kick ? CLK * (1 - sstep(g.t / GHT)) : CLA) * g.wa * (1 - sstep(this.gk || 0)), g.kick, g.li); }
     if (st && st.clip) this.clipArms(P, st, cq, che, this.cpB, (st.d.limb === 'f' ? st.cwa * CLK : st.cw * CLA) * (st.clip.a ?? 1), st.d.limb === 'f', st.li);
     if (st) this.strikePose(P, duck);
+    // 팁킥이 끊기면(차다가 펀치를 맞음) 들린 발이 상대를 막는 처리 없이 내려와 몸통을 15cm까지 뚫었다: 디딜 때까지 몸통 앞에 두고, 허벅지에 걸리면 뒤로 먼저 뺀다
+    if (this.fkg) { const k = this.fkg, i = k.i, F = this.ft[i], o = this.opp; if (F.t >= 1 || !F.air || !o || o.state !== 'stand' || st && st.d.limb === 'f' || !live) this.fkg = null; else {
+      const f0 = _fcH.copy(P.f[i]), H = this.J[HIP_IDX[i]], w = 1 - sstep(clamp((F.t - .6) / .4, 0, 1)); pushStop(P.f[i], H, o.J, w); thighOut(P.f[i], H, this.J[KN_IDX[i]], o.J, w);
+      const D = P.f[i].sub(f0), dv = _fc2.subVectors(D, k.q), L = dv.length(), m = .09 * (this.k60 || 1); if (L > m) D.copy(k.q).addScaledVector(dv, m / L); k.q.copy(D); P.f[i].add(f0); } }
     if (st && st.clip) this.clipLimb(P, st);
     if (st && st.d.jump) this.jkLegs(P, st, yaw);
     else if (this.jfl && live) { const f = this.jfl, w = clamp(f.y / f.h, 0, 1); P.f[f.i].addScaledVector(f.o, w * w * (3 - 2 * w)); P.kp[f.i].normalize().lerp(f.kp, w); P.td[f.i].normalize().lerp(f.td, w); }
@@ -2386,6 +2398,7 @@ class Fighter {
         // 백 스핀 킥은 회수 중에도 발을 막는다(맞은 상대가 접혔다 펴지며 상체가 발 쪽으로 0.23m 돌아와 발이 배 속 0.15m에 묻혔다)
         if (dn) { /* 막을 몸이 없다 */ } else if (st.ph < 2) softContact(P.f[i], this.J[HIP_IDX[i]], o.J, Math.min(1, st.kx) * (d.path === 'kick' ? st.tgt === 'body' ? .3 : .5 : 1), 1); else if (d.path === 'back') softContact(P.f[i], this.J[HIP_IDX[i]], o.J, st.kc, 1);
         if (!dn && d.path === 'front') pushStop(P.f[i], this.J[HIP_IDX[i]], o.J, 1);
+        if (!dn && d.path === 'front' && !d.jump && st.ph === 2) thighOut(P.f[i], this.J[HIP_IDX[i]], this.J[KN_IDX[i]], o.J, sstep(st.r / .15) * (1 - sstep((st.r - .8) / .2)));
         if (!dn) shinContact(P.f[i], this.J[KN_IDX[i]], this.J[FT_IDX[i]], o.J, (st.ph < 2 ? 1 : st.kc) * (d.path === 'kick' ? st.tgt === 'body' ? 1.7 : .8 : 1));
         // 펀치처럼, 맞은 상대 머리·몸통이 빠져도 눌려 있던 발이 한 프레임에 튀어 나가지 않게 밀어낸 양을 프레임마다 25%씩만 줄인다
         const D = P.f[i].sub(f0), cD = st.cD || (st.cD = new V3());
